@@ -12,8 +12,11 @@ import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
 import { CORE, drawCradle, leastOf } from './cradle';
-import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
+import { TONES, drawGiant, inksOf, lot, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
+import { SUN_FACE } from './sun-face-switch';
+import { drawFace, faceGlow, faceInks, faceOf, grownAt, ownColour, secondInks } from './sun-face';
+import { wildAt } from './mix';
 import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type From, type ShellForm, type Ways } from './shellnear';
 import { bodyLeft } from './hearth-live';
 import { farCell } from './stages';
@@ -240,7 +243,7 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
   const inks = inksOf(colour, heat, sun.great ? 0.45 * sun.red : 0, ground);
   // (Laid bare it goes white-blue all over: the red is only the skin's.)
   if (sun.bare > 0) for (let n = 0; n < TONES; n += 1) inks[n] = mix(inks[n], mix(colour(1), 0xffffffff, n / TONES), sun.bare);
-  drawGiant(pixels, w, h, x, y, r, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, gasTime(state) * 0.5, gasTime(state) * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still, shows);
+  drawGiant(pixels, w, h, x, y, r, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, gasTime(state) * 0.5, gasTime(state) * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still, shows, SUN_FACE.on);
 }
 
 /** Its clump falling together, or what is left of that round a newborn (`half`: behind it, or before it). */
@@ -259,6 +262,34 @@ export function drawShining(state: StarState, pixels: Uint32Array, w: number, h:
   const young = sun.clears ** 3;
   if (young > 0.01) for (let n = 0; n < inks.length; n += 1) inks[n] = mix(inks[n], CORE, young * 0.92);
   drawQuiet(pixels, w, h, x, y, r, from, quietLook(seed, sun.state === 'ember' ? 9 : weight), inks, gasTime(state), Math.max(young, 0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), still);
+}
+
+/** What a sun turns round, in space: square to its worlds' ways, a little off it (it and they came of one turning cloud); alone, any way. */
+function axisOf(system: StarSystem, seed: number): readonly [number, number, number] {
+  const [a, b, c] = [lot(seed, 1, 71) - 0.5, lot(seed, 2, 71) - 0.5, lot(seed, 3, 71) - 0.5];
+  const way = system.planets[0];
+  if (way === undefined) return [a, 0.55 + b * 0.5, c];
+  const [x, y, z] = [way.py * way.qz - way.pz * way.qy, way.pz * way.qx - way.px * way.qz, way.px * way.qy - way.py * way.qx];
+  const l = Math.hypot(x, y, z) || 1;
+  return [x / l + 0.4 * a, y / l + 0.4 * b, z / l + 0.4 * c];
+}
+/** SUNS UP CLOSE: the strong colour a sun is seen in close up, by its heat where suns are seen by it: not in another way of seeing, nor in a set of colours that asks no heat. */
+export function strongOf(colour: (heat: number) => number, grown: number, wild = false): (heat: number) => number {
+  const layer = looking();
+  const byHeat = !wild && (layer === 'natural' || (layer === null && colour(0) !== colour(1)));
+  return (heat) => ownColour(colour(heat), heat, byHeat, grown);
+}
+/** SUNS UP CLOSE (`sun-face.ts`): the same sun with a face of its own, and its light round it. `which`: its number, or a partner's; `k`: the system it is of. `glow`: the knob's. */
+export function drawFaced(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, k: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, ways: Ways, glow: number, toward: number, drawn: number): void {
+  const system = state.systems[k];
+  const seed = (Math.imul(which + 77, 0x9e3779b1) ^ Math.round(state.systems[0].x * 64)) >>> 0;
+  const strange = wildAt(state, system) && (looking() ?? 'natural') === 'natural';
+  const own = strongOf(colour, grownAt(r, from), strange)(heat);
+  const face = faceOf(seed, weight, sun.old, sun.state === 'ember', strange), axis = axisOf(system, seed), inks = faceInks(own, ground);
+  const young = sun.clears ** 3;
+  if (young > 0.01) for (let n = 0; n < inks.length; n += 1) inks[n] = mix(inks[n], CORE, young * 0.92);
+  drawFace(pixels, w, h, x, y, r, from, face, inks, gasTime(state), Math.max(young, 0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), axis, ways, toward, drawn, still, young > 0.01 ? null : secondInks(face, own, ground));
+  if (glow > 0) faceGlow(which, x, y, r, glow, face, own, sun.light, gasTime(state), axis, ways);
 }
 
 /* ------------------------------------------------------------------ what answers it */

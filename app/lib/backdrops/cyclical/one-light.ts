@@ -42,7 +42,7 @@ export function thickOf(dens: Uint8Array, shift: Int8Array): Uint16Array {
 /**
  * How a stamp's grains come to `want` of light (over the long half squared, its core's own light taken off): so much thicker than they lie (`gain`). Read in `inks` (three tones each of four ages, the youngest first), `young` the share of its young grains that are.
  */
-export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: ArrayLike<number>, young: number, want: number): number {
+export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: ArrayLike<number>, young: number, want: number, lies = LIES): number {
   const light = (n: number): number => lightOf(inks[n]);
   /** Its light and its lit cells with so much of `gain`, over its half squared. */
   let [has, lit] = [0, 0];
@@ -59,7 +59,7 @@ export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: 
       has += n * (s === 0 ? young * light(tone) + (1 - young) * light(3 + tone) : light(s * 3 + tone));
     }
   };
-  const most = LIES * Math.PI * flat;
+  const most = lies * Math.PI * flat;
   let gain = 1;
   for (let k = 0; k < 8; k += 1) {
     with_(gain);

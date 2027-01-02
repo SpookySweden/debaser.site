@@ -7,6 +7,8 @@ import { seatPlaces } from './seats';
 import { chartSteps, type Chart } from './chart';
 import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
+import { formedField } from './form-field';
+import type { Form } from './form-look';
 import { RED_AGE } from './phase-layer';
 import { varietySteps } from './variety';
 import { HOLE_FAR } from '../starfieldplus/hole-far';
@@ -32,7 +34,7 @@ import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 export const HOME_ISLANDS = { on: true };
 
 /** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. `tilt` and `size`: its dot's, as the cosmos draws it (`tiltOf`, `sizeStepOf`). */
-export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number; cast?: Cast };
+export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number; /** GALAXIES THAT LIVE: how it lies, the sine of its angle to the eye (`sim.ts` lieOf). */ lie?: number; cast?: Cast };
 
 /**
  * A galaxy's portrait (GALAXY-VIEW V2): what the far view draws and where it ends, handed to `newStars` for the camera and the
@@ -41,7 +43,7 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
  * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart. `field`: its gas, dust and young stars by place (LIVING SKY, `field.ts`).
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; moreClouds?: () => readonly Cloud[]; skyField: (age: number | undefined) => SkyField; field?: ReturnType<typeof fieldFor> };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; moreClouds?: () => readonly Cloud[]; skyField: (age: number | undefined, form?: Form | null) => SkyField; field?: ReturnType<typeof fieldFor> };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -61,12 +63,12 @@ export type Structure = {
 
 /**
  * The oval the cosmos draws at its nearest zoom for a galaxy of this kind (`sim.ts` `shapeAt`): its long half in cells, and
- * its short half over its long (only a spiral's is flat). `size`: its dot's step (`sizeStepOf`; 0 the kind's own size).
+ * its short half over its long (only a spiral's is flat). `size`: its dot's step (`sizeStepOf`; 0 the kind's own size). `lie`: how it lies, its dot's (`lieOf`; 0 as they all did).
  */
-export function ovalOf(kind: Kind, size = 0): { cells: number; flat: number } {
+export function ovalOf(kind: Kind, size = 0, lie = 0): { cells: number; flat: number } {
   const r = smudgeRadius(ZOOM.most, KIND_IDS.indexOf(kind) | (size << 8));
   const long = kind === 'spiral' ? longOf(ZOOM.most) : 1;
-  return { cells: r * long, flat: kind === 'spiral' ? SMUDGE.flat / long : 1 };
+  return { cells: r * long, flat: kind === 'spiral' ? lie || SMUDGE.flat / long : 1 };
 }
 
 /** How far the cosmos turns the oval of the galaxy in patch `patch` (`sim.ts` `traitsOf`), clockwise from level. */
@@ -75,13 +77,13 @@ export function tiltOf(patch: number): number {
 }
 
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
-export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR), clouds = makeClouds(kind, seed, radius, heartR), extra?: readonly Cloud[]): Portrait {
-  const end = ovalOf(kind, size);
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR), clouds = makeClouds(kind, seed, radius, heartR), extra?: readonly Cloud[], lie = 0): Portrait {
+  const end = ovalOf(kind, size, lie);
   // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.
   // The age asked with is its suns', which stops at RED_AGE of that (`phase-layer.ts`); an age moves in small steps, so the last may stop just short.)
-  const skyField = (age: number | undefined): SkyField => {
+  const skyField = (age: number | undefined, form?: Form | null): SkyField => {
     const lived = age === undefined ? 0 : age / RED_AGE;
-    return fieldFor(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent');
+    return formedField(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent', form);
   };
   // (The SKY dial's extra ones: made ahead with the galaxy, `extra`; else dealt when it is first turned past 50.)
   let more = extra;
@@ -156,7 +158,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   yield;
   const extra = yield* moreCloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, clouds.length);
   yield;
-  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains, clouds, extra);
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains, clouds, extra, spec.lie);
   return {
     systems: lay.systems,
     // THE HOLE IS FAR: the great one at the size its mass gives it.

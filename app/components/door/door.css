@@ -1448,6 +1448,11 @@ button.door-person-face {
     margin-inline: auto;
   }
 
+  /* (A line of its own over both: beside the face it took the face's place.) */
+  .door-person > .door-example {
+    grid-column: 1 / -1;
+  }
+
   .door-person .door-person-first {
     position: sticky;
     top: 0;

@@ -1,5 +1,6 @@
 import { seeded } from '../starfieldplus/universe';
 import { armAngle, armsOf, BAR, LY_PER_UNIT, RADIUS, type Arms, type Kind } from './layout';
+import type { Form } from './form-look';
 import type { Stage } from './phase-layer';
 
 /**
@@ -39,6 +40,8 @@ export type Field = {
   lump: (arm: number, r: number) => number;
   /** No place in it has more gas than this. */
   gasMost: number;
+  /** GALAXIES THAT LIVE: the shape it is read through (`form-field.ts`; none: what it grows to). */
+  form?: Form;
 };
 
 /** The numbers the map is built from. Widths are shares of the radius, lengths in units. */
