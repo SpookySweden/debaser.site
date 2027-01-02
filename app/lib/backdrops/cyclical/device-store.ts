@@ -161,9 +161,11 @@ export const isRunning = (): boolean => run !== null;
 
 /* ---------------------------------------------------------------- the row's keys */
 
+/** How long the sky may take: to find a sun, or to make another universe, a slow machine needs some seconds. */
+const ANSWERS_MS = 15_000;
 /** Asks the sky for something, and waits for its answer. */
 async function ask(word: string): Promise<{ held: Held | null; why: string; at?: number }> {
-  const answer = nextBackdropScene();
+  const answer = nextBackdropScene(ANSWERS_MS);
   fireBackdropAction('cyclical', word);
   const said = await answer;
   return isDeviceAnswer(said) ? { held: readHeld(said.device), why: said.why, at: said.at } : { held: null, why: 'THE SKY DID NOT ANSWER. TRY AGAIN' };

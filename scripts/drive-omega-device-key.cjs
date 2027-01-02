@@ -124,9 +124,9 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
   await claim('9 found at a moment without suns', async () => {
     const late = await open('?device=1', await contextAt(MOMENT + 0.52 * 600_000));
     await press(late, 'device-find');
-    await sleep(7000);
+    const { word } = await until(late, (r) => /MINUTE|ANSWER|DRAG/.test(r.word ?? ''), 30_000);
+    await sleep(2000);
     await shot(late, '9-found-late');
-    const { word } = await read(late);
     assert.match(word, /THE STRIP WENT TO MINUTE 4/);
     await press(late, 'device-seal');
     assert.equal((await until(late, (r) => r.state === 'sealed')).state, 'sealed');
