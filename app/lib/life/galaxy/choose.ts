@@ -74,11 +74,13 @@ function goingOut(s: State, f: Folk, des: number, crowd: number, options: Choice
   const fresh = open.reduce((a, o) => a + (f.been.has(o.sun) ? 0 : clamp01(worth(s, f, o.sun) / 0.3)), 0);
   const push = Math.max(clamp01((crowd - 0.6) / 0.5), des);
   const good = open.filter((o) => worth(s, f, o.sun) >= 0.3).length;
+  const hungry = isShort(f);
   let best: Choice | null = null;
   for (const o of open) {
     const wonder = f.been.has(o.sun) ? 0 : 0.3 + 0.35 * f.know;
     const pull = Math.max(push, wonder * f.heart);
-    const gain = clamp01(0.15 + worth(s, f, o.sun) * 0.8);
+    // (Who has run short looks for what bears food, and a rock bears next to none.)
+    const gain = clamp01(0.15 + (worth(s, f, o.sun) - (hungry ? s.realm.bare[o.sun] * f.know * 0.8 : 0)) * 0.8);
     const n = score(HARD.choices.search.weight, [pull, gain, far(o.years)]);
     if (best !== null && n <= best.score) continue;
     const kind: CauseKind = pull > push ? 'wonder' : des >= clamp01((crowd - 0.6) / 0.5) ? 'hunger' : 'room';

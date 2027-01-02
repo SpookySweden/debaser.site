@@ -126,7 +126,7 @@ function living(s: State): void {
     f.room += room;
     const green = bears(s, k, f.know) * shareOf(s, k);
     s.room[k] = room;
-    f.food += green + s.realm.bare[k] * f.know * FOOD.domes;
+    f.food += green + s.realm.bare[k] * f.know * FOOD.domes - (s.realm.green[k] > 0 ? 0 : s.numbers[k] * FOOD.carried);
     for (const w of s.works[k]) if (s.out.works[w].kind !== 'mark') f.food += f.know * (s.out.works[w].kind === 'ring' ? WORKS.ring.food : WORKS.swarm.food);
     const load = (s.numbers[k] + (y >= 0 ? s.folk[y].young : 0)) / Math.max(0.05, s.realm.green[k] + s.realm.bare[k] * f.know);
     s.ground[k] = load > GROUND.easy ? Math.max(GROUND.least, s.ground[k] - CENTURIES * GROUND.tires * (load - GROUND.easy)) : Math.min(1, s.ground[k] + CENTURIES * GROUND.heals * (1 - load / GROUND.easy));
@@ -491,7 +491,7 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
     if (p.green <= 0) continue;
     s.wants[k] = patience(s, k, 0);
     // (Had somebody woken here before one looks? The same chance, over all its green years.)
-    if (seeded(p.seed, 31) < 1 - exp((-p.ready * p.greenFor) / mean)) were.push({ k, late: seeded(p.seed, 32) });
+    if (p.long > 0 && seeded(p.seed, 31) < 1 - exp((-(p.ready / p.long) * p.greenFor) / mean)) were.push({ k, late: seeded(p.seed, 32) });
   }
   // Of many, those whose own numbers come first; each wakes in its own year.
   were.sort((a, b) => a.late - b.late || a.k - b.k);
@@ -528,7 +528,7 @@ function told(all: PeoplesHistory): PeoplesHistory {
     ...all, holds: lasted(all.holds), ways: lasted(all.ways), lights: lasted(all.lights), within: lasted(all.within), bonds: lasted(all.bonds), closed: lasted(all.closed), works: all.works, burnt: lasted(all.burnt),
     wars: lasted(all.wars).map((w) => ({ ...w, fronts: lasted(w.fronts) })),
   };
-  const keep = h.causes.map((c) => DEEDS.has(c.kind));
+  const keep = h.causes.map((c) => c.year >= 0 && DEEDS.has(c.kind));
   const rows = [h.peoples, h.holds, h.ways, h.wars, h.lights, h.within, h.bonds, h.closed, h.works, h.burnt] as { cause: number; end?: number }[][];
   for (const list of rows) for (const r of list) {
     if (r.cause >= 0) keep[r.cause] = true;

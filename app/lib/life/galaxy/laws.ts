@@ -10,7 +10,8 @@ export const TIME = { step: 200, years: 1_000_000, from: 450e6 } as const;
 export const CENTURIES = TIME.step / 100;
 
 /**
- * WAKING. What brings minds about on a green world: how long it has been green (`settled` years are enough), how many ways of living it
+ * WAKING. What brings minds about on a green world: how far life has come over it (from its first wet shore to its last dry plain
+ * takes `settled` years, as `life/worlds.ts` has it), how many ways of living it
  * offers (coasts: neither all land nor all sea), a moon that keeps its seasons steady; and old works near by, or the goods of others
  * passing in its sky, wake it sooner (`works`, `traffic` times). On a world with many ways of living a second people may wake beside the first
  * (`beside`). Minds may come at any time: it is a chance, the same every year, not a date. CHOSEN, not known, is the one number `mean`: how long
@@ -18,7 +19,7 @@ export const CENTURIES = TIME.step / 100;
  * years; with a wait as long as that, hardly two peoples would ever meet. Nobody is made to wake: where few worlds are green, or none has been so
  * for long, a galaxy may stay silent.
  */
-export const WAKE = { mean: 450_000, settled: 100e6, moon: 1.5, coasts: 0.65, works: 2.5, traffic: 2, held: 0.5, beside: 0.5, numbers: 0.02, every: 1_000 } as const;
+export const WAKE = { mean: 30e6, settled: 450e6, moon: 1.5, coasts: 0.65, works: 2.5, traffic: 2, held: 0.5, beside: 0.5, numbers: 0.02, every: 1_000 } as const;
 
 /**
  * WHO WAS THERE ALREADY. A galaxy green for long has had minds before one looks: by the same chance, added up over its green years. Then its history is
@@ -33,8 +34,8 @@ export const LIGHT_YEARS_A_UNIT = 23;
 
 /** ROOM of worlds nobody could live on bare: rocky ones under domes, giants' skies (each times what its people know). */
 export const ROOM = { rocky: 0.16, giant: 0.1, moon: 0.03, /** A green world holds this much more for a people that knows all: it is food that runs short, not ground to stand on. */ built: 1.2 } as const;
-/** FOOD a green world bears for each part of its room, more with knowing; domes grow a little of their own. */
-export const FOOD = { bare: 1.05, known: 0.75, domes: 0.35 } as const;
+/** FOOD a green world bears for each part of its room, more with knowing; domes grow a little of their own, and who lives where nothing green grows is fed from elsewhere: that costs so much more a head (`carried`). */
+export const FOOD = { bare: 1.05, known: 0.75, domes: 0.2, carried: 0.35 } as const;
 /** GROWTH a century, and how fast the hungry die; a people with nothing left to reach for has fewer children. */
 export const GROW = { most: 0.1, from: 0.9, starve: 0.05, listless: 0.25 } as const;
 /** KNOWING, 0 to 1: a century's gain; what it takes to leave one's world; learning from those one deals with. */
