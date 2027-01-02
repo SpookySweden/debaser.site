@@ -85,6 +85,16 @@ function grid(beats, from, to) {
   for (let k = Math.ceil((from - beats[0]) / period) + 1; beats[0] + phase + k * period < to; k += 1) out.push(beats[0] + phase + k * period - 1);
   return { beats: out, period };
 }
+/** Which picture each beat of the grid has (`null`: nothing new). One put within 2 ms of a border belongs to the free one of the two beats it lies between, or pictures that come steadily right at a beat would be counted none and two by turns. */
+function perBeat(beats, puts, period) {
+  const has = new Array(Math.max(0, beats.length - 1)).fill(null);
+  for (const put of puts) {
+    const [a, b] = [-2, 2].map((by) => Math.floor((put.at + by - beats[0]) / period)), home = Math.floor((put.at - beats[0]) / period);
+    const k = [a, b].find((one) => one >= 0 && one < has.length && has[one] === null) ?? home;
+    if (k >= 0 && k < has.length) has[k] = put;
+  }
+  return has;
+}
 async function main() {
   const args = process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'];
   const browser = await chromium.launch({ executablePath: findChrome(), args }), wrong = [], all = { off: [], beat: [], on: [] };
@@ -113,17 +123,12 @@ async function main() {
     const r = await take();
     const heard = r.beats.length - 1, even = grid(r.beats, r.beats[0], r.beats[r.beats.length - 1]), long = even.period;
     r.beats = even.beats;
-    let late = 0, skipped = 0, i = 0, j = 0;
-    const many = r.beats.length - 1;
-    for (let k = 1; k < r.beats.length; k += 1) {
-      let any = false;
-      while (i < r.puts.length && r.puts[i] <= r.beats[k]) { any ||= r.puts[i] > r.beats[k - 1]; i += 1; }
-      if (!any) late += 1;
-      // (Nothing asked for at a beat though all that was asked for had been shown.)
-      while (j < r.steps.length && r.steps[j].at <= r.beats[k - 1] + 3) j += 1;
-      const asked = r.steps[j - 1]?.at ?? 0;
-      if (!hand && !any && asked < r.beats[k - 1] - 1 && r.puts.some((p) => p > asked && p <= r.beats[k - 1])) skipped += 1;
-    }
+    const has = perBeat(r.beats, r.puts.map((put) => ({ at: put })), long), many = has.length, late = has.filter((one) => one === null).length;
+    // (Nothing asked for at a beat though all that was asked for had been shown.)
+    let skipped = 0;
+    if (!hand) has.forEach((one, k) => { if (one !== null) return; const from = r.beats[k], asked = r.steps.filter((s) => s.at <= from + 3).pop()?.at ?? 0; if (asked < from - 3 && r.puts.some((p) => p > asked && p <= from + 3)) skipped += 1; });
+    // (How long the thread is at a picture: from the page's asking to its word that it is done.)
+    const takes = r.steps.map((s) => { const done = (hand ? r.made : r.shown.map((p) => p.at)).find((m) => m > s.at); return done === undefined ? null : done - s.at; }).filter((v) => v !== null);
     // A hand that stops and starts.
     await take();
     const over = [];
@@ -139,16 +144,14 @@ async function main() {
     if (!hand) s.shown.forEach((p, k) => { const first = s.steps.findIndex((one) => one.at <= p.at) >= 0 ? s.steps.filter((one) => one.at < p.at).pop() : undefined; p.due = first?.at ?? p.at; void k; });
     // (The word of a picture follows its putting, one for one.)
     const puts = s.puts.map((put) => ({ at: put, due: s.shown.find((p) => p.at >= put - 0.5)?.due })).filter((p) => p.due !== undefined);
-    s.beats = grid(s.beats, s.beats[0], s.beats[s.beats.length - 1]).beats;
-    let empty = 0, jumps = 0, was = null, v = 0;
-    for (let k = 1; k < s.beats.length; k += 1) {
-      let now = null;
-      while (v < puts.length && puts[v].at <= s.beats[k]) { if (puts[v].at > s.beats[k - 1]) now = puts[v]; v += 1; }
-      if (now === null) { empty += 1; continue; }
-      if (was !== null && Math.abs((now.due - was.due) / long - (k - was.k)) > 0.5) jumps += 1;
+    const own = grid(s.beats, s.beats[0], s.beats[s.beats.length - 1]), seen = perBeat(own.beats, puts, own.period);
+    let empty = 0, jumps = 0, was = null;
+    seen.forEach((now, k) => {
+      if (now === null) return void (empty += 1);
+      if (was !== null && Math.abs((now.due - was.due) / long - (k - was.k)) > 0.75) jumps += 1;
       was = { due: now.due, k };
-    }
-    const starts = { beats: s.beats.length - 1, empty, jumps };
+    });
+    const starts = { beats: seen.length, empty, jumps };
     if (hand) for (const made of s.made) { const p = s.puts.find((one) => one >= made - 1), step = s.steps.filter((one) => one.at < made).pop(); if (p !== undefined && p >= step?.due && p - made < 8 && made >= step.due) over.push(p - made); }
     // The hand: rolls at odd moments, each after a rest.
     const answers = [];
@@ -167,7 +170,7 @@ async function main() {
       const seen = put === undefined ? undefined : q.beats.find((b) => b >= put);
       if (seen !== undefined) answers.push(seen - roll.at);
     }
-    return { late, many, heard, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
+    return { late, many, heard, skipped, takes, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
   const WAYS = ['off', 'beat', 'on'], threw = { off: [], beat: [], on: [] };
   // (One page at a time, and nothing else open: in a browser without a window no page is ever hidden, and every sky that is open is worked out.)
@@ -180,7 +183,7 @@ async function main() {
       threw[way].push(...one.errors);
       await one.context.close();
       all[way].push(r);
-      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
+      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures, the thread at each ${at(r.takes, 0.5).toFixed(1)} ms, one in twenty ${at(r.takes, 0.95).toFixed(1)}; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
     }
   const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), [off, beat, on] = WAYS.map((way) => (100 * sum(way, 'late')) / sum(way, 'many')), [a, mid, b] = WAYS.map((way) => at(all[way].flatMap((r) => r.answers), 0.5));
