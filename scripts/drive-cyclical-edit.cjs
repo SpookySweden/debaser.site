@@ -548,23 +548,21 @@ async function main() {
     };
 
     await goto();
-    const dived = await dive();
-    if (!/SYSTEMS IN VIEW/.test(dived)) {
-      // The sky bare (SANDBOX's own rule puts every window away): what the = key had to dive into.
-      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
-      await sleep(1500);
-      await shot('dive-missed');
-    }
-    assert.ok(/SYSTEMS IN VIEW/.test(dived), `the = key dives into a galaxy (${dived.slice(0, 100)}; ${await title()}; page errors: ${errors.join(' | ').slice(0, 400) || 'none'}; console: ${said.join(' | ').slice(0, 600) || 'none'})`);
-    // `--chart`: the page was opened at `?chart=1`. Rolled out till the whole galaxy is in the picture and the hand rests, its map comes with the chart on it.
+    // `--chart`: the page was opened at `?chart=1`. Into a galaxy only as far as it stands whole, then on in a roll at a time, resting: over it the map comes by itself, the chart on it.
     if (CHART) {
       const names = page.locator('[data-post-names] [data-post-name]');
+      for (let n = 0; n < 40 && !/ · GALAXY$/.test(await title()); n += 1) {
+        await sky('=');
+        await sleep(300);
+      }
+      assert.match(await title(), / · GALAXY$/, 'the = key reaches a galaxy');
       await page.mouse.move(W - 160, H - 220);
       let came = 0;
-      for (let n = 0; n < 12 && came < 3; n += 1) {
-        await sleep(4000);
+      for (let n = 0; n < 10 && came < 3; n += 1) {
+        await sleep(5000);
         came = await names.count();
-        if (came < 3) await sky('-');
+        console.log(`      rest ${n}: ${came} names; ${await title()}`);
+        if (came < 3) await sky('=');
       }
       await sleep(1500);
       await shot('chart-map');
@@ -576,6 +574,14 @@ async function main() {
       console.log('drive-cyclical-edit --chart: OK');
       return;
     }
+    const dived = await dive();
+    if (!/SYSTEMS IN VIEW/.test(dived)) {
+      // The sky bare (SANDBOX's own rule puts every window away): what the = key had to dive into.
+      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
+      await sleep(1500);
+      await shot('dive-missed');
+    }
+    assert.ok(/SYSTEMS IN VIEW/.test(dived), `the = key dives into a galaxy (${dived.slice(0, 100)}; ${await title()}; page errors: ${errors.join(' | ').slice(0, 400) || 'none'}; console: ${said.join(' | ').slice(0, 600) || 'none'})`);
     await knob('nearest');
     await sleep(5000);
     await shut();
