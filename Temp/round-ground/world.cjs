@@ -93,7 +93,9 @@ const RECORD = require('../land-record/record.cjs')({ grown: (id) => X.grow(L, W
 const one = (name) => { let s = read(name); if (s === null) { write(name, make(name)); s = read(name); } return s; };
 /** All of these, side by side; dealt out by their DISTRICT, always to the same helper, which stays and keeps what it has grown. `rest()` sends the helpers home. */
 let crew = null; const rest = () => { crew?.forEach((c) => c.kill()); crew = null; };
-async function many(names) {
+/** (One list at a time: a helper says it is done without saying of which list, so of two asked for at once the later ended with the earlier's and its squares were read before they were there.) */
+let last = Promise.resolve(); const many = (names) => { const next = last.then(() => manyNow(names)); last = next.catch(() => {}); return next; };
+async function manyNow(names) {
   const lack = [...new Set(names)].filter((n) => !fs.existsSync(fileOf(n))); if (lack.length === 0) return 0; await require('../land-record/ball.cjs').ready(module.exports); crew ??= Array.from({ length: Math.min(+(process.env.LAND_HANDS ?? 4), os.cpus().length) }, () => fork(__filename, ['--hand'], { env: { ...process.env, ROUND_WORLD: WORLD } }));
   const hands = crew.map(() => []), by = new Map(); for (const n of lack) { const [l, f, i, j] = n.split('/').map(Number), k = l <= 5 ? 1 : 4 ** (l - 5), a = Math.floor(i / k), b = Math.floor(j / k), key = `${Math.min(l, 5)}/${f}/${a}/${b}`; const g = by.get(key) ?? { hand: (a & 1) + 2 * (b & 1), list: [] }; g.list.push(n); by.set(key, g); }
   for (const g of [...by.values()].sort((a, b) => b.list.length - a.list.length)) { const own = hands[g.hand % hands.length], least = hands.reduce((p, q) => (q.length < p.length ? q : p)); (own.length > least.length + 12 ? least : own).push(...g.list); }
