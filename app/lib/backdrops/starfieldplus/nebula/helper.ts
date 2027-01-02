@@ -236,8 +236,11 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         const work = { id: msg.id, drops: msg.patient === true, gives: msg.gives === true, work: patiently(msg) };
         // (And so does all that only gives way to a quick one of where the wheel will stop, one after another.)
         // (The next picture before the rest of the fine fire of this one.)
-        if (msg.fires !== undefined || msg.gives === true) patient.splice(patient.findLastIndex((q) => q.gives === true) + 1, 0, work);
-        else patient.push(work);
+        if (msg.fires !== undefined || msg.gives === true) {
+          let at = patient.length;
+          while (at > 0 && !patient[at - 1].gives) at -= 1;
+          patient.splice(at, 0, work);
+        } else patient.push(work);
         return;
       }
       if (msg.type === 'make') {
