@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { isAppleSound } from '../../lib/audio/apple-song';
 import type { Person } from '../../lib/door/try-people';
+import SongName from '../SongName';
 import Dyes from './Dyes';
 import DoorSheet from './DoorSheet';
 import Face, { dyeOf } from './Face';
@@ -19,6 +21,7 @@ export default function PersonPage({ person, own }: { person: Person; own: boole
   return (
     <article className="door-person door-person-a" style={dyeOf(person.dye)} data-own={own || undefined} data-door-person={person.id}>
       {note}
+      {person.real || person.id === 'me' ? null : <p className="door-example">EXAMPLE. THIS IS NOBODY.</p>}
       <div className="door-person-first">
         {own ? (
           <button type="button" className="door-person-face" onClick={() => setOpen('face')} aria-label="Your face: change it" data-door-change="face" data-explain="Changes your picture or your colour.">
@@ -50,6 +53,11 @@ export default function PersonPage({ person, own }: { person: Person; own: boole
       ) : null}
       {open === 'song' ? (
         <DoorSheet title="YOUR SONG" onClose={shut}>
+          {person.song !== null && isAppleSound(person.song.hear ?? '') ? (
+            <p className="door-sheet-song">
+              <SongName title={person.song.title} src={person.song.hear} cut />
+            </p>
+          ) : null}
           <SongLookUp taken={person.song} onTake={(song) => keep({ song })} />
         </DoorSheet>
       ) : null}

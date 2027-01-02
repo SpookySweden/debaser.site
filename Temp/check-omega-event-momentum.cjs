@@ -14,7 +14,7 @@
  *      differences) is there after the pulse's own third of a second, never steps from one frame to the next by more than a fifth of
  *      its top, and, smoothed over 0.5 s, only falls after its peak (a quarter of slack). The hole looked at is one with much round it, counted BEFORE the pulse (in a void its light falls on nothing, and nothing is to be seen);
  *      and the wave lights no cell that is empty without it: it is light on what stands there, not a ring.
- * All of it twice: with the new black holes (`?holes=1`, `one-hole-switch.ts`) and, by a second run of itself (MOMENTUM_ONE=0), as everybody has it. The two claims of where the light falls are the new holes' alone: today's wave is a ring of its own.
+ * All of it twice: with the new black holes (`one-hole-switch.ts`) and, by a second run of itself (MOMENTUM_ONE=0), as it was before them (`?holes=0`). The two claims of where the light falls are the new holes' alone: today's wave is a ring of its own.
  * MOMENTUM_LIB names another copy of app/lib to test (Temp/cyclical/mutate-event-momentum.cjs's plants).
  * Run through heavy-step: node Temp/check-omega-event-momentum.cjs
  */
@@ -36,7 +36,7 @@ function compile(lib, out) {
   const r = spawnSync(process.execPath, [tsc, ...files, '--outDir', out, '--rootDir', lib, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { cwd: ROOT, encoding: 'utf8' });
   assert.ok(fs.existsSync(path.join(out, 'backdrops', 'cyclical', 'sim.js')), `the compile made nothing: ${(r.stdout || '') + (r.stderr || '')}`.slice(0, 700));
   // (The new black holes' switch, in this copy.)
-  const key = path.join(out, 'backdrops', 'cyclical', 'one-hole-switch.js'), was = fs.readFileSync(key, 'utf8'), now = was.replace('ONE_HOLE = { on: false }', `ONE_HOLE = { on: ${ONE} }`);
+  const key = path.join(out, 'backdrops', 'cyclical', 'one-hole-switch.js'), was = fs.readFileSync(key, 'utf8'), now = was.replace('ONE_HOLE = { on: true }', `ONE_HOLE = { on: ${ONE} }`);
   assert.ok(now.includes(`ONE_HOLE = { on: ${ONE} }`), 'the switch of the new black holes is not where this check looks for it');
   fs.writeFileSync(key, now);
 }
@@ -288,7 +288,7 @@ const PEAK = AFTER.rise / 2;
 }
 if (ONE) {
   const today = spawnSync(process.execPath, [__filename], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, MOMENTUM_ONE: '0' }, maxBuffer: 1 << 26 });
-  console.log(`-- and as everybody has it, without the new black holes:\n${today.stdout}`);
+  console.log(`-- and as it was, without the new black holes:\n${today.stdout}`);
   if (today.status !== 0) { console.error(today.stderr); process.exit(1); }
 }
 console.log('check-omega-event-momentum: all held');

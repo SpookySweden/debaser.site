@@ -15,6 +15,8 @@ import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guar
 import { phoneHref } from '../../lib/phone/phone-href';
 import '../../lib/phone/sign-in-landing';
 import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
+import { isAppleSound } from '../../lib/audio/apple-song';
+import SongName from '../SongName';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import PhoneCommsBanner from '../phone/PhoneCommsBanner';
 import PhonePrivacyFirstLook from '../phone/PhonePrivacyFirstLook';
@@ -517,13 +519,13 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const onPlaying = open && shownPlace.key === 'music' && spot?.part === 0;
   // While the record is only being pulled near, the page lying on it may still be another place's: that one stays out of sight.
   const lies = spot !== null && SIDES[spot.side][spot.place].key === shownPlace.key;
-  const song = player.track !== undefined && !onPlaying ? { title: player.track.title, playing: player.playing, toggle: player.toggle } : null;
+  const song = player.track !== undefined && !onPlaying ? { title: player.track.title, src: player.track.src, playing: player.playing, toggle: player.toggle } : null;
   const dye = light ? shownPlace.bright : shownPlace.dark;
   const style = { '--disc-dye': `var(${dye.name})`, '--disc-on-dye': `var(--dye-${dye.ink})`, '--disc-rim-dye': `var(${shownPlace.dark.name})` } as React.CSSProperties;
 
   return (
     <AppRouterContext.Provider value={router}>
-      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-alive={alive || undefined} data-explain={alive ? 'Swipe the words for the next record. A hand on the record scratches what plays, and a flick goes to the next or the one before.' : 'The record: turn it with a finger, or press its left or right side to turn it one place.'}>
+      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-apple={(song !== null && isAppleSound(song.src)) || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-alive={alive || undefined} data-explain={alive ? 'Swipe the words for the next record. A hand on the record scratches what plays, and a flick goes to the next or the one before.' : 'The record: turn it with a finger, or press its left or right side to turn it one place.'}>
         <canvas ref={canvas} className="disc-vinyl" aria-hidden="true" />
         <DiscSky engine={engine} place={place} theme={theme} still={still} open={open} />
 
@@ -619,7 +621,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         {alive && song !== null && !open ? (
           <div className="disc-key-right disc-keys" data-disc-free>
             <p role="status" data-disc-song>
-              {stuck === null ? song.title : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
+              {stuck === null ? <SongName title={song.title} src={song.src} cut /> : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
             </p>
             <button type="button" className="disc-key" onClick={() => calls.current.flick(-1)} data-disc-prev data-explain="Goes back to the song before this one.">
               PREV
@@ -636,6 +638,12 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           <button type="button" className="disc-key disc-key-right" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-free data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
             {song.playing ? 'PAUSE' : 'PLAY'}
           </button>
+        ) : null}
+
+        {!alive && song !== null && !open && isAppleSound(song.src) ? (
+          <p className="disc-apple" data-disc-free>
+            <SongName title={song.title} src={song.src} cut />
+          </p>
         ) : null}
 
         <div className="disc-video">

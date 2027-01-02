@@ -271,6 +271,20 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
 Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
 
+## A galaxy torn by a hole (2026-12-25)
+
+One switch: `TORN.on` in `cyclical/torn.ts` (off: the map as it was, cell for cell; `?torn=1` for one tab). At each hole now and then one galaxy is seen torn: its own stars, falling. All others go as they always did, and every date is the rails'.
+
+| File | What it does |
+|---|---|
+| `cyclical/torn.ts` | pure: the law (`TORN`), one galaxy's 384 stars worked out (`tornSteps`, slices) and kept at 40 moments, where they are at any (`standAt`), the way in (`heartAt`) |
+| `cyclical/torn-draw.ts` | one moment drawn: each star a small clump drawn out with its neighbours, light bent behind the hole (`TORN_LOOK`); from far off a stroke of ten |
+| `cyclical/torn-live.ts` | which galaxies and when (`fallSteps`, the same for everybody), what is seen of them from where (`NEAR`), the way in from the web, the neighbours that stir (`STIR`), the ring after it (`TORN_MEAL` in `hole-look.ts`) |
+| `cyclical/torn-helper.ts`, `torn-boot.ts`; `torn-hand.ts`, `torn.worker.ts` | the helper thread: the page's side, and the thread's own; with none, galaxies go as they always did |
+| `cyclical/torn-word.ts`, `components/backdrops/OmegaTorn.tsx` | `?torn=1`, said to the sky's thread (`block-door.ts` hears it) |
+
+The galaxy on its way in is drawn after the sky is bent round the holes (`drawHeld` in `sim.ts`, `seenBent` in `lensing.ts`), or it and its own stars stand in two places. Proof: `Temp/check-omega-torn.cjs` (`--plants`); what it costs `Temp/TORN/cost.cjs`; the stills `Temp/TORN/four.cjs`, `moments.cjs`; the film `Temp/TORN/film.cjs`.
+
 ## What moves
 
 | File | What it does | Whose next work is here |
@@ -351,6 +365,25 @@ The same universe again from its start, with one cause changed: the same web, an
 | `through-here.ts` | on a page: pins the tab to the universe's start, at the reader's own CYCLE |
 
 Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
+
+## One system that outlives its universe (THE DEVICE, `?device=1`)
+
+In SANDBOX alone, kept in that browser alone (`localStorage`, `debaser.omega.device.v1`). The address opens SANDBOX with the device's row; without it no key, no word, and the sky waits for a word that never comes. The shell is held up
+by the light that can't leave it: its energy is what its own sun has left to burn, by the shell's own clock. Nothing else is spent, and dragging the strip moves nothing within.
+
+| File | What it does |
+|---|---|
+| `cyclical/device-switch.ts` | the switch (`DEVICE.on`), the words between the page and the sky (`DEVICE_SAYS`), where one stands (`WHERE`) |
+| `cyclical/device.ts` | the law, pure: its clock (`ownAt`, `goesOn`), its energy (`energyAt`, `burnsTo`), its sun's lines in its galaxy's book (`bookFor`, `readAt`), what comes through an end (`patternOf`, `gathersAlong`, `grownFrom`), the record read back (`readHeld`) |
+| `cyclical/device-live.ts` | the sky: sealing, the shell with its galaxy round it or nothing (`stand`), what shines in once that is gone (`shinesIn`), the empty place outside (`emptied`), the pattern in another universe (`layDown`, `laidHere`) |
+| `cyclical/device-store.ts` | the page's half, no React: the one that keeps and writes the record, follows SANDBOX's clock, tells the sky each second, does the keys, and runs the universe through its end with time for the black and the opening (`PARTS`) |
+| `app/components/backdrops/DeviceShelf.tsx` | the row: what it shows, the years large |
+
+`dive.ts` asks it in about a dozen places (`isWithin`, `isAlone`, `deviceStep`, `ownSun`, `clockHere`, `laidHere`, ...), each of which gives the old answer while there is no record. LET IN (`letInto`, `seated`): the shell opened at any moment of any universe; from then on it is a part of it, by that universe's own time, in its own place or as one more sun no dial hides (`seatsIn`): the earlier, the more
+of its sun has burnt by now. Its end is asked of `goneAt` (`way-out.ts`) and of
+nothing else, so a new law of the ending reaches it by itself. One flag in the sky itself, `StarState.alone` (`draw-behind.ts`): space is as black about its sun as about any, with no galaxy round it. Not built: several at once, others seeing it. Its picture is a slot (`assets/sprites/omega-device.png`).
+
+Proof: `Temp/check-omega-device.cjs` (`--plants`); the same pictures without it `Temp/THE-DEVICE/same.cjs`; stills `Temp/THE-DEVICE/bench.cjs`; in a browser `scripts/drive-omega-device-key.cjs`.
 
 ## Worlds grown old and young, and what a dried sea left
 
