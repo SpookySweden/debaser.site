@@ -10,6 +10,7 @@
  *  8. THE NEAR CLOUDS COME AFTER the going over, all of them, and rise: from the first picture that has them to where they stand whole is a third of a second or more.
  *  9. NOTHING GOES OUT AT A BLOW: as the air comes no picture differs from the one before by more than a tenth of the light (today's pale sky over the horizon went from one picture to the next: 93 of 255).
  * 10. A LATE AIR, NOT A JERKING ROLL: while one rolls over today's ball where it is dearest (170 cells across its radius to SKYLINE) the growing rests, two and a half seconds at the most in all; and who hangs still has it grown on.
+ * 11. NOTHING GOES OVER IN SIGHT: rolled to from its own sun, today's ball is never more than 24 cells across its radius, for the way there waits for the air, without a jerk; and one that never comes isn't waited for for ever. (6 to 10 are of an air that isn't waited for.)
  * Claims 6 to 10 were red on 22d80cbfd. Red first: claims 1 and 2 on the code before (`--root <a copy of main before this lane>`): 6.3 pieces in one picture, and the old ball there until 8.4 s after arriving. Each has its planted fault as well.
  * Run: npm run checks -- --only check-omega-gas-air     Plants: node Temp/check-omega-gas-air.cjs --plants
  */
@@ -17,7 +18,7 @@
 setTimeout(() => process.exit(3), 280_000).unref();
 const path = require('node:path'), { spawn } = require('node:child_process');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, ROOT = path.resolve(take('--root', path.join(__dirname, '..'))), only = take('--only', null), PLANT = process.env.AIR_PLANT ?? '';
-const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once', 9: 'sky-out', 10: 'no-rest' }, MANY = Object.keys(PLANTS).length;
+const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once', 9: 'sky-out', 10: 'no-rest', 11: 'in-sight' }, MANY = Object.keys(PLANTS).length;
 if (only === null) {
   // (Each claim in a process of its own, four at a time.)
   const plants = args.includes('--plants'), list = Object.keys(PLANTS); let bad = 0, left = MANY;
@@ -44,10 +45,10 @@ wrap(SKIN, 'tend', null, (rows) => { if (!aside && rows > 0) add('rows made on t
 const rooms = new Set(); if (!TOPS.LAID) wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !rooms.has(room)) { rooms.add(room); add('a kernel laid out'); } });
 wrap(DRAW, 'drawGas', (a) => { if (a[1] !== W) add('a picture practised'); else if (a[3].r > 30) add('own', 1e-6); });
 // (The world followed, by its own number: a neighbour's ball may stand large in the picture too.)
-const [k, p] = [7, 3]; const SHEET = 150; wrap(CLOSE, 'bandedDisc', (a) => { if (a[1] === SHEET) return add('a picture practised'); if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
+const [k, p] = [7, 3]; const SHEET = 150; wrap(CLOSE, 'bandedDisc', (a) => { if (a[1] === SHEET) return add('a picture practised'); if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } if (a[14] === k * 16 + p + 1) did.size = a[5]; if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
 // (Close in, today's ball is its cloud tops: the followed world's alone have a way down.)
 wrap(kit.of('starfieldplus', 'giants.ts'), 'cloudTops', (a) => { if (a[1] === SHEET) add('a picture practised'); else if (a[6] > 0) { did.tops = 1; did.wide = Math.max(did.wide ?? 0, a[5]); } });
-const heavy = () => { const { own, old, its, wide, tops, ...rest } = did; void old; void wide; void tops; if (own && its) rest['the ball both ways'] = 1; return rest; };
+const heavy = () => { const { own, old, its, wide, tops, size, ...rest } = did; void old; void wide; void size; void tops; if (own && its) rest['the ball both ways'] = 1; return rest; };
 
 /* ---- The thread that grows, by the sky's clock: its first world to practise on a second after it was started, an air 6.6 seconds after it was asked (the laptop's). One is really grown; for the others that one stands in. */
 const bytes = (v, moved, seen = new Set()) => { if (v === null || typeof v !== 'object' || seen.has(v)) return 0; seen.add(v); if (ArrayBuffer.isView(v)) return moved.has(v.buffer) ? 0 : v.byteLength; return Object.values(v).reduce((n, one) => n + bytes(one, moved, seen), 0); };
@@ -63,13 +64,24 @@ HELP.gasThread.start = () => {
   helper = it; return it;
 };
 let helper = null;
-const threads = (state) => { while (said.length > 0 && said[0].due <= clock) { const one = said.shift(); if (!one.it.gone) one.it.say(one.made); } if (job !== null && holds) { job.due += 1; rested += 1; } if (job !== null && job.due <= clock) { const { asked } = job; job = null; const { kitOf, ...one } = grown; void kitOf; helper.say({ ...one, key: asked.key }); } aside = true; stand(state); aside = false; };
+let threadsMute = false;
+const threads = (state) => { if (threadsMute) { aside = true; stand(state); aside = false; return; } while (said.length > 0 && said[0].due <= clock) { const one = said.shift(); if (!one.it.gone) one.it.say(one.made); } if (job !== null && holds) { job.due += 1; rested += 1; } if (job !== null && job.due <= clock) { const { asked } = job; job = null; const { kitOf, ...one } = grown; void kitOf; helper.say({ ...one, key: asked.key }); } aside = true; stand(state); aside = false; };
 const start = RINGS.ringThread.start; RINGS.ringThread.start = () => { const it = start(), post = it.postMessage; it.postMessage = (m, t) => { if ('air' in m) add('a thread told a world'); const was = aside; aside = true; post(m, t); aside = was; }; return it; };
 
 const w = P.open(W, H), px = new Uint32Array(W * H);
 const pic = (state) => { did = {}; clock += 1; const { made = 0, maps = 0 } = TOPS.LAID ?? {}; threads(state); world.run(w, state, 1); SEE.seeThrough(w.values); px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); SEE.seeThrough(null); const l = TOPS.LAID; if (l && l.made + l.maps > made + maps) add('a kernel laid out', Math.min(1, l.made - made + l.maps - maps)); return heavy(); };
 const must = (n, ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}: ${what}`); process.exit(ok ? 0 : 1); };
+// (6 to 10 are of an air that isn't waited for: it comes over a large ball.)
+if (LIVE.HOLDS && ['6', '7', '8', '9', '10'].includes(only)) LIVE.HOLDS.most = 0;
 const state = w.make(); for (let n = 0; n < 20; n += 1) pic(state);
+if (only === '11') {
+  if (PLANT === 'in-sight') LIVE.HOLDS.most = 0;
+  // From its own sun by the wheel, twice: to a world whose air grows, and (a thread that says nothing) to one whose air never comes.
+  const fly = (dumb) => { ST.goTo(state, k, w.values, -1); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic(state); HELP.letGo(); said.length = 0; job = null; if (dumb) threadsMute = true;
+    ST.goTo(state, k, w.values, p, true); let [old, jerk, was, before, n] = [0, 0, state.visit.arrive, null, 0]; for (; n < 30 * SECOND && state.visit.arrive < 1; n += 1) { pic(state); old = Math.max(old, did.size ?? 0); const step = state.visit.arrive - was; if (before !== null && state.visit.arrive < 1) jerk = Math.max(jerk, Math.abs(step - before) * state.visit.seconds * 60); before = step; was = state.visit.arrive; } return { old, jerk, took: n / SECOND }; };
+  const dumb = fly(true); threadsMute = false; for (let n = 0; n < 60; n += 1) pic(state); const one = fly(false);
+  must(11, one.old > 3 && one.old <= 24 && one.jerk <= 0.2 && one.took < 12 && dumb.took < 12 && dumb.old > 30, `rolled to from its sun, today's ball is never over ${one.old.toFixed(0)} cells across its radius, one is there after ${one.took.toFixed(1)} s and the pace changes by at most ${(100 * one.jerk).toFixed(0)} in 100 from one picture to the next; an air that never comes is waited for so long that one is there after ${dumb.took.toFixed(1)} s`);
+}
 
 if (only === '1' || only === '2') {
   if (PLANT === 'heap') RINGS.tellRings = () => true; // (Its threads don't know the world when it is first drawn: rows and rings fall to the page.)

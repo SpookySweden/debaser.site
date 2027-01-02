@@ -5,7 +5,7 @@ import { AIR, TILT, airDistance, descentOf } from './air';
 import { sunk } from './grand';
 import { GROUND } from './ground';
 import { darkOf } from './hole-far';
-import { gasDistance, goesIn } from './gas/live';
+import { gasDistance, gasPace, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit, notchOf } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
@@ -29,6 +29,8 @@ import {
   rulerAt, stretched, tipPitch, turnToward, visitAt, visitTarget,
 } from './whereabouts';
 
+/** How much of its way the last step brought the flight on. */
+let came = 0;
 /** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag (`dx`, `dy`) or by itself. */
 export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
@@ -69,7 +71,9 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   // (Motion off, OMEGA: there is no trip, each still picture is of the place gone to.)
   const there = env.still === true && state.features.omega;
-  visit.arrive = there ? 1 : Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
+  // (INTO A GAS WORLD: slower while its air is still growing, so that nothing goes over into another in sight.)
+  came = gasPace(state) / 60 / visit.seconds;
+  visit.arrive = there ? 1 : Math.min(1, visit.arrive + came);
   if (there) state.outer.slip = 0;
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
   const road = state.turn !== undefined && state.portrait !== null;
@@ -363,7 +367,7 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     side = Math.hypot(px, py, pz);
   }
   const angle = Math.acos(cos);
-  const before = kept !== undefined && (kept.slowed || kept.onward) ? kept.arrive : Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
+  const before = kept !== undefined && (kept.slowed || kept.onward) ? kept.arrive : Math.max(0, visit.arrive - came);
   const goal: Vec = { x: ex / end, y: ey / end, z: ez / end };
   let onward = kept !== undefined && kept.onward ? { ...kept.place } : null;
   const at = (a: number, out: Vec): Vec => {

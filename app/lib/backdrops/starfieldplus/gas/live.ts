@@ -11,7 +11,7 @@ import { scratch } from '../draw-lists';
 import { PRACTICE, ballLeft, dropSpare, giveOnce, isReady, makeReady, nearestLeft, practise, wakePractice } from './ahead';
 import { drawGas, drawGasRing, type GasView, viewed } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
-import { growing, hereOf, holdGas, letGo, orderGas, orderPractice, skinOf } from './helper';
+import { canGrow, growing, hereOf, holdGas, letGo, orderGas, orderPractice, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
 import { LEAN, tellRings } from './rings';
 import type { Skin } from './skin';
@@ -157,6 +157,30 @@ function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: bo
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (isOwn(x, y, part) === takes) pixels[y * w + x] = other[y * w + x];
 }
 
+/**
+ * NOTHING GOES OVER IN SIGHT. By the wheel one is at a gas world in some two seconds, and its air takes five to grow: today's ball stood there large, and then the other came over it. So while the air isn't here the way there slows by how large
+ * the ball stands already (`from` to `full`, cells across its radius), down to `least` of its pace and never to a stop: the one goes over into the other while it is a small thing far off. Then it goes on, in `on` seconds back to its
+ * full pace. An air that doesn't come in `most` seconds isn't waited for, nor one that can't.
+ */
+export const HOLDS = { from: 4, full: 20, least: 0.04, on: 0.7, most: 9 };
+const SLOWED = new WeakMap<object, { pace: number; waited: number }>();
+/** How large the world one goes to stood in the last picture. */
+const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
+export function gasPace(state: StarState): number {
+  const { visit, clock } = state;
+  if (visit === null || visit.arrive >= 1 || visit.planet < 0 || !goesIn(state, visit.system, visit.planet)) return 1;
+  const one = gasKnown(state.systems, visit.system, visit.planet), skin = one === null ? null : hereOf(one.key);
+  const over = skin !== null && clock - (came.get(skin) ?? clock) >= COMES;
+  let has = SLOWED.get(visit);
+  if (has === undefined) SLOWED.set(visit, (has = { pace: 1, waited: 0 }));
+  if (over || has.waited >= HOLDS.most || !canGrow()) return (has.pace = Math.min(1, has.pace + 1 / 60 / HOLDS.on));
+  const r = STOOD.of === one && Math.abs(clock - STOOD.at) < 0.5 ? STOOD.r : 0;
+  const near = Math.min(1, Math.max(0, (r - HOLDS.from) / (HOLDS.full - HOLDS.from)));
+  has.pace = Math.min(has.pace + 1 / 60 / HOLDS.on, 1 - (1 - HOLDS.least) * near * near * (3 - 2 * near));
+  if (near > 0) has.waited += 1 / 60;
+  return has.pace;
+}
+
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; ground: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
 /** Body `n` of the picture, if it is a gas world whose air is grown; `old` draws it as it always was, under one that is just coming. Says whether it did. */
 export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: StarState, here: GasHere, old: () => void): boolean {
@@ -166,6 +190,7 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   const one = gasKnown(state.systems, k, p);
   if (one === null) return false;
   const skin = skinOf(one), { clock } = state;
+  if (here.mine) Object.assign(STOOD, { of: one, r: s.rad[n], at: clock });
   if (skin === null || (!here.still && !isReady(skin))) { wasOld.set(one, clock); if (s.rad[n] >= PRACTISES.large) largeAt = clock; if (here.mine && s.rad[n] >= DEAR && (state.visit?.under ?? 1) >= 0.1) REST.dearAt = clock; return false; }
   const v = viewOf(w, h, state, here);
   // (Seen whole already: the threads that make its windows, and near by the near clouds, are to know this world before they are asked.)

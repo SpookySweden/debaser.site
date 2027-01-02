@@ -78,6 +78,8 @@ export function orderGas(asked: GasAsked): void {
   if (hereOf(asked.key) !== null) return;
   if (out === null || out.key !== asked.key || !out.ordered) ask(asked, true);
 }
+/** Whether one can be grown here at all. */
+export const canGrow = (): boolean => failed < 2 && (gasThread.start !== null || typeof Worker !== 'undefined');
 /** Whether an air is at work. */
 export const growing = (): boolean => out !== null;
 /** The air at work rests, or goes on. (What it is told of an air orders it on as well.) */
