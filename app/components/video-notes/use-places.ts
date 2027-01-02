@@ -25,7 +25,7 @@ function footNow(): number {
  *
  * In a row of the page the row's box is given room at its foot for the keys, so they lie over nothing.
  */
-export function usePlaces(keys: RefObject<HTMLElement | null>, page: RefObject<HTMLElement | null>, id: string | null, open: boolean): void {
+export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, open: boolean): void {
   useLayoutEffect(() => {
     let raf = 0;
     let roomed: HTMLElement | null = null;
@@ -35,7 +35,7 @@ export function usePlaces(keys: RefObject<HTMLElement | null>, page: RefObject<H
       box?.style.setProperty('margin-bottom', `${height}px`);
     };
     const place = () => {
-      const bar = keys.current;
+      const bar = keysRef.current;
       if (bar === null) return;
       const screen = screenNow();
       const floor = footNow();
@@ -53,7 +53,7 @@ export function usePlaces(keys: RefObject<HTMLElement | null>, page: RefObject<H
       bar.style.top = `${at.y}px`;
       // Under a player that is part of the page, the keys are too: the site's windows lie over both.
       bar.style.zIndex = inPage ? '1' : '';
-      const sheet = page.current;
+      const sheet = pageRef.current;
       if (sheet === null) return;
       const taken = around === null ? null : { left: Math.min(around.left, at.x), top: Math.min(around.top, at.y), right: Math.max(around.right, at.x + size.w), bottom: Math.max(around.bottom, at.y + size.h) };
       const free = placePage(taken, screen, floor);
@@ -75,5 +75,5 @@ export function usePlaces(keys: RefObject<HTMLElement | null>, page: RefObject<H
       window.cancelAnimationFrame(raf);
       giveRoom(null, 0);
     };
-  }, [keys, page, id, open]);
+  }, [keysRef, pageRef, id, open]);
 }

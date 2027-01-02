@@ -89,6 +89,8 @@ async function visit(browser) {
       const keep = (name, value) => window.localStorage.getItem(name) === null && window.localStorage.setItem(name, value);
       for (const [name, value] of Object.entries({ 'debaser.lost-account.never.v1': '1', 'debaser.tour.v2': 'skipped', 'debaser.disc.turned.v1': '1', 'debaser.disc.returned.v1': '1', 'debaser.site.theme.v3': theme, 'debaser.site.theme.v2': theme })) keep(name, value);
       const user = { id, email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: '2026-12-01T00:00:00.000Z', salt: '', secretHash: '', hidden: true };
+      // (Its privacy first look, which would lie over the page, is seen already.)
+      keep('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [id]: { userId: id, displayName: 'TEST DRIVE', bio: '', tags: [], comments: [], updatedAt: '2026-12-01T00:00:00.000Z', privacySeen: true } } }));
       keep('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: id, bannedIds: [] }));
     },
     [THEME, USER],
@@ -102,6 +104,7 @@ async function visit(browser) {
   await context.route(/\/api\/web\/(films|search)\?/, (route) => {
     const url = new URL(route.request().url());
     const films = url.pathname.endsWith('/films') && url.searchParams.get('source') === 'tmdb';
+    if (url.pathname.endsWith('/search') && url.searchParams.get('provider') !== 'youtube') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], statuses: [], nextCursor: null }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: films ? list(film, 601) : list(clip, url.searchParams.get('source') === 'archive' ? 500 : 100) });
   });
   const page = await context.newPage();
@@ -131,7 +134,9 @@ async function watch(page) {
     await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap({ timeout: 15000 });
     await page.locator('.way-tube button').first().tap({ timeout: 15000 });
   } else {
-    const row = page.locator('li', { hasText: 'YOUTUBE' }).getByRole('button', { name: /^Play "/ }).first();
+    await page.getByPlaceholder(/^Words, a link/).fill('in:youtube bicycle');
+    await page.keyboard.press('Enter');
+    const row = page.getByRole('button', { name: /^Play "How to mend/ }).first();
     await row.scrollIntoViewIfNeeded({ timeout: 60000 });
     await row.click();
   }
@@ -320,7 +325,7 @@ async function run(browser) {
     where = `${each} ${THEME}`;
     await run(browser).catch(async (error) => {
       ok('ran to its end', false, error.message.slice(0, 500));
-      for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: join(OUT, `${each}-${THEME}-stopped.png`) }).catch(() => undefined);
+      for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: join(OUT, `${each}-${THEME}-stopped.png`) }).then(() => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 1500))).then((words) => console.log(`     the page said: ${words}`)).catch(() => undefined);
     });
     for (const context of browser.contexts()) await context.close();
   }

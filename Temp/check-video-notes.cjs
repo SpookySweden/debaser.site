@@ -1,6 +1,6 @@
 /*
- * NOTES ON VIDEOS, the sums (app/lib/video-notes/book.ts, places.ts). From the root:
- *   npx tsc app/lib/video-notes/book.ts app/lib/video-notes/places.ts --rootDir app --outDir Temp/out-video-notes --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node --strictNullChecks
+ * NOTES ON VIDEOS: the sums (app/lib/video-notes/book.ts, places.ts) and the pages as drawn. From the root:
+ *   npx tsc app/components/video-notes/VideoNotesHost.tsx --rootDir app --outDir Temp/out-video-notes --module commonjs --target es2022 --lib es2022,dom,dom.iterable --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-video-notes.cjs
  *
  * - one video has one key, whichever row or outside player it ran in; a copy kept offline has its file's
@@ -9,15 +9,20 @@
  * - a note belongs to the second one pressed at, or where the player then came to stand
  * - the search asks for every word, in the name or the notes
  * - the keys and the page never lie over the player where there is room beside it
+ * - without the switch nothing is drawn; the pages show what is kept, and say what a player cannot do
  *
  * In a browser: scripts/drive-video-notes.cjs.
  */
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
+const { createElement } = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
 
 const OUT = join(__dirname, 'out-video-notes');
 const book = require(join(OUT, 'lib/video-notes/book.js'));
 const places = require(join(OUT, 'lib/video-notes/places.js'));
+const VideoNotesHost = require('./out-video-notes/components/video-notes/VideoNotesHost.js').default;
+const NotesPage = require('./out-video-notes/components/video-notes/NotesPage.js').default;
 
 let passed = 0;
 const same = (actual, expected, what) => {
@@ -97,4 +102,18 @@ for (const [name, player, screen, floor, inPage] of [
   if (name !== 'a row whose foot is below the screen') same([meets(keys, player), meets(sheet, player), meets(sheet, keys)], [false, false, false], `${name}: nothing lies over the player`);
   same([inside(keys), inside(sheet)], [true, true], `${name}: whole on the screen`);
 }
+
+// ---------------------------------------------------------------- the pages as drawn
+same(renderToStaticMarkup(createElement(VideoNotesHost)), '', 'nothing is drawn by itself');
+const nothing = () => undefined;
+const drawn = (more) =>
+  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, onNew: nothing, entry: B, videoOn: 'youtube:bbbbbbbbbbb', book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
+    .replace(/<!-- -->/g, '')
+    .replace(/<[^>]+>/g, '|');
+const has = (text, ...words) => words.map((word) => text.includes(word));
+same(has(drawn({}), '[ ▶ 00:12 ]', '[ ▶ 01:30 ]', 'about it all', 'THIS PLAYER'), [true, true, true, false], 'the notes with their times; nothing said of a player that can do all');
+same(has(drawn({ entry: entry('c', frame('https://vidsrc.sh/embed/movie/603', 'vidsrc')) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [true, false], 'a player that cannot be paused');
+same(has(drawn({ entry: entry('c', frame('https://a.friend/1')) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [false, true], 'a player that says nothing');
+same(has(drawn({ view: 'watched' }), 'AT 12:34 OF 45:00', 'DID NOT SAY HOW FAR', '3 NOTES', 'KEEPS NOTHING'), [true, true, true, false], 'what one watched');
+same(has(drawn({ keeps: false }), 'KEEPS NOTHING'), [true], 'a browser that keeps nothing says so');
 console.log(`video notes: ${passed} checks passed`);
