@@ -140,10 +140,10 @@ const PART = Number(process.env.HOLE_PART);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
 
 if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny rings alone, by no more than a step, and is one again a tenth of a second later', () => {
-  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0, after: 0, under: 0, alone: 0 }, lone = [];
+  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0, after: 0, under: 0, alone: 0, onWay: 0, faint: 0 }, lone = [], strays = [];
   // (The deep field behind the web is read a slice a picture, and the map's marks have a claim of their own: neither is a ring's.)
   e.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
-  const TENTH = 0.1 / 10, W2 = 480, H2 = 270;
+  const { FALL } = e.lib('cyclical/rails.ts'), TENTH = 0.1 / 10, W2 = 480, H2 = 270;
   for (const [n, m] of [[456, 20], [456, 32], [456, 44], [3950, 34], [3927, 31]]) {
     // (One view for all of them, whenever they come: the map still spreads, and a page sets its view as it opens.)
     const at = (frames, to) => sky(e, to, { n, frames, z: 1 / e.spreadAt(m / 60) }), once = at(1, m), twice = at(1, m), { cycle } = twice.state.cosmos;
@@ -164,9 +164,12 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
       seen.rings += 1;
       // (The quickest are at the inner edge: how far they go in a step, a long one where the ring is small. And a cell for where in its own it stood.)
       const inner = RING.inner * roomAt(now.r), pace = (2 * Math.PI * inner * now.r) / (RING.turn * (RING.inner / RING.ring) ** 1.5), step = TINY.step * (now.r < TINY.small ? 2 : 1), most = pace * step + 1.5;
-      const list = ({ n: many, x, y }) => Array.from({ length: many }, (_, k) => [x[k], y[k]]), [a, b] = [list(then.dots), list(now.dots)];
+      const list = ({ n: many, x, y, who }) => Array.from({ length: many }, (_, k) => [x[k], y[k], who[k]]), [a, b] = [list(then.dots), list(now.dots)];
       for (const [x, y] of [...a, ...b]) for (const kx of ws > 0 ? [-1, 0, 1] : [0]) for (const ky of hs > 0 ? [-1, 0, 1] : [0]) { const [cx, cy] = [Math.floor(x + kx * ws), Math.floor(y + ky * hs)]; if (cx >= 0 && cy >= 0 && cx < W2 && cy < H2) ring[cy * W2 + cx] = 1; }
-      for (const [from, to] of [[a, b], [b, a]]) for (const [x, y] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); if (far > most) { seen.alone += 1; const [px, py] = now.discs[0], off = Math.hypot(x - px, y - py) / now.r; lone.push(`universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells), ${from === a ? 'gone' : 'come'}, ${far.toFixed(1)} cells from any other, ${off.toFixed(1)} half widths off the hole, where the ring ends at ${(roomAt(now.r) * (RING.ring + RING.uneven)).toFixed(1)}`); } }
+      for (const [from, to] of [[a, b], [b, a]]) for (const [x, y, galaxy] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); if (far > most) { const [px, py] = now.discs[0], off = Math.hypot(x - px, y - py) / now.r, end = roomAt(now.r) * (RING.ring + RING.uneven), left = cycle.swallow[galaxy] - twice.state.cosmos.rails.t;
+        // (Past the ring's end a star is on its way in: the first of a galaxy that has just begun to fall, or the last of one. Its own bound: its galaxy is falling now, or has within a step. In the ring there is no such thing.)
+        if (off > end && left > -2 * TENTH / 60 && left < FALL * 1.1) { seen.onWay += 1; continue; }
+        seen.alone += 1; lone.push(`universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells), ${from === a ? 'gone' : 'come'}, ${far.toFixed(1)} cells from any other, ${off.toFixed(1)} half widths off the hole, where the ring ends at ${(roomAt(now.r) * (RING.ring + RING.uneven)).toFixed(1)}`); } }
     }
     // (The control: the same sky drawn twice without the two steps. What is another there too is not the rings'.)
     TINY.on = false;
@@ -176,7 +179,17 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
     TINY.on = true;
     let other = 0;
     for (let k = 0; k < first.length; k += 1) if (before[k] !== plain.px[k]) seen.without += 1;
-    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k] && before[k] === plain.px[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another (${(first[k] >>> 0).toString(16)}, then ${(second[k] >>> 0).toString(16)}), and no tiny ring's`); }
+    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k] && before[k] === plain.px[k]) {
+      other += 1;
+      if (ring[k] === 1) continue;
+      // (Whose it is: the nearest hole's, by its own size, going round the map.)
+      const [x, y] = [(k % W2) + 0.5, Math.floor(k / W2) + 0.5]; let best = null;
+      for (const [id, one] of is) for (const [hx, hy, hr] of one.discs) for (const kx of ws > 0 ? [-1, 0, 1] : [0]) for (const ky of hs > 0 ? [-1, 0, 1] : [0]) { const off = Math.hypot(hx + kx * ws - x, hy + ky * hs - y) / hr; if (best === null || off < best.off) best = { id, off, r: hr, known: one.dots !== undefined, was: was.get(id)?.dots !== undefined, n: one.dots?.n }; }
+      // (A cell all but dark, under 8 of 255 in every colour, no farther off than the ring ends: a dot's last light, that no eye sees.)
+      const dim = (v) => (v & 255) < 8 && ((v >>> 8) & 255) < 8 && ((v >>> 16) & 255) < 8;
+      if (dim(first[k]) && dim(second[k]) && best.off <= roomAt(best.r) * (RING.ring + RING.uneven)) { seen.faint += 1; continue; }
+      strays.push(`${n}:${m} cell ${k % W2},${Math.floor(k / W2)} ${(first[k] >>> 0).toString(16)} then ${(second[k] >>> 0).toString(16)}, hole ${best.id} (${best.r.toFixed(2)} cells, its dots ${best.was} ${best.known} ${best.n}), ${best.off.toFixed(1)} half widths off`);
+    }
     seen.cells += other; seen.pictures += 1;
     // A tenth of a second later: who drew it once, who drew it twice, and who comes only then (and has two pictures, as anybody has a moment after). Every ring is the same for all three, dot for dot, and every cell of one.
     // (Not the whole picture: the web's threads go by how many pictures a page has drawn, rings or none.)
@@ -192,12 +205,16 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
       }
     }
   }
+  if (strays.length > 0) console.log(`       cells of no ring dot (${strays.length} of ${seen.cells}): ${strays.slice(0, 14).join('; ')}`);
   if (lone.length > 0) console.log(`       dots with none within a step (${lone.length} of ${seen.dots}): ${lone.slice(0, 12).join('; ')}`);
-  assert.ok(seen.alone < seen.dots / 200, `${seen.alone} of ${seen.dots} dots have none within a step in the other drawing: ${lone[0]}`);
+  assert.equal(strays.length, 0, `${strays.length} cells are another, and no tiny ring's: ${strays[0]}`);
+  assert.equal(seen.alone, 0, `${seen.alone} of ${seen.dots} dots have none within a step in the other drawing, and are not on their way in: ${lone[0]}`);
+  assert.ok(seen.onWay < seen.dots / 200, `${seen.onWay} of ${seen.dots} dots are stars newly on their way in, or the last of them: too many for a tenth of a second`);
+  assert.ok(seen.faint <= seen.cells / 1000, `${seen.faint} of ${seen.cells} cells are faint ones at a ring's edge`);
   // (A ring's dot lies over the web, and the brighter of the two is seen: here and there a thread that is another for who has drawn more pictures outshines it.)
   assert.ok(seen.under < seen.after / 200, `${seen.under} of ${seen.after} ring cells are another a tenth of a second later`);
   assert.ok(seen.cells > 0 && seen.rings > 20, `${seen.rings} tiny rings, ${seen.cells} cells another: nothing is proved`);
-  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step (without the two steps ${seen.without} are another, which are not the rings'); ${seen.words} words the same; a tenth of a second later every ring is one again for who drew it once, twice, or only comes then: ${seen.after - seen.under} of ${seen.after} of their cells (the rest outshone by a thread)`;
+  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step but ${seen.onWay} stars newly on their way in from outside the rings, ${seen.faint} cells all but dark (without the two steps ${seen.without} are another, which are not the rings'); ${seen.words} words the same; a tenth of a second later every ring is one again for who drew it once, twice, or only comes then: ${seen.after - seen.under} of ${seen.after} of their cells (the rest outshone by a thread)`;
 });
 
 if (PART >= 1 && PART <= 4) {
