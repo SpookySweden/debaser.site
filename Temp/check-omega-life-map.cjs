@@ -12,7 +12,8 @@ const PLANTS = {
   'life by the age of all things': [1, LAW, 'const at = years / 1e9;', 'const at = years / 4e9;'],
   'green before it lights': [2, MAP, 'const alight = f >= lives.starts[i] && ', 'const alight = '],
   'green in what was swallowed': [2, MAP, ' && f < lives.end[i] && matterIn[i] !== 1', ''],
-  'marks on the silent': [4, MAP, '    if (much < 0.5) return;\n', ''],
+  'marks on the silent': [4, MAP, '    if (much < 0.5) return;\n', '    if (much < 0) return;\n'],
+  'a mark that carries no number': [4, MAP, '** MAP_LIFE.curve;', '** 0;'],
   'marks that stay': [4, MAP, 'if (!LIFE.on || !marks) return;', 'if (!LIFE.on) return;'],
   'the hover by another moment': [5, MAP, '`ABOUT ${roundly(green)} GREEN WORLDS`', '`ABOUT ${roundly(green * 2)} GREEN WORLDS`'],
 };
@@ -88,6 +89,8 @@ if (asked(4)) {
   S.eachGalaxySeen(state.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y), inside = (cx, cy) => cx >= 0 && cy >= 0 && cx < w && cy < h; const fate = F.fateOf(O.lifeOf(state.cosmos, dot).fate); if (fate.ignite < 0.85 && state.cosmos.rails.f < fate.swallow && GA.greenAbout(kindOf(dot), years - C.yearsAt(fate.ignite)) >= 0.5) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { if (inside(px + dx, py + dy)) living.add((py + dy) * w + px + dx); } else if (inside(px, py)) dark.add(py * w + px); });
   const changed = on.reduce((list, c, i) => (c !== plain[i] ? [...list, i] : list), []);
   ok(changed.length > 50 && changed.every((i) => living.has(i)), `${changed.length} cells are marked, every one at a galaxy with green worlds (${changed.filter((i) => !living.has(i)).length} astray; ${dark.size} cells hold one without)`);
+  const marks = [1, 20, 60, 130, 300, 900].map((much) => LM.markOf(much, 130));
+  ok(marks[0] === 0 && marks.every((v, n) => n === 0 || v >= marks[n - 1]) && marks[2] < 0.25 && marks[4] > marks[2] * 3 && marks[5] === LM.MAP_LIFE.full, `the mark carries the number: 1, 20, 60, 130, 300 and 900 green worlds in a cell, beside a richest galaxy of 130: ${marks.map((v) => v.toFixed(2)).join(', ')}`);
   ok(off.every((c, i) => c === plain[i]), 'the key puts them away: the map of today');
 }
 if (asked(5)) {
