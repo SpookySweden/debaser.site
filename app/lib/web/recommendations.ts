@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { shownName } from '../auth/neutral-name';
 import { getRecommendationsRepository } from '../recommendations/repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { WEB_DATA_SOURCE } from './repository';
@@ -94,7 +95,7 @@ const SUPABASE_STORE: RecommendationStore = {
     // recommendation is its own ANON.
     return ((data ?? []) as { person: string | null; display_name: string | null; item_id: string; created_at: string }[]).map((row, at) => ({
       person: row.person ?? `${ANON_PERSON}${at}`,
-      displayName: row.person === null ? 'ANON' : (row.display_name ?? 'ANON'),
+      displayName: row.person === null ? 'ANON' : (shownName(row.display_name) ?? 'ANON'),
       itemId: row.item_id,
       at: row.created_at,
     }));

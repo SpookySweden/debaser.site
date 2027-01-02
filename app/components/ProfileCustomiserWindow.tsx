@@ -21,6 +21,7 @@ import {
   type UnsavedChange,
 } from '../lib/profile/unsaved-changes';
 import { useBenchFigure, useCharacterStore, useKeptFigure } from '../lib/character/store';
+import { NEUTRAL_NAME } from '../lib/auth/neutral-name';
 import { validateDisplayName } from '../lib/auth/validation';
 import { useAuth } from './AuthProvider';
 import NameColourWindow from './NameColourWindow';
@@ -251,7 +252,9 @@ export default function ProfileCustomiserWindow({ userId, onClose, startTab }: P
   const countryProblem = validateCountry(country);
   const statusProblem = validateStatus(status);
   // The account refuses some names. Asked before anything is written, or the profile takes a name the account won't.
-  const accountNameProblem = name.trim().length > 0 && name !== auth.user?.displayName ? validateDisplayName(name) : undefined;
+  // Somebody who has not chosen a name yet does not choose one by saving something else.
+  const nameToKeep = name.trim().length > 0 && name !== auth.user?.displayName && (nameDraft !== null || auth.user?.displayName !== NEUTRAL_NAME);
+  const accountNameProblem = nameToKeep ? validateDisplayName(name) : undefined;
 
   /**
    * Every save goes through here: on success the foot says `SAVED` for a moment, and on failure the
@@ -386,9 +389,9 @@ export default function ProfileCustomiserWindow({ userId, onClose, startTab }: P
 
     const saved = await run(async () => {
       if (profileChanges.length > 0) {
-        await repository.saveProfile(userId, { displayName: name, bio, country, status, nameColour });
+        await repository.saveProfile(userId, { ...(nameDraft === null ? {} : { displayName: name }), bio, country, status, nameColour });
 
-        if (name.trim().length > 0 && name !== auth.user?.displayName) {
+        if (nameToKeep) {
           const result = await auth.updateDisplayName(name);
           if (!result.ok) throw new Error(result.error);
         }
@@ -600,11 +603,11 @@ export default function ProfileCustomiserWindow({ userId, onClose, startTab }: P
     }
 
     await run(async () => {
-      await repository.saveProfile(userId, { displayName: name, bio, country, status, nameColour });
+      await repository.saveProfile(userId, { ...(nameDraft === null ? {} : { displayName: name }), bio, country, status, nameColour });
 
       // The public name and the account name stay in step, so posts and the
       // profile page never disagree about who wrote something.
-      if (name.trim().length > 0 && name !== auth.user?.displayName) {
+      if (nameToKeep) {
         const result = await auth.updateDisplayName(name);
         if (!result.ok) throw new Error(result.error);
       }

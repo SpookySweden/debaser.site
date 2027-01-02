@@ -1,5 +1,6 @@
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { forgetAccountList } from '../auth/account-list-cache';
+import { shownName } from '../auth/neutral-name';
 import { DEFAULT_AVATAR_CROP, mergeAvatarCrop, normalizeAvatarCrop } from './avatar-crop';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { isNameColour } from './name-colours';
@@ -232,7 +233,7 @@ function toProfile(row: ProfileRow): PublicProfile {
 
   return {
     userId: row.id,
-    displayName: row.display_name.length > 0 ? row.display_name : 'Anonymous',
+    displayName: row.display_name.length > 0 ? shownName(row.display_name) : 'Anonymous',
     // Only a swatch hex is kept, exactly as the mock store does: a hand-edited
     // colour cannot smuggle an arbitrary hex onto a username.
     ...(row.name_colour !== null && isNameColour(row.name_colour) ? { nameColour: row.name_colour } : {}),
@@ -782,7 +783,7 @@ class SupabaseProfileRepository implements ProfileRepository {
             ...(row.pinned_at == null ? {} : { pinnedAt: row.pinned_at }),
           },
           userId: row.user_id,
-          displayName: pages.get(row.user_id)?.display_name ?? '',
+          displayName: shownName(pages.get(row.user_id)?.display_name) ?? '',
         };
       });
   }

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SITE_ACCOUNT_DISPLAY_NAME, SITE_ACCOUNT_ID } from '../auth/builtin-account';
+import { shownName } from '../auth/neutral-name';
 
 /**
  * The browser tab's words for a profile page (list 4, from a test run Luke passed on: the tab read
@@ -38,7 +39,7 @@ async function supabaseName(id: string): Promise<string | null> {
     if (error !== null || data === null) return null;
     const row = data as { display_name: string | null; hidden: boolean | null };
     if (row.hidden === true) return null;
-    return row.display_name ?? null;
+    return shownName(row.display_name) ?? null;
   } catch {
     return null;
   }
