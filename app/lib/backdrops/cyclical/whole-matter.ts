@@ -65,10 +65,16 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
     mesh.fill(0);
     for (let m = 0; m < many; m += 1) {
       const piece = pieces[m];
-      const [x0, y0, z0] = [partOf(piece, 0), partOf(piece, 1), partOf(piece, 2)];
-      const [x1, y1, z1] = [(x0 + 1) % side, (y0 + 1) % side, (z0 + 1) % side];
+      const x0 = partOf(piece, 0);
+      const y0 = partOf(piece, 1);
+      const z0 = partOf(piece, 2);
+      const x1 = (x0 + 1) % side;
+      const y1 = (y0 + 1) % side;
+      const z1 = (z0 + 1) % side;
       for (let c = 0; c < 8; c += 1) corner[c] = which[((c & 4 ? z1 : z0) * side + (c & 2 ? y1 : y0)) * side + (c & 1 ? x1 : x0)] * 3;
-      const [ox, oy, oz] = [at[corner[0]], at[corner[0] + 1], at[corner[0] + 2]];
+      const ox = at[corner[0]];
+      const oy = at[corner[0] + 1];
+      const oz = at[corner[0] + 2];
       // (Counted from the first of them, round the box: no piece is torn by its seam.)
       for (let c = 0; c < 8; c += 1) {
         const o = corner[c];
@@ -129,7 +135,8 @@ function weighed(mesh: Float32Array, x: number, y: number, z: number): number {
   const v = y - Y;
   const w = z - Z;
   const last = MESH - 1;
-  const [x0, x1] = [X & last, (X + 1) & last];
+  const x0 = X & last;
+  const x1 = (X + 1) & last;
   const near0 = (Z & last) * MESH;
   const near1 = ((Z + 1) & last) * MESH;
   const a = (near0 + (Y & last)) * MESH;
