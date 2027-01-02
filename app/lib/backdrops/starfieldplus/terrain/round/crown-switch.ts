@@ -6,4 +6,9 @@ import { COUNTRY_ON } from './country-switch';
  * It is read once, when the programs' words are put together and `round.crowns` is begun.
  */
 const CROWNS: boolean = true;
-export const CROWNS_ON: boolean = CROWNS && COUNTRY_ON;
+/**
+ * ...and the trees WITHOUT the country, for a thread that was told so BEFORE it loaded any of this: the sky's own, for THE VALLEY's address alone (`fly-the-land-send.ts`), and the land's helpers it starts, by their name. Nobody else's words, pictures or threads are other.
+ */
+export const TREES_NAME = 'THE FAR TREES';
+const told = (): boolean => { const own = globalThis as { landHasTrees?: boolean; name?: unknown }; return own.landHasTrees === true || own.name === TREES_NAME; };
+export const CROWNS_ON: boolean = CROWNS && (COUNTRY_ON || told());
