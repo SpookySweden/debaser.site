@@ -732,7 +732,7 @@ function straight(sim, v = low) {
     run(10, 200, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 1, 'frames in the dead band (0.6 to 1 of the bound) never climb it back: no flapping');
     S.resetAuto();
-    run(30, 7, { ...AUTO_VALUES, detail: 'high' });
+    run(30, 60, { ...AUTO_VALUES, detail: 'high' });
     assert.equal(S.AUTO.level, 0, 'a DETAIL chosen by hand is never stepped');
     // A machine slow enough to need it: three frames a second, a handful in the first five seconds, still steps down.
     S.resetAuto();
@@ -742,7 +742,7 @@ function straight(sim, v = low) {
     S.resetAuto();
     const box = sky(real, AUTO_VALUES);
     S.cyclicalEngine.action(box.state, B.sandboxAction({ on: true, clock: B.setSpeed(B.CALM.clock, real, 1_000_000), tool: 'look' }), box.v, box.e);
-    run(30, 7, AUTO_VALUES, box);
+    run(30, 60, AUTO_VALUES, box);
     assert.equal(S.AUTO.level, 0, 'slow frames in SANDBOX are not counted (one visit never steps the calm sky down)');
   } finally {
     S.AUTO.on = false;
