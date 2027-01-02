@@ -19,7 +19,7 @@ import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH, type SeedStage } from './cosmology';
-import { heightOf, LIFT, liftsOf, newLifted, openAt, passing, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
+import { coming, heightOf, LIFT, liftsOf, newLifted, openAt, passing, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
@@ -920,7 +920,7 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
     ...(lifts === null ? {} : {
       depth: (i: number, left: number) => {
         const zoom = zoomOf(height, LIFT.floor + (lifts[i] - LIFT.floor) * left);
-        return zoom === 0 ? null : { nearer: zoom / low.z, size: sizeAt(i, zoom), light: passing(zoom) };
+        return zoom === 0 ? null : { nearer: zoom / low.z, size: sizeAt(i, zoom), light: zoomOf(height, lifts[i]) === 0 ? coming(zoom) : passing(zoom) };
       },
     }),
     w, h, f, minutes: state.minutes, ground, s: low.s, flat: null, of: cycle,
