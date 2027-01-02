@@ -10,7 +10,7 @@ function story({ plant = null, w = 320, h = 180, N = 60, ...rest } = {}) {
   const b = bench({ plant, w, h, N, ...rest });
   const [L, X, V] = ['device.ts', 'device-switch.ts', 'device-live.ts'].map((name) => b.lib(`cyclical/${name}`));
   // (Each engine has its own copy of every file: asked for now, before another one is loaded.)
-  const M = b.lib('starfieldplus/sun-now.ts'), G = b.lib('cyclical/galaxies.ts');
+  const M = b.lib('starfieldplus/sun-now.ts'), G = b.lib('cyclical/galaxies.ts'), Body = b.lib('starfieldplus/body.ts');
   const { E, values, env, clock, moment } = b;
   let record = null;
   const ask = (state, word) => { E.action(state, word, values, env); const said = E.scene(state); if (said !== undefined && said.device !== null) record = said.device; return said; };
@@ -28,7 +28,7 @@ function story({ plant = null, w = 320, h = 180, N = 60, ...rest } = {}) {
   /** (One sheet for every picture, as on a page: one way of seeing passes into the next from what is on it.) */
   const sheet = new Uint32Array(w * h);
   const draw = (state) => { E.render(state, values, sheet, b.palette, env); return sheet.slice(); };
-  return { ...b, draw, L, X, V, M, G, ask, tell, begin, sealed, get record() { return record; } };
+  return { ...b, draw, L, X, V, M, G, Body, ask, tell, begin, sealed, get record() { return record; } };
 }
 module.exports = { story, png };
 

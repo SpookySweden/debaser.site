@@ -16,7 +16,9 @@ export const DEVICE_SAYS = {
   /** Into the shell, and out of it above the map. */
   inside: 'device-in',
   outside: 'device-out',
-  /** Look ahead: to where its pattern has grown in the universe there is now (the page has put the clock there), and back. */
+  /** Opened, into the universe there is at this moment of it: answered with its record. */
+  open: 'device-open',
+  /** Look ahead (or, let in or laid down already, go to it): to where its pattern has grown in the universe there is now (the page has put the clock there), and back. */
   ahead: 'device-ahead',
 } as const;
 /** Every word of it begins so. */

@@ -33,7 +33,7 @@ const ts = require('typescript');
 const { omega } = require('./SPLIT-OMEGA/same-sky.cjs');
 const LIB = path.join(__dirname, '..', 'app', 'lib');
 /** Whether ONE BLACK HOLE ships on: its picture ends on a line of its own, and the plant "the opening lit" goes to the one that is used. */
-const ONE_ON = /ONE_HOLE = \{ on: true \}/.test(fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'one-hole.ts'), 'utf8'));
+const ONE_ON = /ONE_HOLE = \{ on: true \}/.test(fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'one-hole-switch.ts'), 'utf8'));
 
 /** The TypeScript as it is on disk, one line of one file changed when a plant asks. */
 function loader(plant) {

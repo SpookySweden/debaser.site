@@ -84,6 +84,14 @@ assert.ok(maps.length >= 70 && new Set(maps.map((line) => line.split(' ')[1])).s
 for (const file of make ? [built] : [built, onThePage]) assert.deepEqual(await everyMap(file), maps, 'a map is played otherwise');
 console.log(`${maps.length} maps: native and WASM the same on each`);
 
+// The colours of the look, against what the game's own pictures show: gold, a box, the card's ground, a full health bar.
+const { grade, MAIN, toLinear, toScreen } = await import('../public/rounds/grade.js');
+for (const [what, colour, wanted] of [['gold', [0.651, 0.387, 0.2], [255, 160, 0]], ['the ground of a card', [0.1226, 0.1226, 0.1226], [1, 18, 32]], ['a health bar', [0.33, 0.509, 0.257], [160, 205, 40]]]) {
+  const got = grade(colour.map(toLinear), MAIN).map((n) => Math.round(toScreen(n) * 255));
+  assert.ok(got.every((n, i) => Math.abs(n - wanted[i]) <= 12), `${what} is ${got}, not ${wanted}`);
+}
+console.log('the colours are the game\'s');
+
 /** The trace with something changed in it, put before the harness. */
 function judge(what, change, status, says, ...options) {
   const copy = structuredClone(trace);

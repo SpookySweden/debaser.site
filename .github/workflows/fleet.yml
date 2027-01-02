@@ -60,6 +60,11 @@ jobs:
         timeout-minutes: 10
         with:
           fetch-depth: 0
+      # (A further place's own `main` stands still, and a check that compares with origin/main would compare with an old one: a
+      # false red (2027-01-02). So there it is taken from the first place, which is public.)
+      - name: main, as it is now
+        if: github.repository != 'SpookySweden/debaser.site'
+        run: git fetch --no-tags https://github.com/SpookySweden/debaser.site.git +main:refs/remotes/origin/main
       - uses: actions/setup-node@v5
         with:
           node-version: 24

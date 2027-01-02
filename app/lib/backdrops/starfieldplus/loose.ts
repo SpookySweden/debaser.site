@@ -206,6 +206,19 @@ export function ownSystems(state: StarState): void {
   }
 }
 
+/** What `read` finds with every system on its rails, as each was the moment before it was set loose (BODY EDITOR B10: what a scene saves of them, and puts back): then they are written from their bodies again. */
+export function onTheirRails<T>(state: StarState, read: () => T): T {
+  ownSystems(state);
+  for (const k of [...(state.sb.loose?.keys() ?? [])]) dropLoose(state, k);
+  for (const one of looked.get(state.sb)?.values() ?? []) {
+    one.back();
+    one.set.clear();
+  }
+  const found = read();
+  settleLoose(state);
+  return found;
+}
+
 /** Every system off its rails written from where its bodies are now: after each step, and as soon as one is set loose. */
 export function settleLoose(state: StarState): void {
   ownSystems(state);
@@ -252,6 +265,9 @@ function writeSystem(sb: Sandbox, system: StarSystem, k: number, one: LooseSyste
     }
     delete w.planet.lost;
     place(w.planet, w.rail.a, f, sun, G * sun.m, time);
+    // (One that goes round another world goes round the sun with that one: its line there is that one's. Its own way, from the sun, is a wave that is on a new ellipse at every moment.)
+    const host = f.rail === undefined || f.railOf === sun.id ? undefined : [...one.parts.values()].find((g) => g.id === f.railOf);
+    if (host !== undefined) writeRail(w.planet, { x: host.x - sun.x, y: host.y - sun.y, z: host.z - sun.z }, { x: host.vx - sun.vx, y: host.vy - sun.vy, z: host.vz - sun.vz }, G * sun.m, time);
     one.far = Math.max(one.far, Math.hypot(f.x - sun.x, f.y - sun.y, f.z - sun.z) * 1.05);
     const holds = G * holdingMass(f);
     w.moons.forEach((kept) => {

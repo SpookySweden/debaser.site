@@ -34,7 +34,7 @@ async function ride(browser, asked, name) {
     const Real = window.Worker;
     window.Worker = class extends Real {
       constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'drawn') window.__drawn += 1; }); }
-      postMessage(m, ...rest) { if (m?.type === 'init') window.__told = m.galaxies === true; return super.postMessage(m, ...rest); }
+      postMessage(m, ...rest) { if (m?.type === 'init') window.__told = m.asked?.what?.galaxies === true; return super.postMessage(m, ...rest); }
     };
   });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());

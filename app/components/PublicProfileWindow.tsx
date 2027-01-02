@@ -9,6 +9,7 @@ import { BlockedProfileCard, ProfileModerationKeys } from './ProfileModerationKe
 import { HiddenNote, HideControl, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
 import { authorFromAccount } from '../lib/auth/author';
+import { isAppleSound } from '../lib/audio/apple-song';
 import { elementAsTrack } from '../lib/audio/profile-track';
 import {
   canCommentOnElement,
@@ -360,16 +361,18 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
               onSelect={setTrackId}
               // The version that is playing reads "pause", so its press pauses (as the track's own key does above);
               // any other press plays that version, and a paused one carries on from where it stopped.
-              onPlay={(element) =>
-                player.track?.src === element.src && player.playing
-                  ? player.toggle()
-                  : player.play(elementAsTrack(profile, element), {
+              onPlay={(element) => {
+                // (Shown above as well: with one from Apple the link to it stands there.)
+                if (isAppleSound(element.src)) setTrackId(element.id);
+                if (player.track?.src === element.src && player.playing) player.toggle();
+                else
+                  player.play(elementAsTrack(profile, element), {
                       origin: 'profile',
                       href: `/profile/${encodeURIComponent(profile.userId)}`,
                       where: `THE PROFILE OF ${profile.displayName.toUpperCase()}`,
                       context: profileContext(profile.displayName),
-                    })
-              }
+                    });
+              }}
               playing={(element) => player.track?.src === element.src && player.playing}
             />
           )}
@@ -560,7 +563,7 @@ type CommentsSectionProps = {
  * already pinned wears the same `PINNED` plate the wire draws, so the list and the strip agree
  * about which remarks have been lifted.
  */
-function CommentsSection({
+export function CommentsSection({
   owner,
   visibility,
   comments,

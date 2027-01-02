@@ -1,14 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
-import { actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, universeMs } from '../../lib/backdrops/cyclical/cycle';
+import { NO_MEASURE, actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, realNow, universeMs } from '../../lib/backdrops/cyclical/cycle';
 import { PACE, paceWords, speedAt, yearsRate } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { oldestLine } from '../../lib/backdrops/cyclical/light-words';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
 import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, webWords, widthReadout } from '../../lib/backdrops/cyclical/readout';
+import { blackTitle, inBlack } from '../../lib/backdrops/cyclical/through-switch';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
@@ -143,7 +144,7 @@ export default function CyclicalReadout() {
     }
     const tick = () => {
       // (Motion off: the moment of the still picture on the screen, and again as the next one is drawn.)
-      const clock = pictureAt() ?? Date.now();
+      const clock = pictureAt() ?? realNow();
       // (THE SHARED PACE: the universe's moment may run slower than the clock; why, and how fast it goes.)
       const at = universeMs(clock);
       const since = (clock - CYCLE_EPOCH) / 1000;
@@ -232,7 +233,9 @@ export default function CyclicalReadout() {
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
-  const ruled = measured.size ? rulerMark(meters) : null;
+  // THE CROSSING: in the black nothing has a size or an hour, so nothing is given.
+  const black = inBlack(meters);
+  const ruled = measured.size && !black ? rulerMark(meters) : null;
   // Inside a galaxy its worlds' pace and the universe's, each named.
   const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), slowed?.speed ?? NO_EASE(Infinity)), slowed?.years);
   // WHOLE (`survey.ts`): the words say so, and how to get back.
@@ -258,6 +261,11 @@ export default function CyclicalReadout() {
               </div>
             ))}
             <Contained name="OMEGA's SHOW way out"><LeaveLine /></Contained>
+          </>
+        ) : black ? (
+          <>
+            <div data-cyclical-title="">{blackTitle(moment.n)}</div>
+            <div data-cyclical-clock="">{`TIME ${NO_MEASURE} · AGE ${NO_MEASURE}`}</div>
           </>
         ) : (
         <>

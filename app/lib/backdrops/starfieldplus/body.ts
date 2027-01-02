@@ -836,5 +836,7 @@ export function quietSuns(systems: ReadonlyArray<{ readonly x: number; readonly 
     const d = quiets[k];
     quiets[k] = k === followed || systems[k].heat >= hot || d <= nearest[NEAREST - 1] ? 0 : Math.max(0, Math.min(1, (d - QUIET_FROM) / (QUIET - QUIET_FROM)));
   }
+  // (One past those on show that is shown all the same, visited or let in by THE DEVICE, is as it always was: never what another galaxy's sun of that number was last, or a system stood there without its worlds.)
+  quiets.fill(0, n);
   return quiets;
 }
