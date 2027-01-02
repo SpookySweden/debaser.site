@@ -1,11 +1,12 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NEUTRAL_NAME } from '../../lib/auth/neutral-name';
+import { DROPPED_WORDS, leftWords, pageOf, UNREAD_WORDS, type Part } from '../../lib/door/bring';
 import { colourOfDye, isNew, keepPicture, keepSong, meOf } from '../../lib/door/keep';
 import { tidyName } from '../../lib/door/try-people';
-import { arrive, dyeFor, JOINING_MS, LOADED_AT, setReal, setWritten, useSketch, walk, type Me } from '../../lib/door/try-store';
+import { arrive, dyeFor, JOINING_MS, LOADED_AT, setReal, setWritten, stick, useSketch, walk, type Me } from '../../lib/door/try-store';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { authorLabel } from '../../lib/auth/author';
 import { useAuth } from '../AuthProvider';
@@ -19,8 +20,7 @@ const wordsOf = (failure: unknown) => (failure instanceof Error ? failure.messag
  */
 export default function RealDoor() {
   const { user, status, updateDisplayName } = useAuth();
-  const { draft } = useSketch();
-  const pathname = usePathname();
+  const { draft, tries = 0 } = useSketch();
   const router = useRouter();
   const { profile, ready, read, repository, refresh } = usePublicProfile(user?.id ?? null);
   // What is being kept this moment shows at once.
@@ -77,42 +77,59 @@ export default function RealDoor() {
     [threads],
   );
 
-  // Back with a key: what was chosen goes on the account, once.
+  // Back with a key: what was chosen goes on the account, once. What does not is said, and can be tried again.
   const joining = draft.joining ?? null;
-  const at = useRef(0);
+  const at = useRef('');
   useEffect(() => {
-    if (joining === null || status === 'loading' || at.current === joining.at) return;
-    if (Date.now() - joining.at > JOINING_MS) return walk({ joining: null });
+    if (joining === null || status === 'loading') return;
+    const again = joining.left !== undefined;
+    // (What was still to come for an account is for nobody else who signs in here.)
+    if (again && user?.id !== joining.who) return walk({ joining: null });
+    if (!again && Date.now() - joining.at > JOINING_MS) return walk({ joining: null });
     if (user === null) {
       // Loaded again since, and nobody is signed in: they turned back at the other site. The walk waits where they left it.
       if (joining.at > LOADED_AT) return;
-      walk({ joining: null });
+      walk({ joining: null, ...(draft.dropped && draft.picture === null ? { step: 'face' as const } : {}) });
       if (window.location.pathname + window.location.search !== joining.from) router.replace(joining.from);
       return;
     }
-    if (!ready) return;
-    at.current = joining.at;
+    const turn = `${joining.at} ${tries}`;
+    if (at.current === turn) return;
+    at.current = turn;
     const { picture, song } = draft;
     const name = tidyName(draft.name).toUpperCase();
     void (async () => {
-      const lost: string[] = [];
-      const one = async (what: string, go: () => Promise<void>) => {
-        try {
-          await go();
-        } catch {
-          lost.push(what);
+      let parts = joining.left ?? null;
+      if (parts === null) {
+        const page = await pageOf(() => repository.getProfile(user.id));
+        if (page === null) {
+          walk({ joining: { ...joining, who: user.id, left: null } });
+          return stick(UNREAD_WORDS);
         }
-      };
-      if (read && isNew(user.createdAt, profile)) {
         // (Whoever came by the way for people who were here before, and was not, has chosen no name yet.)
-        await one('name', () => keepName(user.id, [...name].length >= 2 ? name : NEUTRAL_NAME));
-        if (picture !== null) await one('picture', () => keepPicture(user.id, picture, 0));
-        if (song !== null) await one('song', () => keepSong(user.id, song));
-        await refresh().catch(() => undefined);
+        if (!isNew(user.createdAt, page, joining.at)) return arrive(null);
+        parts = ['name', ...(picture === null ? [] : ['picture' as const]), ...(song === null ? [] : ['song' as const])];
       }
-      arrive(lost.length === 0 ? null : `Your ${lost.join(' and your ')} did not come along. Put ${lost.length === 1 ? 'it' : 'them'} on your page again.`);
+      const bring: Record<Part, () => Promise<unknown>> = {
+        name: () => keepName(user.id, [...name].length >= 2 ? name : NEUTRAL_NAME),
+        picture: async () => picture !== null && keepPicture(user.id, picture, 0),
+        song: async () => song !== null && keepSong(user.id, song),
+      };
+      // (What is still to come is written down before each, so that a page closed half way goes on where it was.)
+      let left = parts;
+      const tell = () => walk({ joining: { ...joining, who: user.id, left } });
+      tell();
+      for (const part of parts) {
+        const came = await bring[part]().then(() => true, () => false);
+        if (!came) continue;
+        left = left.filter((each) => each !== part);
+        tell();
+      }
+      await refresh().catch(() => undefined);
+      if (left.length > 0) return stick(leftWords(left));
+      arrive(draft.dropped && picture === null ? DROPPED_WORDS : null);
     })();
-  }, [joining, status, user, ready, read, profile, draft, keepName, refresh, router, pathname]);
+  }, [joining, status, user, draft, tries, keepName, repository, refresh, router]);
 
   return null;
 }

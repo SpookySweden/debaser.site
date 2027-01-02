@@ -37,3 +37,4 @@ node node_modules/next/dist/bin/next dev -p 3390 > Temp/shots/door-server.log 2>
 trap 'kill $SERVER 2> /dev/null || true' EXIT
 for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:3390/m/disc && break; sleep 2; done
 node scripts/drive-door.cjs --base http://localhost:3390 --try real --part real --theme dark
+node scripts/drive-door.cjs --base http://localhost:3390 --try real --part lost --theme dark

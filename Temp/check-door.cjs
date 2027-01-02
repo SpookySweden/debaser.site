@@ -76,6 +76,34 @@ test('with accounts behind it: only an account made just now and still bare is f
   assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, avatar: { versions: [{}] } }, now), false, 'one with a picture');
   assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, song: { versions: [{}] } }, now), false, 'one with a song');
 });
+test('a tab that refuses a large picture holds everything else, and says that the picture is gone', () => {
+  const put = global.window.sessionStorage.setItem;
+  const load = () => { delete require.cache[require.resolve(STORE)]; return require(STORE); };
+  const held = () => JSON.parse(memory.get('debaser.door.try.v2')).draft;
+  const big = { src: 'x'.repeat(5000), small: '', moves: false, title: '', by: '' };
+  global.window.location.search = '?try=real';
+  global.window.sessionStorage.setItem = (key, value) => { if (value.length > 3000) throw new Error('full'); put(key, value); };
+  try {
+    const store = load();
+    store.walk({ name: 'mara', picture: big, song: { title: 'A', credit: 'B', cover: null, hear: 'https://x' }, joining: { from: '/m/disc', what: '', back: false, at: 1 } });
+    assert.equal(held().picture, null);
+    assert.equal(held().dropped, true);
+    assert.equal(held().joining.at, 1, 'that they went for the key is held');
+    assert.equal(held().song.title, 'A');
+    store.walk({ picture: { ...big, src: 'small' } });
+    assert.equal(held().dropped, false, 'another picture is held again');
+    store.walk({ picture: big });
+    global.window.location.search = '';
+    const again = load();
+    again.walk({ joining: null });
+    assert.equal(held().dropped, true, 'after loading it is still known');
+  } finally {
+    global.window.sessionStorage.setItem = put;
+    global.window.location.search = '';
+    memory.clear();
+    load();
+  }
+});
 test('every colour of the door has one for a name, and comes back as itself', () => {
   assert.equal(new Set(DYES.map(keep.colourOfDye)).size, DYES.length);
   for (const dye of DYES) assert.ok(/^#[0-9a-f]{6}$/.test(keep.colourOfDye(dye)) && keep.dyeOfColour(keep.colourOfDye(dye), 'X') === dye, dye);

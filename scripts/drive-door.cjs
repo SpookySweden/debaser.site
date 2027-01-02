@@ -10,6 +10,8 @@
  *   keeps     a guest who comes in keeps what is theirs; answering a thread leads through the walk and back; the phone's back on the walk
  *   songs     the song step with the search switched off, with nothing found, and with no sound: nobody is ever stuck on it
  *   iphone    our own shelf heard in the iPhone's kind of browser (needs `npx playwright-core install --with-deps webkit` first)
+ *   realdesk  (--try real) the same on a desktop
+ *   lost      (--try real, on the throwaway database) a page that does not answer, and a tab that cannot hold a large picture
  *   real      (--try real) accounts behind the door, the mock's: made, filled, changed, come back to
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
@@ -109,9 +111,12 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
   await found(page);
   await sleep(wait * 2);
   await shot('3-song-shelf');
-  await page.locator('[data-door-look]').pressSequentially('space oddity', { delay: typing });
-  await sleep(700);
-  await found(page);
+  // (With accounts behind it there is our own shelf and no search.)
+  if (TRY !== 'real') {
+    await page.locator('[data-door-look]').pressSequentially('space oddity', { delay: typing });
+    await sleep(700);
+    await found(page);
+  }
   await press(page, '[data-door-thing="1"]');
   await sleep(wait * 6);
   await shot('3-song');
@@ -121,6 +126,124 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
 }
 
 const PARTS = {
+  async realdesk(browser) {
+    const { page } = await desk(browser);
+    let asked = 0;
+    page.on('request', (request) => (request.url().includes('itunes.apple.com') ? (asked += 1) : undefined));
+    await page.goto(`${BASE}/forum?try=real`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+    await door(page);
+    await sleep(2500);
+    await look(page, 'door');
+    await page.keyboard.type('mara', { delay: 40 });
+    await sleep(600);
+    ok('the cursor is in the name from the start', (await page.inputValue('[data-door-name]')) === 'mara');
+    await walkIn(page, async (name) => {
+      await look(page, name);
+      if (name !== '2-face' && name !== '3-song-shelf') return;
+      const seen = await large(page);
+      ok(`${name}: large, and several whole at a glance`, seen.width >= 220 && seen.whole >= 3, JSON.stringify(seen));
+    });
+    ok('no search for songs, and Apple is not asked', asked === 0);
+    await press(page, '[data-door-by-mail]');
+    await page.fill('[data-door-ask="mail"]', 'mara@example.com');
+    await page.fill('[data-door-ask="password"]', 'a made-up one');
+    await look(page, 'mail');
+    await press(page, '[data-door-ask-go]');
+    ok('the last step, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
+    await page.waitForSelector('[data-door-person="me"]', { timeout: 90000 });
+    ok('and they are on their own page', page.url().endsWith('/profile/me'), page.url());
+    await sleep(2500);
+    const shares = page.getByRole('button', { name: 'KEEP THESE SETTINGS' });
+    if ((await until(async () => (await shares.count()) > 0, 8000)) === true) await shares.first().click();
+    await sleep(1000);
+    await look(page, 'own');
+    const own = await page.locator('[data-door-person="me"]').innerText();
+    ok('the name and the song are on it', /MARA/.test(own) && (await page.locator('[data-door-person="me"] [data-door-play]').count()) === 1, own.replace(/\n/g, ' ').slice(0, 200));
+    await dress(page, (name) => look(page, name));
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+    await sleep(3000);
+    ok('back in the forum nothing is asked', !(await standing(page)));
+    await look(page, 'forum');
+    ok('nothing sideways', (await page.evaluate(() => document.scrollingElement.scrollWidth - window.innerWidth)) <= 0);
+  },
+  async lost(browser) {
+    const DB = process.env.DOOR_DB;
+    const sql = (words) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', DB, '-c', words], { encoding: 'utf8' }).trim();
+    const has = (mail) => JSON.parse(sql(`select json_build_object('name', p.display_name, 'pictures', (select count(*) from public.profile_avatar_versions v where v.user_id = p.id), 'songs', (select count(*) from public.profile_song_versions v where v.user_id = p.id)) from public.profiles p join auth.users u on u.id = p.id where u.email = '${mail}'`) || 'null');
+    const silent = '**/rest/v1/profiles?*';
+    const stuck = (page) => until(async () => (await page.locator('[data-door-stuck]').count()) > 0, 60000);
+    const toKey = async (made, name, mail) => {
+      const { page, go } = made;
+      await go('/m/disc?try=real');
+      await door(page);
+      await sleep(1200);
+      await page.fill('[data-door-name]', name);
+      await sleep(500);
+      await press(page, '[data-door-go]');
+      await found(page);
+      if (mail === 'lina@example.com') await press(page, '[data-door-thing="1"]');
+      else {
+        // One's own, as large as a photo is: this tab refuses to hold it.
+        const shot = await page.screenshot({ type: 'png' });
+        await page.locator('.door [data-door-file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: shot });
+        await sleep(1500);
+      }
+      await press(page, '[data-door-go]');
+      await found(page);
+      await press(page, '[data-door-thing="1"]');
+      await sleep(500);
+      await press(page, '[data-door-go]');
+      await press(page, '[data-door-by-mail]');
+      await page.fill('[data-door-ask="mail"]', mail);
+      await page.fill('[data-door-ask="password"]', 'a made-up one');
+      await page.route(silent, (route) => route.abort());
+      await press(page, '[data-door-ask-go]');
+    };
+    const one = await phone(browser, { signedIn: false });
+    await toKey(one, 'lina', 'lina@example.com');
+    ok('a page that does not answer is said, and the door does not go as if all were well', (await stuck(one.page)) === true && (await standing(one.page)), await one.page.locator('[data-door-stuck]').innerText().catch(() => ''));
+    await look(one.page, 'stuck');
+    ok('a thumb high, nothing sideways', (await small(one.page, '[data-door-stuck]')).length === 0 && (await sideways(one.page)) <= 0);
+    await one.page.click('[data-door-again-now]');
+    await sleep(600);
+    ok('asked again and still no answer: it says so again', (await stuck(one.page)) === true);
+    await one.page.click('[data-door-later]');
+    ok('LATER lets them in', (await inside(one.page)) === true);
+    await one.go('/m/disc/you');
+    await one.page.waitForSelector('.door-waits', { timeout: 60000 });
+    ok('their own page says what waits', true, await one.page.locator('.door-waits').innerText());
+    await look(one.page, 'waits');
+    ok('and until then nothing of it is there', has('lina@example.com').pictures === 0 && has('lina@example.com').songs === 0, JSON.stringify(has('lina@example.com')));
+    await one.page.unroute(silent);
+    await one.page.click('.door-waits [data-door-again-now]');
+    await until(async () => has('lina@example.com').songs === 1, 30000);
+    await sleep(1500);
+    const all = has('lina@example.com');
+    ok('TRY AGAIN puts the name, the picture and the song there', all.name === 'LINA' && all.pictures === 1 && all.songs === 1 && (await one.page.locator('.door-waits').count()) === 0, JSON.stringify(all));
+    await look(one.page, 'all-there');
+    await one.page.context().close();
+
+    const two = await phone(browser, { signedIn: false });
+    await two.page.addInitScript(() => {
+      const put = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (this === window.sessionStorage && value.length > 20000) throw new DOMException('full', 'QuotaExceededError');
+        return put.call(this, key, value);
+      };
+    });
+    await toKey(two, 'otis', 'otis@example.com');
+    await stuck(two.page);
+    const held = await two.page.evaluate(() => JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).draft);
+    ok('a tab that refuses the picture still holds the rest', held.picture === null && held.dropped === true && held.name === 'otis' && held.song !== null && held.joining !== null, JSON.stringify({ ...held, song: held.song?.title }));
+    await two.page.unroute(silent);
+    // As after the way to Google and back: the page is loaded anew, and only what the tab holds is left.
+    await two.go('/m/disc');
+    const said = await until(async () => two.page.locator('[data-door-then]').innerText(), 30000);
+    ok('the picture that could not come along is said', /too large/.test(said ?? ''), said ?? '');
+    await look(two.page, 'too-large');
+    const rest = has('otis@example.com');
+    ok('the name and the song are there', rest.name === 'OTIS' && rest.pictures === 0 && rest.songs === 1, JSON.stringify(rest));
+  },
   async iphone() {
     const { webkit, devices } = require('playwright-core');
     const browser = await webkit.launch();

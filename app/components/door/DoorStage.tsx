@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { goDisc } from '../../lib/disc/route';
-import { answerWho, askWho, forgetThen, lostWords, offerName, settle, useDoor, useSketch } from '../../lib/door/try-store';
+import { answerWho, askWho, forgetThen, goInWithout, lostWords, offerName, settle, tryAgain, useDoor, useSketch } from '../../lib/door/try-store';
 import { useRoomGuest } from '../../lib/watch/use-room-guest';
 import { belongsTo, endOf, type Way } from '../../lib/door/ways';
 import Door from './Door';
@@ -14,7 +14,7 @@ import './door.css';
 
 /** The sketch, put together: the door, the small face that leads to one's own page, and on a desktop a person's page. */
 export default function DoorStage({ pathname, way }: { pathname: string; way: Way }) {
-  const { which, me, draft, known, arrived } = useSketch();
+  const { which, me, draft, known, arrived, stuck = null, later = false } = useSketch();
   const real = which === 'real';
   const { what, then } = useDoor();
   const guest = useRoomGuest();
@@ -26,7 +26,7 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
   const free = way === 'open' || (way === 'peek' && sent !== null && belongsTo(sent, pathname));
   // (With accounts behind it nothing is asked of anybody until it is known who they are; and it stands until the key has done its work.)
   const nobody = me === null && (!real || known === true);
-  const stands = (nobody && (what !== null || !free)) || (real && ((draft.joining ?? null) !== null || arrived === true));
+  const stands = (nobody && (what !== null || !free)) || (real && (((draft.joining ?? null) !== null && !later) || arrived === true));
   const folded = nobody && !stands && way === 'peek';
   const onAway = free ? () => answerWho(false) : undefined;
 
@@ -90,9 +90,27 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
     else router.push(own);
   };
 
+  // (The walk's own step back goes as well, once the door is gone: back is then the page before.)
+  const onLater = () => {
+    goInWithout();
+    window.setTimeout(() => ((window.history.state as { doorStep?: boolean } | null)?.doorStep === true ? window.history.back() : undefined), 0);
+  };
+
   return (
     <div ref={box} className="door-root" data-door-try={which ?? undefined} data-door-phone={phone || undefined}>
       {stands ? <Door phone={phone} onAway={onAway} onIn={onIn} /> : null}
+      {stands && stuck !== null ? (
+        <div className="door-stuck" role="alertdialog" aria-modal="true" aria-labelledby="door-stuck-head" aria-describedby="door-stuck-words" data-door-stuck>
+          <h2 id="door-stuck-head">YOU ARE IN</h2>
+          <p id="door-stuck-words">{stuck}</p>
+          <button type="button" className="door-go" autoFocus onClick={tryAgain} data-door-again-now data-explain="Tries once more to put what you chose on your page.">
+            TRY AGAIN
+          </button>
+          <button type="button" className="door-word" onClick={onLater} data-door-later data-explain="Lets you in now. What you chose waits on your own page.">
+            LATER
+          </button>
+        </div>
+      ) : null}
       {folded ? <Folded end={endOf(pathname)} onAsk={() => void askWho('')} /> : null}
       {me !== null && then !== null ? (
         <p className="door-then" role="status" data-door-then>

@@ -32,6 +32,47 @@
   transition: height 160ms steps(6, end);
 }
 
+/* What did not come along, said at the door, and on one's own page afterwards. */
+.door-stuck {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 5);
+  padding: calc(var(--spacing) * 6);
+  overflow: auto;
+  font-size: var(--text-display);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-stuck > * {
+  flex: none;
+  max-width: 28rem;
+}
+
+.door-stuck h2 {
+  font-family: var(--font-strong);
+  font-size: var(--text-5xl);
+  line-height: 1;
+}
+
+.door-waits {
+  padding: calc(var(--spacing) * 4);
+  font-size: var(--text-heading);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-waits p {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
 /* Words to press. */
 .door-root button,
 .door-person button,

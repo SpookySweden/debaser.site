@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import type { Part } from './bring';
 import { tidyName } from './try-people';
 
 /**
@@ -21,11 +22,11 @@ export type Me = { name: string; dye: string; picture: Picture | null; words: st
 export const STEPS = ['name', 'face', 'song', 'key'] as const;
 export type Step = (typeof STEPS)[number];
 /** Gone for the key, perhaps to another site: where they were, what they were about to do, and since when. */
-export type Joining = { from: string; what: string; /** They came to be who they were before, not to make a new one. */ back: boolean; at: number };
+export type Joining = { from: string; what: string; /** They came to be who they were before, not to make a new one. */ back: boolean; at: number; /** Whose account it became. */ who?: string; /** Not all of it is on the account: what still is to come, or null while their page does not answer. */ left?: readonly Part[] | null };
 export const JOINING_MS = 15 * 60 * 1000;
 export const LOADED_AT = Date.now();
-export type Draft = { step: Step; name: string; picture: Picture | null; song: Song | null; joining?: Joining | null };
-export type Sketch = { which: Which | null; me: Me | null; draft: Draft; /** Real only: whether it is known yet who this is. */ known?: boolean; /** Real only: the key has worked and all is kept; the door may go. */ arrived?: boolean; /** Real only: what was written last on the site, and by whom. */ written?: readonly { who: string; words: string }[] };
+export type Draft = { step: Step; name: string; picture: Picture | null; song: Song | null; joining?: Joining | null; /** The picture was too large for this tab to keep: it is gone once the page is loaded again. */ dropped?: boolean };
+export type Sketch = { which: Which | null; me: Me | null; draft: Draft; /** Real only: whether it is known yet who this is. */ known?: boolean; /** Real only: the key has worked and all is kept; the door may go. */ arrived?: boolean; /** Real only: what of the walk is not on the account, in words. */ stuck?: string | null; /** They went in all the same: it waits on their own page. */ later?: boolean; /** How often they asked for it again. */ tries?: number; /** Real only: what was written last on the site, and by whom. */ written?: readonly { who: string; words: string }[] };
 
 const KEY = 'debaser.door.try.v2';
 const EMPTY: Draft = { step: 'name', name: '', picture: null, song: null };
@@ -45,7 +46,14 @@ function keep(next: Sketch) {
     if (next.which === null) window.sessionStorage.removeItem(KEY);
     else window.sessionStorage.setItem(KEY, JSON.stringify(stored(next)));
   } catch {
-    // (A large picture of one's own may not fit: it is then kept until the page is loaded again.)
+    // (A large picture of one's own may not fit: it is then kept until the page is loaded again, and everything else for longer.)
+    try {
+      const light = stored(next);
+      const { me, draft } = light;
+      window.sessionStorage.setItem(KEY, JSON.stringify({ ...light, me: me === null ? null : { ...me, picture: null }, draft: { ...draft, picture: null, dropped: draft.picture !== null || draft.dropped === true } }));
+    } catch {
+      // No storage at all.
+    }
   }
   listeners.forEach((tell) => tell());
 }
@@ -56,10 +64,14 @@ function read(): Sketch {
   try {
     const kept = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null') as Sketch | null;
     if (kept !== null && kept.which !== null) found = { ...kept, which: kept.which === 'real' || FOR_ALL ? 'real' : 'a', me: kept.which === 'real' || FOR_ALL ? null : kept.me, known: false, arrived: false };
+    // (What was still to come on the account is tried again by itself, without the door.)
+    if (found.draft.joining?.left !== undefined) found = { ...found, later: true };
+    else if (found.draft.dropped && (found.draft.joining ?? null) === null) found = { ...found, draft: { ...found.draft, step: 'face' } };
     const words = new URLSearchParams(window.location.search);
     const asked = NOT_OURS.test(window.location.pathname) || words.has('watch') ? null : words.get('try');
     if (asked === 'off') found = NONE;
-    else if (asked === 'real') found = { ...found, which: 'real', me: null };
+    // (A song picked in the sketch may be one that is only to be heard there.)
+    else if (asked === 'real') found = { ...found, which: 'real', me: null, draft: found.which === 'real' ? found.draft : { ...found.draft, song: null, step: found.draft.step === 'key' ? 'song' : found.draft.step } };
     else if (!FOR_ALL && (asked === 'a' || asked === 'b')) found = { ...found, which: 'a' };
     if (found.which === null) window.sessionStorage.removeItem(KEY);
     else window.sessionStorage.setItem(KEY, JSON.stringify(stored(found)));
@@ -119,8 +131,10 @@ export const DYES = ['daffodil', 'brilliant-pink', 'emerald', 'tangerine', 'ligh
 export const dyeFor = (name: string): string => (name === '' ? DYES[0] : DYES[[...name].reduce((sum, letter) => (sum * 31 + (letter.codePointAt(0) ?? 0)) % 997, 7) % (DYES.length - 1)]);
 
 export const walk = (patch: Partial<Draft>) => {
+  // (Going for the key anew, or nothing left to bring: what was put off before is over.)
+  const fresh = 'joining' in patch && patch.joining?.left === undefined ? { stuck: null, later: false } : {};
   const before = read();
-  keep({ ...before, draft: { ...before.draft, ...patch } });
+  keep({ ...before, ...fresh, draft: { ...before.draft, ...patch, ...(patch.picture ? { dropped: false } : {}) } });
 };
 /** A name somebody already goes by here (a guest's in a room) lies ready on the label; one they have begun to write is never touched. */
 export const offerName = (name: string) => {
@@ -145,14 +159,28 @@ export const setWritten = (written: Sketch['written']) => {
 /** The key has worked. `lost`: what could not be put on the account, in words. */
 export function arrive(lost: string | null) {
   said = lost;
-  keep({ ...read(), arrived: true });
+  const before = read();
+  keep({ ...before, arrived: true, stuck: null });
+  // (They are in already: no door has to go.)
+  if (before.later) settle();
+}
+/** Some of it did not come along: said at the door, or on their own page once they have gone in. */
+export const stick = (words: string) => keep({ ...read(), stuck: words });
+export const tryAgain = () => {
+  const before = read();
+  keep({ ...before, stuck: null, tries: (before.tries ?? 0) + 1 });
+};
+/** They go in without it; it is kept, and tried again when the page is loaded, or when they say so on their own page. */
+export function goInWithout() {
+  keep({ ...read(), later: true });
+  answerWho(true);
 }
 let said: string | null = null;
 /** The walk is over: it is forgotten, and whoever waits goes on. Answers where they came from. */
 export function settle(): { joining: Joining | null; lost: string | null } {
   const before = read();
   const joining = before.draft.joining ?? null;
-  keep({ ...before, draft: EMPTY, arrived: false });
+  keep({ ...before, draft: EMPTY, arrived: false, stuck: null, later: false });
   answerWho(true);
   // (Loaded again on the way, nobody waits any more: it is said all the same.)
   if (said !== null || (joining !== null && joining.what !== '' && door.then === null)) setDoor({ what: null, then: joining?.what || 'HELLO' });

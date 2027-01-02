@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { personOf, type Person } from '../../lib/door/try-people';
-import { dyeFor, useSketch } from '../../lib/door/try-store';
+import { dyeFor, tryAgain, useSketch } from '../../lib/door/try-store';
 import { DEFAULT_AVATAR_SRC } from '../../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { currentAvatarVersion, currentSongVersion } from '../../lib/profile/visibility';
@@ -16,7 +16,7 @@ const MINE: Pick<Person, 'id' | 'lately' | 'about' | 'posts' | 'said'> = { id: '
 
 /** A person's page in the door's sketches: somebody's (`userId`), or one's own (`null`). */
 export default function PersonTry({ userId }: { userId: string | null }) {
-  const { which, me } = useSketch();
+  const { which, me, stuck = null } = useSketch();
   const user = useOptionalAuth()?.user ?? null;
   const phone = usePathname().startsWith('/m');
   const [others, setOthers] = useState(false);
@@ -40,6 +40,14 @@ export default function PersonTry({ userId }: { userId: string | null }) {
           {others ? <span>OTHERS SEE THIS</span> : null}
           <button type="button" className="door-word" aria-pressed={others} onClick={() => setOthers(!others)} data-door-eyes data-explain="Shows your page as everybody else sees it, or as you change it.">
             {others ? 'MINE AGAIN' : 'SEE IT AS OTHERS DO'}
+          </button>
+        </div>
+      ) : null}
+      {mine && real && stuck !== null ? (
+        <div className="door-waits" role="status">
+          <p>{stuck}</p>
+          <button type="button" className="door-go" onClick={tryAgain} data-door-again-now data-explain="Tries once more to put what you chose on your page.">
+            TRY AGAIN
           </button>
         </div>
       ) : null}

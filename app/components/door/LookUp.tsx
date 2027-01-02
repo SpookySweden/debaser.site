@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { dyeFor } from '../../lib/door/try-store';
+import { dyeFor, useSketch } from '../../lib/door/try-store';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { lookUpPictures, lookUpSongs, mayAsk, READY, stillOf, type Found, type Look } from '../../lib/door/lookup';
 import type { Picture, Song } from '../../lib/door/try-store';
@@ -145,6 +145,8 @@ export function FaceLookUp({ taken, onTake }: { taken: Picture | null; onTake: (
 
 export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (song: Song) => void }) {
   const { asked, field } = useWords('song');
+  // What is kept on a profile is played there for its own sake: with accounts behind the door only songs that are free for that.
+  const shelfOnly = useSketch().which === 'real';
   const answer = useLookUp(asked, () => (mayAsk(asked) ? lookUpSongs(asked) : Promise.resolve({ things: [], from: '' })));
   const things = useHad(asked, answer?.things, taken, sameSong);
   const heard = useHeard();
@@ -156,7 +158,7 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
   };
   return (
     <div className="door-look door-look-songs">
-      {field}
+      {shelfOnly ? null : field}
       <Things
         asked={asked}
         waiting={answer === null || answer.key !== asked}
