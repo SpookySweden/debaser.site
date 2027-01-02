@@ -10,7 +10,7 @@ import { DENSE, SHADE_OVER, WOOD_OVER, calmedF, landF as countryF } from './pape
 import { DUGF, DUGS, DUGV } from './hand';
 import { lakedF, lakedPaper, lakedV } from './lake-words';
 import { CROWN_SUN } from './crown-sun';
-import { CROWNS_ON } from './crown-switch';
+import { CROWNS_ON, STRAW_ON } from './crown-switch';
 import { GREAT } from './great-switch';
 import { LIGHT_WORDS } from './light-words';
 import { SHADE_WORDS } from './shade-words';
@@ -122,7 +122,7 @@ ${HILLS}  vec2 theirs = g;
   if (kind == 15 && d > -1.6 && d < 9.0) { ink = uInk[9]; for (int a = 0; a < 8; a += 1) { ivec2 q = s + ivec2(a < 4 ? (a & 1) * 2 - 1 : 0, a < 2 || a > 5 ? 0 : (a & 1) * 2 - 1); vec4 kk = texelFetch(uKind, q + ${EDGE}, 0); int o = int(kk.r * 255.0 + 0.5); if (o < 13) { float w2 = floor(kk.b * 255.0 + 0.5); ink = mix(uInk[o], uInk[w2 >= 128.0 ? 5 : 4], (w2 >= 128.0 ? w2 - 128.0 : w2) / 127.0); break; } } }
   /* THE LAND'S RECORD: WHAT LIES THERE AS SHARES, for the look to choose one from: wood, bare ground (rock, stones, soil, snow), dry ground (straw, sand, crust), standing water; what is left is meadow. The ink is told beside it, against the common ink of its own group (grass, broadleaf, rock, straw, fresh water: uKinds in round.ts; snow is some two times as bright as rock, so there is room for two and a half): so an edge between two groups can be sharp at any look and no ink is ever half of two. */
   float tree = wood / 127.0; int of_ = kind >= 13 && kind <= 16 ? 4 : kind == 7 || kind == 8 || kind == 10 || kind == 11 || kind == 17 || kind == 18 ? 2 : kind == 1 || kind == 6 || kind == 9 || kind == 12 ? 3 : 0;
-${close ? '  if (of_ != 4) { of_ = on_ == 0 || on_ == 1 || on_ == 2 || on_ == 4 ? 2 : on_ == 3 ? 3 : 0; if (kind == 10 || kind == 11) { ink = uInk[kind]; of_ = 2; } else if (kind == 2) ink *= uInk[2] / uInk[0]; } tree *= smoothstep(0.2, 1.0, uStep); /* (Nearer than that a wood is its trees.) */' : ''}
+${close ? '  if (of_ != 4) { of_ = on_ == 0 || on_ == 1 || on_ == 2 || on_ == 4 ? 2 : on_ == 3 ? 3 : 0; if (kind == 10 || kind == 11) { ink = uInk[kind]; of_ = 2; } else if (kind == 2) ink *= uInk[2] / uInk[0]; } tree *= smoothstep(0.2, 1.0, uStep); /* (Nearer than that a wood is its trees.) */' : ''}${close && STRAW_ON ? ' if (kind == 1 && on_ >= 5 && on_ <= 9) ink = mix(ink, uInk[1], 0.8 * smoothstep(0.1, 0.6, uStep)); /* (From as near as the feet it is the tufts that are dry.) */' : ''}
   vec3 own_ = ink / max(vec3(0.02), of_ == 4 ? uInk[13] : of_ == 2 ? uInk[8] : of_ == 3 ? uInk[1] : uInk[0]); own_ = mix(own_, uInk[which] / uInk[4], tree);
   oK = vec4(tree, vec3(of_ == 2, of_ == 3, of_ == 4) * (1.0 - tree));
   oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0)); oB = vec4(packed(g), packed(theirs));
