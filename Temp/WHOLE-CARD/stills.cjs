@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), zlib = require('node
 const ROOT = path.join(__dirname, '../..'), SITE = path.join(ROOT, 'app/lib/backdrops/cyclical'), K = require('../TRUE-WEB/kit.cjs'), { site, opt, say } = K;
 if (os.hostname().toUpperCase() === 'SERVER') throw Error('no pictures on SERVER');
 const [W, H] = opt('size', '600x323').split('x').map(Number), out = opt('out', path.join(__dirname, 'out')), by = opt('by', 'both'), plant = opt('plant', ''), MINUTE = +opt('minute', 24), LIMIT = +opt('limit', 1), BY = Math.max(1, Math.round(1200 / W));
-const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find((f) => f && fs.existsSync(f));
+const { bundle: made_, CHROME } = require('./bundle.cjs');
 /** A fault put into the card's drawing, which has to be seen. */
 const PLANTS = { round: ['whole-card', 'let t = clamp01(x); return t * t', 'let t = clamp01(x); return t'], apart: ['whole-card', '* alone) * sqrt(come)', '* 1.0) * sqrt(come)'], late: ['whole-card', 'min(1.0, p.many - f32(n)) / p.many', '1.0 / p.many'] };
 
@@ -15,14 +15,6 @@ function png(file, px, w, h, k = BY) {
   const part = (t, d) => { const b = Buffer.concat([Buffer.from(t, 'latin1'), d]), o = Buffer.alloc(8 + b.length); o.writeUInt32BE(d.length, 0); b.copy(o, 4); o.writeUInt32BE(zlib.crc32(b), 4 + b.length); return o; }, head = Buffer.alloc(13);
   head.writeUInt32BE(w * k, 0); head.writeUInt32BE(h * k, 4); head[8] = 8; head[9] = 2;
   fs.writeFileSync(path.join(out, file), Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', zlib.deflateSync(rows)), part('IEND', Buffer.alloc(0))]));
-}
-/** The page's own files, transpiled, and what they ask for. */
-function bundle(entries) {
-  const ts = require(require.resolve('typescript', { paths: [ROOT, path.join(ROOT, '..', '..', '..')] })), mods = {};
-  const add = (file) => { const name = path.relative(SITE, file).replace(/\\/g, '/'); if (mods[name]) return; let text = fs.readFileSync(`${file}.ts`, 'utf8'); if (plant && name === PLANTS[plant][0]) { if (!text.includes(PLANTS[plant][1])) throw Error('the plant no longer fits'); text = text.replace(PLANTS[plant][1], () => PLANTS[plant][2]); }
-    const code = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText; mods[name] = code; for (const [, to] of code.matchAll(/require\("(\.[^"]+)"\)/g)) add(path.resolve(path.dirname(file), to)); };
-  for (const e of entries) add(path.join(SITE, e));
-  return `const MODS = ${JSON.stringify(mods)}, HELD = {}; const load = (name) => { if (HELD[name]) return HELD[name].exports; const m = (HELD[name] = { exports: {} }); new Function('module', 'exports', 'require', MODS[name])(m, m.exports, (n) => { const way = name.split('/').slice(0, -1); for (const p of n.split('/')) if (p === '..') way.pop(); else if (p !== '.') way.push(p); return load(way.join('/')); }); return m.exports; };`;
 }
 const PAGE = (code) => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas><script>${code}
 window.begin = async (force, w, h, onto) => { const t0 = performance.now(), P = load('whole-points'), M = load('whole-matter'), C = load('whole-card'); const table = P.readTable(await (await fetch('/matter')).arrayBuffer()), t1 = performance.now(), matter = M.matterOf(table), t2 = performance.now(); window.card = await C.WholeCard.make(force); const t3 = performance.now(); if (onto) card.onto(document.getElementById('c')); card.size(w, h); card.put(matter); return { read: t1 - t0, matter: t2 - t1, card: t3 - t2, pieces: matter.pieces.length, dots: matter.count }; };
@@ -44,7 +36,7 @@ window.turning = async (ask, L, many) => { card.timed = true; const all = [], pa
   const made = {}; let red = 0;
   if (by !== 'card') for (const [name, wide] of VIEWS) { const t = performance.now(), got = G.grainPicture(matter, askOf(wide)); made[name] = got.px; png(`${name}-hand.png`, got.px, W, H); say(`${name} by hand:`, got.points, 'points,', got.galaxies, 'galaxies,', Math.round(performance.now() - t), 'ms'); }
   if (by === 'hand') return;
-  const { chromium } = require('playwright-core'), page1 = PAGE(bundle(['whole-points', 'whole-matter', 'whole-card', 'whole-laws'])), server = http.createServer((q, r) => { if (q.url === '/matter') r.end(raw); else { r.setHeader('content-type', 'text/html'); r.end(page1); } }); await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { chromium } = require('playwright-core'), page1 = PAGE(made_(['whole-points', 'whole-matter', 'whole-card', 'whole-laws'], (name, text) => { if (!plant || name !== PLANTS[plant][0]) return text; if (!text.includes(PLANTS[plant][1])) throw Error('the plant no longer fits'); return text.replace(PLANTS[plant][1], () => PLANTS[plant][2]); })), server = http.createServer((q, r) => { if (q.url === '/matter') r.end(raw); else { r.setHeader('content-type', 'text/html'); r.end(page1); } }); await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const time = opt('time', '0') === '1', browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio', ...(time ? ['--enable-gpu'] : ['--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan'])] });
   try { const page = await browser.newPage(); page.on('console', (m) => console.log('   page:', m.text().slice(0, 900))); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 400))); await page.goto(`http://127.0.0.1:${server.address().port}/`);
     if (time) say('the card:', await page.evaluate(async () => { const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); return `${a?.info?.vendor} ${a?.info?.architecture} ${a?.info?.description}`; }));

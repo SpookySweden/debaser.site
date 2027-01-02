@@ -1,5 +1,6 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { wholeDoor } from './cyclical/whole-door';
+import { laidByHand } from './cyclical/whole-hand';
 import { CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
@@ -129,7 +130,7 @@ function draw(): void {
     if (done === 'shown') return;
     if (done === 'again') paint();
   }
-  if (!byCard(context, image)) context.putImageData(image, 0, 0);
+  if (!laidByHand(context) && !byCard(context, image)) context.putImageData(image, 0, 0);
 }
 
 /** THE SHARED PACE's list as the page last heard it. */
