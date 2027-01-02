@@ -48,13 +48,21 @@ export const CYCLICAL_OMEGA_PROJECT: ArchiveProject = {
   cover: '/assets/projects/cyclical-omega.png',
 };
 
+/** The Minecraft server with the far view (2026-12-05); its words and addresses are `lib/projects/horizons.ts`. */
+export const BEDROCK_HORIZONS_PROJECT: ArchiveProject = {
+  id: 'bedrock-horizons',
+  title: 'BEDROCK HORIZONS',
+  href: '/projects/bedrock-horizons',
+  summary: 'A Minecraft server with land you can see to the horizon. How to join, and whether it is up.',
+};
+
 /**
  * The projects the archive holds, in the order the home page lists them.
  *
  * The home page is a map rather than a fixed block, so another project is one more entry here plus its own page. Its
  * address is also kept from members' projects (`RESERVED_ADDRESSES`, lib/project-space/rules.ts).
  */
-export const ARCHIVE_PROJECTS: ArchiveProject[] = [DEBASER_PROJECT, CYCLICAL_OMEGA_PROJECT];
+export const ARCHIVE_PROJECTS: ArchiveProject[] = [DEBASER_PROJECT, CYCLICAL_OMEGA_PROJECT, BEDROCK_HORIZONS_PROJECT];
 
 export const PROJECT_SECTIONS: ProjectSection[] = [
   {
