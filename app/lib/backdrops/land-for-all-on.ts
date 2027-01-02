@@ -186,19 +186,21 @@ export function makeAllHand(one: Goal, more: ((name: string) => Promise<ArrayBuf
   let beside: { cells: Uint32Array; x0: number; y0: number; x1: number; y1: number; on: boolean } | null = null;
 
   /* ---- The camera over it. */
-  let over_: TerrainView | null = null, floor = 0, steered = false, going = false, aimed = NaN, asked = NaN, held: { g: Three; t: Three } | null = null;
+  let over_: TerrainView | null = null, floor = 0, steered = false, going = false, waits = false, aimed = NaN, asked = NaN, held: { g: Three; t: Three } | null = null, kept: { g: Three; t: Three } | null = null;
   const placeOf = (c: TerrainCamera): { g: Three; t: Three } => ({ g: [c.gAim[0], c.gAim[1], c.gAim[2]], t: [c.tAim[0], c.tAim[1], c.tAim[2]] });
   /** The camera's own floor given back, and one who stood lower lifted to it. */
   const giveBack = (c: TerrainCamera): void => { if (floor > 0 && c.floor !== floor) { c.floor = floor; c.lhAim = Math.max(c.lhAim, Math.log(floor)); } };
   const overLand = (t: TerrainView, p: Place | null): void => {
     const c = t.c, h = Math.exp(c.lh), dt = Math.min(0.1, gone); SEEN.camera = c; c.floor = STAND / RADIUS;
-    if (Number.isNaN(aimed)) { aimed = asked = c.lhAim; steered = p !== null; going = false; held = null; }
+    if (Number.isNaN(aimed)) { aimed = asked = c.lhAim; steered = p !== null; going = waits = false; held = kept = null; }
     // ONE FALLS THERE by the wheel, until a hand has slid the land or a key has walked: the land goes by beneath one, never faster than a look can follow.
     // (A roll more, asked for as low as one can be, changes the place alone; while one is still coming down there it is a roll. Once one stands there it is a step.)
     const lands = c.lhAim <= Math.log(c.floor) + 1e-9 && (up > STAND * 1.005 || (held !== null && apart(held.g, c.g) * RADIUS > 0.5));
     if (c.held !== null || t.turning || (going && held !== null && c.lhAim === aimed && !lands && apart(held.g, c.gAim) > 1e-9)) steered = going = false;
     // (A roll goes toward what the pointer is on, which moves the place too: on the way to the landing it doesn't.)
     if (going && held !== null) { c.gAim.set(held.g); c.tAim.set(held.t); }
+    // ANY LIVING WORLD: a roll goes toward what the pointer is on, and moves the place too. While the height waits for its land it mustn't: whoever rolled on slid hundreds of kilometres aside, always over land that had to be grown first, and never came down.
+    if (p === null && kept !== null && waits && c.held === null && c.lhAim < aimed) { c.gAim.set(kept.g); c.tAim.set(kept.t); }
     if (c.lhAim < aimed && steered) { going = true; t.sun = null; }
     if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
     let left = 0;
@@ -210,7 +212,7 @@ export function makeAllHand(one: Goal, more: ((name: string) => Promise<ArrayBuf
       held = placeOf(c);
     }
     const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, off = going ? Math.min(1.2, OFF * left) : 0, /* (Who rolled in while the page still swung round to the day comes in low and far away: lifted, but no faster than a look can follow.) */ least = Math.max(c.floor, land, off > h ? Math.min(off, h * LIFTS) : off);
-    asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsAt(asked < aimed && (files?.finest(under) ?? 8) < 8 ? under : null);
+    asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); waits = asked < aimed - 1e-9; if (p === null) kept = placeOf(c); files?.waitsAt(asked < aimed && (files?.finest(under) ?? 8) < 8 ? under : null);
     c.idle = Math.min(c.idle, 1);
     if (up < FOOT && c.held === null && !lands) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
   };
