@@ -3,6 +3,7 @@
 //!   rounds-cli make <trace>                      writes a made-up trace
 //!   rounds-cli diff <trace> [--epsilon <n>]      plays its inputs again and names the first frame and field that differ
 //!   rounds-cli checksum <trace>                  plays its inputs again and prints the checksum after every tick
+//!   rounds-cli maps <trace>                      plays its last inputs on every map, and prints the checksum of each
 //!
 //! Ends with 0 (the same), 1 (a difference) or 2 (it could not judge).
 
@@ -15,15 +16,17 @@ use std::{fs, process::ExitCode};
 const PLAYERS: usize = 4;
 /// Two and two start side by side on it, so that they meet.
 const MAP: u32 = 9;
-/// Ten seconds.
-const TICKS: u32 = 1800;
+/// Half a minute: the cards are chosen first.
+const TICKS: u32 = 5400;
+/// On every map, 3 1/3 seconds: what moves there has begun to, and been shot at.
+const ON_EACH_MAP: usize = 600;
 
 /// Plays the inputs through the core: each frame, and the checksum after it.
 fn play<'a>(map: u32, seed: u32, inputs: impl Iterator<Item = &'a [Input]>) -> Vec<(Frame, u64)> {
     let mut world: Option<World> = None;
     inputs
         .map(|inputs| {
-            let world = world.get_or_insert_with(|| World::new(map, seed, inputs.len()));
+            let world = world.get_or_insert_with(|| World::with_cards(map, seed, inputs.len()));
             world.advance(inputs);
             (world.frame(inputs), world.checksum())
         })
@@ -36,6 +39,7 @@ fn trace(source: &str, map: u32, seed: u32, played: Vec<(Frame, u64)>) -> Trace 
         source: source.into(),
         frame_time: numbers::FRAME,
         map,
+        cards: true,
         seed,
         frames: played.into_iter().map(|(frame, _)| frame).collect(),
     }
@@ -97,6 +101,11 @@ fn read(path: &str) -> Result<Trace, String> {
     if trace.map as usize >= rounds_data::maps::MAPS.len() {
         return Err(format!("{path}: there is no map {}", trace.map));
     }
+    if !trace.cards {
+        return Err(format!(
+            "{path}: a trace without cards, which this does not play"
+        ));
+    }
     let players = trace.frames.first().map_or(0, |f| f.inputs.len());
     if players == 0 {
         return Err(format!("{path}: no frames, or nobody in them"));
@@ -121,6 +130,16 @@ fn run(args: &[&str]) -> Result<ExitCode, String> {
         ["checksum", path] => {
             for (frame, sum) in replay(&read(path)?) {
                 println!("{} {sum:016x}", frame.tick);
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        ["maps", path] => {
+            let trace = read(path)?;
+            let last = &trace.frames[trace.frames.len().saturating_sub(ON_EACH_MAP)..];
+            for map in 0..rounds_data::maps::MAPS.len() as u32 {
+                let mut world = World::new(map, trace.seed, last[0].inputs.len());
+                last.iter().for_each(|f| world.advance(&f.inputs));
+                println!("{map} {:016x}", world.checksum());
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -152,7 +171,9 @@ fn run(args: &[&str]) -> Result<ExitCode, String> {
                 }
             }
         }
-        _ => Err("make <trace> | diff <trace> [--epsilon <n>] | checksum <trace>".into()),
+        _ => Err(
+            "make <trace> | diff <trace> [--epsilon <n>] | checksum <trace> | maps <trace>".into(),
+        ),
     }
 }
 
@@ -181,6 +202,10 @@ mod tests {
         assert!(some(|f| f.projectiles.len() > 1), "hardly a shot");
         assert!(some(|f| f.players.iter().any(|p| p.blocking)), "no block");
         assert!(some(|f| f.players.iter().any(|p| p.hp < 50.0)), "no hit");
+        assert!(
+            some(|f| f.players.iter().all(|p| !p.cards.is_empty())),
+            "no card"
+        );
     }
 
     #[test]

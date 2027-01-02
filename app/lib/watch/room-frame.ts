@@ -83,6 +83,11 @@ export const ROOM_BAR_AWAKE_MS = 3 * 1000;
  */
 // Through `:fullscreen` (as RoomFloatChrome hides its strip), so it outranks ROOM_BAR's own `relative` instead of racing it.
 export const ROOM_BAR_OVER = '[:fullscreen_&]:absolute [:fullscreen_&]:inset-x-0 [:fullscreen_&]:bottom-0 [:fullscreen_&]:z-30';
+/**
+ * Asleep under another site's player in fullscreen, where the bar has a place of its own: only a thin strip is kept, so the
+ * player has the screen, and the pointer on the foot of it still brings the bar back (that player keeps its own moves).
+ */
+export const ROOM_BAR_THIN = '[:fullscreen_&]:h-2 [:fullscreen_&]:overflow-hidden [:fullscreen_&]:py-0';
 export const ROOM_BAR_ASLEEP = 'opacity-0 *:pointer-events-none';
 /**
  * The keys along the TOP of a fullscreen room, gone with the pointer at rest (Luke, 2026-12-23), by the same clock as the bar

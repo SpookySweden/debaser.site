@@ -12,7 +12,8 @@ import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, 
 import { blackTitle, inBlack } from '../../lib/backdrops/cyclical/through-switch';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
-import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
+import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
+import { passingAsked, PASSING_ON } from '../../lib/backdrops/cyclical/passing-key';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
 import { nextLens, nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
@@ -83,6 +84,20 @@ const pressWorlds = (event: MouseEvent<HTMLButtonElement>): void => {
 };
 
 /** SHOW VIEW's way out, said for the first six seconds: up only as long as SHOW is, so each showing says it again. */
+/** The chart's words for a galaxy (`?chart=1`) on a row of their own: put after the rest they ran the corner off a 1366 pixel page. With no chart the line is as it was. */
+function whereRows(where: string) {
+  const cut = where.search(/ · [\d,]+ CHARTED SUNS? /);
+  return cut < 0 ? (
+    where
+  ) : (
+    <>
+      {where.slice(0, cut)}
+      <br />
+      {where.slice(cut + 3)}
+    </>
+  );
+}
+
 const LEAVE_MS = 6_000;
 function LeaveLine() {
   const [said, setSaid] = useState(true);
@@ -153,6 +168,18 @@ export default function CyclicalReadout() {
       setSaid(undefined);
     };
   }, [shown, fast, minutes]);
+  // `?passing=1` (`passing-key.ts`): told to the sky a few times over, for its thread may still be starting. Nothing without the address.
+  useEffect(() => {
+    if (!ours || !passingAsked(window.location.search)) return;
+    let left = 12;
+    const say = () => {
+      fireBackdropAction('cyclical', PASSING_ON);
+      if ((left -= 1) <= 0) window.clearInterval(timer);
+    };
+    const timer = window.setInterval(say, 700);
+    say();
+    return () => window.clearInterval(timer);
+  }, [ours]);
   // V (and I, for HEARTH's five), as the sky's other keys: on the bare page (or with the corner's own key, or the settings' SEEN IN, just pressed), with nothing held. Whoever else hears the key hears it
   // first (ANIMATE's V hides a drawing's layer), and one that took it keeps it.
   useEffect(() => {
@@ -266,7 +293,7 @@ export default function CyclicalReadout() {
           )}
         </div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
-        {where === null || across !== undefined ? null : <div data-cyclical-where="">{where}</div>}
+        {where === null || across !== undefined ? null : <div data-cyclical-where="">{whereRows(where)}</div>}
         {width === null || across !== undefined ? null : <div data-cyclical-width="">{width}</div>}
         <div data-cyclical-sky="">{skyLine(f)}</div>
         {oldest === null ? null : <div data-cyclical-oldest="">{oldest}</div>}

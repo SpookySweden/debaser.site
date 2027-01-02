@@ -4,6 +4,7 @@
  */
 import type { RingsAsked, RingsMade } from './mass-rings-hand';
 import { DOTS, type Later } from './one-hole';
+import type { TrueTable } from './true-map';
 
 /** Where the thread is started from (`mass-rings-boot.ts` fills it in; a check puts its own there); the switch. */
 export const ringsThread: { start: (() => Worker) | null; on: boolean } = { start: null, on: true };
@@ -21,6 +22,8 @@ let ids = 0;
 type Of = { readonly whose: object; readonly key: string; readonly f: number };
 let asked: (Of & { id: number }) | null = null;
 let made: (Of & { rings: RingsMade; at: Map<number, number> }) | null = null;
+/** THE TRUE MAP's table this thread was given last: it is not sent again. */
+let given: TrueTable | null = null;
 
 function stop(): void {
   if (worker !== null) {
@@ -30,7 +33,7 @@ function stop(): void {
   }
   worker = null;
   if (idle !== null) clearTimeout(idle);
-  [idle, asked, made] = [null, null, null];
+  [idle, asked, made, given] = [null, null, null, null];
 }
 function lost(): void {
   failed += 1;
@@ -75,8 +78,8 @@ export function ringsFree(): boolean {
   if (waited > PATIENCE) lost();
   return false;
 }
-/** Asks for the rings on `whose` map as they will be at `what.f`. */
-export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id'>): void {
+/** Asks for the rings on `whose` map as they will be at `what.f`. `table`: the one its cycle was made by (null: none). */
+export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id' | 'byTable' | 'table'>, table: TrueTable | null): void {
   try {
     if (worker === null) {
       worker = (ringsThread.start as () => Worker)();
@@ -90,7 +93,8 @@ export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id'
     asked = { id: ids, whose, key, f: what.f };
     waited = 0;
     busy = true;
-    worker.postMessage({ ...what, id: ids } satisfies RingsAsked);
+    worker.postMessage({ ...what, id: ids, byTable: table !== null, ...(table === null || table === given ? {} : { table }) } satisfies RingsAsked);
+    if (table !== null) given = table;
     rest();
   } catch {
     lost();

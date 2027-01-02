@@ -45,7 +45,7 @@ export function sourceLanguageNote(source: string, subtitle: LanguageTag | null)
   const picked = SUBTITLE_CHOICES.find((choice) => choice.code === subtitle?.split('-')[0]);
   if (source === 'vidsrc') return picked ? `SUBTITLES: STARTS IN ${picked.name}, IF IT HAS IT. SOUND: NOT SAID.` : 'SUBTITLES: LIST INSIDE ITS PLAYER. SOUND: NOT SAID.';
   if (source === 'vidlink') return 'SUBTITLES: LIST INSIDE ITS PLAYER. SOUND: NOT SAID.';
-  return 'SUBTITLES AND SOUND: NOT SAID.';
+  return 'SUBTITLES AND SOUND: NOT SAID. NOT SEEN PLAYING HERE.';
 }
 
 /**

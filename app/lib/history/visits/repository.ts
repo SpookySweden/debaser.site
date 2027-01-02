@@ -22,6 +22,8 @@ export type VisitsRepository = {
   remove(id: string): Promise<boolean>;
   /** Erase one source's lines (YouTube's Watch Later lines with YouTube's), or every line and every Watch Later line when `source` is null. */
   erase(source: BroughtSource | null): Promise<boolean>;
+  /** Erase what one browser's own history brought (step 3), by the name its lines carry, whatever their source. */
+  eraseBrowser(browser: string): Promise<boolean>;
   rules(): Promise<SiteRule[]>;
   /** FORGET or DON'T LEARN: how many lines went, or null if it could not be done. */
   setRule(site: string, rule: SiteRule['rule']): Promise<RuleDone | null>;
@@ -104,6 +106,10 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
       if (source === null) window.localStorage.removeItem(MOCK_LATER);
       else if (source === 'youtube') keepMockLater(readLater().filter((row) => (row.source ?? 'youtube') !== 'youtube'));
       return keep({ ...state, visits: source === null ? [] : state.visits.filter((visit) => visit.source !== source) });
+    },
+    async eraseBrowser(browser) {
+      const state = readState();
+      return browser !== '' && keep({ ...state, visits: state.visits.filter((visit) => visit.browser !== browser) });
     },
     async rules() {
       return readState().rules;
@@ -233,6 +239,14 @@ function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<bool
       if (source !== null && source !== 'youtube') return true;
       const later = client.from('watch_later').delete().eq('person', person);
       return (await (source === null ? later : later.eq('source', 'youtube'))).error === null;
+    },
+    async eraseBrowser(browser) {
+      const { data } = await client.auth.getSession();
+      const person = data.session?.user.id;
+      // A name is asked for always: an empty one would match every line that came from a file.
+      if (!person || browser === '') return false;
+      const { error } = await client.from('user_visits').delete().eq('person', person).eq('browser', browser);
+      return error === null;
     },
     async rules() {
       const { data, error } = await client.from('user_site_rules').select('site, rule').order('site');

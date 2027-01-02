@@ -129,12 +129,14 @@ pub fn first_difference(expected: &Trace, got: &Trace, epsilon: f32) -> Option<D
         source: _,
         frame_time,
         map,
+        cards,
         seed,
         frames,
     } = expected;
     let start = same("schema", schema, &got.schema)
         .and_then(|()| same("frame_time", frame_time, &got.frame_time))
         .and_then(|()| same("map", map, &got.map))
+        .and_then(|()| same("cards", cards, &got.cards))
         .and_then(|()| same("seed", seed, &got.seed));
     if let Err(found) = start {
         return Some(at(None, found));
