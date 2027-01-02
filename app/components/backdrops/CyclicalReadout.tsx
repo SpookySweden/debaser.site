@@ -9,7 +9,7 @@ import { oldestLine } from '../../lib/backdrops/cyclical/light-words';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
 import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, webWords, widthReadout } from '../../lib/backdrops/cyclical/readout';
-import { blackTitle, inBlack } from '../../lib/backdrops/cyclical/through-switch';
+import { BACK_WORDS, blackTitle, inBlack, ON_WORDS, THROUGH_BACK, THROUGH_ON } from '../../lib/backdrops/cyclical/through-switch';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
@@ -244,6 +244,8 @@ export default function CyclicalReadout() {
   const across = meters.find((meter) => meter.id === WHOLE_ACROSS);
   const waits = meters.some((meter) => meter.id === WHOLE_WAITS && meter.value === 1);
   const wayOn = meters.some((meter) => meter.id === WHOLE_ON);
+  // And past its last stop (`through-journey.ts`): that a roll more goes on, and that it goes back in time.
+  const [onStill, goesBack] = [THROUGH_ON, THROUGH_BACK].map((id) => meters.some((meter) => meter.id === id));
   // (Its own step stands at the ruler's top, over the widest there was.)
   const mark = ruled !== null && across !== undefined ? { ...ruled, at: 0, band: WHOLE_STEP.name } : ruled;
   const steps = across !== undefined || wayOn ? [WHOLE_STEP, ...RULER_NAMES] : RULER_NAMES;
@@ -271,7 +273,7 @@ export default function CyclicalReadout() {
         <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {across !== undefined ? (
-          <div className="font-strong" data-cyclical-whole={meters.some((meter) => meter.id === WHOLE_CARD && meter.value > 0) ? 'card' : 'hand'} data-cyclical-laid={meters.find((meter) => meter.id === WHOLE_CARD)?.value}>{wholeLine(across.value / 1000, meters.some((meter) => meter.id === WHOLE_OUT && meter.value === 1), waits, f)}</div>
+          <div className="font-strong" data-cyclical-whole={meters.some((meter) => meter.id === WHOLE_CARD && meter.value > 0) ? 'card' : 'hand'} data-cyclical-laid={meters.find((meter) => meter.id === WHOLE_CARD)?.value}>{goesBack ? BACK_WORDS : wholeLine(across.value / 1000, meters.some((meter) => meter.id === WHOLE_OUT && meter.value === 1), waits, f)}{onStill && !waits ? <div data-cyclical-on="">{ON_WORDS}</div> : null}</div>
         ) : survey ? (
           <div className="font-strong" data-cyclical-survey="">{wayOn ? ON_LINE : 'THE WHOLE UNIVERSE. W TAKES YOU BACK'}</div>
         ) : null}

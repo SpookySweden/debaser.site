@@ -26,7 +26,7 @@ import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { fetchTables, leaper, tablesAhead, tablesHere, tableGiver, tablesMade, trueMapHere, trueMapWords, trueMapRuns } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
-import { throughBlack, throughHeard, throughHere } from '../../lib/backdrops/through-here';
+import { throughAhead, throughBlack, throughHeard, throughHere } from '../../lib/backdrops/through-here';
 import { THROUGH } from '../../lib/backdrops/cyclical/through-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backdropMeters, backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
@@ -157,6 +157,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const byEnding = engine.id === 'cyclical' && endingHere(window.location.search);
     // ANOTHER LINE OF CAUSES, by `?through=1`: the tab is pinned to the start of the universe there is now.
     const byThrough = engine.id === 'cyclical' && throughHere(window.location.search);
+    // (THE WHOLE's road, `?whole=1`, comes there too, past its last stop.)
+    const toThrough = byThrough || (engine.id === 'cyclical' && throughAhead(window.location.search));
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
     // keeps the clock, the pointer and the windows and sends them over; the thread steps, colours and draws. Not for a
     // settled still frame, and not once a thread has failed here: then the engine runs on the page, as it always did.
@@ -347,7 +349,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, black: throughBlack(), pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by, running: trueMapRuns() } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough || (toThrough && THROUGH.line !== 0) ? { through: { line: THROUGH.line, black: throughBlack(), pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by, running: trueMapRuns() } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -424,10 +426,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         byTable ? trueMapWords() : '',
         oldHoles ? OLD_WORDS : '',
         byEnding ? ENDING_WORDS : '',
-        byThrough ? throughHeard(backdropMeters(), thread !== null) : '',
+        toThrough ? throughHeard(backdropMeters(), thread !== null) : '',
       ].filter((line) => line !== '');
       // (THE CROSSING's goes once one is home.)
-      if (words.length > 0 || byThrough) landLine(words.join(' · · · '));
+      if (words.length > 0 || toThrough) landLine(words.join(' · · · '));
     };
     cornerLine();
     // (And the next universe's table, asked for while this one runs, goes to the thread as it comes. The page's own engine has it from the same hand that took it.)
@@ -438,7 +440,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       cornerLine();
     }, 2000) : null;
     // (THE CROSSING: the page's clock goes by what the sky says of it.)
-    const throughTimer = byThrough ? setInterval(cornerLine, 200) : null;
+    const throughTimer = toThrough ? setInterval(cornerLine, 200) : null;
     /** SANDBOX gone to another universe: its table first, if it can be here within a second. */
     const leaps = byTable ? leaper(tables, (action) => act(action, undefined, true)) : null;
 

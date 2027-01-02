@@ -7,6 +7,12 @@ export const THROUGH = { line: 0 as number, /** The tab begins in the black, whe
 export const THROUGH_LINE = 'through-line';
 export const THROUGH_AT = 'through-at';
 export const THROUGH_NEAR = 'through-near';
+/** On THE WHOLE's road: that a roll more goes on from its last stop; and, past it, how far back in time one is (1 to 100). Then one is still in everybody's line. */
+export const THROUGH_ON = 'through-on';
+export const THROUGH_BACK = 'through-back';
+/** The corner's words for the two. */
+export const ON_WORDS = 'ROLL OUT STILL: WHAT IS FARTHER IS EARLIER';
+export const BACK_WORDS = 'WHAT IS FARTHER IS EARLIER. ROLL OUT: BACK TO ITS BEGINNING. ROLL IN: FORWARD AGAIN. W TAKES YOU TO THE MAP, AND NOW';
 /** Whether the tab is in the black, by what the sky last said (before it has said anything: whether it begins there). */
 export function inBlack(meters: readonly { id: string; value: number }[]): boolean {
   const near = meters.find((meter) => meter.id === THROUGH_NEAR)?.value;

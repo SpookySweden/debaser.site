@@ -1,27 +1,33 @@
 import { pixel, type Engine, type EngineEnv } from '../engine';
 import type { Values } from '../knobs';
 import { BALL, ballAt } from './ball';
-import { cycleAt, ease, PINNED } from './cycle';
+import { cycleAt, ease, keepPin, PINNED, type Pin } from './cycle';
 import { OPENING, pourOf } from './darkmatter';
 import { zoomMost } from '../starfieldplus/framing';
 import { galaxyCameraOf } from '../starfieldplus/whereabouts';
 import { galaxyValues, TO_MIDDLE, type OmegaState } from './dive';
 import { heaviestOf } from './drawing-in';
+import { hourBack, smaller, smallerAt, wayBackFrom } from './farther-out';
 import { HOLE, holeInto, hash, H, W } from './rails';
 import { cycleMs } from './sandbox';
 import { CYCLICAL_CLOCK, minutesOf } from './sim';
 import { SOUP } from './soup';
-import { SURVEY_ACTION, surveying } from './survey';
-import { THROUGH, THROUGH_AT, THROUGH_LINE, THROUGH_NEAR } from './through-switch';
+import { chartAgain, letGalaxyGo, SURVEY_ACTION, surveying, webInstead } from './survey';
+import { THROUGH, THROUGH_AT, THROUGH_BACK, THROUGH_LINE, THROUGH_NEAR, THROUGH_ON } from './through-switch';
 import { wholeDoor } from './whole-door';
+import { HAND } from './whole-hand';
+import { outOf, standsWhole } from './whole-journey';
+import type { Road } from './whole-road';
 
 /**
  * THE CROSSING (`through-switch.ts`): out of NO SCALE, where nothing has a size or an hour, by way of a black hole, to the start of the same universe in another line of causes; and home again.
  *
+ * - PAST THE SHAPE (only on THE WHOLE's road, `whole-journey.ts`, from its last stop): there is no farther out, only EARLIER (`farther-out.ts`). Each roll out takes the tab's hour back, and THE WHOLE, which draws the hour it is told, draws the universe as it was:
+ *   its end backwards, the web, younger and smaller, a point; then it is black. Rolled in again the hour comes forward, and at the hour there is by then one stands where one stood: that one has run on meanwhile.
  * - IN THE BLACK nothing goes on. In the line above one rolls OUT: the black that was all round is left behind, is half the sky, is a ball with the opening's own light bent round it (`ball.ts`), a dot, and has closed. In the line
  *   below one rolls IN, and what comes out is all round: from within there is no ball to be seen, for a hole's edge is the beginning.
  * - THE HOUR begins with the first roll and runs on by itself; rolled out faster than that it goes along (`hourAt`), and nearer the edge again it is earlier: at the edge there is none. By the time the soup begins the ball has closed.
- * - HOME: rolled back into the black and once more the same way, or by W from anywhere in the line, one is in everybody's line, at everybody's moment, and the map comes up out of the black dot by dot.
+ * - HOME: rolled back into the black and once more the same way (whoever came by the whole goes back to that, the way one came), or by W from anywhere in the line, one is in everybody's line, at everybody's moment, and the map comes up out of the black dot by dot.
  *
  * What it looks out of is the galaxy beside the centre that lights first, as at any turn (`stayStep`, `dive.ts`): once the ball has closed all is OMEGA as it was. CHOSEN, and no law: how far a roll goes, how the hour goes with it.
  */
@@ -39,6 +45,8 @@ export const CROSSING = {
   /** Steps the map takes to come up at home; and steps after which, if nobody could be set beside the centre, it is the map as ever. */
   comes: 50, tries: 90,
 };
+/** PAST THE SHAPE: a roll, in the way's own doublings; how fast the eye follows at most; and at 0:00 the universe, a small thing by now, is still so many doublings from being a point. */
+export const BACK = { notch: 0.4, most: 0.05, last: 3.5 };
 /** The hour (a share of the cycle) a roll takes one to, at the distance `q`. */
 export const hourAt = (q: number): number => Math.min(CROSSING.hour.till, CROSSING.hour.by * (Math.max(0, q) / CROSSING.hour.at) ** CROSSING.hour.power);
 /** How far off the ball has gone by itself by the hour `f`. */
@@ -52,8 +60,8 @@ type Seen = readonly [number, number, number];
 const AHEAD: Seen = [0, 0, 1];
 type Way = {
   n: number;
-  /** Where in the crossing: in the black, on the way, past it; home again. */
-  at: 'black' | 'out' | 'past' | 'home';
+  /** Where on the road: past the shape, going back in time; in the black, on the way out of it, past the crossing; home again. */
+  at: 'back' | 'black' | 'out' | 'past' | 'home';
   q: number;
   to: number;
   goes: number;
@@ -66,6 +74,11 @@ type Way = {
   seen: Seen;
   hand: number;
   comes: number;
+  /** By THE WHOLE's road, and the hour there (it runs on by itself); what the tab was pinned to there; and how one last stood before the shape. */
+  whole: boolean;
+  own: number;
+  pin: Pin | null;
+  road: Road | null;
 };
 const WAYS = new WeakMap<OmegaState, Way>();
 /** For the checks. */
@@ -77,19 +90,26 @@ function pinTo(n: number, f: number, values: Values): void {
 }
 const momentNow = (values: Values): { n: number; f: number } => cycleAt(CYCLICAL_CLOCK.now(), minutesOf(values));
 
+const newWay = (n: number, f: number): Way => ({ n, at: 'back', q: 0, to: 0, goes: 0, f, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, seen: AHEAD, hand: 0, comes: 0, whole: false, own: f, pin: null, road: null });
 function wayNow(state: OmegaState, values: Values): Way | undefined {
   const had = WAYS.get(state);
   if (had !== undefined || THROUGH.line === 0) return had;
   const { n, f } = momentNow(values);
-  const way: Way = { n, at: THROUGH.black ? 'black' : 'past', q: 0, to: 0, goes: 0, f: THROUGH.black ? 0 : f, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, seen: AHEAD, hand: 0, comes: 0 };
+  const way: Way = { ...newWay(n, f), at: THROUGH.black ? 'black' : 'past', f: THROUGH.black ? 0 : f };
   THROUGH.black = false;
   WAYS.set(state, way);
   return way;
 }
 
 /** Beside the centre: the same way in as at a turn one has waited for. */
-function setBeside(state: OmegaState, way: Way): void {
+function setBeside(state: OmegaState, way: Way, values: Values, env: EngineEnv): void {
   const { cosmos } = state;
+  // (From THE WHOLE one stands at the chart: the web in its place, touched by nobody, unseen in the black.)
+  if (way.whole) {
+    webInstead(state, values, env, { x: W / 2, y: H / 2, z: 1 });
+    letGalaxyGo(state, values, env);
+    cosmos.root.roamed = false;
+  }
   const { cycle } = cosmos;
   const h = heaviestOf(cycle);
   if (h < 0) return;
@@ -135,14 +155,87 @@ function goHome(state: OmegaState, way: Way, values: Values, env: EngineEnv): vo
   state.stay = null;
   if (!surveying(state)) wholeDoor.action?.(state, SURVEY_ACTION, values, env);
   THROUGH.line = 0;
-  PINNED.by = null;
+  PINNED.by = way.pin;
+  keepPin(minutesOf(values), CYCLICAL_CLOCK.real());
   // (What is kept by the cycle and was worked out from the other line's galaxies goes with it: the same web, in a new hand.)
   state.cosmos.cycle = { ...state.cosmos.cycle };
   Object.assign(way, { at: 'home', comes: env.still === true ? 1 : 0, to: 0, q: 0 });
 }
 
+/** The eye's own way after the rolls: soon, and never faster than `most`. */
+function follows(way: Way, most: number, still: boolean): void {
+  if (still) {
+    way.q = way.to;
+    return;
+  }
+  const { soft } = CROSSING;
+  way.goes = Math.max(-most, Math.min(most, way.goes + soft * soft * (way.to - way.q) - 2 * soft * way.goes));
+  way.q = Math.max(0, way.q + way.goes);
+  if (Math.abs(way.to - way.q) < 1e-3 && Math.abs(way.goes) < 1e-3) Object.assign(way, { q: way.to, goes: 0 });
+}
+/** The hour there is meanwhile where one left from; in the universe after, this one's last. (A tab pinned there to a moment of its own keeps that, at the CYCLE there is now.) */
+function ownHour(way: Way, values: Values): number {
+  const mine = PINNED.by;
+  PINNED.by = way.pin;
+  keepPin(minutesOf(values), CYCLICAL_CLOCK.real());
+  const { n, f } = momentNow(values);
+  way.pin = PINNED.by;
+  PINNED.by = mine;
+  return n === way.n ? f : Math.max(way.own, 1 - 1e-6);
+}
+const allBack = (way: Way): number => wayBackFrom(way.own) + BACK.last;
+/** At THE WHOLE's last stop again, at the hour there is. */
+function stopAgain(state: OmegaState, way: Way): void {
+  PINNED.by = way.pin;
+  WAYS.delete(state);
+}
+/** PAST THE SHAPE: the rolls go back in time, and forward again. */
+function backStep(state: OmegaState, way: Way, values: Values, env: EngineEnv): void {
+  way.own = ownHour(way, values);
+  const all = allBack(way);
+  // (A little farther than it has to, as the crossing's end: it arrives at full speed.)
+  way.to = way.to >= all ? all + 1 : way.to;
+  follows(way, BACK.most, env.still === true);
+  if (way.q <= 0 && way.to <= 0) {
+    stopAgain(state, way);
+    return wholeDoor.step(state, values, env);
+  }
+  if (way.q >= all) {
+    // The point is gone: the black, and the line of causes the crossing leads into.
+    way.road = outOf(state)?.road ?? null;
+    THROUGH.line = 1;
+    state.cosmos.cycle = { ...state.cosmos.cycle };
+    Object.assign(way, { at: 'black', q: 0, to: 0, goes: 0, f: 0, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0 });
+    return step(state, values, env);
+  }
+  pinTo(way.n, hourBack(way.own, way.q), values);
+  wholeDoor.step(state, values, env);
+  // (Sent home from there by its own rules, as where its matter never came.)
+  const out = outOf(state);
+  if (out === undefined || out.road === null || out.home !== null) stopAgain(state, way);
+}
+/** Out of the black by the way one came: THE WHOLE stands again as one left it, unseen, for it is still less than a point. */
+function upAgain(state: OmegaState, way: Way, values: Values, env: EngineEnv): void {
+  BALL.by = null;
+  state.stay = null;
+  THROUGH.line = 0;
+  state.cosmos.cycle = { ...state.cosmos.cycle };
+  pinTo(way.n, 0, values);
+  chartAgain(state, values, env, { x: W / 2, y: H / 2 });
+  letGalaxyGo(state, values, env);
+  const at = { ...env, still: true, pointer: null };
+  for (let k = 0; k < 24 && !standsWhole(state, at); k += 1) wholeDoor.action?.(state, 'wheel-out', values, at);
+  const out = outOf(state);
+  if (out === undefined || !standsWhole(state, at)) return goHome(state, way, values, env);
+  if (out.road !== null && way.road !== null) out.road = { ...out.road, turn: way.road.turn, tip: way.road.tip };
+  way.own = ownHour(way, values);
+  const all = allBack(way);
+  Object.assign(way, { at: 'back', q: all - 1e-6, to: all - BACK.notch, goes: 0 });
+}
+
 function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const way = wayNow(state, values);
+  if (way?.at === 'back') return backStep(state, way, values, env);
   if (way === undefined || way.at === 'past' || way.at === 'home') {
     if (way?.at === 'home' && way.comes < 1) way.comes = Math.min(1, way.comes + 1 / CROSSING.comes);
     return wholeDoor.step(state, values, env);
@@ -156,13 +249,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     way.to = Math.max(way.to, goneBy(way.f));
     // (A little farther than it has to, so that it arrives at full speed: an eased end would take longer than all the rest.)
     if (way.to >= CROSSING.dot) way.to = CROSSING.all + 2;
-    if (env.still === true) way.q = way.to;
-    else {
-      const { soft, most } = CROSSING;
-      way.goes = Math.max(-most, Math.min(most, way.goes + soft * soft * (way.to - way.q) - 2 * soft * way.goes));
-      way.q = Math.max(0, way.q + way.goes);
-      if (Math.abs(way.to - way.q) < 1e-3 && Math.abs(way.goes) < 1e-3) Object.assign(way, { q: way.to, goes: 0 });
-    }
+    follows(way, CROSSING.most, env.still === true);
     way.q = Math.max(way.q, goneBy(way.f));
     if (way.q > was) way.f = Math.max(way.f, hourAt(way.q));
     else if (way.q < was && hourAt(was) > 0) way.f *= hourAt(way.q) / hourAt(was);
@@ -174,7 +261,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
       way.at = 'past';
       return wholeDoor.step(state, values, env);
     }
-    setBeside(state, way);
+    setBeside(state, way, values, env);
   }
   if (way.inside) standAt(state, values, WELL_INSIDE);
   wholeDoor.step(state, values, way.at === 'black' ? { ...env, pointer: null, trail: undefined } : env);
@@ -194,6 +281,13 @@ const isUp = (i: number, comes: number): boolean => hash(i, 0x7d) / 4294967296 <
 function render(...[state, values, pixels, palette, env]: Parameters<Engine<OmegaState>['render']>): void {
   const way = wayNow(state, values);
   if (way === undefined || way.at === 'past' || (way.at === 'home' && way.comes >= 1)) return wholeDoor.render(state, values, pixels, palette, env);
+  if (way.at === 'back') {
+    wholeDoor.render(state, values, pixels, palette, env);
+    // (Where the graphics card draws there is nothing in this picture, and the universe has a web: nothing is made smaller yet.)
+    if (HAND.mine) return;
+    const past = Math.max(0, way.q - wayBackFrom(way.own));
+    return smaller(pixels, env.w, env.h, smallerAt(state.cosmos.rails.f) * 2 ** -past, ease(past / BACK.last));
+  }
   if (way.at === 'black' || !way.inside) {
     pixels.fill(BLACK);
     // (The opening's colours are worked out meanwhile, a little each picture.)
@@ -218,7 +312,23 @@ const INWARD: ReadonlySet<string> = new Set(['wheel-in', 'zoom-in']);
 const TURNING: ReadonlySet<string> = new Set(['left', 'right', 'up', 'down']);
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
   const way = wayNow(state, values);
-  if (way === undefined || way.at === 'home') return wholeDoor.action?.(state, name, values, env);
+  if (way === undefined || way.at === 'home') {
+    if (!OUTWARD.has(name) || THROUGH.line !== 0 || !standsWhole(state, env)) return wholeDoor.action?.(state, name, values, env);
+    const { n, f } = momentNow(values);
+    WAYS.set(state, { ...newWay(n, f), to: BACK.notch, whole: true, pin: PINNED.by });
+    if (env.still === true) step(state, values, env);
+    return;
+  }
+  if (way.at === 'back') {
+    if (OUTWARD.has(name) || INWARD.has(name)) {
+      way.to = Math.max(0, way.to + (OUTWARD.has(name) ? BACK.notch : -BACK.notch));
+      if (env.still === true) step(state, values, env);
+      return;
+    }
+    // (W and ESC are its own ways home: from the hour there is.)
+    if (name === SURVEY_ACTION || name === 'wide') stopAgain(state, way);
+    return wholeDoor.action?.(state, name, values, env);
+  }
   if (name === SURVEY_ACTION) return goHome(state, way, values, env);
   if (way.at === 'past') return wholeDoor.action?.(state, name, values, env);
   const [out, into] = [OUTWARD.has(name), INWARD.has(name)];
@@ -231,6 +341,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   const below = THROUGH.line < 0;
   if (way.at === 'black') {
+    if (!below && into && way.whole) return upAgain(state, way, values, env);
     if (below ? out : into) return goHome(state, way, values, env);
     Object.assign(way, { at: 'out', to: CROSSING.notch, seen: AHEAD, hand: 0 });
     holdIt(state, way, { ...env, pointer: null });
@@ -253,12 +364,18 @@ export const throughEngine: Engine<OmegaState> = {
   },
   probe: (state, x, y, values, env) => (isBare(state) ? null : (wholeDoor.probe?.(state, x, y, values, env) ?? null)),
   meters: (state, values, env) => {
-    const had = wholeDoor.meters?.(state, values, env) ?? [];
+    const had = [...(wholeDoor.meters?.(state, values, env) ?? [])];
     const way = WAYS.get(state);
-    if (way === undefined) return had;
+    // (Where THE WHOLE has no farther out: that a roll more goes on.)
+    if (way === undefined || way.at === 'home') {
+      if (THROUGH.line === 0 && standsWhole(state, env)) had.push({ id: THROUGH_ON, label: 'ON', value: 1, most: 1, quiet: true });
+      if (way === undefined) return had;
+    }
     const { n, f } = momentNow(values);
+    const moment = { id: THROUGH_AT, label: 'AT', value: n + f, most: Math.max(1, n + 1), quiet: true };
+    if (way.at === 'back') return [...had, moment, { id: THROUGH_BACK, label: 'BACK', value: Math.min(100, 1 + (99 * way.q) / allBack(way)), most: 100, quiet: true }];
     const near = way.at === 'black' ? 0 : way.at === 'out' ? Math.min(99, 1 + (98 * way.q) / CROSSING.dot) : 100;
-    return [...had, { id: THROUGH_LINE, label: 'LINE', value: THROUGH.line, most: 1, quiet: true }, { id: THROUGH_AT, label: 'AT', value: n + f, most: Math.max(1, n + 1), quiet: true }, { id: THROUGH_NEAR, label: 'OUT', value: near, most: 100, quiet: true }];
+    return [...had, { id: THROUGH_LINE, label: 'LINE', value: THROUGH.line, most: 1, quiet: true }, moment, { id: THROUGH_NEAR, label: 'OUT', value: near, most: 100, quiet: true }];
   },
   marks: (state, values, env) => {
     const marks = wholeDoor.marks?.(state, values, env);
