@@ -94,7 +94,7 @@ async function atMap({ f = 0.5, pin = null, ...over } = {}) {
 /** And rolled out to all of it. */
 async function atShape(over) {
   const c = await atMap(over);
-  for (let k = 0; k < 14; k += 1) { c.act(c.J.standsWhole(c.state, c.env) ? 'none' : 'wheel-out'); c.step(20); }
+  for (let k = 0; k < 14; k += 1) { if (!c.J.standsWhole(c.state, c.env)) c.act('wheel-out'); c.step(20); }
   c.step(200);
   assert.ok(c.J.standsWhole(c.state, c.env), 'one does not stand at the whole');
   return c;
@@ -241,7 +241,7 @@ claim('7 WORDS', async () => {
   assert.equal(c.id('through-on'), 1, 'at the last stop it says nothing of a way on');
   // (The page beside its thread: two clocks, so its pin is put in and taken out by hand.)
   const page = { pin: null };
-  const hear = () => { const mine = [PINNED.by, c.T.THROUGH.line]; PINNED.by = page.pin; c.T.THROUGH.line = page.line ?? 0; const real = Date.now; Date.now = () => c.e.clock.now; const words = H.throughHeard(c.E.meters(c.state, c.values, c.env), true); const f = c.e.C.cycleAt(c.e.C.universeMs(c.e.clock.now), 60); Date.now = real; Object.assign(page, { pin: PINNED.by, line: c.T.THROUGH.line }); [PINNED.by, c.T.THROUGH.line] = mine; return { words, ...f }; };
+  const hear = () => { const said = c.E.meters(c.state, c.values, c.env), mine = [PINNED.by, c.T.THROUGH.line]; PINNED.by = page.pin; c.T.THROUGH.line = page.line ?? 0; const real = Date.now; Date.now = () => c.e.clock.now; const words = H.throughHeard(said, true); const f = c.e.C.cycleAt(c.e.C.universeMs(c.e.clock.now), 60); Date.now = real; Object.assign(page, { pin: PINNED.by, line: c.T.THROUGH.line }); [PINNED.by, c.T.THROUGH.line] = mine; return { words, ...f }; };
   hear();
   for (let k = 0; k < 8; k += 1) { c.act('wheel-out'); c.step(8); hear(); }
   c.step(1);

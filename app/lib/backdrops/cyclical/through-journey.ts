@@ -1,4 +1,4 @@
-import { pixel, type Engine, type EngineEnv } from '../engine';
+import { pixel, type Engine, type EngineEnv, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { BALL, ballAt } from './ball';
 import { cycleAt, ease, keepPin, PINNED, type Pin } from './cycle';
@@ -364,7 +364,7 @@ export const throughEngine: Engine<OmegaState> = {
   },
   probe: (state, x, y, values, env) => (isBare(state) ? null : (wholeDoor.probe?.(state, x, y, values, env) ?? null)),
   meters: (state, values, env) => {
-    const had = [...(wholeDoor.meters?.(state, values, env) ?? [])];
+    const had: Reading[] = [...(wholeDoor.meters?.(state, values, env) ?? [])];
     const way = WAYS.get(state);
     // (Where THE WHOLE has no farther out: that a roll more goes on.)
     if (way === undefined || way.at === 'home') {
