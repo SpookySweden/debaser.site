@@ -6,7 +6,7 @@ TS
 node -e "
 const fs=require('fs'),f='app/lib/backdrops/cyclical/any-sun.ts';let t=fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n');const put=(a,b)=>{if(t.split(a).length!==2)throw new Error(a);t=t.replace(a,()=>b)};
 put('/** How much of the crowd is there:','const LAST_FOR_THE_DRIVE = { at: 0, ly: null as number | null };\n/** How much of the crowd is there:');
-put('export function crowdShare(state: StarState, camera: Camera, outside: number): number {\n','export function crowdShare(state: StarState, camera: Camera, outside: number): number {\n  LAST_FOR_THE_DRIVE.ly = state.systems.length === 0 ? null : nearestLy(state, camera);\n');
+put('export function crowdShare(state: StarState, camera: Camera, outside: number, still = false): number {\n','export function crowdShare(state: StarState, camera: Camera, outside: number, still = false): number {\n  LAST_FOR_THE_DRIVE.ly = state.systems.length === 0 ? null : nearestLy(state, camera);\n');
 put('  k.lay(w, h);\n','  k.lay(w, h);\n  LAST_FOR_THE_DRIVE.at = Date.now();\n');fs.writeFileSync(f,t)"
 # (...and which dots of the map are spirals.)
 cat >> app/lib/backdrops/cyclical/dive.ts <<'TS'
