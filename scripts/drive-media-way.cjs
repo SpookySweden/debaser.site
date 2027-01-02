@@ -1055,7 +1055,11 @@ async function record(browser) {
     await page.locator('.way-find input').fill('moon');
     await page.locator('.way-find .way-also a').waitFor({ timeout: 15000 });
     await page.locator('.way-find .way-also a').tap();
-    ok('FIND: everywhere, for the same words', (await theList()) && (await page.locator(`${UP} #phone-media-search`).inputValue()) === 'moon', page.url());
+    const from = Date.now();
+    const there = await theList();
+    const box = there ? await page.locator(`${UP} #phone-media-search`).inputValue() : null;
+    ok('FIND: everywhere, for the same words', box === 'moon', JSON.stringify({ there, box, ms: Date.now() - from, url: page.url(), ...(box === 'moon' ? {} : { shows: (await page.locator(UP).innerText()).slice(0, 160), line: await page.locator('.way-find .way-also a').first().boundingBox({ timeout: 500 }).catch(() => null) }) }));
+    if (box !== 'moon') await shot('r-everywhere');
     await sleep(900);
     await page.goBack();
     ok('and back to FIND, with its words', (await until(() => has(page, '.way-find input'))) && (await page.locator('.way-find input').inputValue()) === 'moon');
