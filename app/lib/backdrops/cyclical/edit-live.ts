@@ -12,6 +12,7 @@ import { leaveVisit } from '../starfieldplus/flights';
 import type { Visit } from '../starfieldplus/state';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
+import { whySun } from './why';
 
 /**
  * CYCLICAL OMEGA's EDIT inside a galaxy (SPEC-starfield-3 push 5, Luke's D6: "make sure that like in universe sandbox 2 you
@@ -786,6 +787,19 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   live.es = reset(skyState(galaxy, live.k));
 }
 
+/** Why the card's sun is as it is, from the book its sky reads it by (`why.ts`). Nothing for a world, a moon or an added body, or where there is no book. */
+function whyOn(live: EditLive, galaxy: StarState, card: Card): string | undefined {
+  const k = live.k;
+  const lived = k < 0 ? null : livedBy(galaxy);
+  if (lived === null) return undefined;
+  const name = (place: number): string => (galaxy.systems[place]?.name ?? 'another sun').toUpperCase();
+  if (live.id === `s${k}b`) return `BORN BESIDE ${name(k)}, OF THE SAME GAS.`;
+  if (live.id !== `s${k}`) return undefined;
+  const why = whySun(lived.book, k, lived.f, name);
+  if (why === null) return undefined;
+  return card.rows.some((row) => row.changed === true) ? `SET BY YOUR HAND SINCE. AS IT WAS MADE: ${why}` : why;
+}
+
 /**
  * The card for the page: when it changed since last sent, and every `LIVE_EVERY` steps while its bodies move freely;
  * undefined otherwise (nothing to send). Null once the body is gone (swallowed, merged).
@@ -797,6 +811,8 @@ export function cardLive(live: EditLive, galaxy: StarState): EditCard | null | u
   live.sent = live.version;
   live.since = 0;
   const card = cardOf(live.es, live.id);
+  const why = card === null ? undefined : whyOn(live, galaxy, card);
+  if (card !== null && why !== undefined) card.why = why;
   // `[ FOLLOW ]` stays once the system is loose (BODY EDITOR F1): it moves the camera onto the card's body.
   return card === null ? null : { card, follow: live.k >= 0 };
 }

@@ -567,7 +567,7 @@ export type Unit = { word: string; per: number; plus?: number; what: string };
 export const AS_MADE = 'made';
 
 /** `link`: which of MASS, SIZE and DENSITY move together now (BODY EDITOR B6). `gone`: the card's body was swallowed or merged; no rows. `lone`: it belonged to no system, so RESET has nothing to bring back. */
-export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean; link?: string };
+export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean; link?: string; /** Why a sun is as it is, from its record (`why.ts`); shown at `?why=1`. */ why?: string };
 
 const GROUP_OF: Partial<Record<RowKey, Group>> = {
   speed: 'motion', heading: 'motion', climb: 'motion', distance: 'motion', stretch: 'motion', tilt: 'motion', year: 'motion', round: 'motion', spin: 'motion', day: 'motion', axis: 'motion',

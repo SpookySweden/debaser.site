@@ -21,6 +21,7 @@
  *      [ DELETE ] asks once more, then it is gone.
  * What is put back, bit for bit, is Temp/check-cyclical-dive.cjs's section 15; here: the page and the sky's thread do it.
  * The clock is put 40% into cycle 426 (`--at 0.52`: 52%; `--cycle 427`: the next), so it is the same universe whatever the hour. It stops itself after 8 minutes.
+ * `--why`: the page is opened at `?why=1`, the sun pressed must be told why, and it stops there. Without it the card must say no why.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -38,6 +39,7 @@ setTimeout(() => {
 const W = 1366;
 const H = 768;
 const SETTINGS = '[data-dock-window="aquarium"]';
+const WHY = process.argv.includes('--why');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function main() {
@@ -82,7 +84,7 @@ async function main() {
       if (shots !== null) await page.screenshot({ path: path.join(shots, `${name}.png`) });
     };
     const goto = async () => {
-      await page.goto(`${base}/forum`, { waitUntil: 'load', timeout: 180000 });
+      await page.goto(`${base}/forum${WHY ? '?why=1' : ''}`, { waitUntil: 'load', timeout: 180000 });
       await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
       await sleep(3000);
     };
@@ -526,6 +528,19 @@ async function main() {
     console.log(`      ${sun.id}: ${sun.line} (${sun.rows.join(', ')})`);
     await shot('card-sun');
     await whole(sun, "the sun's card");
+    const why = page.locator('[data-inspect-why]');
+    if (!WHY) assert.equal(await why.count(), 0, 'with no ?why=1 the card says no why');
+    else {
+      assert.equal(await why.count(), 1, "at ?why=1 the sun's card says why");
+      const told = (await why.innerText()).trim();
+      assert.match(told, /^WHY: (BORN|SET BY)/, 'and it begins at its birth');
+      await picture('sun-card-why');
+      await shot('sun-why');
+      assert.deepEqual(errors, [], 'no page errors (why)');
+      console.log(`  ok  ${sun.id} (${sun.line}) ${told}`);
+      console.log('drive-cyclical-edit --why: OK');
+      return;
+    }
     const suns = await heavier("the sun's card");
     await shot('card-sun-heavier');
     console.log(`  ok  the sun's card: ${sun.rows.length} rows, ${suns}`);
