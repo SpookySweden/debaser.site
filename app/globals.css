@@ -463,6 +463,11 @@ html[data-omega-show] .cyclical-label {
   user-select: none;
 }
 
+/* THE WHOLE (`OmegaWhole.tsx`): past the map the line about the map, along the top, is out of sight. */
+html[data-omega-whole] .backdrop-canvas ~ p {
+  visibility: hidden;
+}
+
 .cyclical-ruler-tick {
   position: absolute;
   right: 0;

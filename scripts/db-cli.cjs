@@ -47,9 +47,11 @@
  * `db:push:dry` together, so the preview and the act agree - a dry run that showed nothing while the
  * push did something would be worse than no preview.
  */
-const { execFileSync } = require('node:child_process');
 const { readFileSync, existsSync } = require('node:fs');
 const { join } = require('node:path');
+const { guard, runQuietly } = require('./db-quiet.cjs');
+
+guard();
 
 /** The project ref, from the url the site already uses. `https://<ref>.supabase.co` is the trick. */
 function projectRef() {
@@ -96,65 +98,65 @@ function pcUrl() {
  * One retry and no more, deliberately: if the first attempt failed for a reason that is *not* the
  * login role, a loop would turn one clear error into a wall of them.
  */
-function run(args) {
+async function run(args) {
   const entry = join('node_modules', 'supabase', 'dist', 'supabase.js');
 
-  // `stdio: inherit` rather than a pipe: `db push` prints a plan and wants to be watched, and
-  // `migration list` draws a table. Capturing would mean re-printing it and losing the colour.
-  try {
-    execFileSync(process.execPath, [entry, ...args], { stdio: 'inherit' });
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, status: error.status ?? 1 };
-  }
+  // Each line is passed on as it comes, so a push can still be watched, but through `quiet`: the address on this command
+  // line holds the database's password, and what the CLI says when it fails is not ours to trust.
+  const status = await runQuietly(process.execPath, [entry, ...args]);
+  return status === 0 ? { ok: true } : { ok: false, status };
 }
 
-if (!viaCloud) {
-  const url = pcUrl();
-  if (url === undefined) {
-    console.error("The live database is the one on Luke's desktop PC (G:\\DEBASER-HOST), which this machine cannot reach.");
-    console.error('Run this on the desktop, or add --cloud for the old cloud project.');
-    process.exitCode = 1;
-  } else {
-    console.log('(the live database on this PC)');
-    // A push is never retried here either: the PC answers at once or not at all, so there is nothing to cushion.
-    process.exitCode = run([...passed, '--db-url', url]).ok ? 0 : 1;
-  }
-} else {
-  // `--linked` is kept alongside the explicit ref: it is what makes the CLI treat this as a remote
-  // project rather than a local stack, and some subcommands read it for more than the ref.
-  const args = [...passed, '--linked', '--project-ref', ref];
-
-  // A retry cannot be silent about a *write*: a `db push` that failed halfway must not be re-run
-  // quietly, because the second run would be applying part of the same set again. Reads and dry runs
-  // are free to retry - neither has an effect to duplicate.
-  const retryable = !passed.includes('push') || passed.includes('--dry-run');
-
-  const first = run(args);
-
-  if (first.ok) {
-    process.exitCode = 0;
-  } else if (retryable) {
-    console.error('');
-    console.error('That is usually the CLI failing to authenticate its temporary login role, which is');
-    console.error('intermittent. Retrying once - set SUPABASE_DB_PASSWORD in .env.local to stop it.');
-    console.error('');
-
-    const second = run([...args, '--yes']);
-
-    if (second.ok) {
-      process.exitCode = 0;
+async function main() {
+  if (!viaCloud) {
+    const url = pcUrl();
+    if (url === undefined) {
+      console.error("The live database is on the site's own host, which this machine cannot reach.");
+      console.error('Run this on the desktop, or add --cloud for the old cloud project.');
+      process.exitCode = 1;
     } else {
-      console.error('');
-      console.error('That failed twice. If it mentions SUPABASE_DB_PASSWORD, add it to .env.local');
-      console.error('(see .env.example); otherwise the project may need linking once:');
-      console.error(`  npm run db:link -- --project-ref ${ref}`);
-      process.exitCode = second.status;
+      console.log('(the live database on this PC)');
+      // A push is never retried here either: the PC answers at once or not at all, so there is nothing to cushion.
+      process.exitCode = (await run([...passed, '--db-url', url])).ok ? 0 : 1;
     }
   } else {
-    console.error('');
-    console.error('A `db push` is not retried automatically, because half of it may have landed.');
-    console.error('Run `npm run db:list` to see what the remote now has before pushing again.');
-    process.exitCode = first.status;
+    // `--linked` is kept alongside the explicit ref: it is what makes the CLI treat this as a remote
+    // project rather than a local stack, and some subcommands read it for more than the ref.
+    const args = [...passed, '--linked', '--project-ref', ref];
+
+    // A retry cannot be silent about a *write*: a `db push` that failed halfway must not be re-run
+    // quietly, because the second run would be applying part of the same set again. Reads and dry runs
+    // are free to retry - neither has an effect to duplicate.
+    const retryable = !passed.includes('push') || passed.includes('--dry-run');
+
+    const first = await run(args);
+
+    if (first.ok) {
+      process.exitCode = 0;
+    } else if (retryable) {
+      console.error('');
+      console.error('That is usually the CLI failing to authenticate its temporary login role, which is');
+      console.error('intermittent. Retrying once - set SUPABASE_DB_PASSWORD in .env.local to stop it.');
+      console.error('');
+
+      const second = await run([...args, '--yes']);
+
+      if (second.ok) {
+        process.exitCode = 0;
+      } else {
+        console.error('');
+        console.error('That failed twice. If it mentions SUPABASE_DB_PASSWORD, add it to .env.local');
+        console.error('(see .env.example); otherwise the project may need linking once:');
+        console.error(`  npm run db:link -- --project-ref ${ref}`);
+        process.exitCode = second.status;
+      }
+    } else {
+      console.error('');
+      console.error('A `db push` is not retried automatically, because half of it may have landed.');
+      console.error('Run `npm run db:list` to see what the remote now has before pushing again.');
+      process.exitCode = first.status;
+    }
   }
 }
+
+void main();
