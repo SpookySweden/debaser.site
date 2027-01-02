@@ -7,8 +7,10 @@ import { keepPart, keptNow } from './kept';
 import Kino from './Kino';
 import { startWatching, stopWatching, type Now } from './player';
 import Showing from './Showing';
+import Sideways from './Sideways';
 import { useSteps } from './steps';
 import type { Watch } from './things';
+import { NOT_THE_LIST, useTurns } from './use-turns';
 import Videos from './Videos';
 
 export type WatchPart = 'kino' | 'youtube' | 'all';
@@ -21,14 +23,6 @@ const PARTS: readonly { id: WatchPart; label: string }[] = [
 ];
 const isPart = (value: string | undefined): value is WatchPart => PARTS.some((each) => each.id === value);
 
-/** What is nearest to a thing in the list it stood in: the words they share, else who made it, else the list as it goes on. */
-function nearOf(thing: Watch, among: readonly Watch[]): Watch[] {
-  const at = among.findIndex((each) => each.id === thing.id);
-  const rest = [...among.slice(at + 1), ...among.slice(0, Math.max(0, at))].filter((each) => each.id !== thing.id);
-  const near = (other: Watch) => other.words.filter((word) => thing.words.includes(word)).length * 2 + (other.maker !== undefined && other.maker === thing.maker ? 3 : 0);
-  return rest.map((each, n) => ({ each, n, near: near(each) })).sort((a, b) => b.near - a.near || a.n - b.n).map((each) => each.each);
-}
-
 /** WATCH: KINO, YOUTUBE and ALL, each made for how one looks for that sort of thing. */
 export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with from the doors: it plays at once. */ goes?: Now; /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
   const [part, setPart] = useState<WatchPart>(() => {
@@ -38,7 +32,7 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
   const [today] = useState(() => Date.now());
   const [finding, setFinding] = useState(false);
   const [word, setWord] = useState<string | null>(null);
-  const [now, setNow] = useState<{ now: Now; near: Watch[] } | null>(null);
+  const [now, setNow] = useState<{ now: Now; among: readonly Watch[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
 
   const play = useCallback<Play>((next, among) => {
@@ -46,7 +40,7 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
       window.open(next.thing.url, '_blank', 'noopener,noreferrer');
       return;
     }
-    setNow({ now: next, near: nearOf(next.thing, among) });
+    setNow({ now: next, among });
   }, []);
   const close = useCallback(() => {
     setNow((on) => {
@@ -56,7 +50,7 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
   }, []);
   useEffect(() => {
     if (goes === undefined) return;
-    const timer = window.setTimeout(() => play(goes, []), 0);
+    const timer = window.setTimeout(() => play(goes, keptNow().begun.map((each) => each.thing)), 0);
     return () => window.clearTimeout(timer);
   }, [goes, play]);
   const playing = useRef<Now | null>(null);
@@ -67,12 +61,12 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
 
   useSteps((chosen ? 1 : 0) + (finding ? 1 : 0) + (now === null ? 0 : 1), () => (now !== null ? close() : finding ? setFinding(false) : onDoors()));
 
-  const turn = (to: WatchPart) => {
+  const list = useRef<HTMLDivElement>(null);
+  const put = useCallback((to: WatchPart) => {
     setPart(to);
-    setWord(null);
     keepPart('watch', to);
-    top.current?.closest('.disc-page')?.scrollTo({ top: 0, behavior: 'instant' });
-  };
+  }, []);
+  const { turn, aim } = useTurns(top, PARTS, part, put);
 
   return (
     <div ref={top} className="way">
@@ -83,15 +77,18 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
           </button>
         ))}
       </nav>
-      {part === 'kino' ? <Kino today={today} word={word} setWord={setWord} play={play} /> : <Videos key={part} which={part} today={today} play={play} />}
+      <div ref={list} className="way-goes">
+        {part === 'kino' ? <Kino today={today} word={word} setWord={setWord} play={play} /> : <Videos key={part} which={part} today={today} play={play} />}
+      </div>
+      <Sideways slides={list} within=".disc-page" but={NOT_THE_LIST} aim={aim} />
       {finding ? <Find part={part} today={today} onPlay={play} /> : null}
       {now !== null ? (
         <Showing
           now={now.now}
-          near={now.near}
+          among={now.among}
           today={today}
           onChange={(next) => {
-            if (startWatching(next)) setNow((on) => ({ now: next, near: on === null || next.thing.id === on.now.thing.id ? (on?.near ?? []) : nearOf(next.thing, [on.now.thing, ...on.near]) }));
+            if (startWatching(next)) setNow((on) => ({ now: next, among: on?.among ?? [] }));
           }}
           onWord={
             part === 'kino' && !finding

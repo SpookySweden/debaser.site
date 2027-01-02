@@ -7,6 +7,7 @@ import { useHearing } from './hear';
 import ListenView from './ListenView';
 import type { Reading } from './readings';
 import ReadView from './ReadView';
+import { stepAllOut } from './steps';
 import { askFilms, askShelf, askSounds, useList } from './use-lists';
 import Pic from './Pic';
 import { PLAYERS, type Now } from './player';
@@ -57,6 +58,7 @@ export default function MediaWay() {
     setGoes({ hear: thing });
   };
   const again = () => {
+    stepAllOut();
     setDoors(true);
     setChosen(false);
   };

@@ -51,11 +51,15 @@ const PLANTS = [
   { name: 'a late answer is shown', file: PROBE, from: 'fresh: (id) => id === asking,', to: 'fresh: (id) => true,' },
   { name: 'the label is asked over and over', file: PROBE, from: /if \(asked \|\| time - at\.from < [\w.]*PROBE_REST_MS\)/, to: 'if (time - at.from < 500)' },
   // 6. AUTO's ladder.
+  { name: 'a picture in time counts as late', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 10, missed: 0.1 }' },
+  { name: 'hardly ever late is too often', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 16, missed: 0.03 }' },
+  { name: 'a few bad seconds are enough', file: SIM, from: /window: 15_?000/, to: 'window: 5000' },
+  { name: 'judged while a new sky gets ready', file: SIM, from: /settles: 20_?000/, to: 'settles: 0' },
   { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level = moved;/, to: '$1.level = 0;' },
   { name: 'the ladder never climbs back (push 2a\'s)', file: GOV, from: 'g.rung -= 1;', to: 'g.rung -= 0;' },
   { name: 'the dead band climbs (it flaps)', file: GOV, from: 'exports.CALM = 0.6;', to: 'exports.CALM = 1;' },
   { name: 'a DETAIL chosen by hand is stepped', file: SIM, from: "values.detail !== 'auto' || ", to: '' },
-  { name: 'a slow machine\'s few frames never decide', file: SIM, from: 'least: 5 }', to: 'least: 20 }' },
+  { name: 'a slow machine\'s few frames never decide', file: SIM, from: 'least: 5, beat', to: 'least: 20, beat' },
   { name: 'SANDBOX\'s frames counted by AUTO', file: SIM, from: 'root.sandbox.on || (0, sandbox_1.gliding)', to: 'false && (0, sandbox_1.gliding)' },
   // 7. The knobs.
   { name: 'POINTER starts on IGNORE', file: DEF, from: "pointer: 'friction'", to: "pointer: 'ignore'" },

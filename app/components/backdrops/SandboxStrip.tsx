@@ -328,8 +328,8 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
 const SNAP = 0.15;
 /** RUNNING short of ASKED by more than this share: amber. */
 const SHORT = 0.95;
-/** The frame budget AUTO's governor holds to (`governor.ts`, sim.ts's `AUTO.over`), in ms. */
-const BUDGET_MS = 8;
+/** How long a picture may take and still be in time for its beat of the screen (sim.ts's `AUTO.beat`), in ms. */
+const BUDGET_MS = 16;
 
 /**
  * Card 1, THE SPEED SELECTOR (LIFE-LAYER.md §14.1, Luke's Q12: "the time you want to go at vs the simulation time the computer

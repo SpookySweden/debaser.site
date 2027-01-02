@@ -15,8 +15,8 @@ export type RealColumn = { title: string; lines: string[] };
 /** A moment so far into a cycle of `minutes`, in whole minutes. */
 const minuteOf = (share: number, minutes: number): string => `${Math.round(share * minutes)} MINUTES IN`;
 
-/** The three columns for a cycle of `minutes` (the CYCLE setting the sky runs on). */
-export function realColumns(minutes: number): RealColumn[] {
+/** The three columns for a cycle of `minutes` (the CYCLE setting the sky runs on). `oneIn`: of how many galaxies this computer draws one (the engine's `one-in` reading); not given, all of them. */
+export function realColumns(minutes: number, oneIn?: number): RealColumn[] {
   const firstSuns = AGES[AGES.length - 1];
   return [
     {
@@ -37,6 +37,7 @@ export function realColumns(minutes: number): RealColumn[] {
     {
       title: 'DRAWN',
       lines: [
+        ...(oneIn === undefined ? [] : [`THIS COMPUTER SHOWS ONE GALAXY IN ${oneIn}: THE REST ARE THERE, BUT NOT DRAWN`]),
         `THE ZOOM INTO THE NEXT CYCLE: DOWN TO ONE PART IN ${Math.round(Math.exp(ZOOM_LN))}`,
         'THE RINGS OF BENT LIGHT',
         'THE COLOURS',
