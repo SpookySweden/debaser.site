@@ -55,6 +55,11 @@ async function main() {
       return { drawn: 100 * (1 - Math.max(...inks.values()) / px.length), line: [...document.querySelectorAll('p')].map((p) => p.textContent).find((t) => t.startsWith('TRUE MAP')) ?? null };
     });
     await page.screenshot({ path: path.join(OUT, `page-${name}.png`) });
+    // (The card claims the true map only where there is one.)
+    await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
+    await page.getByText('[ WHAT IS REAL ]').click({ timeout: 10_000 });
+    const claims = (await page.locator('[data-what-real]').innerText()).split('TRUE MAP').length - 1;
+    if (claims !== (name === 'table' ? 3 : 0)) wrong.push(`${name}: the card speaks of the true map ${claims} times`);
     console.log(name.padEnd(7), 'asked for', asked.join(' ') || 'nothing', `| ${seen.drawn.toFixed(1)}% drawn |`, seen.line ?? 'no line');
     const want = name === 'off' ? null : name === 'table' ? 'TRUE MAP · GALAXIES' : 'TRUE MAP · NO TABLE';
     if (want === null ? seen.line !== null || asked.length > 0 : !(seen.line ?? '').startsWith(want)) wrong.push(`${name}: the corner says ${seen.line}, asked ${asked}`);

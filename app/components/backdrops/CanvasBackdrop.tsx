@@ -21,7 +21,7 @@ import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
-import { fetchTables, tablesHere, trueMapWanted, trueMapWords } from '../../lib/backdrops/true-map-files';
+import { fetchTables, tablesHere, trueMapWanted, trueMapWords, universeNow } from '../../lib/backdrops/true-map-files';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -135,16 +135,17 @@ const drawnHere = new WeakSet<HTMLCanvasElement>();
  */
 function Running<State>({ engine, still, stage, onPage, restart }: { engine: Engine<State>; still: boolean; stage: boolean; onPage: boolean; restart: (onPage: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  /** THE TRUE MAP, by `?truemap=1`: its tables have been asked for (the world is made after that; nobody else waits). */
-  const [tabled, setTabled] = useState(false);
+  /** THE TRUE MAP, by `?truemap=1`: the universe whose table has been asked for (the world is made after that; nobody else waits). */
+  const [tabled, setTabled] = useState(-1);
 
   useEffect(() => {
     const element = canvas.current;
     if (element === null) return;
     const byTable = engine.id === 'cyclical' && trueMapWanted(window.location.search);
-    if (byTable && !tabled) {
+    const universe = byTable ? universeNow() : -1;
+    if (byTable && tabled !== universe) {
       let gone = false;
-      void fetchTables(true).then(() => void (gone || setTabled(true)));
+      void fetchTables(true).then(() => void (gone || setTabled(universe)));
       return () => void (gone = true);
     }
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
@@ -379,7 +380,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     build();
     // THE TRUE MAP: its line, and the next universe's table as soon as there is one.
     if (byTable) landLine(trueMapWords());
+    let left = false;
     const trueTimer = !byTable ? null : setInterval(() => void fetchTables(false).then((files) => {
+      if (left) return;
       if (files.length > 0 && thread !== null) tell({ type: 'truemap', files });
       landLine(trueMapWords());
     }), 60_000);
@@ -744,6 +747,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
       line?.remove();
+      left = true;
       if (trueTimer !== null) clearInterval(trueTimer);
       if (hourly !== null) {
         clearInterval(hourly);

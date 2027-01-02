@@ -38,8 +38,11 @@ export async function fetchTables(first: boolean): Promise<ArrayBuffer[]> {
     }
   }));
   TRUE_MAP.on = true;
+  TRUE_MAP.here = files.has(here().n);
   return got.filter((file) => file !== null);
 }
+/** The universe of this moment, by its number. */
+export const universeNow = (): number => here().n;
 /** All that are here (each sent as a copy, so a thread started again can have them too). */
 export const tablesHere = (): ArrayBuffer[] => [...files.values()];
 

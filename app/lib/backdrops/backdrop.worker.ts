@@ -178,13 +178,14 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
       return;
     }
+    // (Kept whether or not there is a world yet.)
+    if (message.type === 'truemap') {
+      for (const file of message.files) putTable(file);
+      return;
+    }
     if (engine === null || state === null) {
       // The hover label waits for its answer before it asks again: one asked before the thread has a picture is told "nothing".
       if (message.type === 'probe') say({ type: 'probed', id: message.id, text: null });
-      return;
-    }
-    if (message.type === 'truemap') {
-      for (const file of message.files) putTable(file);
       return;
     }
     if (message.type === 'step') {

@@ -11,6 +11,8 @@
  */
 export const TRUE_MAP = {
   on: false as boolean,
+  /** Whether the universe of this moment has its table (the page's own, for what the card WHAT IS REAL may claim). */
+  here: false as boolean,
   /**
    * TAMED: how a hole's taking goes by how near a thing ends (as `GENTLE.nears`, which was tuned to dealt places). In the true places far more stands close about the holes: by the same number they would have taken
    * some 31 in 100 galaxies by 30:00, against 3 to 5 on today's map. Set (on universes 640, 648, 656 and 664) so that it stays as today until somebody decides otherwise.
