@@ -6,6 +6,7 @@ import { FALL, fallFrom, H, HOLE, holeInto, LAST_SWALLOW, W, type Cycle, type Ho
 import { discAcross } from './rim-look';
 import { liftsOf } from './lift';
 import { type Held } from './one-hole-deep';
+import { fallsWhole, layWhole, WHOLE_FALL } from './whole-fall';
 import { hotter, lighter } from './own-fire';
 import { opensAt, pullsAt, seenAt, turnOf } from './one-hole-pair';
 import { add, begin, done, lay } from './one-hole-fast';
@@ -544,6 +545,26 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       if (off && beam[q] <= 0 && f - t > FALL * 0.5) continue;
       const i = who[q];
       if (t < LIT_FROM || ask.one(i)) continue;
+      // (A galaxy that is large against its hole falls with its whole body: more stars of it, which keep their width.)
+      if (own.r >= WHOLE_FALL.least[0] && f - t < WHOLE_FALL.life + WHOLE_FALL.longer + RING.lag * 3 * FALL) {
+        const wide = ask.size(i);
+        if (wide > WHOLE_FALL.size[0] * own.r) {
+          if (Number.isNaN(fell[q * 2])) {
+            const { x, y } = fellThere(cycle, meals, body, n, i, t - FALL, flat);
+            fell[q * 2] = x;
+            fell[q * 2 + 1] = y;
+          }
+          const [ax, ay] = [fell[q * 2] * ux, fell[q * 2 + 1] * uy];
+          const whole = fallsWhole(wide / own.r, Math.sqrt(ax * ax + ay * ay) / own.r);
+          if (whole > 0) {
+            if (fast) lay();
+            const as = ask.deep === undefined || f - t > FALL * 0.5 ? 1 : ask.deep(i);
+            Object.assign(MEAL, { id: i + 1, at: t * seconds, fall: FALL * seconds, dx: ax, dy: ay, size: wide, beam: 0, comes: ask.near === true ? cameOver(f - t + FALL, seconds) : 1, mx: as === 1 ? 0 : (own.x + own.hx + ax - ask.w / 2) * (as - 1), my: as === 1 ? 0 : (own.y + own.hy + ay - ask.h / 2) * (as - 1) });
+            layWhole(own, MEAL, f * seconds, whole, seconds);
+            if (fast) begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
+          }
+        }
+      }
       // (Most of them are gone long ago: asked first.)
       const least = sinceAll((f - t) / FALL + 1, FALL * seconds, beam[q]);
       // (Of a ring with room for less than a dot for each, most have none.)
