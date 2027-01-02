@@ -14,6 +14,7 @@
  *      differences) is there after the pulse's own third of a second, never steps from one frame to the next by more than a fifth of
  *      its top, and, smoothed over 0.5 s, only falls after its peak (a quarter of slack). The hole looked at is one with much round it, counted BEFORE the pulse (in a void its light falls on nothing, and nothing is to be seen);
  *      and the wave lights no cell that is empty without it: it is light on what stands there, not a ring.
+ * All of it twice: with the new black holes (`?holes=1`, `one-hole-switch.ts`) and, by a second run of itself (MOMENTUM_ONE=0), as everybody has it. The two claims of where the light falls are the new holes' alone: today's wave is a ring of its own.
  * MOMENTUM_LIB names another copy of app/lib to test (Temp/cyclical/mutate-event-momentum.cjs's plants).
  * Run through heavy-step: node Temp/check-omega-event-momentum.cjs
  */
@@ -24,7 +25,9 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const LIB = process.env.MOMENTUM_LIB || path.join(ROOT, 'app', 'lib');
-const TMP = path.join(ROOT, 'Temp', 'omega-event-momentum-tmp' + (process.env.MOMENTUM_LIB ? '-plant' : ''));
+/** Whether this run is with the new black holes. */
+const ONE = process.env.MOMENTUM_ONE !== '0';
+const TMP = path.join(ROOT, 'Temp', 'omega-event-momentum-tmp' + (ONE ? '' : '-today') + (process.env.MOMENTUM_LIB ? '-plant' : ''));
 const tsc = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 
 function compile(lib, out) {
@@ -32,6 +35,10 @@ function compile(lib, out) {
   const files = ['sim.ts', 'def.ts', 'dive.ts'].map((f) => path.join(lib, 'backdrops', 'cyclical', f));
   const r = spawnSync(process.execPath, [tsc, ...files, '--outDir', out, '--rootDir', lib, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { cwd: ROOT, encoding: 'utf8' });
   assert.ok(fs.existsSync(path.join(out, 'backdrops', 'cyclical', 'sim.js')), `the compile made nothing: ${(r.stdout || '') + (r.stderr || '')}`.slice(0, 700));
+  // (The new black holes' switch, in this copy.)
+  const key = path.join(out, 'backdrops', 'cyclical', 'one-hole-switch.js'), was = fs.readFileSync(key, 'utf8'), now = was.replace('ONE_HOLE = { on: false }', `ONE_HOLE = { on: ${ONE} }`);
+  assert.ok(now.includes(`ONE_HOLE = { on: ${ONE} }`), 'the switch of the new black holes is not where this check looks for it');
+  fs.writeFileSync(key, now);
 }
 fs.rmSync(TMP, { recursive: true, force: true });
 fs.mkdirSync(TMP, { recursive: true });
@@ -231,7 +238,7 @@ const PEAK = AFTER.rise / 2;
     let drawn = 0;
     let [near, far] = [0, 0];
     for (let i = 0; i < b.length; i += 3) if (b[i] !== g[i] || b[i + 1] !== g[i + 1] || b[i + 2] !== g[i + 2]) { m += 1; if (g[i] + g[i + 1] + g[i + 2] === 0) drawn += 1; const k = i / 3; const away = Math.hypot((k % SIZE[0]) + 0.5 - SIZE[0] / 2, Math.floor(k / SIZE[0]) + 0.5 - SIZE[1] / 2); if (away < 30) { near += 1; far += away; } }
-    assert.equal(drawn, 0, `the wave lights ${drawn} empty cells at ${t - pulseAt} ms: it is light on what stands there, and no ring`);
+    if (ONE) assert.equal(drawn, 0, `the wave lights ${drawn} empty cells at ${t - pulseAt} ms: it is light on what stands there, and no ring`);
     waveCells.push(m);
     waveFar.push(near > 0 ? far / near : 0);
     energy.push(e);
@@ -274,9 +281,14 @@ const PEAK = AFTER.rise / 2;
   // (And by where it falls, round the hole in the middle of the picture: farther and farther out.)
   const out = (ms) => waveFar[intos.findIndex((v) => v >= ms)];
   console.log(`   how far from the hole it falls: at 300 ms ${out(300).toFixed(1)} cells, 1000 ms ${out(1000).toFixed(1)}, 2000 ms ${out(2000).toFixed(1)}`);
-  assert.ok(out(1000) > out(300) * 1.2 && out(2000) > out(1000) * 1.1, `the light does not run outward: it falls ${out(300).toFixed(1)} cells off at 300 ms, ${out(1000).toFixed(1)} at 1000 ms, ${out(2000).toFixed(1)} at 2000 ms`);
+  if (ONE) assert.ok(out(1000) > out(300) * 1.2 && out(2000) > out(1000) * 1.1, `the light does not run outward: it falls ${out(300).toFixed(1)} cells off at 300 ms, ${out(1000).toFixed(1)} at 1000 ms, ${out(2000).toFixed(1)} at 2000 ms`);
   const afterRise = energy.filter((e, i) => intos[i] > AFTER.rise && intos[i] < SETTLE && e > 0).length;
   assert.ok(afterRise > 100, `the light does not last: only ${afterRise} frames differ after the pulse's own third of a second`);
   console.log(`5. in the picture: equal before and from ${SETTLE} ms; ${afterRise} frames carry the light on; top ${top} at ${intos[peakAt]} ms, worst frame step ${(worstStep / top).toFixed(3)} of it`);
+}
+if (ONE) {
+  const today = spawnSync(process.execPath, [__filename], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, MOMENTUM_ONE: '0' }, maxBuffer: 1 << 26 });
+  console.log(`-- and as everybody has it, without the new black holes:\n${today.stdout}`);
+  if (today.status !== 0) { console.error(today.stderr); process.exit(1); }
 }
 console.log('check-omega-event-momentum: all held');

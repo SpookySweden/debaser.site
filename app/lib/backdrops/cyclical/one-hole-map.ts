@@ -6,9 +6,10 @@ import { FALL, fallFrom, H, HOLE, holeInto, LAST_SWALLOW, W, type Cycle, type Ho
 import { discAcross } from './rim-look';
 import { liftsOf } from './lift';
 import { type Held } from './one-hole-deep';
+import { hotter, lighter } from './own-fire';
 import { opensAt, pullsAt, seenAt, turnOf } from './one-hole-pair';
 import { add, begin, done, lay } from './one-hole-fast';
-import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, gasInto, HEATED, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, gasInto, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -950,10 +951,10 @@ const grown = <T extends Int32Array | Float64Array>(from: T, to: T): T => {
 };
 
 /**
- * THE SHARED PULSE on a ring (Luke, "Yes, always": every black hole brightens on the same frame, now and then): its own dots burn brighter, toward the hottest its heat can be in this way of seeing; nothing is added.
- * All of the ring alike, as far out as it goes, and none of what is still on its way to it: over `edge` of its reach it is less and less. `much`: how much in this picture; `top`: the hottest ink. `on`: for the check.
+ * THE SHARED PULSE on a ring (Luke, "Yes, always": every black hole brightens on the same frame, now and then): its own dots burn hotter, each climbing its own fire (`own-fire.ts`); nothing is added.
+ * All of the ring alike, as far out as it goes, and none of what is still on its way to it: over `edge` of its reach it is less and less. `much`: how much in this picture. `on`: for the check.
  */
-export const PULSED = { on: true, edge: 0.25, much: 0, top: 0 };
+export const PULSED = { on: true, edge: 0.25, much: 0 };
 /** How much of it is a dot's at (`x`, `y`), 0 to 1, by the nearest of the hole's discs (two becoming one are two): by where the dot is, not its cell, so that it is the same however the ring is laid. */
 function ofRing(discs: readonly Disc[], x: number, y: number): number {
   let all = 0;
@@ -964,24 +965,29 @@ function ofRing(discs: readonly Disc[], x: number, y: number): number {
   }
   return all;
 }
-/** (Never darker: an ink brighter than the hottest stays as it is.) */
-function pulsed(ink: number, much: number): number {
+/** An ink as it lies on the picture, its dimness in it. (Never darker.) */
+function pulsed(ink: number, much: number, ground: number): number {
   if (!(much > 0)) return ink;
-  const to = mix(ink, PULSED.top, much);
+  const to = hotter(ink, much, ground);
   return brightOf(to) > brightOf(ink) ? to : ink;
 }
-/** The dots in `DOTS`, about to be laid round `discs`. */
-function pulseDots(discs: readonly Disc[]): void {
+/** The dots in `DOTS`, about to be laid round `discs` on this `ground`: each dimmed first, as it would lie there, and then lit, for what it is dimmed by is lifted too. */
+function pulseDots(discs: readonly Disc[], ground: number): void {
   if (!(PULSED.much > 0)) return;
-  for (let n = 0; n < DOTS.n; n += 1) DOTS.ink[n] = pulsed(DOTS.ink[n], PULSED.much * ofRing(discs, DOTS.x[n], DOTS.y[n]));
+  for (let n = 0; n < DOTS.n; n += 1) {
+    const much = PULSED.much * ofRing(discs, DOTS.x[n], DOTS.y[n]);
+    if (!(much > 0)) continue;
+    DOTS.ink[n] = pulsed(DOTS.light[n] >= 1 ? DOTS.ink[n] : mix(ground, DOTS.ink[n], DOTS.light[n]), much, ground);
+    DOTS.light[n] = 1;
+  }
 }
 /** A tiny ring's list, whose inks are kept for the next pictures: those from `a` to `c`, lit, in a list of their own. */
 let lit = { ink: new Uint32Array(0), luma: new Int32Array(0) };
-function pulsedList(dots: TinyLaid['dots'], a: number, c: number): Laid {
+function pulsedList(dots: TinyLaid['dots'], a: number, c: number, ground: number): Laid {
   if (!(PULSED.much > 0)) return dots;
   if (lit.ink.length < dots.ink.length) lit = { ink: new Uint32Array(dots.ink.length * 2), luma: new Int32Array(dots.ink.length * 2) };
   for (let k = a; k < c; k += 1) {
-    lit.ink[k] = pulsed(dots.ink[k], PULSED.much * dots.near[k]);
+    lit.ink[k] = pulsed(dots.ink[k], PULSED.much * dots.near[k], ground);
     lit.luma[k] = brightOf(lit.ink[k]);
   }
   return { ...dots, ink: lit.ink, luma: lit.luma };
@@ -991,7 +997,7 @@ function pulsedList(dots: TinyLaid['dots'], a: number, c: number): Laid {
 const OUTWARD = { wide: 0.5, least: 1.5, much: 0.75 };
 /**
  * THE PULSE GOES OUT (the coordinator, 2027-01-02): its light runs outward from every hole (`run`, 0 to 1, as far as `reach` half widths; `strength`: what is left of it, `momentum.ts`), and brightens the galaxies and the threads that stand
- * there as it passes them. Nothing is drawn: where nothing stands nothing is seen. It is read off the picture itself, some hundred cells a hole.
+ * there as it passes them, each in its own ink. Nothing is drawn: where nothing stands nothing is seen. It is read off the picture itself, some hundred cells a hole.
  */
 export function pulseOutward(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[], reach: number, run: number, strength: number): void {
   if (!PULSED.on || !(strength > 0)) return;
@@ -1018,7 +1024,7 @@ export function pulseOutward(pixels: Uint32Array, ask: HolesAsk, shown: readonly
             if (brightOf(was) === 0) continue;
             const dx = x + 0.5 - cx;
             const near = 1 - Math.abs(Math.sqrt(dx * dx + dy * dy) - at) / wide;
-            if (near > 0) pixels[y * w + x] = mix(was, WHITE, OUTWARD.much * strength * near);
+            if (near > 0) pixels[y * w + x] = lighter(was, OUTWARD.much * strength * near);
           }
         }
       }
@@ -1033,7 +1039,6 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
   PULSED.much = PULSED.on ? (ask.glow ?? 0) : 0;
-  PULSED.top = HEATED.now[HEATED.now.length - 1];
   const rolling = (TINIES.get(cycle)?.before ?? null) !== null;
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
     // Near by, where the map is far larger than the picture: each copy of it by itself, for next to nothing of it is on the picture. (A galaxy may come from half a map away: those falling are asked for as far.)
@@ -1052,7 +1057,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
         gasOf(one, dx, dy);
         CLIP.w = 0;
         const discs = one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy }));
-        pulseDots(discs);
+        pulseDots(discs, ask.ground);
         layDots(pixels, w, h, ask.ground, false);
         layDiscs(pixels, w, h, discs, one.neck);
         layDots(pixels, w, h, ask.ground, true);
@@ -1264,9 +1269,9 @@ function laidOf(ask: HolesAsk, one: Shown, is: Dots, next: Dots, { leaves, comes
   }
   return { dots, copies };
 }
-function layTiny(pixels: Uint32Array, { w, h }: HolesAsk, { goes }: Tiny, { dots, copies }: TinyLaid): void {
+function layTiny(pixels: Uint32Array, { w, h, ground }: HolesAsk, { goes }: Tiny, { dots, copies }: TinyLaid): void {
   for (const { a, b, c, discs } of copies) {
-    const list = pulsedList(dots, a, c);
+    const list = pulsedList(dots, a, c, ground);
     layList(pixels, list, a, b, goes);
     layDiscs(pixels, w, h, discs);
     layList(pixels, list, b, c, goes);
@@ -1386,7 +1391,7 @@ function bothInto({ is, next, goes, leaves, comes }: Tiny): void {
 type Sheet = Pick<HolesAsk, 'w' | 'h' | 'ws' | 'hs' | 'ground'>;
 function layAll(pixels: Uint32Array, ask: Sheet, one: Shown): void {
   const { w, h } = ask;
-  pulseDots(one.discs);
+  pulseDots(one.discs, ask.ground);
   const { x, y, r } = one.discs[0];
   // (As far as anything of it reaches: its beams, and what is falling to it.)
   let reach = r * 9;
