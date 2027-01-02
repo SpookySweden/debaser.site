@@ -1,12 +1,19 @@
 /*
  * DECEMBER'S ARMS CLAIM 3, roll by roll: the same ride, and where the eye stands at each roll, how much of the picture the march has, and what the flat disc alone and the march alone give there.
+ * `--bare`: no extra pictures for the two comparisons, which give slow work time to finish: the claim draws no such.
  * Run: node Temp/galaxies-alive/claim3.cjs [--nth 0] [--f 0.3] [--rolls 28]
  */
 'use strict';
 const path = require('node:path'), { side, dotOf, into } = require('../hearth/kit.cjs');
 const ROOT = path.join(__dirname, '..', '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const HL = 'starfieldplus/hearth-live.ts';
-const plants = [[HL, '      const real = SUNS_REAL.on && way.there > 0', "      globalThis.__seen = { there: way.there, deep: globalThis.__deep ?? deep, marchDeep: way.deep, away: way.away, share, high: seen.y / own, far: Math.hypot(seen.x, seen.y, seen.z) / own, slant: Math.asin(Math.abs(seen.y) / Math.max(1e-9, Math.hypot(seen.x, seen.y, seen.z))) * 180 / Math.PI, size: own / unit };\n      const real = SUNS_REAL.on && way.there > 0"], [HL, 'const deep = way.there * (', 'const deep = globalThis.__deep ?? way.there * (']];
+const no = (why) => `return (globalThis.__why = '${why}', NO_WAY);`;
+const BARE = argv.includes('--bare');
+const plants = [
+  [HL, 'if (map === null) return NO_WAY;', `if (map === null) ${no('sheet not made')}`],
+  [HL, 'whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;\n  if (ARMS.on && !cloudsReady', `whole > 0 && deep > 0 && look.last > 0)) ${no('march not ready')}\n  if (ARMS.on && !cloudsReady`],
+  [HL, 'whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;\n  if (ARMS.on && !(whole', `whole > 0 && deep > 0 && look.last > 0)) ${no('clouds not dealt')}\n  if (ARMS.on && !(whole`],
+  [HL, '      const real = SUNS_REAL.on && way.there > 0', "      globalThis.__seen = { there: way.there, deep: globalThis.__deep ?? deep, marchDeep: way.deep, away: way.away, share, high: seen.y / own, far: Math.hypot(seen.x, seen.y, seen.z) / own, slant: Math.asin(Math.abs(seen.y) / Math.max(1e-9, Math.hypot(seen.x, seen.y, seen.z))) * 180 / Math.PI, size: own / unit };\n      const real = SUNS_REAL.on && way.there > 0"], [HL, 'const deep = way.there * (', 'const deep = globalThis.__deep ?? way.there * (']];
 const me = side(ROOT, { hearth: true, w: 384, h: 216, f: Number(opt('--f', 0.3)), plants });
 me.L('starfieldplus/posts.ts').POSTS.on = true; me.L('starfieldplus/arms.ts').ARMS.on = true;
 const g = into(me, dotOf(me, 'spiral', Number(opt('--nth', 0)), ['young', 'burning'])), W = me.L('starfieldplus/whereabouts.ts'), N = me.L('starfieldplus/sun-now.ts'), R = g.portrait.radius, env = me.env;
@@ -28,9 +35,10 @@ for (let n = 1; n <= Number(opt('--rolls', 28)); n += 1) {
   const l = light(), s = { ...globalThis.__seen }, v = g.visit, goes = v ? v.heart ?? v.spot ?? g.systems[v.system] : null, c = cam();
   const what = !v ? 'nothing' : v.heart ? 'the heart' : v.spot ? 'an empty place' : `sun ${v.system}`;
   const alone = [];
-  for (const deep of [0, 1]) { globalThis.__deep = deep; for (let j = 0; j < 6; j += 1) me.draw(); alone.push(light()); }
-  delete globalThis.__deep; for (let j = 0; j < 6; j += 1) me.draw();
+  for (const deep of BARE ? [] : [0, 1]) { globalThis.__deep = deep; for (let j = 0; j < 6; j += 1) me.draw(); alone.push(light()); }
+  delete globalThis.__deep; for (let j = 0; j < (BARE ? 0 : 6); j += 1) me.draw();
   const off = goes ? Math.hypot(goes.x - c.x, goes.y - c.y, goes.z - c.z) / R : NaN;
-  console.log(`roll ${String(n).padStart(2)}: ${what}, ${off.toFixed(3)} off; size ${s.size?.toFixed(2)}; eye ${s.high?.toFixed(3)} over the disc, ${s.far?.toFixed(2)} out, slant ${s.slant?.toFixed(1)}; share ${s.share?.toFixed(2)}, march ${s.deep?.toFixed(2)} (its own ${s.marchDeep?.toFixed(2)}) | light ${l.toFixed(1)}${was > 4 && l < 0.8 * was ? ` FALLS to ${(l / was).toFixed(2)}` : ''} | disc alone ${alone[0].toFixed(1)}, march alone ${alone[1].toFixed(1)}`);
+  console.log(`roll ${String(n).padStart(2)}: ${what}, ${off.toFixed(3)} off; size ${s.size?.toFixed(2)}; eye ${s.high?.toFixed(3)} over the disc, ${s.far?.toFixed(2)} out, slant ${s.slant?.toFixed(1)}; share ${s.share?.toFixed(2)}, march ${s.deep?.toFixed(2)} (its own ${s.marchDeep?.toFixed(2)}) | light ${l.toFixed(1)}${was > 4 && l < 0.8 * was ? ` FALLS to ${(l / was).toFixed(2)}` : ''} | there ${s.there?.toFixed(2)}${globalThis.__why ? `, turned down: ${globalThis.__why}` : ''}${BARE ? '' : ` | disc alone ${alone[0].toFixed(1)}, march alone ${alone[1].toFixed(1)}`}`);
+  globalThis.__why = '';
   was = l;
 }
