@@ -37,6 +37,7 @@ const PLANTS = {
   keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
   bald: ['whole-journey.ts', 'light: light * left * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
   passed: ['whole-grains.ts', 'if (away < LAW.passed * far) continue;', 'if (away < 0.12) continue;', 'into'],
+  undark: ['whole-journey.ts', 'usedTo(road.wide), dark: swallowed, light: shines', 'usedTo(road.wide), light: shines', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
@@ -339,6 +340,25 @@ claim('into', () => {
   assert.equal(s.out.visit, null, 'rolled out again one is still on the map of the place');
   assert.ok(cosmos.cycle === its && SV.charted(s.state), 'the universe is not its own again');
   assert.ok(s.out.road !== null && s.out.road.wide > before.wide * 0.9 && Math.hypot(...s.out.road.at.map((v, c) => v - before.at[c])) < 0.05, `out again one stands elsewhere: ${JSON.stringify(s.out.road)}`);
+  // THE ONE DARK is told to the card, where the page has asked for it: one of it from outside, as large as the law says; and of its copies none that only stands before the cut.
+  const O = e.lib('cyclical/one-dark.ts'), { ONE_CENTRE } = e.lib('cyclical/ending-switch.ts'), had = O.CENTRES[cosmos.n];
+  assert.equal(asked.dark ?? null, null, 'there is a dark that nobody asked for');
+  O.CENTRES[cosmos.n] = [0.1, -0.2, 0.3];
+  ONE_CENTRE.on = true;
+  const eyeWas = asked;
+  for (let i = 0; i < 12; i += 1) s.act('wheel-out');
+  s.step(200);
+  s.at(45 / 60);
+  s.step(3);
+  s.draw();
+  assert.ok(asked !== eyeWas && asked.dark?.at.length === 1 && Math.abs(asked.dark.r - O.reachBy(45)) < 0.02, `at 45:00 from outside the card is told of ${asked.dark?.at.length ?? 'no'} dark, ${asked.dark?.r} wide, and not ${O.reachBy(45)}`);
+  assert.ok(asked.light > 0.99, 'and it dims all the rest besides');
+  ONE_CENTRE.on = false;
+  O.CENTRES[cosmos.n] = had;
+  s.at(0.4);
+  s.step(3);
+  s.env.pointer = { x: 150, y: 70, down: false };
+  for (let i = 0; i < 22 && s.out.visit === null; i += 1) { s.act('wheel-in'); s.step(25); }
   // And from in there by W.
   for (let i = 0; i < 6 && s.out.visit === null; i += 1) { s.act('wheel-in'); s.step(40); }
   assert.ok(s.out.visit !== null, 'a second time it does not go in');

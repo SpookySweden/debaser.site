@@ -11,11 +11,12 @@ import { ONE_CENTRE } from './ending-switch';
 import type { OmegaState } from './dive';
 import { trueRails } from './drawing-out';
 import { advance, constantsOf, H, movesAt, W } from './rails';
-import { CENTRES } from './one-dark';
+import { bandAt, CENTRES, ONE, oneDarkOf } from './one-dark';
 import { chartAgain, charted, fitBox, letGalaxyGo, SURVEY_ACTION, webInstead } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
-import type { Points } from './whole-points';
+import { BODY, type Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
+import type { GrainAsk } from './whole-grains';
 import { drawnByCard, endDrawer, newDrawer, type Drawer } from './whole-drawer';
 import { fogAt, layFog } from './whole-fog';
 import { HAND } from './whole-hand';
@@ -375,6 +376,20 @@ function darkNow(state: OmegaState, body: Points, grown: number): Ball | null {
   return dark === null ? null : ballOf(body, grown, { x: dark.x - W / 2, y: dark.y - H / 2, inside: dark.inside });
 }
 
+/** The same for the card, about what one looks at. The universe closes on itself, and so does its one dark: of its copies those that reach into what is drawn of it. (One that only stands before the round cut, where nothing is drawn, would bite a piece out of it.) */
+function darksNow(state: OmegaState, at: Place): GrainAsk['dark'] {
+  const one = ONE_CENTRE.on ? oneDarkOf(state.cosmos.n, minuteOf(state)) : null;
+  if (one === null || one.reach <= 0) return null;
+  const copies: { place: Place; off: number }[] = [];
+  for (let c = 0; c < 27; c += 1) {
+    const place = [c % 3, Math.floor(c / 3) % 3, Math.floor(c / 9)].map((v, q) => one.centre[q] + (v - 1) * ONE.box) as unknown as Place;
+    const off = Math.hypot(place[0] - at[0], place[1] - at[1], place[2] - at[2]);
+    if (off - one.reach < BODY.none) copies.push({ place, off });
+  }
+  copies.sort((a, b) => a.off - b.off);
+  return copies.length === 0 ? null : { at: copies.slice(0, 8).map(({ place }) => place), r: one.reach, band: bandAt(one.reach) };
+}
+
 /** What the whole hangs in: the dark of the site's darkest ground. */
 const DARK = [3, 7, 5] as const;
 /** As the slice opens: how much there is of the web; of the map's own picture, which is gone before anything beside the sheet shows that it has depth; and how far before and behind the sheet matter shows (over 1.4: all of it). */
@@ -422,6 +437,8 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const { cloth } = out.bodies;
   const sheet = maps > 0 ? out.sheet : null;
   const burns = { lit: litAt(state), left: rails.potentialLeft };
+  const swallowed = cloth?.n === n ? darksNow(state, eye.at) : null;
+  const shines = light * (swallowed === null ? left : 1);
   if (visit !== null && cloth?.n === n && out.drawer !== null) {
     // (As the map opened: the web's own picture of the place as dots on its plane, over its threads, in the one picture; square to the eye, which does not turn meanwhile.)
     const drawn = visit.sheet?.w === w && visit.sheet.h === h ? visit.sheet.pixels : new Uint32Array(w * h);
@@ -430,11 +447,11 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     visit.sheet = sheetOf(drawn, { x: 0, y: 0, per: perOf(state, env, state.cosmos.root.cam.z) }, w, h, env.ground ?? 0);
     const facing = { its: visit.sheet, off: [0, 0], faces: true };
     const near = ease(visit.shown);
-    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, gain: usedTo(road.wide), light: light * left * threads, sheet: facing, maps: near })) return;
+    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, dark: swallowed, gain: usedTo(road.wide), light: shines * threads, sheet: facing, maps: near })) return;
     // (The card was taken away this very moment.)
     return omegaDoor.render(state, values, pixels, palette, env);
   }
-  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
+  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), dark: swallowed, light: shines, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
   laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
   if (fog <= 0) return;

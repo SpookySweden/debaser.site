@@ -20,7 +20,7 @@ const clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padSta
   const nearest = (p) => MIDDLES.map((m) => [Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]), m]).sort((a, b) => a[0] - b[0])[0], off = (p) => nearest(p)[0], toDark = (p) => { const [d, m] = nearest(p); return m.map((v, c) => (v - p[c]) / d); };
   const draw = async (name, minute, road, more) => {
     const r = E.reachOf(E.takenBy(minute)), band = E.bandAt(r), eye = V.eyeOn({ ...road, at: road.at.map((v, c) => v + LAST[c]) }, W, H);
-    const got = G.grainPicture(matter, { grown: 2 * R.movesAt(n, minute / 60), eye, w: W, h: H, lit: 0.1, left: 0.02, ground: [0, 0, 0], gain: I.usedTo(road.wide), dark: { at: MIDDLES.map((m) => m.map((v, c) => v + LAST[c])), r, band }, fine: 1.5 });
+    const got = G.grainPicture(matter, { grown: 2 * R.movesAt(n, minute / 60), eye, w: W, h: H, lit: 0.1, left: 0.02, ground: [0, 0, 0], gain: I.usedTo(road.wide), dark: { at: MIDDLES.filter((m) => Math.hypot(...m.map((v, c) => v - road.at[c])) - r < P.BODY.none).map((m) => m.map((v, c) => v + LAST[c])), r, band }, fine: 1.5 });
     tell(`${name}: cycle ${n}, minute ${clock(minute)}, ${(100 * E.takenBy(minute)).toFixed(0)} in 100 inside, ${road.wide.toFixed(3)} of a map across, the eye ${(road.wide * 1.29).toFixed(3)} maps off ${road.at.map((v) => v.toFixed(3)).join(', ')} (from the last place), turned ${road.turn.toFixed(2)}, tipped ${road.tip.toFixed(2)}; ${await png(name, got.px)} in 100 lit; ${more}`);
   };
   const at = (minute) => { const d = G.eyeDots(matter, 2 * R.movesAt(n, minute / 60), { at: LAST, cosTurn: 1, sinTurn: 0, cosTip: 1, sinTip: 0, far: 0, per: 1 }); return { d, r: E.reachOf(E.takenBy(minute)) }; };
