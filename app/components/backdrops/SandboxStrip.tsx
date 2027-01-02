@@ -38,6 +38,7 @@ import {
   type Sandbox,
 } from '../../lib/backdrops/cyclical/sandbox';
 import { CRASHES_ACTION } from '../../lib/backdrops/cyclical/crash-log';
+import { DEVICE, deviceAsked } from '../../lib/backdrops/cyclical/device-switch';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { YEARS_PER_CYCLE } from '../../lib/backdrops/cyclical/fate';
 import { backdropMeters, fireBackdropAction, onBackdropAction, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -45,6 +46,7 @@ import { YEAR_S } from '../../lib/backdrops/shared/time-scale';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
 import { explainFrom } from '../../lib/ui/explain';
 import { setSiteHidden, siteHidden, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
+import DeviceShelf from './DeviceShelf';
 import SceneShelf from './SceneShelf';
 import MapKey from './MapKey';
 
@@ -114,6 +116,14 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     // Card 1: from the moment shown now (the shared one, or partway through a glide back to it), on your own clock at 1 HOUR/S.
     setSandbox({ on: true, clock: openSlow(now.clock, universeMs(Date.now()), minutesRef.current), tool: 'look' });
   }, [leave]);
+
+  // THE DEVICE, by `?device=1`: SANDBOX opens by itself, with its row. (Once asked for it stays, whatever a window does to the address.)
+  useEffect(() => {
+    if (sandboxNow().on || !deviceAsked(window.location.search)) return;
+    DEVICE.on = true;
+    const soon = window.setTimeout(() => enter(false), 0);
+    return () => window.clearTimeout(soon);
+  }, [enter]);
 
   // The settings window's key. The sky's own copies of SANDBOX (`sandbox {...}`) come by the same road and are not this.
   useEffect(
@@ -208,10 +218,13 @@ function take(pace: number, live: number, minutes: number): void {
 
 function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: Sandbox; real: number; minutes: number; shelf: boolean; onShelf: (open: boolean) => void; onLeave: () => void }) {
   const [key, setKey] = useState(false);
+  /** THE DEVICE's row: there by its address alone, and open from the first. */
+  const [device, setDevice] = useState(DEVICE.on);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
   const length = cycleMs(minutes);
   const f = (((sim - CYCLE_EPOCH) % length) + length) % length / length;
+  const shared = (((real - CYCLE_EPOCH) % length) + length) % length / length;
   const round = watching(clock, real);
   const paused = clock.own && clock.paused;
   const crashes = useSyncExternalStore(subscribeToMarks, marksNow, () => null)?.mode ?? 'smart';
@@ -288,6 +301,11 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         <button type="button" className={key ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setKey(!key)} aria-expanded={key} data-sandbox-key="key" data-explain="A KEY TO THE MAP'S MARKS: THE THREE KINDS, THE COLOURS FROM FRESH TO SPENT, AND THE MARKS ROUND A GALAXY">
           [ KEY ]
         </button>
+        {DEVICE.on && (
+          <button type="button" className={device ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setDevice(!device)} aria-expanded={device} data-sandbox-key="device" data-explain="PROTECTS ONE SUN AND ITS WORLDS FROM EVERYTHING OUTSIDE, THE END OF THE UNIVERSE TOO, AND GIVES IT A CLOCK OF ITS OWN">
+            [ DEVICE ]
+          </button>
+        )}
         <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', 'survey')} data-sandbox-key="survey" data-explain="SHOWS THE WHOLE UNIVERSE AT ONCE; AGAIN, AND YOU ARE BACK EXACTLY WHERE YOU WERE. THE W KEY DOES IT TOO">
           [ WHOLE ]
         </button>
@@ -297,6 +315,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
       </div>
       {shelf && <SceneShelf />}
       {key && <MapKey />}
+      {DEVICE.on && <DeviceShelf shown={device} clock={clock} real={real} minutes={minutes} />}
       <div
         ref={cells}
         className="sandbox-cycle"
@@ -315,6 +334,8 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           return (
             <span key={act.id} className={here ? 'sandbox-phase sandbox-phase-here' : 'sandbox-phase'} data-sandbox-phase={act.id}>
               {act.name}
+              {/* THE DEVICE, looking about in another universe: where everybody's is now. */}
+              {DEVICE.on && device && shared >= act.from && shared < act.to && <span className="sandbox-shared" style={{ left: `${((shared - act.from) / (act.to - act.from)) * 100}%` }} data-sandbox-shared="" title="WHERE THE SHARED UNIVERSE IS NOW" />}
               {here && <span className="sandbox-mark" style={{ width: `${((f - act.from) / (act.to - act.from)) * 100}%` }} />}
             </span>
           );
