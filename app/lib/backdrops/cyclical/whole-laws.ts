@@ -17,7 +17,7 @@ export const LAW = {
   /** A piece's points while its threads can't be told apart: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. `fine` is for a small card: about a million of them in a picture of 480 x 258 (measured). */
   fine: 2.6, bend: 1.7, least: 1, most: 2500,
   /** Threads begin to be told apart where a piece is 2 ** `told` cells wide, and are wholly so over so many doublings more. */
-  told: 3, telling: 2.5,
+  told: 3.6, telling: 2,
   /** So many cells they stand from one another then; at most so many of a column's, each of its three ways; a point every so many cells. */
   stand: 3, threads: 40, step: 0.8, row: 4000,
   /** One that is told apart is never brighter than this, whatever matter it stands for; more so where matter is thick (to this power), and by its own greatness. */
@@ -68,7 +68,7 @@ export function alongOf(begins: number, i: number, level: number, shift = 0): nu
 }
 /** What is asked of `mixed`. For a piece: 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old, and three more (`whole-lives.ts`). For a column of them and a thread of it: its number, its two places in the column,
  * its greatness. For a piece and a way and a thread: where its row begins. And for a point of it, by its place along: where it lies while there is no thread; from `long` on, how far the dark draws it long. */
-export const ASKS = { part: 3, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, /** (beyond every place along a thread) */ long: 0x1000000 } as const;
+export const ASKS = { part: 3, /** (whether it is opened in this picture at all: `opensOf`) */ opens: 5, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, /** (beyond every place along a thread) */ long: 0x1000000 } as const;
 /** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (1023: no piece is there.) */
 export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 1023 : x, way === 1 ? 1023 : y, way === 2 ? 1023 : z, n + way);
 /** A PICTURE AT REST is gathered from several, each with other points of the same rows: how far they are moved on in the n-th, a share of their step. Evenly however many there are: 0, a half, a quarter, three quarters, an eighth ... */
@@ -104,15 +104,19 @@ export function comesFrom(away: number, far: number): number {
 export const ALL = 1.4;
 /** How much of a thing there is while only a layer about the map's sheet is shown: `z` from the sheet, `layer` to either side (`ALL` and over: everything). */
 export const inLayer = (z: number, layer: number): number => (layer >= ALL ? 1 : Math.max(0, 1 - Math.abs(z) / layer));
+/** At least so many: fewer of them too where the machine carries few (a picture at rest is gathered from many). */
+export const leastOf = (fine: number): number => LAW.least * Math.min(1, 2 * fine);
+/** And a thread that is told apart has so many of its row. */
+export const rowsOf = (fine: number): number => Math.min(1, Math.sqrt(fine));
 /** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card. */
-export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1): number => Math.max(LAW.least, Math.min(LAW.most, LAW.fine * fine * (long * per) ** LAW.bend * (gap / away)));
+export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1): number => Math.max(leastOf(fine), Math.min(LAW.most, LAW.fine * fine * (long * per) ** LAW.bend * (gap / away)));
 
 /** How far threads can be told apart where a map width is `g` cells: 0 to 1. */
 export const toldAt = (g: number, gap: number): number => ease((Math.log2(g * gap) - LAW.told) / LAW.telling);
 /** How many of a column's threads have room on the picture, a broken number: by who lies beside, before and behind them. `root`: TABLES.root of how thick matter lies; `drawn`: how far the thread is drawn out there, against its first length. */
 export const roomFor = (root: number, g: number, away: number, drawn: number, gap: number): number => (g * gap * gap * Math.min(3, Math.max(0.3, drawn))) / (3 * LAW.stand * away * root);
-/** How many points a thread has in one piece, a broken number. `few`: of the piece's points its share, while nothing is told apart; `run`: its length there in cells. */
-export const rowOf = (few: number, run: number, told: number): number => Math.max(0.02, Math.min(LAW.row, few + (Math.max(1, run / LAW.step) - few) * told));
+/** How many points a thread has in one piece, a broken number. `few`: of the piece's points its share, while nothing is told apart; `run`: its length there in cells; `rows`: `rowsOf`. */
+export const rowOf = (few: number, run: number, told: number, rows = 1): number => Math.max(0.02, Math.min(LAW.row, few + (Math.max(1, (run * rows) / LAW.step) - few) * told));
 /** Where between the four dots along it a thread lies at `x`, and which way it goes: straight while nobody can tell, and a smooth bend as one comes nearer. */
 export function bendOf(x: number, told: number): readonly [number, number, number, number, number, number, number, number] {
   const [x2, x3] = [x * x, x * x * x];

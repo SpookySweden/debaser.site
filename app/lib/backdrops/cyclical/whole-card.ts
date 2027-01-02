@@ -63,7 +63,7 @@ const LAYS = (kept: string, many: number) => `${HEAD}
 @group(0) @binding(4) var<storage, read> T: array<f32>;
 @group(0) @binding(5) var<storage, read_write> cells: array<atomic<u32>>;
 var<${kept}> D: array<vec3f, ${16 * many}>; var<${kept}> E: array<vec2f, ${16 * many}>; /* (where this one's sixteen begin) */ var<private> b0: u32;
-struct Thread { mine: u32, begins: u32, s: u32, rank: f32, p: f32, r: f32, told: f32, many: f32, luck: f32, each: f32, great: f32 };
+struct Thread { mine: u32, begins: u32, s: u32, rank: f32, p: f32, r: f32, told: f32, many: f32, luck: f32, each: f32, great: f32, moved: f32 };
 fn keyOf(c: vec3u, n: u32) -> u32 { return (c.x * 73856093u) ^ (c.y * 19349663u) ^ (c.z * 83492791u) ^ (n * 0x5bd1e995u); }
 fn cornerOf(piece: u32) -> vec3u { return vec3u(piece & 1023u, (piece >> 10u) & 1023u, (piece >> 20u) & 1023u); }
 fn axis(way: u32) -> vec3i { return vec3i(select(0, 1, way == 0u), select(0, 1, way == 1u), select(0, 1, way == 2u)); }
@@ -83,16 +83,17 @@ fn sixteen(piece: u32, way: u32, slot: u32) {
 }
 fn toldAt(g: f32) -> f32 { return ease((log2(g * u.gap) - ${f(LAW.told)}) / ${f(LAW.telling)}); }
 fn roomFor(thick: u32, g: f32, away: f32, drawn: f32) -> f32 { return g * u.gap * u.gap * clamp(drawn, 0.3, 3.0) / (${f(3 * LAW.stand)} * away * T[${TABLES.root}u + thick]); }
-fn pointsOf(long: f32, g: f32, away: f32) -> f32 { return clamp(${f(LAW.fine)} * u.fine * pow(long * g, ${f(LAW.bend)}) * (u.gap / away), ${f(LAW.least)}, ${f(LAW.most)}); }
+fn pointsOf(long: f32, g: f32, away: f32) -> f32 { return clamp(${f(LAW.fine)} * u.fine * pow(long * g, ${f(LAW.bend)}) * (u.gap / away), ${f(LAW.least)} * min(1.0, 2.0 * u.fine), ${f(LAW.most)}); }
 fn rankOf(column: u32, s: u32) -> f32 { return f32(s) + share(mixed(column, ${ASKS.rank}u + s)); }
 fn columnOf(piece: u32, way: u32) -> u32 { return keyOf(select(cornerOf(piece), vec3u(1023u), vec3<bool>(way == 0u, way == 1u, way == 2u)), u.n + way); }
 /* what a thread is in this piece, from the eight of its dots that are the piece's own corners */
-fn threadOf(piece: u32, way: u32, s: u32) -> Thread {
+fn threadOf(piece: u32, way: u32, s: u32, opens: u32) -> Thread {
+  let times = f32(1u << opens); let moved = fract(u.shift * times);
   let o = D[b0 + 4u]; let z = D[b0 + 11u]; let long = max(max(distance(D[b0 + 8u], o), distance(D[b0 + 5u], o)), max(distance(D[b0 + 6u], o), distance(z, o))); let away = max((o.z + z.z) * 0.5, ${f(LAW.passed)} * u.far); let g = u.scale / away;
-  let column = columnOf(piece, way); let mine = keyOf(cornerOf(piece), u.n + way); let p = share(mixed(column, ${ASKS.across}u + s)); let r = share(mixed(column, ${ASKS.along}u + s)); let told = toldAt(g); let few = pointsOf(long, g, away) / 3.0;
+  let column = columnOf(piece, way); let mine = keyOf(cornerOf(piece), u.n + way); let p = share(mixed(column, ${ASKS.across}u + s)); let r = share(mixed(column, ${ASKS.along}u + s)); let told = toldAt(g); let few = pointsOf(long, g, away) * times / 3.0;
   let run = distance(mix(mix(D[b0 + 8u], D[b0 + 9u], p), mix(D[b0 + 10u], D[b0 + 11u], p), r), mix(mix(D[b0 + 4u], D[b0 + 5u], p), mix(D[b0 + 6u], D[b0 + 7u], p), r)) * g;
-  let many = clamp(few + (max(1.0, run / ${f(LAW.step)}) - few) * told, 0.02, ${f(LAW.row)}); let begins = mixed(mine, ${ASKS.luck}u + s);
-  return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins + u32(u.shift * 64.0) * 67108864u), u.mass * hereOf(piece) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]));
+  let many = clamp(few + (max(1.0, run * min(1.0, sqrt(u.fine)) / ${f(LAW.step)}) - few) * told, 0.02, ${f(LAW.row)}); let begins = mixed(mine, ${ASKS.luck}u + s);
+  return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins + u32(moved * 64.0) * 67108864u), times * u.mass * hereOf(piece) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]), moved);
 }
 /* how much of a thing there is in the layer about the map's sheet */
 fn inLayer(q: vec3f) -> f32 { if (u.layer >= ${f(ALL)}) { return 1.0; } let z = u.zAt + ((q.z - u.far) * u.turn.z - q.y * u.turn.w) * u.turn.x + q.x * u.turn.y; return max(0.0, 1.0 - abs(z) / u.layer); }
@@ -116,7 +117,7 @@ fn holds(bends: vec4f, a: vec2f) -> vec2f { var q = vec2f(0.0); for (var j = 0u;
 fn levelOf(h: Thread) -> u32 { return 31u - countLeadingZeros(max(1u, u32(h.many))); }
 fn point(h: Thread, i: u32) {
   let level = levelOf(h); let few = h.many < 1.0; let part = select(select(h.many / f32(1u << level) - 1.0, 1.0, i < (1u << level)), min(1.0, (h.many - h.luck) / (0.3 * h.many)), few); if (part <= 0.0) { return; }
-  let fine = 24u - level; let along = ((i & ((1u << level) - 1u)) << fine) | (((h.begins >> 8u) + select(0u, 1u << (fine - 1u), (i >> level) > 0u) + u32(u.shift * f32(1u << fine))) & ((1u << fine) - 1u)); let x = f32(along) / 16777216.0; let x2 = x * x; let x3 = x2 * x; let bends = mix(vec4f(0.0, 1.0 - x, x, 0.0), vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5, h.told);
+  let fine = 24u - level; let along = ((i & ((1u << level) - 1u)) << fine) | (((h.begins >> 8u) + select(0u, 1u << (fine - 1u), (i >> level) > 0u) + u32(h.moved * f32(1u << fine))) & ((1u << fine) - 1u)); let x = f32(along) / 16777216.0; let x2 = x * x; let x3 = x2 * x; let bends = mix(vec4f(0.0, 1.0 - x, x, 0.0), vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5, h.told);
   let goes = mix(vec4f(0.0, -1.0, 1.0, 0.0), vec4f(-3.0 * x2 + 4.0 * x - 1.0, 9.0 * x2 - 10.0 * x, -9.0 * x2 + 8.0 * x + 1.0, 3.0 * x2 - 2.0 * x) * 0.5, h.told);
   var a = vec2f(h.p, h.r); var w = holds(bends, a); let drawn = length(lies(goes, a)) / u.gap; let own = u32(w.x); let tight = T[${TABLES.tight}u + own];
   if (tight < 1.0) { let spot = mixed(h.begins, along); a = a * tight + vec2f(share(spot), share(mixed(spot, 1u))) * (1.0 - tight); w = holds(bends, a); }
@@ -167,12 +168,15 @@ fn seenOf(h: Thread) -> u32 {
   return seen;
 }
 /* so many points of a thread, from this one on, onto the list */
-fn listed_(id: u32, way: u32, s: u32, from0: u32, n: u32) {
+fn listed_(id: u32, way: u32, s: u32, opens: u32, from0: u32, n: u32) {
   atomicAdd(&listed[1], n); let parts = (n + ${PART - 1}u) / ${PART}u; let first = atomicAdd(&listed[0], parts);
-  for (var i = 0u; i < parts; i++) { if (first + i < ${LIST}u) { list[first + i] = vec2u(id | (way << 21u) | (s << 23u), (from0 + i * ${PART}u) | (min(${PART}u, n - i * ${PART}u) << 16u)); } }
+  for (var i = 0u; i < parts; i++) { if (first + i < ${LIST}u) { list[first + i] = vec2u(id | (way << 21u) | (s << 23u) | (opens << 29u), (from0 + i * ${PART}u) | (min(${PART}u, n - i * ${PART}u) << 16u)); } }
 }
 @compute @workgroup_size(64) fn main(@builtin(workgroup_id) bunch: vec3u, @builtin(local_invocation_index) own: u32) {
-  let its = bunches[bunch.x / ${BUNCH / 64}u] * ${BUNCH}u + (bunch.x % ${BUNCH / 64}u) * 64u + own; if (its >= arrayLength(&pieces)) { return; } let piece = pieces[its]; let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0;
+  let said = bunches[bunch.x / ${BUNCH / 64}u]; let opens = said >> 16u; let its = (said & 0xffffu) * ${BUNCH}u + (bunch.x % ${BUNCH / 64}u) * 64u + own; if (its >= arrayLength(&pieces)) { return; } let piece = pieces[its];
+  /* (only so many of them are opened as give a point: opensOf in whole-blocks.ts) */
+  if (opens > 0u && ((mixed(keyOf(cornerOf(piece), u.n), ${ASKS.opens}u) + u32(u.shift * 64.0) * 67108864u) >> (32u - opens)) != 0u) { return; }
+  let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0;
   for (var c = 0u; c < 8u; c++) { let d = now[slotAt(corner + vec3i(i32(c & 1u), i32((c >> 1u) & 1u), i32(c >> 2u)))]; P[c] = placeOf(d); Q[c] = whatOf(d); thin = min(thin, Q[c].x); }
   let long = max(max(distance(P[1], P[0]), distance(P[2], P[0])), max(distance(P[4], P[0]), distance(P[7], P[0]))); let middle = (P[0].z + P[7].z) * 0.5; let nearest = ${f(LAW.passed)} * u.far; if (long > ${f(LAW.torn)} || middle + long < nearest) { return; }
   let close = max(middle - long, nearest); let wide = long * u.scale / close; let g = u.scale / max(middle, nearest); let at = u.size * 0.5 + (P[0].xy + P[7].xy) * 0.5 * g;
@@ -182,12 +186,12 @@ fn listed_(id: u32, way: u32, s: u32, from0: u32, n: u32) {
     for (var c = 0u; c < 8u; c++) { let j = ((c >> 2u) << way) | ((c & 1u) << ((way + 1u) % 3u)) | (((c >> 1u) & 1u) << ((way + 2u) % 3u)); D[4u + c] = P[j]; E[4u + c] = Q[j]; }
     let column = columnOf(piece, way); var fetched = false;
     for (var s = 0u; f32(s) < many; s++) {
-      if (wholly && most < rankOf(column, s)) { break; } let h = threadOf(piece, way, s); if (h.many < 1.0 && h.many <= h.luck) { continue; }
+      if (wholly && most < rankOf(column, s)) { break; } let h = threadOf(piece, way, s, opens); if (h.many < 1.0 && h.many <= h.luck) { continue; }
       let level = levelOf(h); let more = h.many > f32(1u << level); let n = select(1u << level, select(1u << level, 2u << level, more), h.many >= 1.0); if (!fetched && h.told > 0.0) { fetched = true; for (var k = 0u; k < 4u; k++) { sixteen(piece, way, k); sixteen(piece, way, 12u + k); } }
       if (n <= ${ATONCE}u) { atomicAdd(&listed[1], n); for (var i = 0u; i < n; i++) { point(h, i); } continue; }
-      if (!wholly || level < ${Math.log2(STRETCHES)}u) { listed_(its, way, s, 0u, n); continue; }
+      if (!wholly || level < ${Math.log2(STRETCHES)}u) { listed_(its, way, s, opens, 0u, n); continue; }
       let seen = seenOf(h); let size = (1u << level) / ${STRETCHES}u; var k = 0u;
-      while (k < ${STRETCHES}u) { if ((seen & (1u << k)) == 0u) { k++; continue; } var e = k; while (e < ${STRETCHES}u && (seen & (1u << e)) != 0u) { e++; } listed_(its, way, s, k * size, (e - k) * size); if (more) { listed_(its, way, s, (1u << level) + k * size, (e - k) * size); } k = e; }
+      while (k < ${STRETCHES}u) { if ((seen & (1u << k)) == 0u) { k++; continue; } var e = k; while (e < ${STRETCHES}u && (seen & (1u << e)) != 0u) { e++; } listed_(its, way, s, opens, k * size, (e - k) * size); if (more) { listed_(its, way, s, opens, (1u << level) + k * size, (e - k) * size); } k = e; }
     }
   }
   /* (a whole piece none of whose galaxies can stand clear: not asked one by one) */
@@ -204,7 +208,7 @@ const LAY = `${LAYS('workgroup', TOGETHER)}
   let first = (id.y * 256u + id.x) * ${TOGETHER}u; let all = min(listed[0], ${LIST}u); let i = first + k / ${PART}u; b0 = (k / ${PART}u) * 16u;
   if (i < all) { let its = list[i].x; sixteen(pieces[its & 0x1fffffu], (its >> 21u) & 3u, k % 16u); }
   workgroupBarrier();
-  if (i >= all) { return; } let its = list[i]; let h = threadOf(pieces[its.x & 0x1fffffu], (its.x >> 21u) & 3u, its.x >> 23u); if (k % ${PART}u < (its.y >> 16u)) { point(h, (its.y & 0xffffu) + k % ${PART}u); }
+  if (i >= all) { return; } let its = list[i]; let h = threadOf(pieces[its.x & 0x1fffffu], (its.x >> 21u) & 3u, (its.x >> 23u) & 63u, its.x >> 29u); if (k % ${PART}u < (its.y >> 16u)) { point(h, (its.y & 0xffffu) + k % ${PART}u); }
 }`;
 /** The map's own dots (`laySheet`). */
 const SHEET = `${HEAD}

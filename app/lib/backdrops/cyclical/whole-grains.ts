@@ -1,7 +1,8 @@
 import { BELTS } from './one-dark';
 import { EATS, lightIn, longIn, nearOf } from './whole-dark';
 import { dotOver, SCALE } from './whole-ink';
-import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, partOf, pointsOf, roomFor, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
+import { BUNCH, opensOf } from './whole-blocks';
+import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, partOf, pointsOf, roomFor, rowsOf, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { tonePlain, type Sheet } from './whole-paint';
 import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
@@ -125,7 +126,14 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   };
   /** (Its galaxies grow old with it: red and dim when next to nothing is left to burn.) */
   const late = ease((0.34 - ask.left) / 0.29);
-  for (const piece of pieces) {
+  const rows = rowsOf(fine);
+  let opens = 0;
+  for (let i = 0; i < pieces.length; i += 1) {
+    const piece = pieces[i];
+    // (By bunches, as at the card: `opensOf`. Cloth of a bench's own has none of them.)
+    if (i % BUNCH === 0) opens = matter.balls?.length > 0 ? opensOf(matter, ask, i / BUNCH) : 0;
+    if (opens > 0 && (mixed(keyOf(partOf(piece, 0), partOf(piece, 1), partOf(piece, 2), n), ASKS.opens) + shift * 4294967296) % 4294967296 >= 2 ** (32 - opens)) continue;
+    const [times, moved] = [2 ** opens, (shift * 2 ** opens) % 1];
     const [X, Y, Z] = [partOf(piece, 0), partOf(piece, 1), partOf(piece, 2)];
     for (let c = 0; c < 8; c += 1) {
       const from = which[corner(X, Y, Z, c)] * 5;
@@ -156,7 +164,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let c = 0; c < 8; c += 1) thin = Math.min(thin, own[c * 5 + 3]);
     const most = roomFor(TABLE[TABLES.root + (thin | 0)], scale / close, close, 3, gap);
     const wholly = toldAt(scale / close, gap) >= 1;
-    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine) / 3;
+    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine) * times / 3;
     for (let way = 0; way < 3; way += 1) {
       const column = columnOf(X, Y, Z, n, way);
       const mine = keyOf(X, Y, Z, n + way);
@@ -172,16 +180,16 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
           four[j * 4 + c] = its >= 0 && Math.hypot(now[its] - now[inner], now[its + 1] - now[inner + 1], now[its + 2] - now[inner + 2]) <= LAW.torn ? its : inner;
         }
         const ends = [1, 2].map((j) => [0, 1, 2].map((k) => now[four[j * 4] + k] * (1 - p) * (1 - r) + now[four[j * 4 + 1] + k] * p * (1 - r) + now[four[j * 4 + 2] + k] * (1 - p) * r + now[four[j * 4 + 3] + k] * p * r));
-        const many = rowOf(few, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]) * g0, told);
+        const many = rowOf(few, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]) * g0, told, rows);
         const begins = mixed(mine, ASKS.luck + s);
-        const luck = shareOf((begins + shift * 4294967296) >>> 0);
-        const each = (mass * there) / 3 / (many < 1 ? 0.85 * many : many);
+        const luck = shareOf((begins + moved * 4294967296) >>> 0);
+        const each = (mass * there * times) / 3 / (many < 1 ? 0.85 * many : many);
         const great = Math.max(0.15, 1 + LAW.ranks * told * TABLE[TABLES.like + (mixed(column, ASKS.like + s) >>> 24)]);
         const level = levelOfRow(many);
-        for (let i = 0; i < (many < 1 ? 1 : 2 << level); i += 1) {
-          const part = many < 1 ? Math.min(1, (many - luck) / (0.3 * many)) : i < 1 << level ? 1 : many / (1 << level) - 1;
+        for (let m = 0; m < (many < 1 ? 1 : 2 << level); m += 1) {
+          const part = many < 1 ? Math.min(1, (many - luck) / (0.3 * many)) : m < 1 << level ? 1 : many / (1 << level) - 1;
           if (part <= 0) break;
-          const along = alongOf(begins, i, level, shift);
+          const along = alongOf(begins, m, level, moved);
           const bends = bendOf(along / 16777216, told);
           const lies = (u: number, v: number): void => {
             const by = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];

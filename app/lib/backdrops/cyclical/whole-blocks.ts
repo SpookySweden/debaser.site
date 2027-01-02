@@ -1,5 +1,5 @@
 import { betweenOf, type GrainAsk } from './whole-grains';
-import { LAW } from './whole-laws';
+import { LAW, pointsOf, TABLES, tablesOf, toldAt } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { BODY, MOMENTS } from './whole-points';
 
@@ -11,6 +11,10 @@ const SHIFT = 9;
 export const BUNCH = 1 << SHIFT;
 /** For each bunch: the middle of where it began, and how far from it (4); then for each moment the middle of where it is, counted from there, how far about it the pieces' middles lie, and how long the longest piece is (5). */
 const WORDS = 4 + MOMENTS * 5;
+/** From one place on the list to the next: the bunch in the low half, and in the high one `opensOf`. */
+const OPENS = 16;
+/** How clear of its neighbours the thinnest matter's galaxy could stand. */
+const THINNEST = tablesOf()[TABLES.gap];
 /** Nothing is rounded here as at the card: so much to spare (map widths). */
 const SPARE = 1e-3;
 const near = (d: number): number => d - BODY.box * Math.round(d / BODY.box);
@@ -67,8 +71,32 @@ export class Balls {
   }
 }
 
-/** Which bunches the card has to ask about for this picture, into `list`; how many. */
-export function bunchesSeen({ balls, grow, gap }: Pick<Matter, 'balls' | 'grow' | 'gap'>, { eye: { at, cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far, per }, grown, w, h }: Pick<GrainAsk, 'eye' | 'grown' | 'w' | 'h'>, list: Uint32Array): number {
+/**
+ * ONLY SO MANY PIECES ARE OPENED AS GIVE A POINT. From far out a piece has a point in one picture of several, and to find that out costs as much as to lay it. So of such a bunch one piece in 2 ** this is opened, by the pieces' own numbers, and has so many times
+ * the points and the light; at rest each has its turn (`shiftOf`). Never where a thread of it begins to be told apart, or a galaxy to stand clear: there all of them are.
+ */
+export function opensOf({ balls, grow, gap }: Pick<Matter, 'balls' | 'grow' | 'gap'>, { eye: { at, cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far, per }, grown, fine = 1 }: Pick<GrainAsk, 'eye' | 'grown' | 'fine'>, b: number): number {
+  const o = b * WORDS;
+  const { k, f } = betweenOf(grow, grown);
+  const p = o + 4 + k * 5;
+  const mix = (j: number): number => balls[p + j] + (balls[p + 5 + j] - balls[p + j]) * f;
+  const [dx, dy, dz] = [near(balls[o] - at[0]), near(balls[o + 1] - at[1]), near(balls[o + 2] - at[2])];
+  // (Where the box closes some of it stands on the other side: all of it is opened.)
+  if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) + balls[o + 3] + 2 * gap >= 1) return 0;
+  const [x, y, z] = [dx + mix(0), dy + mix(1), dz + mix(2)];
+  const away = far + (z * ct - x * st) * cp + y * sp;
+  const close = away - mix(3) - mix(4);
+  if (close <= LAW.passed * far) return 0;
+  const g = (per * far) / close;
+  if (toldAt(g, gap) > 0 || (g * THINNEST) / Math.sqrt(close) > LAW.apart) return 0;
+  const points = pointsOf(gap, (per * far) / away, gap, away, fine);
+  return points > 0.5 ? 0 : points > 0.25 ? 1 : points > 0.125 ? 2 : 3;
+}
+
+/** Which bunches the card has to ask about for this picture, into `list`, each with `opensOf`; how many. */
+export function bunchesSeen(matter: Pick<Matter, 'balls' | 'grow' | 'gap'>, ask: Pick<GrainAsk, 'eye' | 'grown' | 'w' | 'h' | 'fine'>, list: Uint32Array): number {
+  const { balls, grow, gap } = matter;
+  const { eye: { at, cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far, per }, grown, w, h } = ask;
   const { k, f } = betweenOf(grow, grown);
   const scale = per * far;
   const nearest = LAW.passed * far;
@@ -107,7 +135,7 @@ export function bunchesSeen({ balls, grow, gap }: Pick<Matter, 'balls' | 'grow' 
       seen = may(o, i & 1 ? dx - BODY.box * Math.sign(dx) : dx, i & 2 ? dy - BODY.box * Math.sign(dy) : dy, i & 4 ? dz - BODY.box * Math.sign(dz) : dz);
     }
     if (!seen) continue;
-    list[many] = b;
+    list[many] = b | (opensOf(matter, ask, b) << OPENS);
     many += 1;
   }
   return many;

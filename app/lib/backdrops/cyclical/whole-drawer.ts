@@ -10,15 +10,15 @@ import type { Sheet } from './whole-paint';
  *
  * Pictures don't queue at the card: each that waits there answers the hand one picture later. So at most two are with it, and one that comes too soon leaves the last picture standing (`cloth.worker.ts` found out why). Each is laid on the sky's canvas as soon as it is back (`whole-hand.ts`).
  */
-export type Drawer = { /** `looks`: not known yet; `none`: no card, or it was taken away. */ state: 'looks' | 'card' | 'none'; why: string; card: WholeCard | null; matter: Matter | null; at: number; /** What the last picture was of: where nothing has changed nothing is drawn. */ of: string; /** From where it was seen, and how many pictures from there are in what stands. */ from: string; rests: number; /** More or fewer points, by what the card has needed for them. */ fine: number; /** The map's own picture that was in it. */ sheet: Sheet | null };
+export type Drawer = { /** `looks`: not known yet; `none`: no card, or it was taken away. */ state: 'looks' | 'card' | 'none'; why: string; card: WholeCard | null; matter: Matter | null; at: number; /** What the last picture was of: where nothing has changed nothing is drawn. */ of: string; /** From where it was seen, and how many pictures from there are in what stands. */ from: string; rests: number; /** More or fewer points, by what the card has needed for them. */ fine: number; /** 1: a picture at every beat; 2: at every second one. */ beats: 1 | 2; /** How many pictures in a row have asked for the other. */ asks: number; /** When the last was asked for. */ last: number; /** The map's own picture that was in it. */ sheet: Sheet | null };
 /** AT REST the eye stands, and each picture lays other points of the same threads (`shiftOf`): what one sees is the mean of them, and it fills up within a second. As soon as the eye moves it is the one picture alone again. While time runs on, a picture lives only so long in that mean (half a second at thirty a second), so that nothing that moves has a tail; where time stands, all of them stay. */
 const LIVES = 16;
-/** AS MANY POINTS AS THIS MACHINE CARRIES: so many ms of the card's time for a picture while the eye moves, and by that `fine`, from the least that is still this web to the most there is room for; a little at a time, so that nobody sees it change. */
-const PACE = { ms: 9, first: 0.33, least: 0.2, most: 2, by: 1.06, /** Nor so many that the card's list is fuller than this. */ full: 0.7 };
+/** AS MANY POINTS AS THIS MACHINE CARRIES: a picture at every beat of a screen of sixty while the eye moves, if the card can have it in `ms`; if it can't even with the fewest points, one at every second beat and never between, in `slow` ms and with more points: a steady thirty is better than forty that stumble. By that `fine`, from the least that is still this web to the most there is room for; a little at a time, so that nobody sees it change. */
+const PACE = { ms: 13, slow: 25, /** So long between two pictures then, ms, and always at rest, where nobody waits for one; and so many pictures in a row have to ask for the change. */ apart: 28, asks: 24, first: 0.33, least: 0.1, most: 2, by: 1.06, /** Nor so many that the card's list is fuller than this. */ full: 0.7 };
 const MOST = 2;
 
 export function newDrawer(force = false): Drawer {
-  const drawer: Drawer = { state: 'looks', why: '', card: null, matter: null, at: 0, of: '', from: '', rests: 0, fine: PACE.first, sheet: null };
+  const drawer: Drawer = { state: 'looks', why: '', card: null, matter: null, at: 0, of: '', from: '', rests: 0, fine: PACE.first, beats: 1, asks: 0, last: 0, sheet: null };
   const none = (why: unknown): void => {
     drawer.card?.dispose();
     Object.assign(drawer, { state: 'none', why: why instanceof Error ? why.message : String(why), card: null, matter: null });
@@ -57,16 +57,22 @@ export function drawnByCard(drawer: Drawer, matter: Matter, ask: GrainAsk): bool
   HAND.mine = true;
   const rests = from === drawer.from ? drawer.rests + 1 : 0;
   if ((of === drawer.of && sheet === drawer.sheet && rests >= SHIFTS) || drawer.at >= MOST) return true;
+  const now = performance.now();
+  if ((rests > 0 || drawer.beats === 2) && now - drawer.last < PACE.apart) return true;
   const { w, h } = ask;
   // (Only while the eye moves: at rest every picture has as many, or their mean would not be one picture.)
   if (rests === 0) {
     const took = card.ms();
-    const room = Math.min(took > 0 ? PACE.ms / took : 1, card.full > 0 ? PACE.full / card.full : Infinity);
+    const aim = drawer.beats === 1 ? PACE.ms : PACE.slow;
+    // (At every beat and too slow with the fewest points; or at every second one, and as quick as every one would ask.)
+    drawer.asks = took > 0 && (drawer.beats === 1 ? took > PACE.ms * 1.15 && drawer.fine <= PACE.least * 1.01 : took < PACE.ms * 0.8 && drawer.fine >= PACE.first) ? drawer.asks + 1 : 0;
+    if (drawer.asks >= PACE.asks) Object.assign(drawer, { beats: drawer.beats === 1 ? 2 : 1, asks: 0 });
+    const room = Math.min(took > 0 ? aim / took : 1, card.full > 0 ? PACE.full / card.full : Infinity);
     drawer.fine = Math.max(PACE.least, Math.min(PACE.most, drawer.fine * Math.max(1 / PACE.by, Math.min(PACE.by, room))));
   }
   card.size(w, h);
   card.draw({ ...ask, fine: drawer.fine * (ask.fine ?? 1), shift: shiftOf(rests), kept: of === drawer.of ? rests : Math.min(rests, LIVES) }, false);
-  Object.assign(drawer, { of, from, rests, sheet });
+  Object.assign(drawer, { of, from, rests, sheet, last: now });
   drawer.at += 1;
   card.picture().then((cells) => landed(cells, w, h)).catch(() => { /* the card is gone: `lost` says so */ }).finally(() => void (drawer.at -= 1));
   return true;
