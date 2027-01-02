@@ -76,16 +76,20 @@ function moment() {
   console.log(`${gone()} s: ${await words()}; near clouds ${v?.met ? 'ON' : 'OFF'}; ${JSON.stringify(v?.most ?? null)}`);
   await shot('0-galaxy');
   // (The lens: as many cells as 0.55 of the picture is wide.)
-  const aim = async () => { v = await seen(); const m = v?.most; if (!m) return false; const x = WIDE / 2 + Math.tan(m.right) * 0.55 * WIDE, y = TALL / 2 - Math.tan(m.up) * 0.55 * WIDE; if (Math.abs(m.right) > 0.7 || x < 20 || x > WIDE - 20 || y < 60 || y > TALL - 20) return false; await page.mouse.move(x, y); return true; };
+  const aim = async (aside = 0) => { v = await seen(); const m = v?.most; if (!m) return false; const by = 0.35 * m.cells * CELL * (aside > 0 ? 1 : 0), x = WIDE / 2 + Math.tan(m.right) * 0.55 * WIDE + by * Math.cos(aside * 2.4), y = TALL / 2 - Math.tan(m.up) * 0.55 * WIDE + by * Math.sin(aside * 2.4); if (Math.abs(m.right) > 0.7 || x < 20 || x > WIDE - 20 || y < 60 || y > TALL - 20) return false; await page.mouse.move(x, y); return true; };
   let aimed = await aim(), name = v?.most?.name, near = false, least = Infinity;
   const said = [];
+  let [was, stuck] = [Infinity, 0];
   for (let k = 0; k < 60 && !(v?.most?.off < 0.62); k += 1) {
     await drawn(1);
     await page.mouse.wheel(0, -100);
     await sleep(450);
     v = await seen();
     const m = v?.most;
-    if (m && m.name !== name) { name = m.name; aimed = await aim(); } else if (!aimed) aimed = await aim();
+    // (A small cloud is pointed at anew before each roll, as a hand does; a large one once, and again a little aside where the road took a sun before it and comes no nearer.)
+    stuck = m && m.off > was * 0.97 ? stuck + 1 : 0;
+    was = m?.off ?? was;
+    if (m && (m.name !== name || !aimed || m.cells < 40 || stuck > 2)) { name = m.name; aimed = await aim(stuck > 2 ? stuck : 0); }
     if (m) { least = Math.min(least, m.off); said.push(m.off.toFixed(2)); }
     if (!near && m?.off < 1.7) { near = true; await sleep(3500); v = await seen(); console.log(`${gone()} s: before it, ${v.most?.off.toFixed(2)} of its sizes off`); await shot('1-before'); }
   }
