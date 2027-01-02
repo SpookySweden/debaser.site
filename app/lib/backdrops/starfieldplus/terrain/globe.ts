@@ -2272,7 +2272,11 @@ const WHOLE_MOST = 24;
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
-  if (ts.whole !== true) return drawOnce(ts, w, pixels, width, height, now);
+  if (ts.whole !== true) {
+    const did = drawOnce(ts, w, pixels, width, height, now);
+    LAND.hand?.over?.(w, pixels, width, height); // (LAND FOR EVERYBODY: the new ball, by the patch)
+    return did;
+  }
   const behind = pixels.slice();
   for (let n = 1; ; n += 1) {
     // (Not a frame of a view at rest or of a fast move, `restStep`: sampled whole and fine.)
@@ -2672,7 +2676,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const drift = (v.airClock ?? v.clock) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
-  const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
+  const own = LAND.hand?.deck?.(w) ?? null; // (LAND FOR EVERYBODY: over the new land it comes in lower down)
+  const over = viaCam && v.weather !== null && skyIn > 0 ? ((own?.from ?? DECK) - (D - 1)) / (own?.fade ?? DECK_FADE) : 0;
   const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
   const deck = deckIn > 0 ? v.weather : null;
   if (deck !== null) {
@@ -5592,8 +5597,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
             }
-            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space.)
-            else if (lift !== null && skyIn > 0) pixels[y * width + x] = skyLow;
+            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space: the sky's own, at its hour. The day's low ink stood there, a bright line on the sea's far edge all night.)
+            else if (lift !== null && skyIn > 0) rimCell(x, y, ux, vy, 0, false);
           }
         }
         if (sky !== 0) {
