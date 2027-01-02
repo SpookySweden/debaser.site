@@ -1,5 +1,7 @@
 import { STILL_FROM } from './cycle';
 import { WIDTH, widthAt } from './cosmology';
+import { centreDate, falling, reachAt, takenAt } from './ending';
+import { ONE_CENTRE } from './ending-switch';
 import { CYCLICAL_SEED, FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, hash, patchesAt, type Ripples } from './rails';
 
 /**
@@ -109,7 +111,7 @@ export function apart(ax: number, ay: number, bx: number, by: number): number {
 }
 
 /** What the edge is read by: where every hole ends, which is the heaviest (-1: no holes, so no edge), and the holes' spacing. `side` (THE DRAWING OUT): the edge comes from there, and from no hole. */
-export type Coast = { x: Float32Array; y: Float32Array; heaviest: number; spacing: number; side?: 1 | -1 };
+export type Coast = { x: Float32Array; y: Float32Array; heaviest: number; spacing: number; side?: 1 | -1; /** THE ONE CENTRE (`ending.ts`): all falls to the heaviest hole, and its dark comes to meet it. */ centre?: true };
 
 /**
  * How far the edge has to come before it is at a place (its END place): the shortest way from the heaviest hole, less the reach
@@ -135,7 +137,13 @@ export function edgeWay(coast: Coast, x: number, y: number): number {
 }
 
 /** When the edge is at a place. */
-export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.side !== undefined ? WIDTH.turn + massDate(massFar(coast.side, x)) : coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y)));
+export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.centre === true ? centreMeets(coast, x, y) : coast.side !== undefined ? WIDTH.turn + massDate(massFar(coast.side, x)) : coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y)));
+/** THE ONE CENTRE: when its dark is at what stood at a place. (It does not reach out to the holes ahead of it: they fall to it like all else, and how the two edges meet is drawn, `ending-draw.ts`.) */
+function centreMeets({ x: xs, y: ys, heaviest }: Coast, x: number, y: number): number {
+  if (heaviest < 0) return Infinity;
+  const [dx, dy] = [x - xs[heaviest], y - ys[heaviest]];
+  return centreDate(dx - W * Math.round(dx / W), dy - H * Math.round(dy / H));
+}
 /** Whether a place is inside the dark at `f`. */
 export const insideAt = (coast: Coast, x: number, y: number, f: number): boolean => edgeDateAt(coast, x, y) <= f;
 
@@ -168,15 +176,24 @@ export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | '
   let own = distance < coast.spacing ? byClock(start, share) : Infinity;
   // (THE DRAWING OUT: what a hole has now that the edge had before sets out for it at the turn, not in the moments before: until then every picture is as it was.)
   if (before !== undefined && own > WIDTH.turn && own < WIDTH.turn + FALL_IN && byEdgeOrHole(before, h, x, y, distance, start, share)[1] === BY_EDGE) own = WIDTH.turn + FALL_IN;
+  if (coast.centre === true) {
+    // (What was setting out as the turn came goes as it would have: until then every picture is as it was.)
+    const was = edgeDate(edgeWay(coast, x, y));
+    if (Math.min(own, was) < WIDTH.turn + FALL_IN) return was < own ? [was, BY_EDGE] : [own, BY_HOLE];
+    // (And what would be the centre's own is taken by its dark as it gets there: it is the same hole.)
+    if (h === coast.heaviest) own = Infinity;
+  }
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }
 
 /** Kept by the cycle's ripples, for the `FALL.power` and `REACH_OUT.share` it was worked out with. */
-const KEPT = [false, true].map(() => new WeakMap<Float64Array, { power: number; share: number; drawn: DrawnIn }>());
+const KEPT = [0, 1, 2].map(() => new WeakMap<Float64Array, { power: number; share: number; drawn: DrawnIn }>());
 
 /** `mass`: by THE DRAWING OUT's law, or as it is without it. */
 export function drawnIn(cycle: Ripples, mass = massFrom(cycle.n)): DrawnIn {
-  const kept = KEPT[mass ? 1 : 0].get(cycle.ripples);
+  const centre = !mass && centreFrom(cycle.n);
+  const keep = KEPT[mass ? 1 : centre ? 2 : 0];
+  const kept = keep.get(cycle.ripples);
   if (kept !== undefined && kept.power === FALL.power && kept.share === REACH_OUT.share) return kept.drawn;
   const rails = evenRailsOf(cycle);
   const { holes } = cycle;
@@ -185,11 +202,11 @@ export function drawnIn(cycle: Ripples, mass = massFrom(cycle.n)): DrawnIn {
   // Where everything would end with nothing taken: the places the rails pick a galaxy's hole by.
   const end = patchesAt(cycle, { ...rails, swallow: new Float32Array(rails.n).fill(Infinity) }, STILL_FROM);
   const reach = reachOf(holes.length);
-  const coast: Coast = { x: end.holeX, y: end.holeY, heaviest, spacing: reach, ...(mass ? { side: massSide(cycle) } : {}) };
+  const coast: Coast = { x: end.holeX, y: end.holeY, heaviest, spacing: reach, ...(mass ? { side: massSide(cycle) } : {}), ...(centre ? { centre } : {}) };
   const joins = Float32Array.from(holes, (_, h) => (h === heaviest ? Infinity : edgeDateAt(coast, end.holeX[h], end.holeY[h])));
   const out: DrawnIn = { heaviest, coast, date: new Float32Array(rails.n).fill(Infinity), by: new Uint8Array(rails.n), joins };
   if (mass) out.before = drawnIn(cycle, false);
-  KEPT[mass ? 1 : 0].set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, drawn: out });
+  keep.set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, drawn: out });
   if (heaviest < 0 && !mass) return out;
   for (let i = 0; i < rails.n; i += 1) {
     const h = rails.owner[i];
@@ -198,6 +215,26 @@ export function drawnIn(cycle: Ripples, mass = massFrom(cycle.n)): DrawnIn {
     [out.date[i], out.by[i]] = byEdgeOrHole(out, h, end.x[i], end.y[i], apart(end.x[i], end.y[i], end.holeX[h], end.holeY[h]), start, (rails.swallow[i] - start) / (LAST_SWALLOW - start));
   }
   return out;
+}
+
+/** Whether cycle `n` ends by THE ONE CENTRE (`ending.ts`). */
+export const centreFrom = (n: number): boolean => ONE_CENTRE.on && !MASS.on && drawnFrom(n);
+/** Where everything of a cycle is falling to at `f`, and which hole that is; null while nothing is, and where the switch is off. */
+export function centreAt(cycle: Ripples, f: number): { x: number; y: number; hole: number } | null {
+  if (!falling(f) || !centreFrom(cycle.n) || cycle.holes.length === 0) return null;
+  const { coast, heaviest } = drawnIn(cycle);
+  return { x: coast.x[heaviest], y: coast.y[heaviest], hole: heaviest };
+}
+
+/**
+ * THE ONE DARK, for whoever shows it, from inside the map or from outside all of it: one centre, one size at one minute. `hole`, `x`, `y`: the heaviest hole (`heaviestOf`) and where it is on the map; `reach`: how far
+ * the dark is out from there, in map widths; `inside`: how much of everything is in it, 0 to 1 (what a whole of another shape goes by: its dark holds the same share at the same minute); `last`: the place it closes
+ * round. Null: there is none (before the turn, from POINT B on, and where the switch is off).
+ */
+export type OneDark = { hole: number; x: number; y: number; reach: number; inside: number; last: { x: number; y: number } };
+export function darkAt(cycle: Ripples, f: number): OneDark | null {
+  const centre = centreAt(cycle, f);
+  return centre === null ? null : { ...centre, reach: reachAt(f), inside: takenAt(f), last: { x: (centre.x + W / 2) % W, y: (centre.y + H / 2) % H } };
 }
 
 /** The drawing in's moments: the first other hole joins the heaviest, half of the galaxies are inside, 97 in 100 are. Infinity: never. */
