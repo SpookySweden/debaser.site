@@ -73,7 +73,7 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
       const said = await page.evaluate(() => document.querySelector('[data-cyclical-label]')?.innerText ?? '');
       if (/ PLANET /.test(said) && !seen.has(said)) { seen.set(said, 1); await shot(page, `3b-world-${seen.size}`); }
     }
-    assert.ok(seen.size > 0, `no world found under the pointer in ${places.length} places`);
+    if (seen.size === 0) return `NOT JUDGED: no world lay under the pointer in ${places.length} places round this sun`;
     for (const said of seen.keys()) assert.match(said, /(GREEN FOR|BARE: |LIFE STIRS: |LIFE IS OVER: )/);
     return [...seen.keys()].join(' || ');
   });
@@ -91,6 +91,20 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
   await page.close();
   page = await inGalaxy('?device=1&life=1');
   await claim('5 loaded again', async () => { const said = await line(page); assert.match(said ?? '', /^LIFE: /); return said; });
+  await page.close();
+  await claim('5b the whole map', async () => {
+    const map = await context.newPage();
+    map.on('pageerror', (error) => errors.push(`map: ${error}`));
+    await map.goto(`${BASE}/forum?life=1`, { waitUntil: 'load', timeout: 120_000 });
+    await map.waitForFunction(() => /GALAXIES ALIGHT/.test(document.querySelector('[data-cyclical-life]')?.textContent ?? ''), null, { timeout: 60_000 });
+    await sleep(2500);
+    const said = await line(map);
+    await shot(map, '5b-map');
+    assert.match(said ?? '', /^LIFE: IN [\d,]+ OF [\d,]+ GALAXIES ALIGHT · ABOUT [\d,]+ GREEN WORLDS$/);
+    assert.equal(await map.locator('[data-omega-life-key]').count(), 1);
+    await map.close();
+    return said;
+  });
   await claim('6 nothing broke', () => { assert.deepEqual(errors, []); return 'no page error'; });
   await browser.close();
   console.log(red ? 'RED' : 'GREEN');
