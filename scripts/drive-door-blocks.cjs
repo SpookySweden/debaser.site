@@ -92,7 +92,7 @@ const noted = (page) => page.evaluate(() => {
   if (note === undefined) return null;
   const bar = document.querySelector('.door-eyes').getBoundingClientRect();
   const covered = [];
-  const over = (rect) => rect.width > 0 && rect.left < note.right - 1 && rect.right > note.left + 1 && rect.top < note.bottom - 1 && rect.bottom > Math.max(note.top, bar.bottom) + 1;
+  const over = (rect) => rect.width > 0 && rect.left < note.right - 1 && rect.right > note.left + 1 && Math.min(rect.bottom, note.bottom) - Math.max(rect.top, note.top, bar.bottom) > 1;
   const walker = document.createTreeWalker(document.querySelector('.door-person').parentElement, NodeFilter.SHOW_TEXT);
   for (let on = walker.nextNode(); on; on = walker.nextNode()) {
     if (on.data.trim() === '' || on.parentElement.closest('.door-kept, .door-eyes, .door-shade') || !on.parentElement.checkVisibility()) continue;
@@ -112,6 +112,9 @@ const noted = (page) => page.evaluate(() => {
 });
 const LONG = 'That picture did not come, and the one before it could not be put back either. Try again in a minute, or take another picture, or another song, from the list.';
 async function notes(page, name) {
+  // (A place flies in with the record: nothing is measured before it stands still.)
+  const edge = () => page.evaluate(() => document.querySelector('.door-person').getBoundingClientRect().top);
+  await until(async () => { const was = await edge(); await sleep(600); return (await edge()) === was; }, 12000);
   const stop = (at) => page.evaluate((where) => document.querySelector(where).scrollIntoView({ block: 'start', behavior: 'instant' }), at);
   for (const [n, at] of ['.door-person', '.door-person .door-words', '.door-person .door-song'].entries()) {
     await until(async () => (await noted(page)) === null, 9000);
