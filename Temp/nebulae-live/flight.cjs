@@ -12,25 +12,34 @@ const [WIDE, TALL, CELL] = [1536, 864, 4], sleep = (ms) => new Promise((done) =>
 let by = 0;
 S.CYCLICAL_CLOCK.now = () => Date.now() + by;
 const ENV = { w: WIDE / CELL, h: TALL / CELL, pointer: null, solids: [], random: Math.random, ground: 0 };
-/** A spiral in the middle of its life there for the next four minutes, near the middle of the picture. */
+/** The spiral in the middle of its life that lies nearest to the middle of the picture at that moment (what kind a galaxy is costs the most to ask: last, and the nearest first). */
 const spirals = (ms) => {
   by = ms - Date.now();
-  const s = D.omegaEngine.init(ENV, VALUES), { cosmos } = s, { matter } = cosmos.cycle, f = C.cycleAt(ms, 60).f, out = [];
+  const s = D.omegaEngine.init(ENV, VALUES), { cosmos } = s, { matter } = cosmos.cycle, f = C.cycleAt(ms, 60).f, near = [];
   D.omegaEngine.step(s, VALUES, ENV);
   for (let i = 0; i < matter.n; i += 1) {
     if (cosmos.rails.matterIn[i] === 1) continue;
-    const seed = G.galaxySeed(cosmos.u, cosmos.n, matter, i), life = F.stageOf(F.fateOf(F.fateAt(cosmos.cycle, i, F.newFate())), f);
-    if (seed === G.HOME_SEED || G.specOfDot(cosmos.cycle, matter, i, seed).kind !== 'spiral' || life.stage !== 'burning' || life.age > 0.5) continue;
     const p = S.dotAt(cosmos, i, ENV), d = Math.hypot(p.x / ENV.w - 0.5, p.y / ENV.h - 0.5);
-    if (d < 0.35) out.push([d, i]);
+    if (d < 0.35) near.push([d, i]);
   }
-  return out.sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+  for (const [, i] of near.sort((a, b) => a[0] - b[0])) {
+    const life = F.stageOf(F.fateOf(F.fateAt(cosmos.cycle, i, F.newFate())), f);
+    if (life.stage !== 'burning' || life.age > 0.5) continue;
+    const seed = G.galaxySeed(cosmos.u, cosmos.n, matter, i);
+    if (seed !== G.HOME_SEED && G.specOfDot(cosmos.cycle, matter, i, seed).kind === 'spiral') return [i];
+  }
+  return [];
 };
+/** (The moment the clouds are judged at, `nebula-near/ride.cjs`: the page's clock is set to it, here and there alike. Looked for from now on it took minutes.) */
 function moment() {
-  for (let n = C.cycleAt(Date.now(), 60).n + 1; ; n += 1) for (const share of [0.42, 0.4, 0.44, 0.38]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, later = spirals(ms + 240_000), dot = spirals(ms).find((i) => later.includes(i)); if (dot !== undefined) return [ms, dot, n, share * 60]; }
+  const [n, share] = [253, 0.38], ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, [dot] = spirals(ms);
+  if (dot === undefined) throw new Error('no spiral near the middle then');
+  return [ms, dot, n, share * 60];
 }
 (async () => {
-  const [ms, dot, cycle, minute] = moment(), cosmos = S.cyclicalEngine.init(ENV, VALUES);
+  const began = Date.now(), [ms, dot, cycle, minute] = moment(), cosmos = S.cyclicalEngine.init(ENV, VALUES);
+  console.log(`the moment found in ${((Date.now() - began) / 1000).toFixed(0)} s (nobody asked yet)`);
+  if (process.argv.includes('--only-moment')) process.exit(0);
   by = ms - Date.now();
   const from = Date.now(), gone = () => ((Date.now() - from) / 1000).toFixed(0);
   setTimeout(() => { console.error(`FLIGHT: stopped at its limit of ${LIMIT} s`); process.exit(3); }, LIMIT * 1000).unref();
