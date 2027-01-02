@@ -1,4 +1,5 @@
-import { EATS, lightIn, longIn } from './whole-dark';
+import { BELTS } from './one-dark';
+import { EATS, lightIn, longIn, nearOf } from './whole-dark';
 import { dotOver, SCALE } from './whole-ink';
 import { ALL, ASKS, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, massOf, mixed, pointsOf, shareOf, sheetShare, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
@@ -24,6 +25,9 @@ export function betweenOf(grow: Float32Array, grown: number): { k: number; f: nu
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   return { k, f: Math.max(0, Math.min(1, moment - k)) };
 }
+const GONE = -9;
+/** Drawn long by so much (`by`, towards the dark): never over its edge, and evenly, so that nothing piles up before it. */
+const longer = (off: number, by: number): number => (by > 0 ? (off * by) / (off + by) : by);
 const low = (v: number): number => (v << 16) >> 16;
 const high = (v: number): number => v >> 16;
 
@@ -80,23 +84,23 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     return [x * cosTurn + z * sinTurn, y * cosTip - Z * sinTip, far + Z * cosTip + y * sinTip] as const;
   });
   const { r: reach, band } = ask.dark ?? { r: 0, band: 1 };
-  /** What the dark does to what lies at `q` (`whole-paint.ts`, `layPlain`, has the same for one): draws it in, and says how near it is, 0 to 1; -1: it is in it, or behind it. */
+  /** What the dark does to what lies at `q` (`whole-paint.ts`, `layPlain`, has the same for one): draws it in, and says how far through its band it is (`one-dark.ts`); `GONE`: it is in it, or behind it. */
   const darkened = (luck: number): number => {
-    if (middles.length === 0) return 0;
+    if (middles.length === 0) return BELTS.gold;
     let gap = Infinity;
     for (const m of middles) {
       const d = Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]) - reach;
       gap = Math.min(gap, d);
     }
-    if (gap <= 0) return -1;
-    const near = Math.max(0, 1 - gap / band);
+    if (gap <= 0) return GONE;
+    const through = Math.max(BELTS.gold, 1 - gap / band);
     // (Each side of it pulls, and draws it long its own way: between two of them it goes neither way more, and nothing is torn there.)
     const [x, y, z] = q;
     for (const m of middles) {
       const d = Math.hypot(x - m[0], y - m[1], z - m[2]);
       const off = d - reach;
       const t = Math.max(0, 1 - off / EATS.falls);
-      const goes = (off * EATS.pull * t * t + Math.min(gap * 0.5, (luck - 0.5) * band * longIn(Math.max(0, 1 - off / band)))) / d;
+      const goes = (off * EATS.pull * t * t + longer(off, (luck - 0.5) * band * longIn(1 - off / band))) / d;
       if (goes === 0) continue;
       q[0] -= (x - m[0]) * goes;
       q[1] -= (y - m[1]) * goes;
@@ -105,9 +109,9 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     const pp = q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
     for (const m of middles) {
       const pc = q[0] * m[0] + q[1] * m[1] + q[2] * m[2];
-      if (pc > 0 && pc < pp && m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - (pc * pc) / pp < reach * reach) return -1;
+      if (pc > 0 && pc < pp && m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - (pc * pc) / pp < reach * reach) return GONE;
     }
-    return near;
+    return through;
   };
   /** (Its galaxies grow old with it: red and dim when next to nothing is left to burn.) */
   const late = ease((0.34 - ask.left) / 0.29);
@@ -142,10 +146,10 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let s = 0; s < many; s += 1) {
       const [u, v, t] = [0, 1, 2].map((c) => shareOf(LAW.loose > 0 ? mixed(row[c], s) : (row[c] + Math.imul(s, STRIDE[c])) >>> 0));
       place(u, v, t);
-      const near = darkened(shareOf(mixed(key, 0x10000 + s)));
-      if (near < 0) continue;
+      const through = darkened(shareOf(mixed(key, 0x10000 + s)));
+      if (through === GONE) continue;
       const away = q[2];
-      const comes = comesFrom(away, far) * shown() * lightIn(near);
+      const comes = comesFrom(away, far) * shown() * lightIn(through);
       if (comes <= 0) continue;
       const g = scale / away;
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
@@ -157,7 +161,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       sums[o] += units;
       sums[o + 1] += (units * Math.floor(q[4])) >>> 8;
       sums[o + 2] += (units * deepOf(away, far)) >>> 8;
-      sums[o + 3] += (units * Math.floor(255 * near)) >>> 8;
+      sums[o + 3] += (units * Math.floor(255 * nearOf(through))) >>> 8;
       points += 1;
     }
     if (ask.noDots) continue;
@@ -165,10 +169,10 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let m = 0; m < mine; m += 1) {
       const from = ASKS.galaxies + m * ASKS.each;
       place(shareOf(mixed(key, from)), shareOf(mixed(key, from + 1)), shareOf(mixed(key, from + 2)));
-      const near = darkened(0.5);
-      if (near < 0) continue;
+      const through = darkened(0.5);
+      if (through === GONE) continue;
       const away = q[2];
-      const comes = comesFrom(away, far) * shown() * (1 - near);
+      const comes = comesFrom(away, far) * shown() * (1 - Math.max(0, through));
       if (comes <= 0) continue;
       const g = scale / away;
       const thick = q[3] | 0;

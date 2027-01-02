@@ -10,10 +10,12 @@ export type Spot = readonly [number, number, number];
 export const ONE = {
   /** How wide the whole is before it repeats. */
   box: 2,
-  /** How much of everything is in the dark by a minute (his own pictures of December; before 47:00 it is a small thing, seen from outside alone). */
-  taken: [[36, 0], [40, 0.02], [42, 0.04], [44, 0.08], [46, 0.2], [47, 0.33], [47.8, 0.44], [49, 0.59], [50, 0.77], [50.2, 0.81], [50.7, 1]] as readonly (readonly [number, number])[],
+  /** How much of everything is in the dark by a minute: the pace of December's law (`massIn(shellAt(t))` in `drawing-in.ts`), which the pictures he chose were made with. */
+  taken: [[36, 0], [36.5, 0.02], [42, 0.114], [44, 0.194], [46, 0.307], [47, 0.381], [47.467, 0.421], [47.8, 0.452], [48, 0.472], [49, 0.588], [50, 0.754], [50.2, 0.801], [50.45, 0.875], [50.6, 0.936], [50.7, 1]] as readonly (readonly [number, number])[],
   /** So near its edge a thing is drawn in (map widths), and has lost so much of the way left to it when it is right there. */
   falls: 0.1, pull: 0.55,
+  /** The band before its edge in which things are seen to go: so much of its reach, and of what is left up to the last place no more than `leaves`, so that to the very end something in there is as it was. */
+  band: 0.18, leaves: 0.45,
 };
 /** The heaviest knot of the whole, by universe; from the run that makes its matter (`Temp/WHOLE-UNIVERSE/centre.cjs`). */
 export const CENTRES: Record<number, Spot> = {};
@@ -98,3 +100,10 @@ export function oneDarkOf(n: number, minute: number): { centre: Spot; reach: num
   const inside = takenBy(minute);
   return centre === undefined || inside <= 0 ? null : { centre, reach: reachOf(inside), inside };
 }
+
+/** How wide the band is where the dark reaches so far. */
+export const bandAt = (reach: number): number => Math.max(0.01, Math.min(ONE.band * reach, ONE.leaves * (Math.sqrt(3) - reach)));
+/** How far through the band a thing is: 0 at its outer side, 1 at the edge; under 0: not in it yet. */
+export const throughAt = (off: number, reach: number): number => 1 - (off - reach) / bandAt(reach);
+/** GOING IN IS A CHANGE OF STATE, NOT A LINE. Where in the band each step begins (`BAND_OUT` in `mass-holes.ts`, the order he chose): one last flare of gold where much is pressed together, from before the band; drawn long; red; its light gone; its form gone; what it was gone, one pale speck. */
+export const BELTS = { gold: -0.2, full: 0, goldEnds: 0.13, goldGone: 0.24, long: 0.04, red: 0.2, light: 0.42, form: 0.6, was: 0.8 };
