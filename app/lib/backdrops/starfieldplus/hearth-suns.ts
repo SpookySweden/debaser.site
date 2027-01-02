@@ -67,6 +67,36 @@ export function standOf({ sort, out, round }: Shares, lie: Float32Array): Stand 
   return { far, turn };
 }
 
+/** Two runs of the same gas, `share` of the way from the small one to the whole one: each sun goes over in its own time. */
+function mixedStand({ when }: Shares, a: Stand, b: Stand, share: number): Stand {
+  const n = when.length;
+  const [far, turn] = [new Float32Array(n), new Float32Array(n)];
+  for (let i = 0; i < n; i += 1) {
+    const t = Math.max(0, Math.min(1, share * 2 - when[i]));
+    const s = t * t * (3 - 2 * t);
+    const off = b.turn[i] - a.turn[i];
+    far[i] = a.far[i] + (b.far[i] - a.far[i]) * s;
+    turn[i] = a.turn[i] + (off - Math.round(off)) * s;
+  }
+  return { far, turn };
+}
+/** The tables of a run, as far as they are known, and how much of it has come. */
+export type Lies = { readonly lies: readonly (Float32Array | null)[]; readonly share: number };
+/** Where its suns stand at each of its young ages, by the runs there are, the later over the one before. `kept`: what has been worked out of them already, a row for each run. */
+export function standsBy(shares: Shares, runs: readonly Lies[], kept: (Stand | null)[][]): (Stand | null)[] {
+  const at: (Stand | null)[] = Array.from({ length: runs[0]?.lies.length ?? 0 }, () => null);
+  runs.forEach(({ lies, share }, r) => {
+    const own = (kept[r] ??= []);
+    lies.forEach((lie, k) => {
+      if (lie === null) return;
+      const stand = (own[k] ??= standOf(shares, lie));
+      const under = at[k];
+      if (under === null || share >= 1) at[k] = stand;
+      else if (share > 0) at[k] = mixedStand(shares, under, stand, share);
+    });
+  });
+  return at;
+}
 /** How much of the way from one age to the next a sun takes for its own going. */
 const GOES = 0.5;
 const SPREADS = 0.7;
@@ -108,7 +138,9 @@ export function stood(shares: Shares, stands: readonly (Stand | null)[], along: 
 
 /** The grains one flies among (`body.ts`), as its own young gas and its size have those of them that are seen from far outside: the same suns as its dots, so that rolled in or out they are in one place. */
 type Flown = { readonly n: number; readonly x: Float32Array; readonly z: Float32Array; readonly far?: Uint8Array };
-export type Swarm<G extends Flown> = { readonly of: G; readonly grains: G; readonly which: Uint32Array; readonly shares: Shares; readonly stands: (Stand | null)[]; readonly at: Float32Array; next: number; readonly born: { of: Uint32Array | null; much: number; bits: Uint32Array } };
+export type Swarm<G extends Flown> = { readonly of: G; readonly grains: G; readonly which: Uint32Array; readonly shares: Shares; readonly kept: (Stand | null)[][]; stands: (Stand | null)[]; named: string; readonly at: Float32Array; next: number; readonly born: { of: Uint32Array | null; much: number; bits: Uint32Array } };
+/** What the runs are by now, in a word: another word, other places. */
+export const namedBy = (runs: readonly Lies[]): string => runs.map(({ lies, share }) => `${share}:${lies.map((lie) => (lie === null ? 0 : 1)).join('')}`).join('|');
 /** So many pictures for all of them to be brought on by: each goes a little way at a time, and no picture has them all to do. */
 const PARTS = 8;
 export function swarmOf<G extends Flown>(of: G, unit: number): Swarm<G> {
@@ -117,21 +149,18 @@ export function swarmOf<G extends Flown>(of: G, unit: number): Swarm<G> {
   const at = new Float32Array(which.length * 3);
   for (let k = 0; k < which.length; k += 1) [at[k * 3], at[k * 3 + 2]] = [of.x[which[k]] / unit, of.z[which[k]] / unit];
   const shares = sharesOf({ n: which.length, at, onArm: Uint8Array.from(which, (i) => (far !== undefined && far[i] === 3 ? 1 : 0)) });
-  return { of, grains: { ...of, x: Float32Array.from(of.x), z: Float32Array.from(of.z) }, which, shares, stands: [], at, next: -1, born: { of: null, much: -1, bits: new Uint32Array(0) } };
+  return { of, grains: { ...of, x: Float32Array.from(of.x), z: Float32Array.from(of.z) }, which, shares, kept: [], stands: [], named: '', at, next: -1, born: { of: null, much: -1, bits: new Uint32Array(0) } };
 }
-/** Its grains brought on by a picture (`lies`: its young ages' tables; `unit`: the disc's own one, as small as it is). */
-export function flown<G extends Flown>(swarm: Swarm<G>, lies: readonly (Float32Array | null)[], along: number, arms: number, unit: number): G {
-  const { shares, stands, which, at, grains } = swarm;
-  let first = swarm.next < 0;
-  lies.forEach((lie, k) => {
-    if (lie === null || (stands[k] ?? null) !== null) return;
-    stands[k] = standOf(shares, lie);
-    first = true;
-  });
+/** Its grains brought on by a picture (`runs`: its young ages' tables; `unit`: the disc's own one, as small as it is). */
+export function flown<G extends Flown>(swarm: Swarm<G>, runs: readonly Lies[], along: number, arms: number, unit: number): G {
+  const { shares, which, at, grains } = swarm;
+  const first = swarm.next < 0;
+  const named = namedBy(runs);
+  if (swarm.named !== named) Object.assign(swarm, { named, stands: standsBy(shares, runs, swarm.kept) });
   const wide = Math.ceil(which.length / PARTS);
   const part = first ? 0 : swarm.next;
   const [from, to] = first ? [0, which.length] : [part * wide, Math.min(which.length, (part + 1) * wide)];
-  stood(shares, Array.from({ length: lies.length }, (_, k) => stands[k] ?? null), along, arms, at, from, to);
+  stood(shares, swarm.stands, along, arms, at, from, to);
   for (let k = from; k < to; k += 1) {
     grains.x[which[k]] = at[k * 3] * unit;
     grains.z[which[k]] = at[k * 3 + 2] * unit;

@@ -19,7 +19,7 @@ let idle: ReturnType<typeof setTimeout> | null = null;
 const out = new Map<number, (made: GasMade) => void>();
 /** What a young one's maps wait under, one for each of its young ages, beside the grown one's of the same seed. */
 const YOUNG = 2 ** 33;
-const keyOf = (seed: number, young: number | undefined): number => seed + (young === undefined ? 0 : YOUNG * (young + 1));
+const keyOf = (seed: number, young: number | undefined, quick = false): number => seed + (young === undefined ? 0 : YOUNG * (young + 1 + (quick ? 8 : 0)));
 
 function stop(): void {
   if (worker !== null) {
@@ -44,8 +44,8 @@ function lost(): void {
 /** Whether spiral `seed`'s gas is on its way. */
 export const gasAsked = (seed: number): boolean => out.has(seed);
 /** GALAXIES THAT LIVE: whether its maps at one of its young ages are; and asks for them. */
-export const youngAsked = (seed: number, young: number): boolean => out.has(keyOf(seed, young));
-export const askYoung = (seed: number, young: number, then: (map: Float32Array, lie: Float32Array) => void): void => ask(keyOf(seed, young), { seed, young }, ({ map, lie }) => map !== null && lie !== undefined && then(map, lie));
+export const youngAsked = (seed: number, young: number, quick: boolean): boolean => out.has(keyOf(seed, young, quick));
+export const askYoung = (seed: number, young: number, quick: boolean, then: (map: Float32Array, lie: Float32Array) => void): void => ask(keyOf(seed, young, quick), quick ? { seed, young, quick } : { seed, young }, ({ map, lie }) => map !== null && lie !== undefined && then(map, lie));
 /** Asks for spiral `seed`'s maps; `then` hears of it once. (Twice failed, it is not asked again: the smooth ones stay.) */
 export const askGas = (seed: number, then: (map: Float32Array) => void, fine = false): void => ask(seed, fine ? { seed, fine } : { seed }, ({ map }) => map !== null && then(map));
 function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
@@ -60,7 +60,7 @@ function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
     if (worker === null) {
       worker = hearthThread.start();
       worker.onmessage = (e: MessageEvent<GasMade>) => {
-        const key = keyOf(e.data.seed, e.data.young);
+        const key = keyOf(e.data.seed, e.data.young, e.data.quick === true);
         const heard = out.get(key);
         out.delete(key);
         rest();

@@ -11,7 +11,7 @@ import { BOX, MAPS, SIDE } from '../starfieldplus/hearth';
 import { seeded } from '../starfieldplus/universe';
 import { fieldFor } from './field';
 import { LIE, LIE_ROW, LIVE_SIDE, lumpsBegin } from './form-look';
-import { evened } from './hearth-map';
+import { evened, finer } from './hearth-map';
 import { KERNEL } from './hearth-kernel';
 import { atan2Of, cosOf, expOf, logOf, quickSin, sinOf, tanhOf, TAU } from './hearth-sums';
 import { armsOf, RADIUS } from './layout';
@@ -155,10 +155,14 @@ function beginnings(seed: number, M: number, lump: (arm: number, r: number) => n
 export function* gasSteps(seed: number, fine = false): Generator<void, Float32Array, void> {
   return yield* runSteps(seed, null, fine ? LIVE_SIDE : SIDE);
 }
-/** GALAXIES THAT LIVE: the maps it has at one of its young ages (`which` of `YOUNG`), and where its suns stand then. */
-export function* youngSteps(seed: number, which: number): Generator<void, { readonly map: Float32Array; readonly lie: Float32Array }, void> {
-  const map = yield* runSteps(seed, YOUNG[which], LIVE_SIDE);
-  return { map, lie: lieOf(map) };
+/**
+ * GALAXIES THAT LIVE: the maps it has at one of its young ages (`which` of `YOUNG`), and where its suns stand then. (`quick`: run on a quarter of the squares with a quarter of the dots, in a tenth of the time, and its maps
+ * smoothed to the same size: what one sees on arriving, till the whole run is there.)
+ */
+export function* youngSteps(seed: number, which: number, quick = false): Generator<void, { readonly map: Float32Array; readonly lie: Float32Array }, void> {
+  const map = yield* runSteps(seed, YOUNG[which], quick ? SIDE : LIVE_SIDE);
+  const lie = lieOf(map);
+  return { map: quick ? finer(map) : map, lie };
 }
 
 /** WHERE ITS SUNS STAND at a young age, by its maps (`form-look.ts` LIE says how it is written): the ones just born on the gas they came from, the older ones drifted off and spread all round. */

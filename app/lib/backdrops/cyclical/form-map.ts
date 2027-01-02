@@ -61,11 +61,30 @@ function ringsOf(map: Float32Array, n: number): Float32Array {
 /** How thick a lump is in young suns a while old, young suns, births and gas, against the mean of a grown disc's (the maps' own one). */
 const LUMP = { old: 0.1, mid: 0.5, blue: 2.6, births: 5, gas: 1.9 };
 const GAS = new Float32Array(MAPS);
+const SMALL = new Float32Array(MAPS);
+/** A place between two maps, `turns` of the way from the one to the other. */
+function between(into: Float32Array, was: Float32Array, comes: Float32Array, turns: number, c: number, row1: number, w00: number, w10: number, w01: number, w11: number): void {
+  for (let k = 0; k < MAPS; k += 1) {
+    const p = turns >= 1 ? 0 : was[c + k] * w00 + was[c + MAPS + k] * w10 + was[c + row1 + k] * w01 + was[c + row1 + MAPS + k] * w11;
+    const o = turns <= 0 ? 0 : comes[c + k] * w00 + comes[c + MAPS + k] * w10 + comes[c + row1 + k] * w01 + comes[c + row1 + MAPS + k] * w11;
+    into[k] = p * (1 - turns) + o * turns;
+  }
+}
 /** The lumps of the galaxy asked for last (one's rows are asked for one after another). */
 const LAST = { seed: -1, rag: -1, lumps: [] as Lump[] };
 
-/** The maps of its own young gas (`hearth-gas.ts` youngSteps, `n` places a side; null: not run yet), and how much of them has come (0 to 1). */
-export type Ran = { readonly maps: readonly (Float32Array | null)[]; readonly share: number };
+/** The maps of its own young gas (`hearth-gas.ts` youngSteps, `n` places a side; null: not run yet), and how much of them has come (0 to 1); and what they come over (`quick`: the small run of the same). */
+export type Ran = { readonly maps: readonly (Float32Array | null)[]; readonly share: number; readonly quick?: Ran | null };
+/** The two maps of a run a galaxy stands between at `along` (one that has not run is passed over: then it is the other alone), or none. */
+function pairOf(ran: Ran | null | undefined, along: number, grown: Float32Array): readonly [Float32Array, Float32Array] | null {
+  if (ran === null || ran === undefined || ran.share <= 0) return null;
+  const first = Math.min(ran.maps.length - 1, Math.floor(along));
+  const last = first + 1 >= ran.maps.length;
+  const one = ran.maps[first];
+  const two = last ? grown : ran.maps[first + 1];
+  if (one === null && (last || two === null)) return null;
+  return [one ?? (two as Float32Array), two ?? (one as Float32Array)];
+}
 /** Between which two of `many` young ages a galaxy stands, and how far from the one to the other (the grown one after the last of them): whole lumps at the first, a whole disc at the end. */
 export const alongOf = (rag: number, many: number): number => (1 - rag) * many;
 /** How wide a middle its heart's blaze blows clear at the most (radii), how much is left there, and how much thicker the gas stands in the rim it was pushed to. */
@@ -100,17 +119,16 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
   const rings = even > 0 ? ringsOf(map, n) : map;
   const [sx, sy] = [(seed >>> 3) & (WIDE - 1), (seed >>> 11) & (WIDE - 1)];
   const along = alongOf(rag, ran?.maps.length ?? 0);
-  const first = Math.min((ran?.maps.length ?? 1) - 1, Math.floor(along));
-  // (One that has not run yet is passed over: then it is the other alone.)
-  const grown = ran !== null && first + 1 >= ran.maps.length;
-  const [one, two] = ran === null ? [null, null] : [ran.maps[first], grown ? map : ran.maps[first + 1]];
-  const [early, late] = [one ?? (grown ? null : two), two ?? one];
-  const between = along - first;
-  const dealt = ran === null || early === null || late === null ? 1 : 1 - ran.share;
+  const on = along - Math.min((ran?.maps.length ?? 1) - 1, Math.floor(along));
+  const fine = pairOf(ran, along, map);
+  const quick = pairOf(ran?.quick, along, map);
+  const fineShare = fine === null ? 0 : (ran as Ran).share;
+  // (Nothing is asked of what lies under a run that has come wholly.)
+  const quickShare = quick === null || fineShare >= 1 ? 0 : (ran?.quick as Ran).share;
+  const dealt = fineShare < 1 && quickShare < 1;
   const m = n / skip;
   // (Sixteen thousand places a picture: plain sums, and nothing made for any of them.)
-  const own = rag <= 0 || dealt > 0;
-  const ran2 = rag > 0 && early !== null && late !== null;
+  const own = rag <= 0 || dealt;
   const row1 = n * MAPS;
   const half = n / 2;
   const wide = BOX / n;
@@ -154,20 +172,17 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
       }
     }
     if (rag <= 0) continue;
-    if (ran2) {
-      // (Faded evenly, two ages of its gas were one dull one: so it goes over place by place, by lumps some ten places wide.)
-      const turns = Math.max(0, Math.min(1, (between * 1.25 - roughAt(clouds, u / n, v / n, WIDE, sx, sy)) / 0.25));
-      const was = early as Float32Array;
-      const comes = late as Float32Array;
-      for (let k = 0; k < MAPS; k += 1) {
-        const p = turns >= 1 ? 0 : was[c + k] * w00 + was[c + MAPS + k] * w10 + was[c + row1 + k] * w01 + was[c + row1 + MAPS + k] * w11;
-        const o = turns <= 0 ? 0 : comes[c + k] * w00 + comes[c + MAPS + k] * w10 + comes[c + row1 + k] * w01 + comes[c + row1 + MAPS + k] * w11;
-        GAS[k] = p * (1 - turns) + o * turns;
-      }
-      if (dealt <= 0) {
-        for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k];
-        continue;
-      }
+    // (Faded evenly, two ages of its gas were one dull one: so it goes over place by place, by lumps some ten places wide.)
+    const turns = fine === null && quickShare <= 0 ? 0 : Math.max(0, Math.min(1, (on * 1.25 - roughAt(clouds, u / n, v / n, WIDE, sx, sy)) / 0.25));
+    if (fine !== null) between(GAS, fine[0], fine[1], turns, c, row1, w00, w10, w01, w11);
+    if (fineShare >= 1) {
+      for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k];
+      continue;
+    }
+    if (quickShare > 0 && quick !== null) between(SMALL, quick[0], quick[1], turns, c, row1, w00, w10, w01, w11);
+    if (!dealt) {
+      for (let k = 0; k < MAPS; k += 1) out[q + k] = fineShare > 0 ? SMALL[k] + (GAS[k] - SMALL[k]) * fineShare : SMALL[k];
+      continue;
     }
     let thick = 0;
     for (let k = 0; k < many; k += 1) {
@@ -186,7 +201,8 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
     out[q + 2] += (LUMP.blue * here + 0.12 * thin * torn - out[q + 2]) * rag;
     out[q + 3] += (LUMP.births * here * here * here * torn - out[q + 3]) * rag;
     out[q + 4] += (LUMP.gas * here + 0.35 * thin * (0.4 + torn) - out[q + 4]) * rag;
-    if (ran2) for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k] + (out[q + k] - GAS[k]) * dealt;
+    if (quickShare > 0) for (let k = 0; k < MAPS; k += 1) out[q + k] += (SMALL[k] - out[q + k]) * quickShare;
+    if (fineShare > 0) for (let k = 0; k < MAPS; k += 1) out[q + k] += (GAS[k] - out[q + k]) * fineShare;
   }
   if (clear > 0) cleared(out, m, from, to, clear);
 }

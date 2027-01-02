@@ -15,7 +15,7 @@ import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, re
 import { starInks } from '../seeing/looking';
 import { alongOf, formRows, readyForms, type Ran } from '../cyclical/form-map';
 import { LIVE_SIDE, QUIET_HEART, WHOLE, YOUNG_MAPS, leansTo, thickOf, type Form, type HeartLife } from '../cyclical/form-look';
-import { flown, sharesOf, standOf, staysBy, stood, swarmOf, type Shares, type Stand, type Swarm } from './hearth-suns';
+import { flown, namedBy, sharesOf, standsBy, staysBy, stood, swarmOf, type Lies, type Shares, type Stand, type Swarm } from './hearth-suns';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -61,6 +61,8 @@ type Point = { readonly x: number; readonly y: number; readonly z: number; reado
 type Fit = { readonly name: string; readonly map: Float32Array; readonly slant: number; readonly inks: Inks; readonly left: Left; /** In another way of seeing than NATURAL. */ readonly in: { readonly way: Seeing; readonly inks: WayInks; readonly middle: Float32Array | null } | null; /** GALAXIES THAT LIVE: whose maps they are, and the shape its life has given it (none: what it grows to). */ readonly formed?: Formed | null };
 /** `ran`: its own young gas, once that has run; `few`: the same by every fourth place. */
 type Formed = { readonly seed: number; readonly form: Form; readonly heart: HeartLife; readonly ran: Ran | null; readonly few: Ran | null };
+/** A run of its young gas: its maps at each of its young ages (null: not run yet), the same by every fourth place, where its suns stand in them, and for how many pictures it has been coming. */
+type Run = { readonly maps: (Float32Array | null)[]; readonly few: (Float32Array | null)[]; readonly lies: (Float32Array | null)[]; come: number };
 type Look = {
   kind: Kind; seed: number; /** How many places a side its maps and dresses have. */ readonly side: number;
   /** What is drawn now, the smooth maps or the gas's; the gas's as they came, and with the suns' light in them; and when the gas began to arrive (the sky's clock; NaN: it hasn't, or is there). */
@@ -76,7 +78,7 @@ type Look = {
   /** DOTS AND GLOW: its suns as dots, their inks, what they wear with each of its dresses (null: they are not looked at so); and its gas, dust and glow as they are drawn, on their way to what they are. */
   few: { readonly of: Float32Array; readonly map: Float32Array } | null;
   /** GALAXIES THAT LIVE: the maps of its own young gas and where its suns stand in them (null: not run yet), and for how many pictures they have been coming; each sun's shares, and for what its places are. */
-  own: { readonly maps: (Float32Array | null)[]; readonly few: (Float32Array | null)[]; readonly lies: (Float32Array | null)[]; readonly stands: (Stand | null)[]; come: number } | null;
+  own: { readonly quick: Run; readonly whole: Run } | null; readonly stands: { named: string; kept: (Stand | null)[][]; at: (Stand | null)[] };
   shares: Shares | null; stand: string; swarm: Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null;
   dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; /** From one dress's to the next's they go over some pictures (`TURNS`): what they wore, how many have gone by, and between the two. */ turn: { readonly from: Sown; gone: number } | null; mid: Sown | null; mist: { gas: number; dust: number; glow: number } | null;
   /** How much of it the last picture had. */
@@ -94,7 +96,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, shares: null, stand: '', swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -240,27 +242,52 @@ function formStep(look: Look, ask: HearthAsk, goesOn = true): Formed | null {
   const { own } = look;
   if (!goesOn) return { seed: look.seed, form: of, heart, ran: null, few: null };
   if (of.rag === 0) look.own = null;
-  else {
-    const first = Math.min(YOUNG_MAPS - 1, Math.floor(alongOf(of.rag, YOUNG_MAPS)));
-    // (The two it stands between, one at a time, and then the one after: each is some seconds' work.)
-    const wants = [first, first + 1, first + 2].find((k) => k < YOUNG_MAPS && (own === null || own.maps[k] === null));
-    if (wants !== undefined && ![0, 1, 2].some((k) => youngAsked(look.seed, k))) askYoung(look.seed, wants, (map, lie) => {
-      const none = (): null[] => Array.from({ length: YOUNG_MAPS }, () => null);
-      const to = (look.own ??= { maps: none(), few: none(), lies: none(), stands: none(), come: look.last === 0 ? OWN_COMES : 0 });
-      to.maps[wants] = map;
-      to.few[wants] = fewer(map);
-      to.lies[wants] = lie;
-      look.stand = '';
-    });
-    if (own !== null && own.come < OWN_COMES && own.maps[first] !== null) own.come = ask.still || look.last === 0 ? OWN_COMES : own.come + 1;
-  }
-  const share = of.rag === 0 || look.own === null ? 0 : Math.floor((look.own.come / OWN_COMES) * 12) / 12;
-  const kept = share === 0 ? null : look.own;
-  return { seed: look.seed, form: of, heart, ran: kept === null ? null : { maps: kept.maps, share }, few: kept === null ? null : { maps: kept.few, share } };
+  else youngAhead(look, of.rag, ask.still);
+  const quick = ranOf(look.own?.quick, QUICK_COMES, null);
+  const whole = ranOf(look.own?.whole, OWN_COMES, quick);
+  return { seed: look.seed, form: of, heart, ran: whole?.[0] ?? null, few: whole?.[1] ?? null };
 }
+const noRun = (come: number): Run => ({ maps: Array.from({ length: YOUNG_MAPS }, () => null), few: Array.from({ length: YOUNG_MAPS }, () => null), lies: Array.from({ length: YOUNG_MAPS }, () => null), come });
+/** Which of its young ages it stands between (the grown one is the last). */
+const agesOf = (rag: number): readonly number[] => {
+  const first = Math.min(YOUNG_MAPS - 1, Math.floor(alongOf(rag, YOUNG_MAPS)));
+  return [first, first + 1].filter((k) => k < YOUNG_MAPS);
+};
+/** Asks for its young gas, one run at a time: first the small ones of the two ages it stands between, which are there in a moment, then the whole ones, and then the age after; and brings on by a picture those that have come. */
+function youngAhead(look: Look, rag: number, still: boolean): void {
+  const needs = agesOf(rag);
+  const after = needs[needs.length - 1] + 1;
+  const { own } = look;
+  const lacks = (run: Run | undefined, k: number): boolean => run === undefined || run.maps[k] === null;
+  const small = needs.find((k) => lacks(own?.quick, k) && lacks(own?.whole, k));
+  const wants = small ?? [...needs, after].find((k) => k < YOUNG_MAPS && lacks(own?.whole, k));
+  const quick = small !== undefined;
+  if (wants !== undefined && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) askYoung(look.seed, wants, quick, (map, lie) => {
+    // (Come while nobody looks, it is simply there.)
+    const at = look.last === 0;
+    const runs = (look.own ??= { quick: noRun(at ? QUICK_COMES : 0), whole: noRun(at ? OWN_COMES : 0) });
+    const to = quick ? runs.quick : runs.whole;
+    to.maps[wants] = map;
+    to.few[wants] = fewer(map);
+    to.lies[wants] = lie;
+  });
+  if (own === null) return;
+  for (const [run, most] of [[own.quick, QUICK_COMES], [own.whole, OWN_COMES]] as const) if (run.come < most && needs.every((k) => run.maps[k] !== null)) run.come = still || look.last === 0 ? most : run.come + 1;
+}
+/** What of a run is drawn, over the one before it: its maps, and the same by every fourth place. */
+function ranOf(run: Run | undefined, most: number, under: readonly [Ran, Ran] | null): readonly [Ran, Ran] | null {
+  const share = run === undefined ? 0 : Math.floor((run.come / most) * 12) / 12;
+  if (run === undefined || (share === 0 && under === null)) return null;
+  return [{ maps: run.maps, share, quick: under?.[0] ?? null }, { maps: run.few, share, quick: under?.[1] ?? null }];
+}
+/** The same runs, for where its suns stand. (One that has not begun to come is not told of.) */
+const liesOf = ({ own }: Look): Lies[] => (own === null ? [] : [{ lies: own.quick.lies, share: 1 }, { lies: own.whole.lies, share: Math.floor((own.whole.come / OWN_COMES) * 24) / 24 }]);
+/** In so many pictures the small run comes over the dealt lumps. */
+const QUICK_COMES = 30;
 /** In so many pictures its own young gas comes over the dealt lumps (two seconds). */
 const OWN_COMES = 120;
-const formName = (formed: Formed | null): string => (formed === null ? '' : `|${formed.form.size}/${formed.form.rag}/${formed.form.arms}/${formed.form.round}/${formed.heart.blaze}/${formed.heart.clear}/${(formed.ran?.share ?? 0).toFixed(2)}/${formed.ran?.maps.map((map) => (map === null ? 0 : 1)).join('') ?? ''}`);
+const ranName = (ran: Ran | null | undefined): string => (ran === null || ran === undefined ? '' : `${ran.share.toFixed(2)}${ran.maps.map((map) => (map === null ? 0 : 1)).join('')}${ran.share >= 1 ? '' : ranName(ran.quick)}`);
+const formName = (formed: Formed | null): string => (formed === null ? '' : `|${formed.form.size}/${formed.form.rag}/${formed.form.arms}/${formed.form.round}/${formed.heart.blaze}/${formed.heart.clear}/${ranName(formed.ran)}`);
 /** Goes on with a dress; whether it is done. */
 function sewn(job: { dress: Dress; readonly of: Fit; rows: number }, rows: number): boolean {
   const { slant, inks, left } = job.of;
@@ -336,21 +363,21 @@ function heartOn({ a, reach, flat }: Heart, slant: number): number {
 /** GALAXIES THAT LIVE: how many of a spiral's suns are seen one by one whatever its glow is (as if that share of it were gone): fewer while it is lumps, for fewer are born; never next to none. ESTIMATES, by eye. */
 const SUNS = { young: 0.22, grown: 0.34 } as const;
 /** How much of its suns is there: while it is lumps, as much as of its own young gas they stand on. */
-const thereIn = (look: Look, formed: Fit['formed']): number => (look.kind !== 'spiral' || formed === undefined || formed === null || formed.form.rag <= 0 ? 1 : Math.max(formed.ran?.share ?? 0, 1 - 4 * formed.form.rag));
+const thereIn = (look: Look, formed: Fit['formed']): number => (look.kind !== 'spiral' || formed === undefined || formed === null || formed.form.rag <= 0 ? 1 : Math.max(formed.ran?.share ?? 0, formed.ran?.quick?.share ?? 0, 1 - 4 * formed.form.rag));
 /** Its suns brought to where they stand by now: in steps too small to see, for it goes on for minutes. */
 function standing(look: Look, form: Form | null | undefined, portrait: Portrait, unit: number): void {
   if (look.kind !== 'spiral' || !GALAXIES_LIVE.on) return;
   look.dots ??= dotsOf(portrait.grains, unit);
   const [rag, arms] = form === null || form === undefined ? [0, 1] : [form.rag, Math.min(form.arms, 1 - form.round)];
-  const stand = `${Math.round(rag * 400)}|${Math.round(arms * 400)}`;
+  const runs = rag > 0 ? liesOf(look) : [];
+  const named = namedBy(runs);
+  const stand = `${Math.round(rag * 400)}|${Math.round(arms * 400)}|${named}`;
   if (look.stand === stand || (look.stand === '' && rag <= 0 && arms >= 1)) return;
   look.stand = stand;
   const shares = (look.shares ??= sharesOf(look.dots));
-  const { own } = look;
-  if (own !== null) own.lies.forEach((lie, k) => {
-    if (lie !== null && own.stands[k] === null) own.stands[k] = standOf(shares, lie);
-  });
-  stood(shares, look.own?.stands ?? [], rag <= 0 ? look.own?.stands.length ?? 0 : alongOf(rag, look.own?.stands.length ?? 0), arms, look.dots.at);
+  const { stands } = look;
+  if (stands.named !== named) Object.assign(stands, { named, at: standsBy(shares, runs, stands.kept) });
+  stood(shares, stands.at, alongOf(rag, stands.at.length), arms, look.dots.at);
 }
 /** The grains one flies among, as its young gas has those of them by now that its dots are too (null: where they always stood). */
 export function swarmNow(portrait: Portrait, form: Form | null): Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null {
@@ -361,8 +388,8 @@ export function swarmNow(portrait: Portrait, form: Form | null): Swarm<PortraitG
   if (look === undefined || look.kind !== 'spiral' || (form.rag > 0 && look.own === null) || (form.rag <= 0 && form.size > 0.999 && arms > 0.999)) return null;
   const unit = unitOf('spiral', portrait.radius);
   if (look.swarm === null || look.swarm.of !== portrait.grains) look.swarm = swarmOf(portrait.grains, unit);
-  const lies = form.rag > 0 && look.own !== null ? look.own.lies : [];
-  flown(look.swarm, lies, alongOf(form.rag, lies.length), arms, unit * form.size);
+  const runs = form.rag > 0 ? liesOf(look) : [];
+  flown(look.swarm, runs, alongOf(form.rag, runs[0]?.lies.length ?? 0), arms, unit * form.size);
   return look.swarm;
 }
 /** What its dots wear with a dress (made with it, before it is worn). */
@@ -723,6 +750,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const kept = LOOKS.get(field.seed);
   if (by <= 0) {
     if (kept !== undefined) kept.last = 0;
+    // (GALAXIES THAT LIVE: a young one's gas is asked for from the first picture among its suns, or it is not there yet when one rolls out.)
+    if (kept !== undefined && field.kind === 'spiral' && form !== null && form !== undefined && fortieth(form.rag) > 0) youngAhead(kept, fortieth(form.rag), ask.still);
     else hearthAhead(field.kind, field.seed);
     // (Motion off, there is no picture after this one to be ready for. And only NATURAL is made ready: another way of seeing has inks and a middle of its own, and would be left with these.)
     if (kept !== undefined && kept.kind !== 'giant' && !ask.still && (ask.way ?? 'natural') === 'natural' && kept.way === 'natural') {
