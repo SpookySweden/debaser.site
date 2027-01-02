@@ -302,6 +302,8 @@ export type CyclicalState = {
    */
   density: Float32Array;
   gooCell: Int32Array;
+  /** Stepped, and not drawn since. */
+  undrawn?: boolean;
   countW: number;
   countH: number;
   smoothed: Float32Array;
@@ -645,12 +647,18 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
     return;
   }
   const creeping = state.rails.f >= 0 && f >= state.rails.f && f - state.rails.f < JUMP;
-  const raw = trueRails(state.rails);
-  advance(state.cycle, raw, f, creeping ? { part: state.tick % GOO_PARTS, parts: GOO_PARTS } : undefined);
-  state.rails = seenRails(state.cycle, raw, state.rails);
+  // (A second step before the first was drawn, as after a late picture: it is the same moment, and everything stands where it was put.)
+  const again = state.undrawn === true && f > state.rails.f && (f - state.rails.f) * minutes * 60000 < AGAIN_MS;
+  if (again) state.rails.movedParts = 0;
+  else {
+    const raw = trueRails(state.rails);
+    advance(state.cycle, raw, f, creeping ? { part: state.tick % GOO_PARTS, parts: GOO_PARTS, cells: view.s } : undefined);
+    state.rails = seenRails(state.cycle, raw, state.rails);
+    state.undrawn = true;
+  }
   SHEET.flat = state.rails.flat === true;
   MASS_K.is = spreadOf(state) / lensOf(state);
-  state.tick += 1;
+  if (!again) state.tick += 1;
   if (f >= STILL_FROM && state.next === null) makeNext(state);
   // Drawn small, the goo is counted on the universe's full-size grid (`drawSmall`): kept here as it moves, like the full-size
   // count, which starts again after. At full size the small count is let go, so the next zoom counts afresh.
@@ -670,6 +678,8 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
  * 1/100,000 a step; past x10 or a scrub, the whole goo moves at once.
  */
 const JUMP = 2e-4;
+/** Two steps within this many thousandths of a second of the map's clock, none drawn between, are one: a screen's beat is three times as long. */
+const AGAIN_MS = 5;
 
 /**
  * The goo counted afresh when the grid isn't the one it was counted for (a new cycle, a new size, the camera moved); true when
@@ -2437,6 +2447,7 @@ export function comesOver(state: CyclicalState, pixels: Uint32Array, w: number, 
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (turnOf(x, y) >= come) pixels[y * w + x] = coming[y * w + x];
 }
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
+  state.undrawn = false;
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
   colours(state, palette, env.ground ?? 0, seen);

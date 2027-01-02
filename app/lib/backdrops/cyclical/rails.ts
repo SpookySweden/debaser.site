@@ -1042,7 +1042,8 @@ function fallInto(webX: number, webY: number, holeX: number, holeY: number, left
 /** Places every dot and hole at universe time `t` (positions are formulas of time). Masses are left to the caller. */
 // With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
 // cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
-function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1): void {
+// (`half`, with a slice: a galaxy at rest on the web waits for every second picture, half of them by turns; one that falls never does.)
+function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1, half = false): void {
   const g = movesAt(cycle.n, t);
   const gg = carriedAt(cycle.n, t);
   const gm = carriedAt(cycle.n, Math.max(0, t - LAG));
@@ -1095,8 +1096,14 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
   const matter = cycle.matter;
   let potential = 0;
   let friction = 0;
+  const waits = half ? part & 1 : 2;
   for (let i = 0; i < matter.n; i += 1) {
     const left = cycle.swallow[i] - t;
+    if ((i & 1) === waits && left >= FALL) {
+      potential += state.potential[i];
+      friction += state.friction[i];
+      continue;
+    }
     const h = cycle.owner[i];
     const falls = cycle.by[i] === BY_HOLE;
     if (left <= 0) {
@@ -1154,6 +1161,21 @@ const smooth = (u: number): number => {
   return v * v * (3 - 2 * v);
 };
 
+/** How far a galaxy may have gone on the picture (cells) since it was last placed and still wait one picture more: a part of a cell nobody sees. */
+export const HALF = { cells: 0.02 };
+const LONGEST = new WeakMap<Species, number>();
+/** The farthest any galaxy of the cycle goes along the web from time `from` to `to` (the map's own measure); what falls is not asked of. */
+function wayAtMost(cycle: Cycle, from: number, to: number): number {
+  const { matter } = cycle;
+  let most = LONGEST.get(matter);
+  if (most === undefined) {
+    most = 0;
+    for (let i = 0; i < matter.n; i += 1) most = Math.max(most, Math.hypot(matter.px[i], matter.py[i]), matter.slide[i] * Math.hypot(matter.ex[i], matter.ey[i]));
+    LONGEST.set(matter, most);
+  }
+  return most * Math.abs(carriedAt(cycle.n, Math.max(0, to - LAG)) - carriedAt(cycle.n, Math.max(0, from - LAG)));
+}
+
 /** The whole cycle at point `f`, worked out straight from the seed and the time. */
 export function stateAt(cycle: Cycle & HolePlaces, f: number, state: RailState = newState(cycle)): RailState {
   const t = universeTime(f);
@@ -1176,7 +1198,7 @@ export function stateAt(cycle: Cycle & HolePlaces, f: number, state: RailState =
  * from where it was, not again from the start (what the picture does every frame). Going back starts afresh. `slice` moves
  * only that share of the goo this time (see `place`); left out, all of it, and the answer is exactly `stateAt`'s.
  */
-export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, slice?: { part: number; parts: number }): RailState {
+export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, slice?: { part: number; parts: number; cells?: number }): RailState {
   if (state.f < 0 || f < state.f) return stateAt(cycle, f, state);
   const t = universeTime(f);
   if (t === state.t) {
@@ -1193,7 +1215,7 @@ export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, 
   }
   const parts = slice === undefined ? 1 : Math.max(1, Math.floor(slice.parts));
   const part = slice === undefined ? 0 : ((Math.floor(slice.part) % parts) + parts) % parts;
-  place(cycle, state, t, part, parts);
+  place(cycle, state, t, part, parts, parts > 1 && slice?.cells !== undefined && wayAtMost(cycle, state.t, t) * slice.cells < HALF.cells);
   state.settled = parts === 1 ? t : -1;
   state.movedPart = part;
   state.movedParts = parts;
