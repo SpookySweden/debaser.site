@@ -74,7 +74,7 @@ type Look = {
   heart: Heart | null; inks: Inks | null; inked: string;
   /** The way it is seen in; its inks in any but NATURAL; how many old suns the middle of a map has (`heartOf`), and what LEFT counts there; the dark part's lumps. */
   way: Way; ways: WayInks | null; olds: { readonly of: Float32Array; readonly much: number; readonly middle: Float32Array } | null; lumps: Lump[] | null;
-  points: Point[] | null; tints: Uint32Array | null;
+  points: Point[] | null; tints: Uint32Array | null; tintAt: number;
   /** DOTS AND GLOW: its suns as dots, their inks, what they wear with each of its dresses (null: they are not looked at so); and its gas, dust and glow as they are drawn, on their way to what they are. */
   few: { readonly of: Float32Array; readonly map: Float32Array } | null;
   /** GALAXIES THAT LIVE: the maps of its own young gas and where its suns stand in them (null: not run yet), and for how many pictures they have been coming; each sun's shares, and for what its places are. */
@@ -97,7 +97,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, whole: false, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, whole: false, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, tintAt: 0, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -510,7 +510,8 @@ function readied(look: Look, camera: Camera, clock: number, unit: number, state:
     }
     look.map = look.lit;
     [look.spare, look.dress, look.worn] = [look.was, look.comes.dress, look.comes.of.name];
-    look.was = look.comes = look.tints = null;
+    look.was = look.comes = null;
+    if (look.side === SIDE) look.tints = null;
     look.from = Number.NaN;
   }
   const now = fit(look.map);
@@ -617,8 +618,17 @@ function drawSuns(pixels: Uint32Array, w: number, h: number, camera: Camera, uni
 function tintsOf(look: Look, grains: PortraitGrains, unit: number): Uint32Array | null {
   const d = look.dress;
   if (d === null) return null;
-  if (look.tints !== null && look.tints.length === grains.n) return look.tints;
-  return (look.tints = tinted(look, d, grains, unit, new Uint32Array(grains.n), 0, grains.n));
+  // (GALAXIES THAT LIVE: where they stand by now; and as they go on, and as its gas comes, their colours are taken anew, a few thousand a picture.)
+  const own = look.swarm !== null && look.swarm.of === grains ? look.swarm.grains : grains;
+  if (look.tints !== null && look.tints.length === grains.n) {
+    if (look.side !== SIDE) {
+      const to = Math.min(grains.n, look.tintAt + 3000);
+      tinted(look, d, own, unit, look.tints, look.tintAt, to);
+      look.tintAt = to >= grains.n ? 0 : to;
+    }
+    return look.tints;
+  }
+  return (look.tints = tinted(look, d, own, unit, new Uint32Array(grains.n), 0, grains.n));
 }
 /** Those of the grains `from` to `to`, into `out`. */
 function tinted(look: Look, d: Dress, grains: PortraitGrains, unit: number, out: Uint32Array, from: number, to: number): Uint32Array {
