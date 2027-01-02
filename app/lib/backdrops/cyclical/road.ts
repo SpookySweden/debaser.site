@@ -538,7 +538,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
   visit.zoom = longRoll(visit, true) ?? Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
   // (NEAR WAYS: in the gulf the view comes level with the galaxy's plane, a little with each roll: its band stands behind the sun one goes to, not out of sight over one's head.)
-  if (nearly('band') && (farNow.along > 0.05 || bandNow.seam > 0.01) && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
+  if (nearly('band') && (farNow.along > 0.05 || bandNow.seam > 0.01) && !((visit.low?.now ?? 0) > 0) && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
   return true;
 }
 

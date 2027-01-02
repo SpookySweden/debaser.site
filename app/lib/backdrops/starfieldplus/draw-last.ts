@@ -1,6 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone, keptMarks } from './bloom';
+import { ARMS } from './arms';
 import { POSTS } from './posts';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
@@ -73,7 +74,9 @@ function stepSkyBand(f: DrawBodies): number {
   const kept = nearOf(state), { band } = kept, goal = state.systems[visit.system], { gcam } = f;
   bandStep(band, portrait.skyField(state.age, formIn(f.values)) as Field, goal.x, goal.y, goal.z, still, state.age);
   // (It comes by just so much as the galaxy's own drawing goes: that is seen from where one stands, this from the sun one goes to, and by then the two are the same.)
-  const want = !nearly('seam') ? 0 : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
+  // (GALAXY ARMS: a galaxy with arms hands over to this sky by itself, evenly, and the band is just what its picture is not: no rule of its own for where the sky begins. A giant has no arms, and keeps it.)
+  const armed = ARMS.on && kindOf(f) !== 'giant';
+  const want = armed ? (1 - f.hearth) * (1 - f.wave) : !nearly('seam') ? 0 : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
   kept.seam = still ? want : kept.seam + Math.max(-SEAM_PACE, Math.min(SEAM_PACE, want - kept.seam));
   bandNow.seam = kept.seam;
   // (Gone to another sun meanwhile, the one's rays draw in before the other's grow.)
@@ -217,8 +220,10 @@ export function drawLast(f: DrawBodies): void {
     const marks = terrainNow === null ? keptMarks(w) : emptyOnly(pixels);
     if (banded > 0 && airy > 0) drawBandLight(f, pixels, banded, airy, marks);
     if (nearly('dust')) drawSystemDust(f, pixels, farNow.along * airy, marks);
-    if (nearly('pass')) drawPassing(f, pixels, Math.max(bandNow.seam ** 2, Math.min(1, farNow.along * 5)) * airy, marks);
-    if (banded > 0 && airy > 0) drawBandSuns(f, pixels, banded * airy, marks);
+    // (Nor where the arms' own suns still stand, nor where the galaxy's real ones do: nothing is there twice.)
+    if (nearly('pass')) drawPassing(f, pixels, Math.max(bandNow.seam ** 2, Math.min(1, farNow.along * 5)) * airy * (ARMS.on && kindOf(f) !== 'giant' ? 1 - f.hearth : 1) * (1 - bandNow.real), marks);
+    // (EVERY SPECK A SUN: the painted points give way to the real ones. The soft light of those too many to tell apart, and the dust before it, stay.)
+    if (banded > 0 && airy > 0 && bandNow.real < 1) drawBandSuns(f, pixels, banded * airy * (1 - bandNow.real), marks);
     bandNow.share = banded;
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, POSTS.on ? airy * (1 - f.hearth) : airy, terrainNow === null, clouded ? 1 : farNow.along);

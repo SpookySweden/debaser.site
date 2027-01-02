@@ -16,6 +16,8 @@ import { starInks } from '../seeing/looking';
 import { formRows, readyForms, type Ran } from '../cyclical/form-map';
 import { type Form } from '../cyclical/form-look';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
+import { crowdShare } from '../cyclical/any-sun';
+import { SUNS as SUNS_REAL } from '../cyclical/suns-switch';
 import { POSTS, cloudsNow, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
 import { ARMS } from './arms';
@@ -636,6 +638,8 @@ export function* practiseWay(way: Seeing, palette: Palette, round: number): Gene
 export type Hearth = {
   /** How much of the galaxy is HEARTH's, 0 to 1; and how much of today's body is left beside it (a giant keeps its own: it is its glow and its grains). */
   readonly by: number; readonly body: number; /** How much brighter what is left of it shines (`lifted`); how many of the clouds' dots are left (`cloudsLeft`). */ readonly shines: number; readonly clouds: number;
+  /** How much of it is drawn as one without the way into it (GALAXY ARMS): what the galaxy's real suns go by. */
+  readonly own?: number;
   /** What the body's grains wear meanwhile. */
   readonly tints: Uint32Array | null;
   /** What comes over the body's grains; and over the jets as well (a giant's glow: seen from above they stand right in its middle, and it was a pattern of rings). */
@@ -678,6 +682,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const share = ARMS.on && way.there >= 1 ? by : dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
   return {
     by,
+    own: plain,
     body: bodyLeft(by),
     clouds: cloudsLeft(by),
     shines: dwarf ? 1 : lifted(by),
@@ -685,22 +690,23 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     last: () => undefined,
     draw() {
       const deep = way.there * way.deep;
+      const real = SUNS_REAL.on && way.there > 0 ? crowdShare(state, camera, plain) : 0;
       if (deep < 1) {
         // (With the way there, all but a hair of it: that is the kernel's to draw, in half the time.)
         drawDisc(pixels, w, h, seen, unit, look.dress, look.heart, way.there > 0 ? Math.min(share, 0.9995) : share, ask.ground);
         if (share > 0) drawSuns(pixels, w, h, seen, unit, look, share * (1 - deep), ask.ground, ask.palette);
       }
-      if (ARMS.on && deep <= 0 && share > 0 && way.there > 0) drawArms(pixels, w, h, seen, unit, look, share * way.there, 0, ask);
+      if (ARMS.on && deep <= 0 && share > 0 && way.there > 0) drawArms(pixels, w, h, seen, unit, look, share * way.there, 0, ask, real);
       if (deep <= 0 || share <= 0) return;
       hazeNow(pixels, w, h, seen, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep);
-      if (ARMS.on && drawArms(pixels, w, h, seen, unit, look, share * way.there, share * deep, ask)) return;
+      if (ARMS.on && drawArms(pixels, w, h, seen, unit, look, share * way.there, share * deep, ask, real)) return;
       drawGrainsIn(pixels, w, h, seen, unit, portrait.grains, grainScale(ask.palette), share * deep, 1 - (look.mist?.glow ?? 1));
     },
   };
 }
 
 /** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. Whether the suns are drawn too (`SUNS`: else the galaxy's own grains are). */
-function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, share: number, ask: HearthAsk): boolean {
+function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, share: number, ask: HearthAsk, real = 0): boolean {
   const [map, folds] = [wayMapOf(look, true), foldsMade()];
   if (map === null || folds === null) return false;
   // (The gas it has left, not how much of that shows as cold.)
@@ -712,7 +718,8 @@ function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, uni
   drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, clouds * cloudsNow(camera, unit), ask.ground);
   if (share <= 0) return false;
   if (SUNS.in === null) return false;
-  SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share);
+  // (EVERY SPECK A SUN: where the galaxy's real suns are, these give way.)
+  if (real < 1) SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share * (1 - real));
   return true;
 }
 // (The two lanes joined: who draws the suns, and who makes them ahead.)

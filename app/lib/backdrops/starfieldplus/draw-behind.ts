@@ -40,6 +40,7 @@ import { bornGrains } from '../cyclical/form-field';
 import { formIn } from '../cyclical/form-look';
 import { glowIn } from '../cyclical/glow';
 import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
+import { SUNS } from '../cyclical/suns-switch';
 import { smallNow } from './arms-small';
 
 /**
@@ -478,7 +479,9 @@ export function* drawBehind(f: OpenFrame) {
     const small = asked !== null && SEEING.layer === 'natural' ? smallNow(state, portrait, camera, pixels, w, h, { palette, ground: farGround, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), whole: asked.by, size: formIn(values)?.size ?? 1 }) : null;
     hearth = Math.max(asked?.by ?? 0, small?.there ?? 0);
     cloudsLeft = asked?.clouds ?? 1;
-    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth);
+    // (The way into a galaxy is a picture of it that its real suns need not stand back for: they come as they do without it, and what is painted gives way to them.)
+    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, SUNS.on ? (asked?.own ?? hearth) : hearth);
+    bandNow.real = SUNS.on ? crowd : 0;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = Math.min(asked?.body ?? 1, 1 - (small?.there ?? 0));
