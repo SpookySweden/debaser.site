@@ -22,7 +22,7 @@ const sideOf = (map: Float32Array, each = 1): number => Math.round(Math.sqrt(map
  * GALAXIES THAT LIVE, the whole run, on twice as many squares a side (`form-look.ts` LIVE_SIDE): it is the small run's own last steps again. It takes that run's gas so many steps before its end, each dot of it in so many parts,
  * and the suns it has borne, and goes on from there; so what was a smooth cloud falls into finer ones where it is, and nothing is anywhere else. (Run by itself from the beginning it made other clouds, and took four times as long.)
  */
-const CARRY = { steps: 60, parts: 4, kept: 6 } as const;
+const CARRY = { steps: 30, parts: 4, kept: 6 } as const;
 type Carried = { readonly step: number; readonly time: number; readonly usual: Float64Array; readonly gas: readonly Float32Array[]; readonly suns: readonly Float32Array[] };
 const CARRIED = new Map<string, Carried>();
 function carry(key: string, carried: Carried): void {
