@@ -3,6 +3,7 @@ import { rememberLostAccount } from './lost-account';
 import { forgetAccountList, sharedAccountList } from './account-list-cache';
 import { getSupabaseBrowserClient, supabaseAuthStorageKey } from '../supabase/client';
 import { resolveSignInAddress } from './builtin-account';
+import { accountName, shownName } from './neutral-name';
 import { describeSignUpFailure } from './failure-messages';
 import { forgetGoogle, googleSignInProof, proofError } from '../shell/bridge';
 import type {
@@ -57,13 +58,10 @@ type SupabaseUserLike = {
 };
 
 function toAccount(user: SupabaseUserLike): AccountUser {
-  const metadata = user.user_metadata ?? {};
-  const displayName = typeof metadata.display_name === 'string' ? metadata.display_name : '';
-
   return {
     id: user.id,
     email: user.email ?? '',
-    displayName: displayName.length > 0 ? displayName : (user.email ?? 'Anonymous'),
+    displayName: accountName(user.user_metadata),
     createdAt: user.created_at ?? new Date().toISOString(),
     backend: 'supabase',
   };
@@ -384,7 +382,7 @@ class SupabaseAuthRepository implements AuthRepository {
     ).map((row) => ({
       id: row.id,
       email: '',
-      displayName: row.display_name.length > 0 ? row.display_name : 'Anonymous',
+      displayName: row.display_name.length > 0 ? shownName(row.display_name) : 'Anonymous',
       createdAt: row.created_at,
       backend: 'supabase',
       ...(row.banned_at === null ? {} : { banned: true }),

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { hasErrors, validateEmailChange, validatePasswordChange } from '../lib/auth/validation';
 import type { CredentialErrors } from '../lib/auth/validation';
+import { NEUTRAL_NAME } from '../lib/auth/neutral-name';
 import { getProfileRepository } from '../lib/profile/repository';
 import { FIELD, PLATE_LARGE } from '../lib/ui/controls';
 import AccountGoogleLink from './AccountGoogleLink';
@@ -67,7 +68,7 @@ export default function AccountSecurityPanel() {
     updatePassword,
   } = useAuth();
 
-  const [name, setName] = useState(() => user?.displayName ?? '');
+  const [name, setName] = useState(() => (user === null || user.displayName === NEUTRAL_NAME ? '' : user.displayName));
   const [nameState, setNameState] = useState<BlockState>(EMPTY_BLOCK);
 
   const [email, setEmail] = useState(() => user?.email ?? '');

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { shownName } from '../auth/neutral-name';
 import { cleanWork } from './copies';
 import {
   BOOKMARKS_PER_BOOK_MAX,
@@ -149,7 +150,7 @@ export function createSupabaseBooksRepository(client: SupabaseClient): BooksRepo
       const { data, error } = await client.rpc('book_readers', { p_ref: bookRef });
       if (error) throw new Error('The readers could not be read.');
       return ((data ?? []) as { person: string | null; display_name: string | null; highlights: number; latest: string }[]).map(
-        (row): BookReader => ({ person: row.person, displayName: row.display_name, highlights: row.highlights, latest: row.latest }),
+        (row): BookReader => ({ person: row.person, displayName: shownName(row.display_name), highlights: row.highlights, latest: row.latest }),
       );
     },
     async place(person, bookRef) {

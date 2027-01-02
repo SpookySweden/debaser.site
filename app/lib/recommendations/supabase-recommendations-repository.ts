@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { shownName } from '../auth/neutral-name';
 import type { LetterKind } from '../letters/types';
 import { letterFrom, LIST_LIMIT, RECOMMENDATION_ITEMS_MAX, type RecommendationItem, type RecommendationsRepository, type RecommendationSummary } from './types';
 
@@ -44,7 +45,7 @@ export function createSupabaseRecommendationsRepository(client: SupabaseClient):
         (row): RecommendationSummary => ({
           id: row.id,
           sender: row.sender,
-          senderName: row.sender_name,
+          senderName: shownName(row.sender_name),
           title: row.title,
           message: row.message,
           isPublic: row.is_public,
