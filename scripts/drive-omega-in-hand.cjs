@@ -37,9 +37,23 @@ function putter(by) {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
   self.__puts = new BroadcastChannel('in-hand-puts');
+  // (By stages: the thread's own handler of messages, and in it the putting and the telling.)
+  let putting = 0, telling = 0, mine = null;
+  const say = self.postMessage.bind(self);
+  self.postMessage = (...a) => { const t0 = performance.now(); say(...a); telling += performance.now() - t0; };
+  Object.defineProperty(self, 'onmessage', { configurable: true, get: () => mine, set(fn) {
+    if (mine === null) self.addEventListener('message', (event) => {
+      const t0 = performance.now(); [putting, telling] = [0, 0];
+      mine.call(self, event);
+      if (event.data?.type === 'step') self.__puts.postMessage({ stage: { heard: performance.timeOrigin + t0, all: performance.now() - t0, putting, telling, steps: event.data.steps } });
+    });
+    mine = fn;
+  } });
   const kind = self.OffscreenCanvasRenderingContext2D, put = kind.prototype.putImageData;
   kind.prototype.putImageData = function (...rest) {
+    const t0 = performance.now();
     const out = put.apply(this, rest);
+    putting += performance.now() - t0;
     self.__puts.postMessage({ at: performance.timeOrigin + performance.now(), w: this.canvas.width, h: this.canvas.height });
     return out;
   };
@@ -48,11 +62,11 @@ function putter(by) {
 function watcher({ by }) {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
-  const seen = (window.__hand = { beats: [], made: [], puts: [], shown: [], steps: [], rolls: [], shower: false });
+  const seen = (window.__hand = { beats: [], stages: [], made: [], puts: [], shown: [], steps: [], rolls: [], shower: false });
   // (All times of the wall's clock in every thread: each has a start of its own.)
   const wall = (ms) => performance.timeOrigin + ms, now = () => wall(performance.now());
   const beat = (time) => { seen.beats.push(wall(time)); requestAnimationFrame(beat); };
-  new BroadcastChannel('in-hand-puts').onmessage = ({ data }) => { const c = document.querySelector('.backdrop-canvas'); if (c && data.w * 2 > c.width) seen.puts.push(data.at); };
+  new BroadcastChannel('in-hand-puts').onmessage = ({ data }) => { if (data.stage) { seen.stages.push(data.stage); return; } const c = document.querySelector('.backdrop-canvas'); if (c && data.w * 2 > c.width) seen.puts.push(data.at); };
   requestAnimationFrame(beat);
   const Real = window.Worker;
   window.Worker = class extends Real {
@@ -116,7 +130,7 @@ async function main() {
     return { context, page, errors, hand };
   };
   const ride = async ({ page, hand }) => {
-    const take = () => page.evaluate(() => { const s = window.__hand, out = { beats: s.beats.splice(0), shown: s.shown.splice(0), steps: s.steps.splice(0), made: s.made.splice(0), puts: s.puts.splice(0), rolls: s.rolls.splice(0), shower: s.shower }; return out; });
+    const take = () => page.evaluate(() => { const s = window.__hand, out = { beats: s.beats.splice(0), shown: s.shown.splice(0), steps: s.steps.splice(0), made: s.made.splice(0), puts: s.puts.splice(0), stages: s.stages.splice(0), rolls: s.rolls.splice(0), shower: s.shower }; return out; });
     await sleep(1000);
     await take();
     await sleep(SECONDS * 1000);
@@ -129,6 +143,8 @@ async function main() {
     if (!hand) has.forEach((one, k) => { if (one !== null) return; const from = r.beats[k], asked = r.steps.filter((s) => s.at <= from + 3).pop()?.at ?? 0; if (asked < from - 3 && r.puts.some((p) => p > asked && p <= from + 3)) skipped += 1; });
     // (How long the thread is at a picture: from the page's asking to its word that it is done.)
     const takes = r.steps.map((s) => { const done = (hand ? r.made : r.shown.map((p) => p.at)).find((m) => m > s.at); return done === undefined ? null : done - s.at; }).filter((v) => v !== null);
+    // By stages (the page as it is): asked, heard, worked out, put, told, and the page's hearing of it.
+    const stages = hand ? [] : r.stages.map((g) => { const ask = r.steps.filter((s) => s.at <= g.heard + 0.5).pop(), word = r.shown.find((p) => p.at >= g.heard + g.all - 0.5); return ask && word ? { in: g.heard - ask.at, work: g.all - g.putting - g.telling, put: g.putting, tell: g.telling, out: word.at - g.heard - g.all } : null; }).filter((v) => v !== null);
     // Turning: an arrow key again and again, as it is held.
     await take();
     for (let n = 0; n < 50; n += 1) {
@@ -179,7 +195,7 @@ async function main() {
       const seen = put === undefined ? undefined : q.beats.find((b) => b >= put);
       if (seen !== undefined) answers.push(seen - roll.at);
     }
-    return { late, many, heard, skipped, takes, turning, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
+    return { late, many, heard, skipped, stages, takes, turning, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
   const WAYS = opt('--ways', 'off,beat,on').split(','), threw = { off: [], beat: [], on: [] };
   // (One page at a time, and nothing else open: in a browser without a window no page is ever hidden, and every sky that is open is worked out.)
@@ -197,6 +213,7 @@ async function main() {
     }
   const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), share = (way) => (100 * sum(way, 'late')) / sum(way, 'many'), answer = (way) => at(all[way].flatMap((r) => r.answers), 0.5), named = { off: 'today', beat: 'the beat mended', on: 'one in hand' };
   for (const way of WAYS) { const takes = all[way].flatMap((r) => r.takes); console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}, ${named[way]}: at rest ${share(way).toFixed(1)} beats in 100 with nothing new, turning ${((100 * all[way].reduce((t, r) => t + r.turning.empty, 0)) / all[way].reduce((t, r) => t + r.turning.beats, 0)).toFixed(1)}, a hand that stops and starts ${((100 * all[way].reduce((t, r) => t + r.starts.empty, 0)) / all[way].reduce((t, r) => t + r.starts.beats, 0)).toFixed(1)} and ${all[way].reduce((t, r) => t + r.starts.jumps, 0)} jumps; the thread at a picture ${at(takes, 0.5).toFixed(1)} ms, one in twenty ${at(takes, 0.95).toFixed(1)}; the first answer ${answer(way).toFixed(0)} ms`); }
+  for (const way of WAYS) { const list = all[way].flatMap((r) => r.stages); if (list.length) console.log(`STAGES ${CYCLE}:${MINUTE}, ${WIDE} x ${TALL}, ${named[way]}, ${list.length} pictures, ms in the middle (one in twenty): ${[['in', 'heard by the thread'], ['work', 'worked out'], ['put', 'put on the canvas'], ['tell', 'told'], ['out', 'heard by the page']].map(([k, name]) => `${name} ${at(list.map((g) => g[k]), 0.5).toFixed(2)} (${at(list.map((g) => g[k]), 0.95).toFixed(2)})`).join(', ')}`); }
   const both = WAYS.includes('on') && WAYS.includes('off'), off = both ? share('off') : 0, on = both ? share('on') : 0, a = both ? answer('off') : 0, b = both ? answer('on') : 0;
   const bad = (way) => all[way].reduce((t, r) => t + r.starts.empty + r.starts.jumps, 0);
   if (both && bad('on') > bad('off') + 4) wrong.push(`a hand that stops and starts: ${bad('on')} beats empty or jumped, without one in hand ${bad('off')}`);
