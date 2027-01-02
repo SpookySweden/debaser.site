@@ -393,15 +393,9 @@ function trust(shot: Shot, c: Cloud | undefined): number {
  * the sky round you is there, and good, that takes over in `settles`, once none of these is good here any more: it has not their fine fire. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `stops`: so many of the places the wheel leaves you at, one made in `quick` seconds, `waits` seconds from one to the next, and none may be missing for so many more (`looksOn`); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { /** (Farther off than that, in its sizes, a cloud is before you and not round you.) */ before: 1.2, turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, /** (...and that share of it at the least, however worn the one that goes: with 0.12 a whole cloud went from crisp and bright to soft and dim in two pictures, 2027-01-02.) */ least: 0.3, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.6, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, /** (...and so many it is given: as one circles by near gas a finer one is worn as it comes; its fire comes after.) */ spends: 0.45, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (One made so near a place tells how long another would hold there; and less far than `vain`, each way, is next to nothing: a fifth of a second of the slow way round.) */ tells: 0.15, vain: 0.03, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], /** (How crisp its dots stand beside each other: `kept.ts` `Laid.edge`.) */ edge: 0, cost: 1.1e-5, old: 10, keeps: 7 } as const;
+const STAGES = { /** (Farther off than that, in its sizes, a cloud is before you and not round you.) */ before: 1.2, turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, /** (...and that share of it at the least, however worn the one that goes: with 0.12 a whole cloud went from crisp and bright to soft and dim in two pictures, 2027-01-02.) */ least: 0.3, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.6, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, /** (...and so many it is given: as one circles by near gas a finer one is worn as it comes; its fire comes after.) */ spends: 0.45, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], /** (How crisp its dots stand beside each other: `kept.ts` `Laid.edge`.) */ edge: 0, cost: 1.1e-5, old: 10, keeps: 7 } as const;
 /** How far one not made yet will hold, each way, from what those so far off the middle did (`old.cjs`): the nearer the gas, the less far. */
 const willHold = (off: number): number => Math.max(0.07, (off - 0.5) * 0.25);
-/** ...and how far one that is there does hold, each way, for somebody at rest: told by its own gas. */
-function doesHold(s: Stage): number {
-  let far = 0;
-  while (far < 0.4 && wornBy(s.tiles, far + 0.01) < STAGES.rests) far += 0.01;
-  return far;
-}
 /** How worn one is for somebody there; and how much it holds for one there who looks that way. */
 const wornAt = (s: Stage, x: number, y: number, z: number): number => wornBy(s.tiles, Math.hypot(x - s.x, y - s.y, z - s.z));
 /** Whether it is good there still, or another is wanted. */
@@ -1431,25 +1425,20 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const one = Math.max(STAGES.quick, timeOf(least) * now.less.dots ** 2);
   const beats = now.now - held_.turned < 1.2 * held_.every && held_.every < 2.2 * one + 0.3;
   const first_ = beats ? 1 : 0;
-  // (Close before gas one holds for less than was reckoned: made for so far on, it did not reach back to where it was wanted from, and one after another was made for that, seven a second: 2027-01-02. So as far as the last one does.)
-  const nearby = (p: Ahead): Stage | undefined => good.filter((s) => Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) < STAGES.tells).pop();
-  const holdsFor = (p: Ahead): number => { const by = (rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z)), s = nearby(p); return s === undefined ? by : Math.min(by, 0.8 * doesHold(s)); };
-  // (And where the one that was made for another stop holds for next to no way at all, none is made for there again: with gas right at the eye it would be gone by before one came to it. Those took the helper's whole time, and the places of the ones for here.)
-  const inVain = (p: Ahead): boolean => { const s = nearby(p); return s !== undefined && doesHold(s) < STAGES.vain; };
   let nth = first_;
   if (slow) for (; nth < STAGES.stops && stops === null; nth += 1) for (let till = beats ? held_.every : STAGES.quick + nth * STAGES.waits, end = nth === 0 && rests_(now) ? STAGES.leadsBy : till + STAGES.looksOn * (1 - nth); till <= end && stops === null; till += 0.3) {
     const p = stop(nth, till);
-    if (p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, nth === 0 ? STAGES.rests : STAGES.wants) || (nth > 0 && inVain(p))) continue;
+    if (p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, nth === 0 ? STAGES.rests : STAGES.wants)) continue;
     // (Half of the while it will be good: till the view has turned too far, or the way round has gone by what stands near.)
     const round_ = Math.abs(turns_) * Math.hypot(p.x - (g?.x ?? 0), p.y - (g?.y ?? 0), p.z - (g?.z ?? 0));
-    const middle = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), holdsFor(p) / Math.max(0.001, round_)));
+    const middle = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), ((rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z))) / Math.max(0.001, round_)));
     // (One for the middle of that while may be there and not hold yet as it begins: then the same one was made over and over, six in two seconds. So then one for its beginning; and none, where that is there too.)
     stops = middle !== null && !isMade(middle) ? middle : isMade(p) ? null : p;
   }
   // (Nothing more to do for the way in: the stop you came from, for the way out begins there, and with none ready the first of it was fog.)
   // (A quick one, however long you stay: one that took a second and a half held up the first that was wanted as you rolled off.)
   let outward_ = false;
-  const back = (): Ahead | null => { const p = !rolling(now) && now.now - held_.turned > STAGES.stayed && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) || inVain(p) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
+  const back = (): Ahead | null => { const p = !rolling(now) && now.now - held_.turned > STAGES.stayed && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
   // (First of all the picture for here; then the first of its fine fire, for that is what one stands and looks at; then the next stop, and then the rest of it.)
   if (slow && (stops === null || nth > 1)) {
     const s = c.stands.to ?? c.stands.on;
