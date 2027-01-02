@@ -45,8 +45,8 @@ export const CROSSING = {
   /** Steps the map takes to come up at home; and steps after which, if nobody could be set beside the centre, it is the map as ever. */
   comes: 50, tries: 90,
 };
-/** PAST THE SHAPE: a roll, in the way's own doublings; how fast the eye follows at most; and at 0:00 the universe, a small thing by now, is still so many doublings from being a point. */
-export const BACK = { notch: 0.4, most: 0.05, last: 3.5 };
+/** PAST THE SHAPE: a roll, in the way's own doublings; how fast the eye follows at most; at 0:00 the universe, a small thing by now, is still so many doublings from being a point; and for so many steps the black holds whoever rolls on and on, or nobody would notice that there is one. */
+export const BACK = { notch: 0.4, most: 0.05, last: 3, holds: 50 };
 /** The hour (a share of the cycle) a roll takes one to, at the distance `q`. */
 export const hourAt = (q: number): number => Math.min(CROSSING.hour.till, CROSSING.hour.by * (Math.max(0, q) / CROSSING.hour.at) ** CROSSING.hour.power);
 /** How far off the ball has gone by itself by the hour `f`. */
@@ -79,6 +79,8 @@ type Way = {
   own: number;
   pin: Pin | null;
   road: Road | null;
+  /** Steps the black still holds one. */
+  holds: number;
 };
 const WAYS = new WeakMap<OmegaState, Way>();
 /** For the checks. */
@@ -90,7 +92,7 @@ function pinTo(n: number, f: number, values: Values): void {
 }
 const momentNow = (values: Values): { n: number; f: number } => cycleAt(CYCLICAL_CLOCK.now(), minutesOf(values));
 
-const newWay = (n: number, f: number): Way => ({ n, at: 'back', q: 0, to: 0, goes: 0, f, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, seen: AHEAD, hand: 0, comes: 0, whole: false, own: f, pin: null, road: null });
+const newWay = (n: number, f: number): Way => ({ n, at: 'back', q: 0, to: 0, goes: 0, f, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, seen: AHEAD, hand: 0, comes: 0, whole: false, own: f, pin: null, road: null, holds: 0 });
 function wayNow(state: OmegaState, values: Values): Way | undefined {
   const had = WAYS.get(state);
   if (had !== undefined || THROUGH.line === 0) return had;
@@ -159,6 +161,8 @@ function goHome(state: OmegaState, way: Way, values: Values, env: EngineEnv): vo
   keepPin(minutesOf(values), CYCLICAL_CLOCK.real());
   // (What is kept by the cycle and was worked out from the other line's galaxies goes with it: the same web, in a new hand.)
   state.cosmos.cycle = { ...state.cosmos.cycle };
+  // (From this line's own whole, too, it is the map.)
+  if ((outOf(state)?.road ?? null) !== null) wholeDoor.action?.(state, SURVEY_ACTION, values, { ...env, still: true });
   Object.assign(way, { at: 'home', comes: env.still === true ? 1 : 0, to: 0, q: 0 });
 }
 
@@ -205,7 +209,7 @@ function backStep(state: OmegaState, way: Way, values: Values, env: EngineEnv): 
     way.road = outOf(state)?.road ?? null;
     THROUGH.line = 1;
     state.cosmos.cycle = { ...state.cosmos.cycle };
-    Object.assign(way, { at: 'black', q: 0, to: 0, goes: 0, f: 0, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0 });
+    Object.assign(way, { at: 'black', q: 0, to: 0, goes: 0, f: 0, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, holds: BACK.holds });
     return step(state, values, env);
   }
   pinTo(way.n, hourBack(way.own, way.q), values);
@@ -243,6 +247,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const real = CYCLICAL_CLOCK.real();
   const went = Math.min(100, Math.max(0, real - way.last)) / cycleMs(minutesOf(values));
   way.last = real;
+  way.holds = Math.max(0, way.holds - 1);
   if (way.at === 'out') {
     way.f += went;
     const was = way.q;
@@ -343,6 +348,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   if (way.at === 'black') {
     if (!below && into && way.whole) return upAgain(state, way, values, env);
     if (below ? out : into) return goHome(state, way, values, env);
+    if (way.holds > 0 && env.still !== true) return;
     Object.assign(way, { at: 'out', to: CROSSING.notch, seen: AHEAD, hand: 0 });
     holdIt(state, way, { ...env, pointer: null });
   } else way.to = Math.max(0, way.to + (out ? CROSSING.notch : -CROSSING.notch));

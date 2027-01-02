@@ -19,6 +19,8 @@ export function inBlack(meters: readonly { id: string; value: number }[]): boole
   if (near === undefined) return THROUGH.line !== 0 && THROUGH.black;
   return near <= 0 && meters.find((meter) => meter.id === THROUGH_LINE)?.value !== 0;
 }
+/** Whether the hour goes by the wheel now, past the shape or on the way out of the black: then the corner has to hear of it oftener, or it says another hour than one sees. */
+export const movesThrough = (meters: readonly { id: string; value: number }[]): boolean => meters.some(({ id, value }) => id === THROUGH_BACK || (id === THROUGH_NEAR && value < 100));
 /** All the corner says there: which universe, and that there is nothing to measure. (The way out stands at the top of the page.) */
 export const blackTitle = (n: number): string => `CYCLICAL OMEGA · CYCLE ${n}${lineWord()} · NO SCALE`;
 /** The line an address asks for; 0: none. */

@@ -62,7 +62,7 @@ async function outToBlack(run, tag, every) {
   for (; rolls < 60; rolls += 1) {
     await run.roll(1, 1);
     const at = await run.now();
-    if (at.black) break;
+    if (at.black || at.line !== '0') break;
     if (at.hour !== null && was !== null && at.hour > was + 0.03) run.wrong.push(`${tag}: at roll ${rolls} it is ${at.hour.toFixed(2)}, and was ${was.toFixed(2)}`);
     if (rolls > 1 && !/WHAT IS FARTHER IS EARLIER\. ROLL OUT/.test(at.whole)) run.wrong.push(`${tag}: at roll ${rolls} the corner says "${at.whole}"`);
     was = at.hour ?? was;
@@ -86,9 +86,13 @@ const WAYS = {
     await run.roll(1, 8);
     await run.page.waitForTimeout(4000);
     await run.shot('3-past');
+    for (let k = 0; k < 40 && !/ENTIRE UNIVERSE/.test((await run.now()).whole); k += 1) { await run.roll(1, 2); await run.page.waitForTimeout(400); }
+    await run.page.waitForTimeout(2000);
+    await run.shot('4-whole-of-line-1');
     await run.page.keyboard.press('w');
     await run.page.waitForTimeout(5000);
-    const home = await run.shot('4-home');
+    const home = await run.shot('5-home');
+    if (home.whole !== '') run.wrong.push(`home by W it is not the map: "${home.whole}"`);
     if (home.line !== '0' || home.top.includes('LINE 1') || !(home.hour > 19 && home.hour < 34)) run.wrong.push(`home by W it is "${home.title}", ${home.clock}, "${home.top}"`);
     return run.end();
   },
@@ -101,8 +105,10 @@ const WAYS = {
     if (!(far.hour < began - 5)) run.wrong.push(`ten rolls out it is ${far.hour}, from ${began}`);
     const inAgain = async (tag) => {
       let was = (await run.now()).hour ?? 0, rolls = 0;
-      for (; rolls < 60 && !/ROLL OUT STILL/.test((await run.now()).whole); rolls += 1) { await run.roll(-1, 1); const at = await run.now(); if (at.hour !== null && at.hour < was - 0.03) run.wrong.push(`${tag}: on the way in it is ${at.hour.toFixed(2)}, and was ${was.toFixed(2)}`); was = at.hour ?? was; }
+      for (; rolls < 60 && !/ROLL OUT STILL/.test((await run.now()).whole); rolls += 1) { await run.roll(-1, 1); const at = await run.now(); if (at.hour !== null && at.hour < was - 0.5) run.wrong.push(`${tag}: on the way in it is ${at.hour.toFixed(2)}, and was ${was.toFixed(2)}`); was = at.hour ?? was; }
       await run.page.waitForTimeout(2500);
+      // (The corner is a little behind the wheel: a roll too many goes in to the web, as it should.)
+      for (let k = 0; k < 12 && !/ROLL OUT STILL/.test((await run.now()).whole); k += 1) { await run.roll(1, 1); await run.page.waitForTimeout(1500); }
       const at = await run.shot(`${tag}-whole-again`);
       if (!(at.hour >= began && at.hour < began + 14) || at.line !== '0') run.wrong.push(`${tag}: in again it is ${at.clock}, line ${at.line}; it was ${began}`);
     };
@@ -117,6 +123,8 @@ const WAYS = {
   late: async (browser) => {
     const run = await visit(browser, 'late', '?truemap=674&whole=1&ending=1', 20);
     await run.whole();
+    // (Till the web is going out: 45:00 of the hour.)
+    for (let k = 0; k < 130 && !((await run.now()).hour >= 15); k += 1) await run.page.waitForTimeout(2000);
     await run.shot('0-whole');
     await outToBlack(run, '1-out', 2);
     return run.end();

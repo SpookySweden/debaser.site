@@ -9,7 +9,7 @@ import { oldestLine } from '../../lib/backdrops/cyclical/light-words';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
 import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, webWords, widthReadout } from '../../lib/backdrops/cyclical/readout';
-import { BACK_WORDS, blackTitle, inBlack, ON_WORDS, THROUGH_BACK, THROUGH_ON } from '../../lib/backdrops/cyclical/through-switch';
+import { BACK_WORDS, blackTitle, inBlack, movesThrough, ON_WORDS, THROUGH_BACK, THROUGH_ON } from '../../lib/backdrops/cyclical/through-switch';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
@@ -125,9 +125,9 @@ export default function CyclicalReadout() {
   const shutCard = useCallback(() => setCard(false), []);
   // (SHOW VIEW says the corner's words whatever READOUT says.)
   const shown = ours && (values.readout !== 'off' || showing);
-  // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
+  // Five times a second while the hour goes by the wheel (THE CROSSING), and while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
   // over); the calm background's minute clock once a second.
-  const fast = sandbox.on || sandbox.clock.glide !== null;
+  const fast = sandbox.on || sandbox.clock.glide !== null || movesThrough(meters);
   const [now, setNow] = useState<number | null>(null);
   // The real moment of the same tick, for the time scale (render reads no clock of its own).
   const [real, setReal] = useState(0);

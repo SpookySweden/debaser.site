@@ -10,7 +10,7 @@ import { WIDTH, widthAt } from './cosmology';
  *
  * Pure: no clock, nothing drawn but what is handed in.
  */
-const MINUTES = 7.5;
+const MINUTES = 5;
 const STEPS = 2048;
 /** The way from 0:00 to each step of the cycle. */
 let ways: Float64Array | null = null;

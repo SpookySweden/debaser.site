@@ -16,7 +16,7 @@ const { execFile } = require('node:child_process');
 const { crossing } = require('./THROUGH/kit.cjs');
 
 const PLANTS = {
-  'by the width alone': ['farther-out.ts', 'const MINUTES = 7.5;', 'const MINUTES = 7500;', /LAW/],
+  'by the width alone': ['farther-out.ts', 'const MINUTES = 5;', 'const MINUTES = 5000;', /LAW/],
   'it stops short': ['through-journey.ts', 'way.to = way.to >= all ? all + 1 : way.to;', 'way.to = Math.min(all - 1, way.to);', /BACK/],
   'the point does not shrink': ['through-journey.ts', 'smallerAt(state.cosmos.rails.f) * 2 ** -past', 'smallerAt(state.cosmos.rails.f)', /BACK/],
   'everybody\'s line in the black': ['through-journey.ts', '    THROUGH.line = 1;\n', '', /BACK/],
@@ -25,6 +25,8 @@ const PLANTS = {
   'turned another way': ['through-journey.ts', 'turn: way.road.turn, tip: way.road.tip', 'turn: way.road.turn + 1, tip: way.road.tip', /UP/],
   'the pin is lost': ['through-journey.ts', 'whole: true, pin: PINNED.by }', 'whole: true, pin: null }', /KEPT/],
   'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n  PINNED.by = way.pin;\n', '  PINNED.by = way.pin;\n', /HOME/],
+  'home, but not at the map': ['through-journey.ts', '  if ((outOf(state)?.road ?? null) !== null) wholeDoor', '  if (false) wholeDoor', /HOME/],
+  'nobody is held': ['through-journey.ts', 'holds: BACK.holds });', 'holds: 0 });', /BACK/],
   'it says nothing': ['through-journey.ts', 'had.push({ id: THROUGH_ON', '[].push({ id: THROUGH_ON', /WORDS/],
   'from anywhere': ['through-journey.ts', "if (!OUTWARD.has(name) || THROUGH.line !== 0 || !standsWhole(state, env)) return", "if (!OUTWARD.has(name) || THROUGH.line !== 0 || outOf(state)?.road == null) return", /OFF/],
 };
@@ -149,6 +151,10 @@ claim('2 BACK', async () => {
   const px = c.draw();
   assert.ok(px.every((v) => v === BLACK), 'there is something in the black');
   assert.ok(c.T.THROUGH.line === 1 && c.hour().n === c.n && c.hour().f < 1e-6, `line ${c.T.THROUGH.line}, universe ${c.hour().n}, ${c.hour().f}`);
+  // (Rolling on and on one is held in it, for a little.)
+  for (let k = 0; k < 4; k += 1) { c.act('wheel-out'); c.step(8); }
+  assert.equal(c.way().at, 'black', 'who rolls on and on goes through the black and never knows');
+  c.step(40);
   let steps = 0;
   while (!c.way().inside && c.way().at === 'black' && steps < 200) { c.step(1); steps += 1; }
   assert.ok(c.way().inside, `after ${steps} steps nobody stands beside the centre`);
@@ -219,16 +225,18 @@ claim('5 KEPT', async () => {
 });
 claim('6 HOME', async () => {
   const said = [];
-  for (const far of [8, 60]) {
+  for (const far of [8, 60, 90]) {
     const c = await atShape({ f: 0.5 });
     for (let k = 0; k < far && c.way()?.at !== 'black'; k += 1) { c.act('wheel-out'); c.step(8); }
     c.step(100);
+    // (And from the whole of the other line, a roll out for everything there is.)
+    if (far === 90) { for (let k = 0; k < 80 && !c.J.standsWhole(c.state, c.env); k += 1) { c.act('wheel-out'); c.step(20); } assert.ok(c.J.standsWhole(c.state, c.env) && c.T.THROUGH.line === 1, `it is ${c.way().at}, line ${c.T.THROUGH.line}`); }
     c.act('survey');
     c.step(200);
     const real = c.e.C.cycleAt(c.e.clock.now, 60);
     assert.ok(c.T.THROUGH.line === 0 && Math.abs(c.hour().f - real.f) < 1e-9, `line ${c.T.THROUGH.line}, ${(c.hour().f * 60).toFixed(2)}, for everybody ${(real.f * 60).toFixed(2)}`);
     assert.ok(c.Wh.surveying(c.state) && (c.out()?.road ?? null) === null, 'it is not the map');
-    said.push(`${far > 8 ? 'from the black' : 'from the stretch'} at ${(c.hour().f * 60).toFixed(1)}`);
+    said.push(`${far > 60 ? 'from the whole of line 1' : far > 8 ? 'from the black' : 'from the stretch'} at ${(c.hour().f * 60).toFixed(1)}`);
   }
   return said.join(', ');
 });

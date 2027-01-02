@@ -27,7 +27,7 @@ import { fetchTables, leaper, tablesAhead, tablesHere, tableGiver, tablesMade, t
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
 import { throughAhead, throughBlack, throughHeard, throughHere } from '../../lib/backdrops/through-here';
-import { THROUGH } from '../../lib/backdrops/cyclical/through-switch';
+import { movesThrough, THROUGH } from '../../lib/backdrops/cyclical/through-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backdropMeters, backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -329,6 +329,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
+          if (toThrough) cornerLine();
         }
       };
       thread.onerror = (event) => {
@@ -663,6 +664,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let covered = false;
     let stepped = 0;
     let reported = last;
+    const readEvery = () => (toThrough && movesThrough(backdropMeters()) ? 120 : 500);
     let looked = 0;
     /** Where the real pointer was last, GHOST aside. */
     let hand: PointerNow | null = null;
@@ -750,7 +752,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (thread !== null) {
         // The same step, worked out and drawn on the thread: only what changed goes over.
         stepped += steps;
-        const meters = time - reported >= 500;
+        const meters = time - reported >= readEvery();
         if (meters) {
           metersOwed = (stepped * 1000) / (time - reported);
           stepped = 0;
@@ -788,7 +790,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (marks !== undefined) setBackdropMarks(marks, cell);
       }
       stepped += steps;
-      if (time - reported >= 500 && state !== null) {
+      if (time - reported >= readEvery() && state !== null) {
         setBackdropMeters([...readings(engine.meters?.(state, values, env) ?? []), { id: 'steps', label: 'STEPS A SECOND', value: (stepped * 1000) / (time - reported), most: Math.max(1, engine.rate(values)) }]);
         stepped = 0;
         reported = time;
