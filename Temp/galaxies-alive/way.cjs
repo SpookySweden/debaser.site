@@ -22,6 +22,8 @@ const PARTS = {
   'suns': { plant: [HL, 'if (own > 0) SUNS.in(', 'if (own < 0) SUNS.in('] },
   'band': { flag: 'band' },
   'disc': { plant: [HL, '        drawDisc(pixels, w, h, seen, own, look.dress', '        if (w < 0) drawDisc(pixels, w, h, seen, own, look.dress'] },
+  'hearth-suns': { plant: [HL, 'if (share > 0) drawSuns(pixels, w, h, seen, unit, look, share * (1 - deep), ask.ground, ask.palette);', 'if (w < 0) drawSuns(pixels, w, h, seen, unit, look, share * (1 - deep), ask.ground, ask.palette);'] },
+  'passing': { flag: 'pass' },
   'one-light': { plant: ['starfieldplus/draw-behind.ts', 'if (ask !== null) drawAmong(', 'if (w < 0) drawAmong('] },
   'light-ahead': { flag: 'light' },
   'dust': { flag: 'dust' },
@@ -134,6 +136,7 @@ if (PARTS_RUN) {
   for (const name of Object.keys(PARTS)) {
     const without = ride(name, all.sun);
     gone[name] = without.rolls;
+    for (const n of opt('--stills', '').split(',').filter(Boolean).map(Number)) if (without.rolls[n]) png(path.join(out, `${age}-roll-${n}-without-${name}.png`), without.rolls[n].px, w, h, by);
     const d = differ(all, without), most = Math.max(...d), at = d.indexOf(most), seen = d.map((v, n) => [v, n]).filter(([v]) => v > 20).map(([, n]) => n);
     if (most === 0) dead += 1;
     console.log(most === 0 ? `${age} ${name}: CHANGES NOTHING at any roll` : `${age} ${name}: ${most} dots of ${w * h} differ at roll ${at} (${all.rolls[at].ly.toFixed(0)} light-years); more than 20 dots at rolls ${seen[0]} to ${seen[seen.length - 1]}, ${seen.length} of them`);
