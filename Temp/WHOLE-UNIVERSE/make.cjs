@@ -39,6 +39,17 @@ function ripplesOf(rip) {
   const br = new Float64Array(all), bi = new Float64Array(all);
   for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z); if (o && o[0] > 0) br[i] = (rip.at[1][o[1]] - wr[i] - level) * o[0]; }
   fft3(br, bi, N, N, N, false); for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const g = 1 - Math.exp(-(w[x] ** 2 + w[y] ** 2 + w[z] ** 2) * (1.5 * A.cell) ** 2); br[i] *= g; bi[i] *= g; } fft3(br, bi, N, N, N, true);
+  // ALIKE EVERYWHERE: the rest has as much of every length of wave as the map's own block has. (By the written law it had less of the fine ones: round the map two to three times as many galaxies stood in knots, and the rest had fewer hairs.) Held against each
+  // other through the same window, one about the block, one half a box away from it, shell by shell of wave lengths; what the free waves lack or have too much is put right in them.
+  if (opt('alike', '1') === '1') {
+    const M = Math.round(0.9 * N), shells = (field, dy) => { const a = new Float64Array(all), b = new Float64Array(all), sum = new Float64Array(M); for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) { const o = own(0, (y + dy) % N, (z + dy) % N), p = o ? o[0] : 0; for (let x = 0; x < N; x++, i++) a[i] = p === 0 ? 0 : field(i) * p; } fft3(a, b, N, N, N, false); for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const k = Math.round(Math.sqrt(w[x] ** 2 + w[y] ** 2 + w[z] ** 2) * SIDE / TAU); if (k < M) sum[k] += a[i] ** 2 + b[i] ** 2; } return sum; };
+    const block = shells((i) => wr[i] + br[i], 0), rest = shells((i) => wr[i] + fr[i], N / 2), free = shells((i) => fr[i], N / 2), times = new Float64Array(M).fill(1);
+    // (Over five shells together, and never more than three times.)
+    for (let k = 1; k < M; k++) { let [a, b, c] = [0, 0, 0]; for (let j = Math.max(1, k - 2); j <= Math.min(M - 1, k + 2); j++) { a += block[j]; b += rest[j]; c += free[j]; } times[k] = c > 1e-3 * b ? Math.min(3, Math.sqrt(Math.max(0, 1 + (a - b) / c))) : 1; }
+    say('waves to the box, the rest against the block, and what the free ones are made larger by:', [4, 8, 16, 24, 32, 48, 64, 90, 120].map((k) => `${k}: ${(rest[k] / block[k]).toFixed(2)}, ${times[k].toFixed(2)}`).join(' · '));
+    fi.fill(0); fft3(fr, fi, N, N, N, false); for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const k = Math.min(M - 1, Math.round(Math.sqrt(w[x] ** 2 + w[y] ** 2 + w[z] ** 2) * SIDE / TAU)); fr[i] *= times[k]; fi[i] *= times[k]; } fft3(fr, fi, N, N, N, true);
+    const after = shells((i) => wr[i] + fr[i], N / 2); say('after it:', [4, 8, 16, 24, 32, 48, 64, 90, 120].map((k) => `${k}: ${(after[k] / block[k]).toFixed(2)}`).join(' · '));
+  }
   for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z), p = o ? o[0] : 0; far += fr[i] ** 2; if (p === 1) { mine += br[i] ** 2; count++; } res[i] = wr[i] + Math.sqrt(1 - p * p) * fr[i] + br[i]; }
   say('finer waves, free and about the block, middle size', Math.sqrt(far / all).toExponential(2), Math.sqrt(mine / count).toExponential(2));
   return res;
