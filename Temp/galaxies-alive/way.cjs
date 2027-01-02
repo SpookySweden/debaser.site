@@ -49,10 +49,17 @@ const REDS = {
   'their-own-ink-alone': [[HL, '0.25 + 0.65 * grown, share', '1, share']],
   'no-age-on-the-grains': [['starfieldplus/draw-behind.ts', 'const ARMS = { cool: 0.5, fade: 0.55,', 'const ARMS = { cool: 0, fade: 0,']],
 };
+// (`--rise`: how the suns that stay end, and what the band gives for each share of it, roll by roll; is the sun gone to in the middle; and is a hand free.)
+const RISE = argv.includes('--rise'), FORCED = [0, 0.05, 0.1, 0.25, 0.5, 1];
+const RISES = [
+  ['starfieldplus/draw-last.ts', 'const banded = stepSkyBand(f);', 'const own = stepSkyBand(f), banded = globalThis.__band !== undefined && f.state.visit && !f.state.visit.heart && f.state.portrait?.skyField && f.state.age !== undefined ? globalThis.__band : own;\n  globalThis.__banded = own;'],
+  [HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, keeps: look.keeps };\n'],
+];
+const NOSTAYS = ['starfieldplus/draw-behind.ts', 'if (ask !== null) drawAmong(', 'if (w < 0) drawAmong('];
 function ride(which, sunAt, tried = null) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: RISE ? (which === 'nostays' ? [...RISES, NOSTAYS] : RISES) : REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
   let hour = null;
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
@@ -79,17 +86,19 @@ function ride(which, sunAt, tried = null) {
   const lum = (p) => 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255);
   const see = () => { let light = 0, colour = 0; for (const q of me.px) { const p = q || me.ground, r = p & 255, gr = (p >>> 8) & 255, b = (p >>> 16) & 255; light += lum(p) - lum(me.ground); colour += Math.max(r, gr, b) - Math.min(r, gr, b) - 4; } return [light / me.px.length, colour / me.px.length]; };
   const dist = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun]; return [(Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / R) * 50000, Math.round((2 * H.unitOf(kind, R) * c.focal) / Math.hypot(c.x, c.y, c.z))]; };
+  const middle = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun], d = [s.x - c.x, s.y - c.y, s.z - c.z], q = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz; return q <= 0 ? 999 : Math.hypot(((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) * c.focal) / q, ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) * c.focal) / q); };
   const aim = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun], d = [s.x - c.x, s.y - c.y, s.z - c.z], q = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz; if (q <= 0) return; const x = w / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) * c.focal) / q, y = h / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) * c.focal) / q; me.env.pointer = { x: Math.max(2, Math.min(w - 3, x)), y: Math.max(2, Math.min(h - 3, y)), down: false }; };
   const rolls = [];
   if (BACK) hour = me.now;
   for (let roll = 0; roll <= most; roll += 1) {
     if (roll > 0) { aim(); me.act('wheel-in'); }
+    delete globalThis.__stays; delete globalThis.__banded;
     for (let j = 0; j < 90; j += 1) { step(); if (j % 3 === 2) draw(); }
     const took = []; for (let j = 0; j < 30; j += 1) { step(); const t = REAL(); draw(); took.push(REAL() - t); }
     took.sort((a, b) => a - b);
     const [ly, wide] = dist(), [light, colour] = see();
     if (String(roll) === opt('--stays', '')) { console.log(`STAYS at roll ${roll}: ${JSON.stringify(globalThis.__stays)}`); }
-    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice(), eye: { ...W.galaxyCameraOf(g) } });
+    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice(), eye: { ...W.galaxyCameraOf(g) }, keeps: globalThis.__stays?.keeps, stays: globalThis.__stays?.share, banded: globalThis.__banded, off: middle() });
     if (SCALE && roll >= 14 && roll <= 20) {
       const as = { ...globalThis.__seen }, say = [];
       for (const [name, deep, plain] of [['as it is', null, false], ['disc alone', 0, false], ['march alone', 1, false], ['march, plain look', 1, true], ['as it is again', null, false]]) {
@@ -103,7 +112,19 @@ function ride(which, sunAt, tried = null) {
       globalThis.__plain = false;
       console.log(`SCALE roll ${roll}: ${ly.toFixed(0)} light-years, disc's share ${as.share?.toFixed(2)}, march's ${as.deep?.toFixed(2)}, eye ${as.high?.toFixed(3)} over the disc and ${as.far?.toFixed(3)} from its middle | light/colour: ${say.join(' | ')}`);
     }
-    if (me.state.rung !== 'galaxy' || ly < (PARTS_RUN ? 0.001 : 120)) break;
+    if (me.state.rung !== 'galaxy' || ly < (RISE ? 9 : PARTS_RUN ? 0.001 : 120)) break;
+  }
+  if (RISE && which === 'on') {
+    const ahead = () => { const c = W.galaxyCameraOf(g); return [c.fx, c.fy, c.fz]; }, angle = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+    png(path.join(out, `f${Math.round(f * 100)}-arrived.png`), me.px, w, h, by);
+    const was = ahead();
+    me.env.pointer = { x: w / 2, y: h / 2, down: false };
+    me.act('left'); me.act('left'); me.act('left');
+    step(); draw(); const first = angle(was, ahead());
+    for (let j = 0; j < 60; j += 1) { step(); if (j % 3 === 2) draw(); } const second = angle(was, ahead());
+    for (let j = 0; j < 600; j += 1) { step(); if (j % 3 === 2) draw(); } const late = angle(was, ahead());
+    png(path.join(out, `f${Math.round(f * 100)}-arrived-hand-turned.png`), me.px, w, h, by);
+    console.log(`f${Math.round(f * 100)} hand, three turns left on arriving: the eye turned ${first.toFixed(3)} at the first step, ${second.toFixed(3)} a second later, ${late.toFixed(3)} eleven seconds later (radians)`);
   }
   if (BACK && rolls[BACK]) {
     const inn = rolls[BACK], last = rolls.length - 1;
@@ -128,6 +149,14 @@ function sheet(file, rolls) {
 
 let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
+if (RISE) {
+  const key = `f${Math.round(f * 100)}`, all = ride('on', null), none = ride('nostays', all.sun), at = {};
+  for (const b of FORCED) { globalThis.__band = b; at[b] = ride('band', all.sun).rolls; }
+  delete globalThis.__band;
+  console.log(`${key} roll ly | light: as it is, without the suns that stay, with the band's share held at ${FORCED.join(' ')} | keeps | the band's own share | sun off the middle (cells)`);
+  for (const r of all.rolls) if (r.roll >= 20) console.log(`${key} ${r.roll} ${r.ly.toFixed(0)} | ${r.light.toFixed(2)} ${none.rolls[r.roll]?.light.toFixed(2)} ${FORCED.map((b) => at[b][r.roll]?.light.toFixed(2)).join(' ')} | ${r.keeps?.toFixed(3) ?? '-'} | ${r.banded?.toFixed(3) ?? '-'} | ${r.off.toFixed(1)}`);
+  process.exit(0);
+}
 if (argv.includes('--red')) {
   let sunOf = null;
   for (const name of Object.keys(REDS)) {

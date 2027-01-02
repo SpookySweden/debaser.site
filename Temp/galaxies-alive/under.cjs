@@ -29,10 +29,14 @@ for (const [age, f, stages] of [['young', 0.3, ['young', 'burning']], ['grown', 
     const light = () => { let s = 0; for (const q of me.px) { const p = q || me.ground; s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255) - 5; } return s / me.px.length; };
     const away = () => { const c = cam(), v = g.visit, q = v ? v.heart ?? v.spot ?? g.systems[v.system] : null; return q ? Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z) / R : 9; };
     const seen = [];
-    for (let n = 0; n < 62 && away() > 0.0002; n += 1) { aim(); roll('wheel-in'); seen.push([away(), light()]); }
+    const middle = () => { const c = cam(), p = at(g.systems[sun]); return p ? Math.hypot(p[0] - env.w / 2, p[1] - env.h / 2) : 999; };
+    let most = 0;
+    for (let n = 0; n < 62 && away() > 0.0002; n += 1) { aim(); roll('wheel-in'); seen.push([away(), light()]); if (away() < 0.03) most = Math.max(most, middle()); }
     const v = g.visit;
     if (!(v && !v.heart && !v.spot && v.system === sun && g.systems[sun].y / R < -0.02 && away() <= 0.022)) continue;
     done = true;
+    console.log(`${age}: the sun gone to is at the most ${most.toFixed(1)} cells off the middle of 384 x 216 on the last 30 rolls' worth, ${middle().toFixed(1)} on arriving`);
+    if (!NONE) require('fs').mkdirSync(path.join(__dirname, 'out'), { recursive: true }), require('../hearth/kit.cjs').png(path.join(__dirname, 'out', `under-${age}-arrived.png`), me.px, env.w, env.h, 4);
     console.log(`${OUT ? `out ${OUT}: ` : ''}${age}${NONE ? ', near ways alone' : ''}, a sun ${(-g.systems[sun].y / R * 50000).toFixed(0)} light-years under the disc, light-years off: light | ${seen.filter(([d]) => d < 0.03).map(([d, l]) => `${(d * 50000).toFixed(0)}: ${l.toFixed(1)}`).join(', ')}`);
   }
   if (!done) console.log(`${age}: no ride came to a sun far under the disc`);
