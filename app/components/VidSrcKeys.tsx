@@ -7,7 +7,8 @@ import { closeFloatingIfMine, placeOf, playFloating, type RoomSource } from '../
 import { LINK_TITLE_MAX } from '../lib/watch/link-limits';
 import type { WatchLink } from '../lib/watch/types';
 import { embedTimeSource, embedWithPlace } from '../lib/web/embed-time';
-import { addressForViewer } from '../lib/web/embed-language';
+import { addressForViewer, sourceLanguageNote } from '../lib/web/embed-language';
+import { useLanguagePrefs } from '../lib/web/use-language-prefs';
 import type { KinoTitle } from '../lib/web/kino';
 import { vidsrcMovieEmbed, vidsrcTvEmbed } from '../lib/web/vidsrc-embeds';
 import { EMBED_SOURCE_SANDBOX, type EmbedSource } from '../lib/web/embed-sources';
@@ -107,6 +108,7 @@ function EmbedSourceButton({
   only: boolean;
 }) {
   const playing = usePlayingHere(playId);
+  const [language] = useLanguagePrefs();
 
   const start = () => {
     playFloating({
@@ -156,6 +158,9 @@ function EmbedSourceButton({
             {`[ ▶ ${label}${episodeLabel} ]`}
           </button>
         )}
+        <span className="text-label text-ink wrap-anywhere" data-source-languages>
+          {sourceLanguageNote(label.toLowerCase(), language.subtitle)}
+        </span>
         {playing ? <PipKey id={playId} title={title} /> : null}
       </div>
       {playing ? (
