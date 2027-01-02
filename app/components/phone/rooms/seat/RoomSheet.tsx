@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { usePhoneSheet } from '../../PhoneSheet';
+import { SeatLeave } from './use-seat';
 
 /** A sheet from the foot, over everything but the picture; the phone's own back shuts it. */
 export function RoomSheet({ label, onClose, children }: { label: string; onClose: () => void; children: (shut: (then?: () => void) => void) => ReactNode }) {
@@ -27,6 +28,16 @@ export function RoomSheet({ label, onClose, children }: { label: string; onClose
       </header>
       <div className="rt-sheet-in">{children(shut)}</div>
     </section>
+  );
+}
+
+/** Gives the seat the way out of a room that is somebody else's (null in one's own), and stands it in the head. */
+export function WayOut({ onLeave, children }: { onLeave: (() => void) | null; children: ReactNode }) {
+  return (
+    <SeatLeave.Provider value={onLeave}>
+      {onLeave === null ? null : <LeaveWord onLeave={onLeave} />}
+      {children}
+    </SeatLeave.Provider>
   );
 }
 

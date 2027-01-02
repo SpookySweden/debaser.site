@@ -16,8 +16,8 @@ import WatchRoom from '../../WatchRoom';
 import { useRoomIdentity } from '../../use-room-identity';
 import { PhoneTitleLine } from '../PhoneScreen';
 import RoomSeat from './seat/RoomSeat';
-import { LeaveWord } from './seat/RoomSheet';
-import { SeatLeave, useSeat } from './seat/use-seat';
+import { WayOut } from './seat/RoomSheet';
+import { useSeat } from './seat/use-seat';
 
 const NO_OWN_ROOM: OwnRoomNow = { session: null, roomId: null, hostId: null, visitor: false, waiting: false };
 const noOwnRoom = () => NO_OWN_ROOM;
@@ -123,10 +123,8 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
   const seated = useSeat();
   if (seated) {
     // One's own room is never left, only turned away from (it plays on).
-    const out = mainRoom ? null : leave;
     return (
-      <SeatLeave.Provider value={out}>
-        {out === null ? null : <LeaveWord onLeave={out} />}
+      <WayOut onLeave={mainRoom ? null : leave}>
         {readable && !removed ? (
           <WatchRoom read={read} closing={closing} onStay={stay} onLeft={left} pictureFloats={false} pictureHidden={false} onFloatPicture={() => undefined} Seat={RoomSeat} />
         ) : (
@@ -134,7 +132,7 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
             {read === null ? <RoomDoor roomId={roomId} /> : removed ? <p data-room-door="removed">You were put out of this room.</p> : error !== null ? <p role="alert">{error}</p> : <p role="status">Reading the room...</p>}
           </div>
         )}
-      </SeatLeave.Provider>
+      </WayOut>
     );
   }
 

@@ -14,7 +14,7 @@ import { ChatShelf, type ShelfTab } from '../../../WatchRoom';
 import { useRoomSay } from '../../../use-room-say';
 import { softly, toNewest, useGivingWay } from './giving-way';
 import { More, NextList } from './More';
-import type { RoomPieces } from './room-pieces';
+import type { RoomPieces, RoomWords } from './room-pieces';
 import { RoomSheet } from './RoomSheet';
 import { newestFirst, spoken, spokenAgain, type Spoken } from './talk';
 import { Talk } from './Talk';
@@ -35,7 +35,7 @@ function useSteady<A extends unknown[]>(act: (...given: A) => void): (...given: 
 }
 
 /** In a room one runs PLAY or PAUSE, for everybody in it; in somebody else's only the sound, on this phone. */
-function PlayKey({ room, className }: { room: RoomPieces; className: string }) {
+function PlayKey({ room, className }: { room: RoomWords; className: string }) {
   if (room.steers && room.time.has)
     return (
       <button type="button" className={className} onClick={room.onToggle} data-rt-play data-explain="Plays what is on, or holds it, for everybody in the room.">
@@ -56,14 +56,14 @@ function PlayKey({ room, className }: { room: RoomPieces; className: string }) {
   );
 }
 
-const FullKey = ({ room, className }: { room: RoomPieces; className: string }) => (
+const FullKey = ({ room, className }: { room: RoomWords; className: string }) => (
   <button type="button" className={className} onClick={room.onFull} data-rt-full data-explain="Fills the whole screen with the picture. Your phone's back brings the room again.">
     FULL
   </button>
 );
 
 /** Under the picture, never on it: PLAY or PAUSE, where it is, and the whole screen. */
-function TimeRow({ room, others }: { room: RoomPieces; others: boolean }) {
+function TimeRow({ room, others }: { room: RoomWords; others: boolean }) {
   const { time } = room;
   const words = time.held
     ? 'A PICTURE, UNTIL THE NEXT'
@@ -103,7 +103,7 @@ const bare = (name: string) => name.replace(/ \[GUEST\]$/, '');
  * here over it and the last words under it; a flick down and it gives way, small at the top, and the talk has the phone; a flick up and
  * it is large again. Nothing opens for that, and no key ever lies on the picture. Everything the room does is WatchRoom's own.
  */
-export default function RoomSeat(room: RoomPieces) {
+export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
   const { read, live, blank, mine, visitorRoom, entry, title } = room;
   const roomId = read.room.id;
   const router = useRouter();
@@ -113,12 +113,12 @@ export default function RoomSeat(room: RoomPieces) {
   const [shelf, setShelf] = useState<ShelfTab>('emote');
   /** The comment's second, kept while somebody without a name is asked for one. */
   const [meant, setMeant] = useState<number | null>(null);
-  const say = useRoomSay({ read, item: room.item, videoRef: room.videoRef });
+  const say = useRoomSay({ read, item: room.item, videoRef });
   const me = say.identity?.id ?? null;
   const guest = say.identity?.kind !== 'account';
   const canSay = live && !visitorRoom && !(guest && read.room.guestsCanTalk === false);
   const sheet = open !== null && open !== 'say';
-  useGivingWay(seat, room.stageRef, sheet);
+  useGivingWay(seat, stageRef, sheet);
 
   useEffect(() => {
     if (say.identity?.kind === 'account') forgetGuestReturn();
@@ -126,7 +126,7 @@ export default function RoomSeat(room: RoomPieces) {
 
   const leave = useContext(SeatLeave);
   const { shows, markFor } = useModeration();
-  const again = useAgain(visitorRoom ? undefined : entry, read.messages, room.videoRef);
+  const again = useAgain(visitorRoom ? undefined : entry, read.messages, videoRef);
   const play = read.room.currentEntryId;
   const lines = useMemo(() => {
     const now = new Date();
@@ -209,7 +209,7 @@ export default function RoomSeat(room: RoomPieces) {
       </div>
 
       <div className="rt-seat">
-        <div ref={room.stageRef} className="rt-picture" data-rt-picture>
+        <div ref={stageRef} className="rt-picture" data-rt-picture>
           {room.picture}
           {blank && room.screen === 'picture' ? (
             <div className="rt-nothing" data-watch-blank="shown">
@@ -292,7 +292,7 @@ export default function RoomSeat(room: RoomPieces) {
       )}
 
       {open === 'say' && canSay ? (
-        <Writer words={draft} onWords={setDraft} clock={clocked ? room.videoRef : null} busy={say.busy} fault={say.error} onSend={send} onDone={() => setOpen(null)} />
+        <Writer words={draft} onWords={setDraft} clock={clocked ? videoRef : null} busy={say.busy} fault={say.error} onSend={send} onDone={() => setOpen(null)} />
       ) : (
         <DiscFoot
           stays

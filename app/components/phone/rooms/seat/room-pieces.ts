@@ -69,3 +69,6 @@ export type RoomPieces = {
   /** UP NEXT's picks, when the queue has run out. */
   picks: ReactNode;
 };
+
+/** The same without the two boxes: what the seat's own parts are handed. */
+export type RoomWords = Omit<RoomPieces, 'videoRef' | 'stageRef'>;

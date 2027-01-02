@@ -10,7 +10,7 @@ import { upcomingUnits } from '../../../../lib/watch/rules';
 import type { WatchQueueEntry } from '../../../../lib/watch/types';
 import SpeechAudioKey from '../../../SpeechAudioKey';
 import { pickQuality, pickSubtitle } from '../../../StreamBarKeys';
-import type { RoomPieces } from './room-pieces';
+import type { RoomPieces, RoomWords } from './room-pieces';
 
 const KINDS: Record<string, string> = { youtube: 'from YouTube', vimeo: 'from Vimeo', twitch: 'from Twitch', dailymotion: 'from Dailymotion', audio: 'a song', picture: 'a picture', hls: 'a stream', dash: 'a stream' };
 const factsOf = (row: WatchQueueEntry) => (row.link === null ? 'from FILES' : (KINDS[row.link.kind] ?? 'a video'));
@@ -99,7 +99,7 @@ function Quality({ source }: { source: NonNullable<RoomPieces['quality']> }) {
 }
 
 /** What comes next, and what was on: in a room one runs, one touch plays it. */
-export function NextList({ room, shut, empty = false }: { room: RoomPieces; /** Runs what was chosen, the sheet gone first. */ shut: (then?: () => void) => void; /** Nothing is on: PUT SOMETHING ON stands where the picture would be. */ empty?: boolean }) {
+export function NextList({ room, shut, empty = false }: { room: RoomWords; /** Runs what was chosen, the sheet gone first. */ shut: (then?: () => void) => void; /** Nothing is on: PUT SOMETHING ON stands where the picture would be. */ empty?: boolean }) {
   const router = useRouter();
   const units = upcomingUnits(room.read.queue);
   const seen = new Set<string>([room.title ?? '']);
@@ -142,7 +142,7 @@ export function NextList({ room, shut, empty = false }: { room: RoomPieces; /** 
 }
 
 /** Everything else a room can do, in plain words; what belongs to whoever runs it is only there for them. */
-export function More({ room, shut, onNext, onPictures, onLeave, full }: { room: RoomPieces; shut: (then?: () => void) => void; onNext: () => void; onPictures: (() => void) | null; /** Null in one's own room. */ onLeave: (() => void) | null; full: boolean }) {
+export function More({ room, shut, onNext, onPictures, onLeave, full }: { room: RoomWords; shut: (then?: () => void) => void; onNext: () => void; onPictures: (() => void) | null; /** Null in one's own room. */ onLeave: (() => void) | null; full: boolean }) {
   const router = useRouter();
   const roomId = room.read.room.id;
   const pattern = useVisualiserOn(roomId);
