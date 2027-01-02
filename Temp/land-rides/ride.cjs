@@ -54,6 +54,7 @@ else {
       o = end + 2 + bytes;
     }
     if ((side === 'now' && arg('--on') === 'onetime') || arg('--on') === 'both') { const f = path.join(dir, 'app/lib/backdrops/starfieldplus/world-pace.ts'), t = fs.readFileSync(f, 'utf8'), a = 'ONE_TIME = { on: false'; if (t.split(a).length !== 2) throw new Error('the switch is not there'); fs.writeFileSync(f, t.replace(a, 'ONE_TIME = { on: true')); }
+    if (side === 'now' && arg('--on') === 'pace') for (const [name, a, b] of [['world-pace.ts', 'ONE_TIME = { on: false', 'ONE_TIME = { on: true'], ['shared-pace.ts', 'PACE = { on: false', 'PACE = { on: true']]) { const f = path.join(dir, 'app/lib/backdrops/starfieldplus', name), t = fs.readFileSync(f, 'utf8'); if (t.split(a).length !== 2) throw new Error(`the switch is not there: ${name}`); fs.writeFileSync(f, t.replace(a, b)); }
     for (const bench of ['soft-landing', 'worlds-let-go', 'even-wheel', 'no-hitch', 'land-rides']) fs.cpSync(path.join(ROOT, 'Temp', bench), path.join(dir, 'Temp', bench), { recursive: true });
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
   }

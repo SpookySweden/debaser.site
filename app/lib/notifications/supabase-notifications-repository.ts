@@ -1,3 +1,4 @@
+import { shownName } from '../auth/neutral-name';
 import { isGameId } from '../games/types';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -88,7 +89,7 @@ function toNotification(row: NotificationRow): AppNotification {
     userId: row.user_id,
     kind: isNotificationKind(row.kind) ? row.kind : 'tag',
     actorId: row.actor_id,
-    actorName: row.actor_name,
+    actorName: shownName(row.actor_name),
     threadId: row.thread_id,
     threadTitle: row.thread_title,
     body: row.body,

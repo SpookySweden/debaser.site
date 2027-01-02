@@ -1,3 +1,4 @@
+import { shownName } from '../auth/neutral-name';
 import { notificationLine } from './feed';
 import { notificationHref } from './links';
 import { switchFor, type KindSwitch } from './prefs';
@@ -140,7 +141,7 @@ function asNotification(row: DigestRow): AppNotification {
     userId: row.person,
     kind: row.kind as AppNotification['kind'],
     actorId: null,
-    actorName: row.actor_name,
+    actorName: shownName(row.actor_name),
     threadId: row.thread_id,
     threadTitle: row.thread_title,
     body: '',

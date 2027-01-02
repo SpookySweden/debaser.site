@@ -26,7 +26,7 @@ import { FARSKY, practiseSky } from '../starfieldplus/starsky';
 import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
-import { cycleAt, scaleAt, STILL_FROM } from './cycle';
+import { CYCLE_EPOCH, cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, IGNITE_AT, STAGES, stageIntoBuf, SWALLOW_AT, YEARS_PER_CYCLE, type Fate, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, modelGalaxy, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
@@ -105,7 +105,8 @@ import { thenOf } from './looking-back';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
-import { ONE_TIME, worldSecond } from '../starfieldplus/world-pace';
+import { didDeed, PACE, paceStep, speedAt } from '../starfieldplus/shared-pace';
+import { BEGAN, ONE_TIME, worldSecond } from '../starfieldplus/world-pace';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
@@ -741,6 +742,12 @@ function paceTime(clock: SimClock): number | undefined {
  * own time.
  */
 function paceGalaxy(galaxy: StarState, clock: SimClock, values: Values): void {
+  if (PACE.on && heldShare(clock) === undefined) {
+    // (THE SHARED PACE: its worlds go as the universe does; the air, by the real clock.)
+    const time = values.time as number;
+    if (BEGAN.speed < 1 || galaxy.simRate !== undefined) [galaxy.simRate, galaxy.airRate] = [time * (clock.own ? 1 : BEGAN.speed), time];
+    return;
+  }
   const held = heldShare(clock);
   // (The air's: as slow by the ground as from orbit, where the sim's rate stops at real time.)
   galaxy.airRate = held;
@@ -767,15 +774,29 @@ function worldStep(state: OmegaState, values: Values): void {
     running = { orbit: way * (held ?? (gv.time as number)), day: way * (held ?? Math.min(TIME_MOST, gv.time as number)), air: way * (held ?? (gv.time as number)), plain: way > 0 && gv.time === 1 && !PUT_BACK.has(galaxy), at: hoursOf(galaxy) };
     if (clock.glide !== null) PUT_BACK.delete(galaxy);
   }
+  const real = (CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000;
+  if (PACE.on) {
+    // (What counts as being at work: on a world, or down in a giant's air; a storm ridden; something changed: `actOmega`.)
+    const on = galaxy !== null && galaxy.visit !== null && galaxy.visit.planet >= 0 && (Boolean(galaxy.visit.terrain) || galaxy.ease < 1);
+    paceStep(real, on, galaxy !== null && galaxy.storms.ride !== null, clock.own);
+    BEGAN.speed = speedAt(real);
+  }
   const now = CYCLICAL_CLOCK.now();
   const before = line.real;
   const moved = moveLine(line, clock, now, minutesOf(values), running);
+  if (PACE.on) {
+    BEGAN.at = (line.start - CYCLE_EPOCH) / 1000;
+    // (The air's hand is the real clock's: lightning and the clouds' own drift are not slowed, and are the same for everybody all the same.)
+    if (!clock.own && moved !== 'none') line.air += real - (now - CYCLE_EPOCH) / 1000;
+  }
   STEPPED.moved = moved;
   STEPPED.elapsed = before < 0 ? 0 : Math.max(0, (now - before) / 1000);
+  // (A frame is as long as it took, however slow the universe goes: by it a slow machine makes up what it lost.)
+  if (PACE.on) [STEPPED.elapsed, STEPPED.real] = [STEPPED.real < 0 ? 0 : Math.max(0, real - STEPPED.real), real];
 }
 /** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
 const PUT_BACK = new WeakSet<StarState>();
-const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
+const STEPPED: { moved: Moved; elapsed: number; real: number } = { moved: 'none', elapsed: 0, real: -1 };
 const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: worldClock(galaxy), air: airClock(galaxy) });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
 function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
@@ -2001,7 +2022,10 @@ function letHeldGo(state: OmegaState): void {
 /** When the last roll out was with motion off. */
 let stillRoll = 0;
 
+/** THE SHARED PACE: what changes the universe, and not only the view of it. */
+const DEEDS = /^(nova|hole|shower|clear|edit|add|throw|pull)/;
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  if (PACE.on && DEEDS.test(action)) didDeed((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
   if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;

@@ -7,7 +7,7 @@ import type { Square } from './squares';
 /** What a square weighs: every row of numbers that hangs on it. */
 export function weigh(S: Square): number {
   const L = S.layers; let n = 0;
-  for (const row of [S.h, S.kind, S.wet, S.cover, S.lines, S.paper, S.courses, S.cuts, S.small, S.cut, S.up, S.side?.both, S.side?.lay0, S.side?.lay1, S.ready?.kind, S.ready?.lays?.[0], S.ready?.lays?.[1], L?.top, L?.soil, L?.sand, L?.gravel, L?.sun, L?.wet, L?.worn, L?.knots]) n += row?.byteLength ?? 0;
+  for (const row of [S.h, S.kind, S.wet, S.cover, S.lines, S.paper, S.courses, S.calm, S.cuts, S.small, S.cut, S.up, S.side?.both, S.side?.lay0, S.side?.lay1, S.ready?.kind, S.ready?.lays?.[0], S.ready?.lays?.[1], L?.top, L?.soil, L?.sand, L?.gravel, L?.sun, L?.wet, L?.worn, L?.knots]) n += row?.byteLength ?? 0;
   return n;
 }
 

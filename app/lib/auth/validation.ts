@@ -3,6 +3,8 @@
  * never be accepted by one and rejected by the other.
  */
 
+import { holdsAddress } from './neutral-name';
+
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_DISPLAY_NAME_LENGTH = 24;
 
@@ -41,6 +43,8 @@ export function validateDisplayName(displayName: string): string | undefined {
   if (value.length > MAX_DISPLAY_NAME_LENGTH) {
     return `DISPLAY NAME MUST BE ${MAX_DISPLAY_NAME_LENGTH} CHARACTERS OR FEWER.`;
   }
+
+  if (holdsAddress(value)) return 'THAT IS AN EMAIL ADDRESS. CHOOSE A NAME.';
 
   return undefined;
 }
