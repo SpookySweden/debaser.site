@@ -170,7 +170,7 @@ const PLANTS = [
   ['CANT', 'a small card taken', [[W, '!holds(care.card)', 'false']]],
   ['TAKEN', "somebody else's hand written over", [[W, 'if (LAND.hand !== null || now_ === null', 'if (now_ === null'], [W, 'if (sent || (hand === null && LAND.hand !== null)) return;', 'if (sent) return;']]],
   ['TAKEN', 'a world forgotten for good because somebody was there', [[W, 'goal = null; LIVES.goal = null; return; }', 'return; }']]],
-  ['END', 'end() that only lets go', [[W, 'end() { letGo(); none = true; }', 'end() { letGo(); }']]],
+  ['END', 'end() that only lets go', [[W, 'end() { letGo(); none = true; ', 'end() { letGo(); ']]],
   ['END', 'what comes late not thrown away', [[W, 'if (goal !== its) return;', '']]],
   ['END', 'LAND.hand not given back', [[W, 'if (LAND.hand === hand) LAND.hand = null; ', '']]],
 ];
