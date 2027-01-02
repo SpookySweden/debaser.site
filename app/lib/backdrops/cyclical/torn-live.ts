@@ -13,7 +13,8 @@ import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { discAcross, holeThere } from './rim-look';
 import { holeDisc, longOf, panesShown, sizeOf, SMUDGE, smudgeRadius, traitOf, type CyclicalState } from './sim';
 import { ONE_HOLE } from './one-hole-switch';
-import { bodiesAhead, bodiesOf, bodyOf, type Body } from './one-hole-map';
+import { MEET_HOLES, planeOf } from './one-hole';
+import { bodyOf } from './one-hole-map';
 import { crossOf, heartAt, spinOf, TORN, type Torn, type TornAsk, type Way } from './torn';
 import { drawStroke, drawTorn, inPlane, seenAt, type Dark, type Lies, type TornInks, type TornView } from './torn-draw';
 import { askTorn, tornAsked, tornFree } from './torn-helper';
@@ -74,19 +75,45 @@ const ease = (v: number): number => {
 export const momentOfFall = (fall: Fall, f: number, torn: Torn | null = null): number => (torn?.there ?? TORN.there) + (f - fall.date) / UNIT;
 
 /**
- * THE NEW HOLES (ONE BLACK HOLE): a galaxy is torn in the plane of the ring that is really there, and it goes round as that does; where two holes become one while it is being torn, or for as long after as it is seen best (`STAYS`), another is taken, for its ring
- * would turn over under it. The hole leaves it out of its own streams (`tornTakes`).
+ * THE NEW HOLES (ONE BLACK HOLE): a galaxy is torn in the plane of the ring that is really there, and it goes round as that does. Only by a hole that is still one alone, and is so for as long after as the galaxy is seen best (`STAYS`): where two become one
+ * their rings turn over into another. The hole leaves it out of its own streams (`tornTakes`).
  */
 const STAYS = 150;
-const TURN = 2 * Math.PI;
-function lieOf(bodies: readonly Body[] | null, k: number, date: number, tilt: number): { tilt: number; lies?: Lies } | null {
-  if (bodies === null) return { tilt };
-  const body = bodies.find((one) => one.holes.includes(k) && one.from <= date + HOUR.ask * UNIT && one.to >= date + STAYS * UNIT);
-  if (body === undefined) return null;
-  const { ax, ay, bx, by, bz } = body.plane;
-  const way = bz < 0 ? -1 : 1;
+function lieOf(id: number): { tilt: number; lies: Lies } {
+  const { ax, ay, bx, by, bz } = planeOf(id);
   const flat = Math.sqrt(bx * bx + by * by);
-  return { tilt: Math.atan2(ay, ax), lies: { flat, up: -Math.sqrt(1 - flat * flat), way } };
+  return { tilt: Math.atan2(ay, ax), lies: { flat, up: -Math.sqrt(1 - flat * flat), way: bz < 0 ? -1 : 1 } };
+}
+/**
+ * When each hole is first so near another that they will be one (a share of the cycle; Infinity: never), a little before the map itself finds it (`SLACK`): by where the holes are and by the galaxies' own lives, so the same at every DETAIL. (The map's own meetings go by
+ * the dots, which at LOW weigh a hair otherwise: a list that hung on them was another one there.)
+ */
+const SLACK = 1.3;
+const LOOKS = 0.002;
+function* aloneUntil(cycle: Cycle & HolePlaces, discAt: (k: number, f: number) => number): Generator<void, Float64Array, void> {
+  const n = cycle.holes.length;
+  const until = new Float64Array(n).fill(Infinity);
+  const [x, y, r] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  for (let q = 0; q * LOOKS < LAST_SWALLOW; q += 1) {
+    const f = q * LOOKS;
+    const g = movesAt(cycle.n, f);
+    const spread = spreadAt(f);
+    for (let k = 0; k < n; k += 1) {
+      x[k] = cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1];
+      y[k] = cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1];
+      r[k] = discAt(k, f) / spread;
+    }
+    for (let a = 0; a < n; a += 1) for (let b = a + 1; b < n; b += 1) {
+      if (!(r[a] > 0 && r[b] > 0) || (until[a] < Infinity && until[b] < Infinity)) continue;
+      const reach = SLACK * MEET_HOLES.near * (r[a] + r[b]);
+      const [dx, dy] = [nearOn(x[b] - x[a], W), nearOn(y[b] - y[a], H)];
+      if (dx * dx + dy * dy > reach * reach) continue;
+      until[a] = Math.min(until[a], f);
+      until[b] = Math.min(until[b], f);
+    }
+    if (q % 8 === 7) yield;
+  }
+  return until;
 }
 
 /** Every galaxy of a cycle that is seen torn, by date; worked out a few at a time. */
@@ -99,9 +126,18 @@ export function* fallSteps(cycle: Cycle & HolePlaces): Generator<void, Fall[], v
   for (let i = 0; i < lives.n; i += 1) if (lives.owner[i] >= 0 && lives.by[i] === BY_HOLE) eaten[lives.owner[i]].push(lives.swallow[i]);
   for (const list of eaten) list.sort((a, b) => a - b);
   const joins = lives.drawn?.joins;
-  // (Who becomes one with whom is found out a little at a time, as the map itself does it.)
-  if (ONE_HOLE.on) while (!bodiesAhead(cycle, null, 2)) yield;
-  const bodies = ONE_HOLE.on ? bodiesOf(cycle).bodies : null;
+  const discAt = (k: number, f: number): number => {
+    const hole = cycle.holes[k];
+    if (f < hole.born) return 0;
+    let [lo, hi] = [0, eaten[k].length];
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (eaten[k][mid] <= f) lo = mid + 1;
+      else hi = mid;
+    }
+    return discAcross(hole.mass0 + lo * lives.unit) * heartShareAt(f, hole.born, hole.id, cycle.n);
+  };
+  const until = ONE_HOLE.on ? yield* aloneUntil(cycle, discAt) : null;
   yield;
   for (let i = 0; i < lives.n; i += 1) {
     const [date, k] = [lives.swallow[i], lives.owner[i]];
@@ -123,16 +159,13 @@ export function* fallSteps(cycle: Cycle & HolePlaces): Generator<void, Fall[], v
     const [date, k] = [lives.swallow[i], lives.owner[i]];
     const hole = cycle.holes[k];
     const t = Math.max(0, date - FALL);
-    let taken = 0;
-    while (taken < eaten[k].length && eaten[k][taken] <= date) taken += 1;
-    const mass = hole.mass0 + taken * lives.unit;
-    const disc = discAcross(mass) * heartShareAt(date, hole.born, hole.id, cycle.n);
+    const disc = discAt(k, date);
     const g = movesAt(cycle.n, t);
     const at = highPlaceAt(cycle, starts.get(i) as { x: number; y: number }, t);
     const dx = nearOn(at.x - (cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1]), W);
     const dy = nearOn(at.y - (cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1]), H);
-    const lie = lieOf(bodies, k, date, tiltOfHole(hole.id));
-    if (lie === null) continue;
+    if (until !== null && date + STAYS * UNIT > until[k]) continue;
+    const lie: { tilt: number; lies?: Lies } = until === null ? { tilt: tiltOfHole(hole.id) } : lieOf(hole.id);
     // Its way in is turned so that it begins on the side of the hole the galaxy stands on.
     const seen = inPlane(dx, dy, 0, { ...lie, turn: 0 });
     const flat = seen[1] * (lie.lies === undefined ? 2.5 ** 2 : 1 / lie.lies.flat ** 2);
