@@ -40,8 +40,11 @@ const fs = require('node:fs'), path = require('node:path'), { open, toGas, where
   // (Turned by the mouse till a storm is on this side.)
   for (let n = 0; n < 8 && !(await sky(() => globalThis.__gas.state.galaxy.storms.rings.length > 0)); n += 1) { await page.mouse.move(cx - 150, cy); await page.mouse.down(); for (let i = 1; i <= 12; i += 1) { await page.mouse.move(cx - 150 + i * 20, cy); await nap(20); } await page.mouse.up(); await nap(700); }
   // (The world turns once a second or so, and a storm by its edge is gone before the mouse is there: the one nearest the ball's middle, under no window, its place asked for right before the click; a few tries.)
-  const cell = await page.evaluate(() => { const c = document.querySelector('.backdrop-canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; }), size = 4; let tried = [];
+  const cell = await page.evaluate(() => { const c = document.querySelector('.backdrop-canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; }); let tried = [];
   for (let n = 0; n < 12 && tried.length < 5 && b.riding === null; n += 1) {
+    // (How large a dot is: a slow page makes them a size larger.)
+    const size = cell.w / (await sky(() => globalThis.__gas.state.galaxy.w));
+    if (n === 0) console.log(`   a dot is ${size.toFixed(2)} pixels`);
     const rings = await sky(([mx, my]) => globalThis.__gas.state.galaxy.storms.rings.map((s) => ({ x: s.x, y: s.y, name: s.storm.name })).sort((p, q) => Math.hypot(p.x - mx, p.y - my) - Math.hypot(q.x - mx, q.y - my)), [cell.w / size / 2, cell.h / size / 2]), ring = rings[0];
     if (ring === undefined) { await nap(400); continue; }
     const [x, y] = [cell.x + (ring.x + 0.5) * size, cell.y + (ring.y + 0.5) * size], free = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('section, [role="dialog"], button, a') === null, [x, y]);
