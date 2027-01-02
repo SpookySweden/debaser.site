@@ -99,7 +99,7 @@ const PLANTS = [
   ['DARK LEAVES', 'by-sun.ts', 'Math.min(1, Math.max(0, (0.3 - heat) / 0.18, (heat - 0.5) / 0.25))', '0'],
   ['RED AS DRAWN', 'by-sun.ts', '? asSeen(sunHeat) : undefined', '? sunHeat : undefined'],
   ['RED AS DRAWN', 'by-sun.ts', 'const MIRRORS = 0.6;', 'const MIRRORS = 0;'],
-  ['NO RUST', 'palette.ts', 'const sunlit = heat === undefined ? sunned2 :', 'const sunlit = heat !== 99 ? sunned2 :'],
+  ['NO RUST', 'by-sun.ts', 'const hue = mix(plum, olive, Math.min(1, t / LATE)), want = light(plum) * (light(olive) / Math.max(1, light(plum))) ** t,', 'const hue = litBy(heat)[row].reduce((all, v, n) => all + (v << (8 * n)), 255 * 2 ** 24) >>> 0, want = 1.4 * light(hue),'],
   ['A LEAF IS A LEAF', 'palette.ts', 'b[k] = a[k];\n  // (WORLDS BY THEIR SUN: sand', ';\n  // (WORLDS BY THEIR SUN: sand'],
   ['SAND IS PALE', 'palette.ts', 'b[k] = mix(b[k], a[k], 0.55);', ';'],
   ['LEAST LIGHT', 'by-sun.ts', 'export const LEAST = 0.15;', 'export const LEAST = 0;'],
