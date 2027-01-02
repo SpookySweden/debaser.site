@@ -81,7 +81,7 @@ function bodyOf(P, n, many = 40_000) {
 /** A tab at the whole map, THE WHOLE's road open. `pin`: a moment of its own. */
 async function atMap({ f = 0.5, pin = null, ...over } = {}) {
   const c = crossing({ w: 240, h: 136, line: 0, f, minutes: 60, planted, ...over });
-  assert.ok(found, 'the plant finds its place');
+  if (!found) { console.log('  the plant has no place in the file'); process.exit(2); }
   const J = c.e.lib('cyclical/whole-journey.ts'), P = c.e.lib('cyclical/whole-points.ts');
   if (pin !== null) c.e.C.PINNED.by = { at: pin, from: c.e.clock.now, minutes: 60 };
   c.act('whole-on');
@@ -109,7 +109,7 @@ const claim = (name, fn) => void claims.push([name, fn]);
 
 claim('1 LAW', async () => {
   const c = crossing({ w: 240, h: 136, line: 0, planted }), F = c.e.lib('cyclical/farther-out.ts');
-  assert.ok(found, 'the plant finds its place');
+  if (!found) { console.log('  the plant has no place in the file'); process.exit(2); }
   let most = 0;
   for (const from of [0.05, 0.3, 0.6, 0.7, 0.8, 0.9, 0.99]) {
     const whole = F.wayBackFrom(from);

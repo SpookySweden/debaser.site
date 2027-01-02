@@ -25,10 +25,10 @@ const PLANTS = {
   'the ball wherever it falls': ['through-journey.ts', "  if (way.at === 'out' && way.inside) holdIt(state, way, env);\n", '', /OUT/],
   'one stands at the far end': ['through-journey.ts', 'const WELL_INSIDE = 0.1;', 'const WELL_INSIDE = 1;', /OUT/],
   'the ball goes with the eye wherever it turns': ['through-journey.ts', 'if (way.hand > 0) way.seen = now;', '', /OUT/],
-  'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n', '', /HOME/],
-  'home at the tab\'s own hour': ['through-journey.ts', '  PINNED.by = null;\n', '', /HOME/],
-  'the other line\'s things kept': ['through-journey.ts', '  state.cosmos.cycle = { ...state.cosmos.cycle };\n', '', /HOME/],
-  'a ball in the line below': ['through-journey.ts', '|| THROUGH.line < 0)) way.at', ')) way.at', /BELOW/],
+  'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n  PINNED.by = way.pin;\n', '  PINNED.by = way.pin;\n', /HOME/],
+  'home at the tab\'s own hour': ['through-journey.ts', '  THROUGH.line = 0;\n  PINNED.by = way.pin;\n', '  THROUGH.line = 0;\n', /HOME/],
+  'the other line\'s things kept': ['through-journey.ts', '  state.cosmos.cycle = { ...state.cosmos.cycle };\n  // (From this', '  // (From this', /HOME/],
+  'a ball in the line below': ['through-journey.ts', '(way.q >= CROSSING.all || THROUGH.line < 0)', '(way.q >= CROSSING.all)', /BELOW/],
   'a net too wide': ['ball.ts', 'fine: 0.12 };', 'fine: 0.004 };', /NET/],
   'the ball left on': ['ball.ts', '= { by: null, look: 0,', '= { by: ballAt(6), look: 0,', /OFF/],
 };
@@ -63,7 +63,7 @@ const planted = plant === undefined ? null : (file, source) => {
   return source.replace(plant[1], () => plant[2]);
 };
 /** A tab, on a small sky. (Only the newest one is asked for pictures: they share what the files keep.) */
-const tab = (over = {}) => { const c = crossing({ w: 320, h: 180, planted, ...over }); assert.ok(found, 'the plant finds its place'); return c; };
+const tab = (over = {}) => { const c = crossing({ w: 320, h: 180, planted, ...over }); if (!found) { console.log('  the plant has no place in the file'); process.exit(2); } return c; };
 const BLACK = 0xff000000;
 const blackOf = (px) => px.reduce((n, v) => n + (v === BLACK ? 1 : 0), 0) / px.length;
 const differ = (a, b) => { let n = a.length === b.length ? 0 : Infinity; for (let i = 0; i < a.length && i < b.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
