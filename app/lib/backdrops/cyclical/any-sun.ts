@@ -38,7 +38,7 @@ export const ANY_SUN = {
   /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
   passes: 0.3,
   /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), how much of the light is lost that its way across the picture would spread (of a bright sun: one that shows with `spares` of a dot's light loses half as much, a fainter one hardly any: dimmed alike the many faint ones went out, and the sky was empty while it turned), from how many dots a picture on it is wholly so, and in how many seconds that goes again when the turn ends (to about a third): all the light back in one picture was a flash. */
-  turning: { open: 0.25, most: 3, dulls: 1, spares: 0.3, from: 1.5, ends: 0.25 },
+  turning: { open: 0.25, most: 3, dulls: 1, spares: 0.8, from: 1.5, ends: 0.25 },
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
