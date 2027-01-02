@@ -23,7 +23,7 @@ function cloud(q) {
   return JSON.parse(JSON.parse(out.slice(out.indexOf('{'))).rows[0].j).map(norm);
 }
 function pc(q) {
-  const out = execFileSync(DOCKER, ['exec', '-e', `PGPASSWORD=${PW}`, '-e', 'PGOPTIONS=-c search_path=public,extensions', 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-c', wrap(q)], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const out = execFileSync(DOCKER, ['exec', '-e', 'PGPASSWORD', '-e', 'PGOPTIONS=-c search_path=public,extensions', 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-c', wrap(q)], { env: { ...process.env, PGPASSWORD: PW }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   return JSON.parse(out).map(norm);
 }
 
