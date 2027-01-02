@@ -1,0 +1,3 @@
+// WOODS CLOSED, as the films had them (metre/lists.ts, CLOSED): a wood's trees stand as close as their crowns are wide. Turned in the file itself on a computer that is thrown away after, never at home: the packed files carry what stands there. node Temp/living/close-woods.cjs
+if (!process.env.FLEET) throw new Error('only on a computer of the fleet: it changes a file');
+const fs = require('node:fs'), path = require('node:path'), f = path.join(__dirname, '../../app/lib/backdrops/starfieldplus/terrain/metre/lists.ts'), t = fs.readFileSync(f, 'utf8'), a = 'on: false, come: 1.7'; if (t.split(a).length !== 2) throw new Error('not once'); fs.writeFileSync(f, t.replace(a, 'on: true, come: 1.7')); console.log('CHAIN woods closed');
