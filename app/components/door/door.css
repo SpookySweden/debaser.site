@@ -465,7 +465,8 @@
   object-fit: cover;
 }
 
-.door-things button[aria-pressed='true']::after {
+.door-things button[aria-pressed='true']::after,
+.door-look-songs .door-things button[aria-pressed='true'] .door-look-cover::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -509,9 +510,9 @@
   background: var(--who);
 }
 
+/* (On the cover itself: a frame that had to find its own square came out too small in the iPhone's browser.) */
 .door-look-songs .door-things button[aria-pressed='true']::after {
-  inset: 0 0 auto;
-  aspect-ratio: 1;
+  content: none;
 }
 
 .door-look-songs .door-things button[aria-pressed='true'] em {
@@ -535,7 +536,7 @@
 .door-cover > span {
   position: absolute;
   inset: 0;
-  padding: 7cqw;
+  padding: 9cqw;
   font-family: var(--font-strong);
   font-size: 15cqw;
   line-height: 1.05;
