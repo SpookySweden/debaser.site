@@ -269,10 +269,10 @@ function count(px, was, soon) {
     }
   };
   const roll = async (way) => { await page.mouse.wheel(0, way === 'in' ? -100 : 100); rolls += way === 'in' ? 1 : -1; await settle(); };
-  const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move(at.x * CELL + 2, at.y * CELL + 2); return true; } return false; };
+  const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move((at.x + 0.5) * CELL, (at.y + 0.5) * CELL); return true; } return false; };
 
   // THE MAP, whole; and the galaxy gone for.
-  await page.mouse.move(W * 2, H * 2);
+  await page.mouse.move((W * CELL) / 2, (H * CELL) / 2);
   // (The page opens on it, whole. One roll out from there is another picture, WHOLE's, with a web of its own.)
   await inside(() => { self.__askDots = true; });
   for (let n = 0; n < 40 && (await inside(() => self.__dots === undefined)); n += 1) await sleep(500);
@@ -409,7 +409,7 @@ function count(px, was, soon) {
       await still('come to its world', 'world-there');
       if (R.way === 'follow') await sleep(2500);
       else {
-        await page.mouse.move(W * 2 + 2, H * 2 + 2);
+        await page.mouse.move((W * CELL) / 2 + 2, (H * CELL) / 2 + 2);
         let same = 0, was = null;
         for (let n = 0; n < 60 && same < 5; n += 1) { await roll('in'); await sleep(500); await still('down to the ground', 'ground-in', n % 2 === 1); const a = (await look()).sky?.away ?? (await look()).sky?.visit?.shown; same = was !== null && a > was * 0.999 ? same + 1 : 0; was = a; }
         await sleep(4000);
