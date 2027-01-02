@@ -19,7 +19,7 @@ import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplu
 import { backdropThread } from '../../lib/backdrops/threads';
 import { EVEN_WHEEL, rollMoment, wheelTime } from '../../lib/backdrops/even-wheel';
 import { TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
-import { askAll, beginLives, cornerOf, pinsNow, tellAll, type Lives } from '../../lib/backdrops/addresses/page';
+import { askAll, beginLives, cornerOf, pinsNow, tellAll, type Lives } from '../../lib/backdrops/addresses/on-page';
 import { heardBy, saysAll } from '../../lib/backdrops/addresses/address';
 import { TRUE_MAP } from '../../lib/backdrops/cyclical/true-map';
 import { leaper, tablesAhead, tableGiver, tablesMade, trueMapRuns } from '../../lib/backdrops/true-map-files';

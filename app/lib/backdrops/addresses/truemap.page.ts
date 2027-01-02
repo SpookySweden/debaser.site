@@ -1,5 +1,5 @@
 import { fetchTables, tablesHere, trueMapHere, trueMapRuns, trueMapWords } from '../true-map-files';
-import type { PageHalf } from './page';
+import type { PageHalf } from './on-page';
 import type { Tables } from './truemap';
 
 /** (Its tables come from SERVER, and its words follow one universe after another.) */
