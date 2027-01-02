@@ -2490,8 +2490,8 @@ const rolledOut = (state, values, env, most = 80) => {
     if (hit !== null && hit[0] === k && hit[1] < 0) sunAt = { x, y };
   }
   engine.press(ed, sunAt.x, sunAt.y, v, env, false);
-  // (A sun made a dwarf takes the system off its rails; BODY EDITOR B2 keeps a MASS edit on them, and scenes keep rail edits
-  // only with B10.)
+  // (A sun made a dwarf takes the system off its rails; BODY EDITOR B2 keeps a MASS edit on them, which a
+  // scene keeps too: check-omega-editor's SCENE.)
   engine.action(ed, EW.editAction(`s${k}`, 'type', 'dwarf'), v, env);
   run(ed, 60);
   ok(ed.edit.taken && ed.galaxy.visit?.system === k && ed.edit.hold == null, 'an edited system is visited on off its rails');

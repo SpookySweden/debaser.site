@@ -111,6 +111,11 @@ Size, a guess to be measured: 100,000 lines is about 50 MB.
    Still to come: the key on the bars, on KINO and server titles and on the phone; the SOURCE / KIND / CHANNEL / LENGTH rows and his own
    order by dragging; nine tenths for a room's own player (a room's end counts, its place does not yet).
 3. The extension's browser history and by-itself reading. A new extension version: Luke uploads it to the Edge store himself.
+   Built 2 January 2027 (extension 0.9.10): YOUR BROWSER'S OWN HISTORY, off until [ BRING MY HISTORY ] and [ YES, BRING IT ] on the extension's
+   own SITES page and the browser's box; then 90 days back and each new page by itself whenever debaser.site is open, to the one account that
+   first took it; [ STOP READING IT ] and [ DELETE WHAT IT BROUGHT ] on both sides. How it is built: docs/seeing-machine.md. YouTube watches come
+   as the pages visited, without their channel (the browser doesn't know it; Takeout's file does). Not built: YouTube's own history page read by
+   itself (the press in YOUR YOUTUBE stays), nor what was watched on a phone or a TV (only Google's file has it).
 4. The suggestions learn from it, measured on made-up history before and after.
 
 Risk said once: the extension reads youtube.com's own pages, which break when YouTube changes them. Fallback: the Takeout file.

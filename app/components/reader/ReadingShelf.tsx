@@ -174,6 +174,19 @@ export default function ReadingShelf({
     }
   };
 
+  /** `[ MARK AS READ ]` on a started book: finished without turning to its last page. */
+  const finish = async (place: BookPlace) => {
+    setFault(null);
+    const now = new Date().toISOString();
+    try {
+      if (meId) await getBooksRepository().finish(meId, place.bookRef, '');
+      else window.localStorage.setItem(placeKey(place.bookRef), storedPlace({ ...place, finishedAt: now }, place));
+      setPlaces((held) => (held ?? []).map((each) => (each.bookRef === place.bookRef ? { ...each, finishedAt: now, updatedAt: now } : each)));
+    } catch {
+      setFault('THAT COULD NOT BE SAVED.');
+    }
+  };
+
   const openKept = async (ref: string) => {
     setFault(null);
     const file = await keptFileOf(ref);
@@ -290,6 +303,15 @@ export default function ReadingShelf({
                       [ READ ]
                     </Link>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => void finish(place)}
+                    className={PLATE}
+                    aria-label={`MARK AS READ: ${titleOf(place)}`}
+                    {...explain('Marks this book as read and moves it down to READ.', 'For a book you finished elsewhere, or are done with. Your place in it is kept, and NOT FINISHED brings it back.')}
+                  >
+                    [ MARK AS READ ]
+                  </button>
                 </li>
               ))}
             </ul>

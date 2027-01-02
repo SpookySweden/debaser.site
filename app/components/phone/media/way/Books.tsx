@@ -73,7 +73,7 @@ export default function Books() {
       ) : (
         <ul className="way-books">
           {list.things.map((each, n) => (
-            <BookRow key={each.id} reading={each} first={n < 3} />
+            <BookRow key={each.id} reading={each} first={n < 6} />
           ))}
         </ul>
       )}

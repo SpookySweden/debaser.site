@@ -128,8 +128,8 @@ Interview answers from Luke, 2026-10-31. Build from this in a fresh session.
 - Recommendations outside the music window.
 
 ## Open questions
-All answered (second interview, 2026-10-31). Still to hear from Luke before step 5: which top
-folders DEBASER owns.
+All answered (second interview, 2026-10-31). Project folders, built 2 January 2027: `app/lib/projects/folders.ts` says DEBASER owns HEXHAM
+(the spec's own example; the archive holds no such folder yet), and VANITY's FOR YOU has a PROJECTS row. Another folder is one word there.
 
 ## Proof it's done
 `npm run verify`, `npm run checks` (new checks for: path -> artist/album, score maths, BARR gate on

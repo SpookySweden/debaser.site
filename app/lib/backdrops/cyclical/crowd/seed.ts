@@ -23,14 +23,14 @@ export { BELT, CLUMP, RING, COMET };
  */
 
 /** Counts (Luke asked for fuller: the coordinator scaled CROWD.md's table, belts and clumps most, so a median system has about 900). */
-export const BELT_MIN = 250;
-export const BELT_MAX = 600;
+export const BELT_MIN = 250; /* REAL D13 */
+export const BELT_MAX = 600; /* REAL D13 */
 export const CLUMP_SIDE_MIN = 40;
 export const CLUMP_SIDE_MAX = 80;
 export const RING_MIN = 60;
 export const RING_MAX = 150;
-export const COMETS_MIN = 4;
-export const COMETS_MAX = 9;
+export const COMETS_MIN = 4; /* REAL D13 */
+export const COMETS_MAX = 9; /* REAL D13 */
 /** No system's crowd is over this (belts and clumps give way first). */
 export const CROWD_MOST = 1500;
 export const COMET_E_MIN = 0.85;

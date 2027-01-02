@@ -31,6 +31,8 @@ import { DEFAULT_AVATAR_SRC } from '../lib/profile/avatar-catalogue';
 import { displayCrop } from '../lib/profile/avatar-crop';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { currentAvatarVersion } from '../lib/profile/visibility';
+import { ARCHIVE_PROJECTS, type ArchiveProject } from '../lib/projects/debaser';
+import { projectOfFolder } from '../lib/projects/folders';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
 import { useForum } from './ForumProvider';
@@ -88,8 +90,8 @@ export default function VanityView() {
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>(new Map());
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>('artist');
-  /** What is open: an artist, or an album (and the artist page it was opened from, for BACK). */
-  const [open, setOpen] = useState<{ kind: 'artist' | 'album'; key: string; from?: string } | null>(null);
+  /** What is open: an artist, a project, or an album (and the artist page it was opened from, for BACK). */
+  const [open, setOpen] = useState<{ kind: 'artist' | 'album' | 'project'; key: string; from?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -152,7 +154,7 @@ export default function VanityView() {
   const showMirror = hasMirror(songs, userId);
   const mirrored = useMemo(() => mirror(songs, mirrorRows, userId), [songs, mirrorRows, userId]);
   const picks = useMemo(
-    () => forYou({ songs, rows: close.rows, mine: close.mine, barred: library.barredSrcs, selfId: userId }),
+    () => forYou({ songs, rows: close.rows, mine: close.mine, barred: library.barredSrcs, selfId: userId, projectOf: projectOfFolder }),
     [songs, close, library.barredSrcs, userId],
   );
 
@@ -170,6 +172,10 @@ export default function VanityView() {
 
   const openArtist = open?.kind === 'artist' ? artists.find((artist) => artist.key === open.key) : undefined;
   const openAlbum = open?.kind === 'album' ? albums.find((album) => album.key === open.key) : undefined;
+
+  /** A project's songs as they are now, barred ones left out as in every pick. */
+  const openProject = open?.kind === 'project' ? ARCHIVE_PROJECTS.find((project) => project.id === open.key) : undefined;
+  const projectSongs = openProject === undefined ? [] : ranked.filter((song) => projectOfFolder(song.track.folderPath)?.id === openProject.id && !library.barredSrcs.has(song.track.src));
 
   const playSong = (song: VanitySong<AudioTrack>, context: string) =>
     player.track?.src === song.track.src
@@ -270,6 +276,10 @@ export default function VanityView() {
           onAlbum={(key) => setOpen({ kind: 'album', key, from: openArtist.key })}
           singles={songList(openArtist.singles, openArtist.name)}
         />
+      ) : openProject !== undefined ? (
+        <ProjectPage project={openProject} plays={projectSongs.reduce((total, song) => total + song.plays, 0)} onBack={() => setOpen(null)} onSave={library.canWrite ? () => void saveSongs(openProject.title, projectSongs) : undefined}>
+          {songList(projectSongs, openProject.title)}
+        </ProjectPage>
       ) : tab === 'foryou' ? (
         isEmpty(picks) && !radio.on ? (
           <p className="p-2 text-label text-ink">NOTHING YET :: PICKS APPEAR AS PEOPLE LISTEN</p>
@@ -311,6 +321,12 @@ export default function VanityView() {
             {picks.albums.length === 0 ? null : (
               <PickRow title="ALBUMS">
                 <PickList items={picks.albums} onOpen={(key) => setOpen({ kind: 'album', key })} />
+              </PickRow>
+            )}
+
+            {picks.projects.length === 0 ? null : (
+              <PickRow title="PROJECTS">
+                <PickList items={picks.projects} onOpen={(key) => setOpen({ kind: 'project', key })} />
               </PickRow>
             )}
 
@@ -605,6 +621,32 @@ function AlbumPage({
             [ SAVE AS PLAYLIST ]
           </button>
         ) : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A project of the site: the songs in the folders it owns, a way to its own page, and SAVE AS PLAYLIST. */
+function ProjectPage({ project, plays, onBack, onSave, children }: { project: ArchiveProject; plays: number; onBack: () => void; onSave?: () => void; children: React.ReactNode }) {
+  return (
+    <div data-vanity-project={project.id}>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onBack} className={PLATE} {...explain('Goes back to the list you came from.', 'To pick something else.')}>
+          [ ← BACK ]
+        </button>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-title text-ink">{project.title}</span>
+          <span className="block truncate text-label text-ink">{['PROJECT', playsLabel(plays)].filter(Boolean).join(' :: ')}</span>
+        </span>
+        <Link href={project.href} className={PLATE} {...explain("Opens this project's own page.", 'To see the rest of what it holds.')}>
+          [ THE PROJECT ]
+        </Link>
+        {onSave === undefined ? null : (
+          <button type="button" onClick={onSave} className={PLATE} {...explain('Saves these songs as a playlist in MY MUSIC.', 'To play them again whenever you like.')}>
+            [ SAVE AS PLAYLIST ]
+          </button>
+        )}
       </div>
       {children}
     </div>

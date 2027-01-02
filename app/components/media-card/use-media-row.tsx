@@ -45,7 +45,7 @@ const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
  * tab (`elsewhere`). It used to open the platform's player in the row, under a key that said "in the music player",
  * while the bar kept the old track (list 4, item 6).
  */
-export function useBarPlay(item: WebStreamItem, onOpen: () => void, elsewhere: { href: string; source: string } | null): Half {
+export function useBarPlay(item: WebStreamItem, onOpen: () => void, elsewhere: { href: string; source: string } | null): Half & { said: string | null } {
   /** The row's own checked address (rowAddresses), the only kind an outbound link here may use. */
   const link = elsewhere?.href ?? null;
   const player = useMusicPlayer();
@@ -72,6 +72,9 @@ export function useBarPlay(item: WebStreamItem, onOpen: () => void, elsewhere: {
     setState('none');
   };
 
+  /** For the picture too (CardThumb): a press there shows nothing else, as the key itself is behind the dots. */
+  const said = state === 'finding' ? '… FINDING' : state === 'none' ? 'NO PLAYABLE FILE' : null;
+
   return {
     words: state === 'finding' ? '… FINDING' : sounding ? '❚❚ PAUSE' : '▶ PLAY',
     // The visible word leads the name, so a voice command for what is on screen works.
@@ -84,11 +87,12 @@ export function useBarPlay(item: WebStreamItem, onOpen: () => void, elsewhere: {
     busy: state === 'finding',
     on: sounding,
     data: 'bar-play',
+    said,
     after:
       state === 'none' ? (
         <>
           <span role="status" className="text-label font-bold text-ink">
-            NO PLAYABLE FILE
+            {said}
           </span>
           {elsewhere !== null && link !== null ? (
             <a
@@ -295,6 +299,6 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
     item, found, feedWhy, view, shown, full, floats, playId, playing, thumb: picture.src, onThumbFailed: picture.failed, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
-    hiddenShort, barItem, kindShapes, age, barDrag, roomSource,
+    hiddenShort, barItem, kindShapes, age, barDrag, roomSource, soundSaid: barPlay.said,
   };
 }

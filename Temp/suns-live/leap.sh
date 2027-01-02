@@ -1,0 +1,8 @@
+# The flight to the heart left for a sun, picture by picture round its greatest leap, with the suns and without: bash Temp/suns-live/leap.sh [what flight.cjs takes]
+cd "$(dirname "$0")/../.."; bash Temp/every-speck/build.sh; mkdir -p Temp/suns-live/out
+node -e "
+const fs=require('fs');let t=fs.readFileSync('Temp/KEY-HEART/flight.cjs','utf8').replace(/\r\n/g,'\n');const put=(a,b)=>{if(t.split(a).length!==2)throw new Error(a);t=t.replace(a,()=>b)};
+put('S.AUTO.on = false;\n','S.AUTO.on = false;\nconst A = L.of(\'cyclical/any-sun.ts\'); A.ANY_SUN.on = process.env.SUNS !== \'0\'; let crowd = [0, 0]; { const was = A.drawCrowd; A.drawCrowd = (...a) => { const r = was(...a), q = A.crowdSeen(); crowd = [a[a.length - 1], q.many, [...q.light].sort((x, y) => y - x).slice(0, 3).map((x) => +x.toFixed(1)).join(\'/\'), [...q.far].sort((x, y) => x - y).slice(0, 2).map((x) => x.toFixed(0)).join(\'/\')]; return r; }; }\n');
+put('  view = { ...c };\n','  view = { ...c };\n  if (said.at(-1).jump > 4 || (n > 380 && n < 412)) console.log(\'LEAP \' + (process.env.SUNS !== \'0\' ? \'suns\' : \'plain\') + \' \' + n + \' light \' + now.mean.toFixed(1) + \' jump \' + (now.mean - was.mean).toFixed(1) + \' arrive \' + (g.visit?.arrive ?? 0).toFixed(3) + \' crowd \' + JSON.stringify(crowd)); crowd = [0, 0];\n  if (n >= 395 && n <= 400) png(path.join(__dirname, \'../suns-live/out/leap-\' + (process.env.SUNS ?? 1) + \'-\' + n + \'.png\'), pixels, w, h, 2);\n');
+fs.writeFileSync('Temp/KEY-HEART/flight-leap.cjs',t)"
+for s in 1 0; do SUNS=$s node Temp/KEY-HEART/flight-leap.cjs --w 384 --h 216 --kind spiral --f 0.485 --stop 150 --by next "$@" & done; wait

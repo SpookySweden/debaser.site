@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 // (Several pictures at once each ask for the rivers: made ONCE, the others wait for it. Each made it with four helpers of its own, and GitHub's computer ran out of memory, 2026-12-25.)
 let making = null; const ready = (W) => (making ??= make(W));
 async function make(W) {
-  const file = path.join(W.KEPT, 'rivers.bin'); if (fs.existsSync(file)) return; const t = Date.now(), n = Math.min(4, os.cpus().length), all = [];
+  const file = path.join(W.KEPT, 'rivers.bin'); if (fs.existsSync(file)) return; const t = Date.now(), n = Math.min(+(process.env.LAND_HANDS ?? 4), os.cpus().length), all = [];
   await Promise.all(Array.from({ length: n }, (_, k) => new Promise((ok, no) => { const c = fork(__filename, ['--hand', String(k), String(n)], { serialization: 'advanced' }); c.on('message', (a) => { for (const v of a) all.push(v); }); c.on('exit', (e) => (e ? no(new Error(`rivers: a helper ended with ${e}`)) : ok())); })));
   fs.writeFileSync(file, Buffer.from(Float32Array.from(all).buffer)); console.log(all.length / 6, 'stretches of great rivers', Date.now() - t, 'ms');
 }

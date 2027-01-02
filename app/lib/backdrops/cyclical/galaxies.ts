@@ -3,8 +3,10 @@ import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/univ
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
-import { sizeStepOf, traitsOf } from './sim';
+import { lieOf, sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
+import { inLine } from './through';
+import { THROUGH } from './through-switch';
 import { buildSteps, finishBuild, homeAhead, homeBuilt, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
@@ -55,7 +57,9 @@ export function isHomePatch(c: number, r: number): boolean {
 /** The galaxy in patch (`c`, `r`) of cycle `n` of universe `u`. */
 export function patchSeed(u: number, n: number, c: number, r: number): number {
   if (isHomePatch(c, r)) return HOME_SEED;
-  const seed = hash(CYCLICAL_SEED, 12, u, n, c, r);
+  const own = hash(CYCLICAL_SEED, 12, u, n, c, r);
+  // (ANOTHER LINE OF CAUSES, `through.ts`: in everybody's line its own.)
+  const seed = THROUGH.line === 0 ? own : inLine(THROUGH.line, u, n, own);
   return seed === HOME_SEED ? seed + 1 : seed;
 }
 
@@ -98,7 +102,8 @@ export function specOfDot(cycle: Cycle & HolePlaces, matter: Species, i: number,
   const size = sizeStepOf(trait);
   if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)), tilt, size };
   const kind = KIND_IDS[places.kind[at]];
-  return { kind, heart: heartOf(kind, seed), tilt, size };
+  const lie = lieOf(trait);
+  return { kind, heart: heartOf(kind, seed), tilt, size, ...(lie > 0 ? { lie } : {}) };
 }
 
 /** Say what galaxy `seed` is before it is made or entered. */

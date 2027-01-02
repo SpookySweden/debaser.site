@@ -12,6 +12,7 @@ import { presencePace, type PresencePace } from './presence-pace';
 import { noteOwnPlayback } from './device-lead';
 import { againAfter, freshSignIn, isDropped, keepJoined } from './rejoin';
 import { NOT_ALLOWED, watchClockSkewMs } from './rules';
+import { SIGN_IN_RAN_OUT, signInRanOut, whyRefused } from './refusal-words';
 import type { GuestNameAnswer, JoinAnswer, LiveRoom, PrivateLine, PrivateSize, PrivateFold, PrivateRoomLine, QueueMove, RoomDoor, RoomGuest, RoomMemberRow, RoomOutline, RoomPrivacy, StreamFold, WatchCrown, WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoom, WatchRoomRead, WatchingEntry, WatchingMap, DiscussLine, DiscussQuery } from './types';
 
 /**
@@ -205,8 +206,16 @@ function toMessage(row: MessageRow): WatchMessage {
  * never arrived has none, and is tried again.
  */
 function refused(error: { code?: string; message?: string } | null, fallback: string): Error {
+  // Not a no of the room's: with a sign-in again the same write goes through, so it is not let go of.
+  if (signInRanOut(error)) return new Error(SIGN_IN_RAN_OUT);
   if (error?.code === '42501' || /row-level security/i.test(error?.message ?? '')) return new OwnRoomRefusal(NOT_ALLOWED);
   return typeof error?.code === 'string' && error.code.length > 0 ? new OwnRoomRefusal(fallback) : new Error(fallback);
+}
+
+/** The same for what only some may do: the rule's own words only when the rule said no (refusal-words.ts). */
+async function refusedBy(error: { code?: string; message?: string }, rule: string): Promise<Error> {
+  const session = await roomClient()?.auth.getSession().catch(() => null);
+  return new Error(whyRefused(error, rule, (session?.data.session ?? null) !== null));
 }
 
 function requireClient(): SupabaseClient {
@@ -457,17 +466,17 @@ class SupabaseWatchRepository implements WatchRepository {
 
   async setGuestsCanTalk(roomId: string, allowed: boolean): Promise<void> {
     const { error } = await requireClient().rpc('watch_room_guests_talk', { room: roomId, allowed });
-    if (error) throw new Error('ONLY THE HOST OR A CROWN CAN CHANGE THAT.');
+    if (error) throw await refusedBy(error, 'ONLY THE HOST OR A CROWN CAN CHANGE THAT.');
   }
 
   async setRoomPrivacy(roomId: string, privacy: RoomPrivacy, password: string | null): Promise<void> {
     const { error } = await requireClient().rpc('watch_room_set_privacy', { room: roomId, new_privacy: privacy, new_password: password });
-    if (error) throw new Error(error.code === '22023' ? 'THAT NEEDS A PASSWORD.' : 'ONLY THE HOST CAN CHANGE THAT.');
+    if (error) throw error.code === '22023' ? new Error('THAT NEEDS A PASSWORD.') : await refusedBy(error, 'ONLY THE HOST CAN CHANGE THAT.');
   }
 
   async removeFromRoom(roomId: string, userId: string): Promise<void> {
     const { error } = await requireClient().rpc('watch_remove_member', { room: roomId, person: userId });
-    if (error) throw new Error('ONLY THE HOST OR A CROWN CAN REMOVE SOMEBODY.');
+    if (error) throw await refusedBy(error, 'ONLY THE HOST OR A CROWN CAN REMOVE SOMEBODY.');
   }
 
   async readRoomOutline(roomId: string): Promise<RoomOutline | null> {
@@ -700,7 +709,8 @@ class SupabaseWatchRepository implements WatchRepository {
 
   async joinByLink(secret: string): Promise<string | null> {
     const { data, error } = await requireClient().rpc('watch_join_link', { link: secret });
-    if (error) return null;
+    // Only an answer says a link is dead: a request that failed says nothing about it.
+    if (error) throw refused(error, 'THE ROOM COULD NOT BE REACHED.');
     return typeof data === 'string' ? data : null;
   }
 
@@ -847,7 +857,7 @@ class SupabaseWatchRepository implements WatchRepository {
 
   async announceRoom(roomId: string, on: boolean, privacy: RoomPrivacy, password: string | null): Promise<void> {
     const { error } = await requireClient().rpc('watch_room_announce', { room: roomId, turn_on: on, new_privacy: privacy, new_password: password });
-    if (error) throw new Error(error.code === '22023' ? 'THAT NEEDS A PASSWORD.' : 'ONLY THE HOST CAN CHANGE THAT.');
+    if (error) throw error.code === '22023' ? new Error('THAT NEEDS A PASSWORD.') : await refusedBy(error, 'ONLY THE HOST CAN CHANGE THAT.');
   }
 
   async passOn(roomId: string, heirId: string): Promise<boolean> {

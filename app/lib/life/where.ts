@@ -21,11 +21,11 @@
  * typical life from about 200. The first suns at 100 with his leave. The rest keep their old lengths, moved to follow.
  */
 export const LIFE_YEARS = {
-  protoFrom: 10e6,
-  protoTo: 30e6,
-  firstSuns: 100e6,
-  protoFadeFrom: 100e6,
-  igniteFrom: 200e6,
+  protoFrom: 10e6, /* REAL B9 */
+  protoTo: 30e6, /* REAL B9 */
+  firstSuns: 100e6, /* REAL B9 */
+  protoFadeFrom: 100e6, /* REAL B9 */
+  igniteFrom: 200e6, /* REAL B9 */
   igniteTo: 250e6,
   winnowTo: 300e6,
   greenFrom: 300e6,
@@ -39,7 +39,7 @@ export const HABIT = { line: 0.2, wetFrom: 0.1, lockedShare: 0.25 } as const;
 /** "Old enough": a seeded wait after a world's sun lit before it goes GREEN (his 100 to 250 Myr), and its rise to full. */
 export const OLD_ENOUGH = { least: 100e6, most: 250e6, rise: 20e6 } as const;
 /** The sky's warmth, kelvin: room warm in the primordials' time; typical life begins under a cold sky, by its own sun. */
-export const WARM = { room: 293, from: 50e6, to: 100e6 } as const;
+export const WARM = { room: 293, from: 50e6, to: 100e6 } as const; /* REAL B10 */
 
 /** What the life layer reads of a world (a planet, a moon, a belt or a comet). */
 export type WorldFacts = {

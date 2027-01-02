@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import FindLine, { useTyped } from './FindLine';
 import { Waiting } from './Kino';
@@ -12,8 +13,8 @@ import type { Play, WatchPart } from './WatchView';
 const ASKED: Readonly<Record<WatchPart, string>> = { kino: 'A film or a series', youtube: 'Anything on YouTube', all: 'Anything to watch' };
 
 /** FIND, in the view one is in: what is found comes while one types, and a touch on it plays. */
-export default function Find({ part, today, onPlay }: { part: WatchPart; today: number; onPlay: Play }) {
-  const { typed, setTyped, words, coming } = useTyped();
+export default function Find({ part, today, had, onTyped, onPlay }: { part: WatchPart; today: number; /** What was typed when one left for the whole list. */ had: string; onTyped: (typed: string) => void; onPlay: Play }) {
+  const { typed, setTyped, words, coming } = useTyped(had);
   const [music, setMusic] = useState<'off' | 'only'>('off');
   const kino = part === 'kino';
   const named = part !== 'youtube';
@@ -39,7 +40,7 @@ export default function Find({ part, today, onPlay }: { part: WatchPart; today: 
 
   return (
     <section className="way-find" aria-label="Find">
-      <FindLine asked={ASKED[part]} typed={typed} onTyped={setTyped} />
+      <FindLine asked={ASKED[part]} typed={typed} onTyped={(now) => (setTyped(now), onTyped(now))} />
       <div className="way-find-found">
         {clips > 0 ? (
           <p className="way-words">
@@ -61,6 +62,13 @@ export default function Find({ part, today, onPlay }: { part: WatchPart; today: 
           <button type="button" className="way-key" onClick={videos.more} data-explain="Brings more of what was found.">
             More
           </button>
+        ) : null}
+        {words !== '' && !busy ? (
+          <p className="way-also">
+            <Link href={`/m/media?q=${encodeURIComponent(words)}`} data-explain="Asks every source for these words: videos, sound, pictures and reading, in one list. The phone's back leads here again.">
+              Look everywhere for “{words}”
+            </Link>
+          </p>
         ) : null}
       </div>
     </section>

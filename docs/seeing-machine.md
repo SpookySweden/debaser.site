@@ -273,6 +273,17 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   `permissions.remove`. `incognito: not_allowed` keeps private windows out. Proof: `scripts/drive-see-tabwatch.cjs` (T1-T8, a real
   Edge, pretend media sites; mutant `unnamed` must fail T4), Temp/check-see-extension.cjs (MEDIA IN ORDINARY TABS block), the site's
   Temp/check-up-next-tabs.cjs, scripts/drive-up-next-tabs.cjs and scripts/probe-tab-watches.cjs (live, A/B).
+- **YOUR BROWSER'S OWN HISTORY** (extension 0.9.10; SPEC-bring-your-history.md step 3): `extension/ownhistory.js`, the switch in
+  `chrome.storage.local` `ownHistory` (`{on, name, at, reader, last, out, caught}`; absent while off), on only by the SITES page's `#ownhistory` row
+  ([ BRING MY HISTORY ], `OWN_HISTORY_WORDS.ask`, [ YES, BRING IT ]) and the browser's box for `history`. debaser.site's top frame asks
+  `{see:'own-history', reader}` (OwnHistoryKeeper: as the page opens, comes back into view, and every ten minutes) and gets
+  `{on, name, mark, lines:[{address, title, at}], more}`: two days of history at a time, at most 400 lines; the place (`at`) moves only after
+  `{see:'own-history-taken', mark}`. `off:true` switches it off, `skip:true` (HISTORY paused) moves the place to now without a line. The first
+  account whose page kept a hand-over (`reader`) is the only one that gets any. DELETE on the SITES page keeps a wish (`ownHistoryWipe`) until
+  the site, signed in as that account, deleted every line with that browser's `name` and says `own-history-wiped`. Site's half:
+  `app/lib/history/visits/own-history.ts` and `own-history-lines.ts` (YouTube pages become YOUTUBE lines; a watch a Takeout file brought within ten
+  minutes is not written twice), drawn by `OwnHistoryRow` in HISTORY's BRING IN and the PRIVACY tab. Firefox: the same, over the bridge (not
+  driven there). Proof: Temp/check-own-history.cjs, scripts/drive-see-ownhistory.cjs, the block in Temp/check-see-extension.cjs.
 - **Firefox** (decision 82, extension 0.9.1): one source, two manifests. `scripts/build-firefox-extension.cjs` writes the Firefox one
   (`firefoxManifest`) into a folder outside the repo; the site serves only the Edge/Chrome copy. Talking: Firefox has no
   `externally_connectable`, so `extension/bridge.js` (content script, `https://debaser.site/*`, top frame, document_start) relays

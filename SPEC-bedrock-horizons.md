@@ -283,7 +283,10 @@ preset, a block change showing in the far view within the patch delay; and a Jav
 **E. Consoles.** MCXboxBroadcast extension with Luke's bot account; BedrockConnect steps written for the page.
 **Proof:** the server shows as a joinable friend's world on a console or the Xbox app.
 
-**F. The project page (hidden until launch).** `ARCHIVE_PROJECTS` gets a second entry and `app/projects/bedrock-horizons/`
+**F. The project page (built 2 January 2027, and shown, as asked on 2026-12-05).**
+As built: `/projects/bedrock-horizons`, its words in `app/lib/projects/horizons.ts`, the status by `app/api/minecraft/status` (one ask of the
+game's own port at most every 30 s; it promises no answer, and says so when none comes). Mock: `NEXT_PUBLIC_MINECRAFT_DATA_SOURCE=mock`.
+Proved by `Temp/check-horizons.cjs` and `scripts/drive-horizons.cjs`. The plan was: `ARCHIVE_PROJECTS` gets a second entry and `app/projects/bedrock-horizons/`
 its own page in the site's window style (`docs/design.md`): what it is, how to join (Java, Bedrock on phone/Windows,
 console via friends or DNS), the two addresses with copy buttons, and the live status line. The status comes from a
 small server route that pings the game server's status port on SERVER (Java server-list ping on localhost), cached

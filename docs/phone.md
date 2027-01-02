@@ -102,9 +102,10 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   on), the QUEUES (`?queues`) to MY MUSIC's QUEUE, RADIO or PLAYLISTS tab, SEARCH (`?search=1` empty, `?search=<words>`)
   to `/m/search` (`?q=<words>`). Each is read by the desktop window's own reader, so the two can't drift; they are plain
   word reads, so the proxy runs them as they are and nothing is copied. Only the window's own values cross: every other
-  word on the address is dropped (`/forum?letter=abc&utm_source=x` to `/m/letters/abc`). A room not on yet
-  (`?watch=new`) and a private room's link (`?join=`) keep the whole address on the desktop page, even beside another
-  window word, so the room is never lost; VANITY (`?music=vanity`) is not on the phone either. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
+  word on the address is dropped (`/forum?letter=abc&utm_source=x` to `/m/letters/abc`). A room's own link
+  (`?join=<secret>`) goes to `/m/room/join` (`PhoneJoin.tsx`), which asks for the room and gives its place to `/m/room/<id>`.
+  A room not on yet (`?watch=new`) keeps the whole address on the desktop page. Both win over any other window word, so
+  the room is never lost; VANITY (`?music=vanity`) is not on the phone either. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
   **A link preview's fetcher is never forwarded:** WhatsApp's, Discord's, Slack's, Telegram's and Facebook's fetch a
   shared link first to draw its card; Next's `userAgent` reads them as bots (Slack's picture fetcher as no phone), so
   they get the desktop page with its title and picture. `Temp/check-phone-parity.cjs` asks with each one's user agent
@@ -326,7 +327,7 @@ router) and tests what it draws, including that every key carries its words for 
   in the same order. Each card: LIVE · MUSIC or STREAM · the host, the room's name, what is on, and JOIN. A private
   room shows its counts and no key, as on the desktop. Signed out it says so, with LOG IN; joining needs no account.
 - **The forward:** `/stream` and `/stream?tab=live` go to `/m/stream` on a phone. Every other tab (CANVASES, ABOUT) and
-  a window the phone lacks (`?watch=new`, a private room's `&join=`, `room`, VANITY) stays on the desktop page
+  a window the phone lacks (`?watch=new`, `room`, VANITY) stays on the desktop page
   (`PHONE_QUERY`, `PHONE_VALUES` in `forward.ts`; held by `Temp/check-phone-parity.cjs`); a window it has goes to its
   screen (WHO IS SENT TO /m, "A window opened from an address").
 - **A room** (`PhoneRoom.tsx`): JOIN opens `/m/room/<id>`, the room's own phone address. The desktop's own room is
@@ -414,9 +415,36 @@ line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
 - **Writing** (`ForumWriter.tsx`): the first line of a post is its name. Half-written words are kept in this browser at every letter
   (`app/lib/forum/phone-drafts.ts`); sending without a name goes through `needName` (`app/lib/door/need-name.ts`) and loses nothing.
   A picture is made smaller (2000 wide) and filed only when one sends.
+- **A pinned post one has read is short:** its name and READ IT AGAIN, until something new is said on it; whoever goes to it (FIND, its
+  address, ANSWER) has it whole. On its side the phone is low: GALLERY, STREAMS and ACTIVITY stand in the one row with the name.
 - **A long way is not flown through:** FIND and the cover's lines put one down a screen before the post and glide from there.
 - Not here, and on `/m/forum`: the sorts, FILE UNDER, faces and flags beside names, an answer's number, the exact date.
 - Proof: `node Temp/run-mock-drive.cjs scripts/drive-forum-one-page.cjs --part look|ways|write|rest|sizes`.
+
+## ROOM, the seat (the record: `/m/disc/room`, `/m/disc/room/<id>`)
+What everybody with a phone gets for a room on THE DISC since January 2027. **The way back is one line:** `FOR_ALL` in
+`app/components/phone/rooms/seat/use-seat.ts` (`false`: only with `?try=b`, kept for the tab; `?try=off` ends it). `?try=0` shows one tab the older layout until about 9 January.
+`/m/room/<id>` (OLDER PHONE VIEW) is the screen above, untouched. Sketch A can be opened at `?try=a` until about 9 January; then
+`rooms/try/` and `scripts/drive-room-try.cjs` go.
+
+- **The room itself is the site's own** (`WatchRoom.tsx`): player, keeping in step, who leads, who may do what. It hands its pieces
+  (`seat/room-pieces.ts`) to `seat/RoomSeat.tsx`, which only says where each one stands. A rule changed there is changed here.
+- **The player stands at one place in the page** and is moved by the style sheet alone (`useGivingWay`: a transform). Put it in a sheet, or
+  in a branch, and it starts again. `window.__made` in the drive counts it.
+- **A flick down and the picture gives way**, half as large at the top, its name and LARGE beside it; a flick up and it is large. It rests large
+  or small (scroll-snap). No key ever lies on the picture. Small, an unseen key over it makes it large: another site's player
+  would keep the touch to itself.
+- **Chat, the newest on top,** right under the picture, with the hour. What was said over something else stands under its name.
+- **A comment** is left by COMMENT AT 3:12, beside SEND, which is there only while something is written; the moment is the one at which one
+  began. **Nothing new is kept for it** (`app/lib/watch/remarks.ts`, `Temp/check-room-remarks.cjs`): its words begin with the moment
+  ("3:12 the wind here") and the line's own second is the same one. Both must agree, so "10:30 I am off to bed" is chat. On a computer it
+  reads as those words. A mark of its own in the database would be one column; that waits for a yes.
+- **Comments of other evenings come again** as their moment goes by (`seat/use-again.ts`), from the lines the thing's DISCUSS page shows, so
+  who may see them, and whose name, is the database's own rule. Chat of other evenings does not.
+- **The foot:** where one writes, HOME, MORE. Above it NEXT with its name, and PLAY for whoever runs the room. In somebody else's room MUTE
+  stands where PAUSE would, and LEAVE ROOM in the head. Everything else is in MORE, in words; the whole queue, the settings and the devices
+  are still the desktop's windows, opened from there.
+- Proof: `node Temp/run-mock-drive.cjs scripts/drive-phone-seat.cjs --part two|use|look|sizes` (`two`: two people with an account each).
 
 ## SEARCH and NOTIFICATIONS (step 8b, `/m/search`, `/m/notifications`)
 - **SEARCH** (`PhoneSearch.tsx`): the desktop SEARCH window's own body (`SearchBody`), the same groups from the same
@@ -647,7 +675,7 @@ line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
   thumb high (`.phone-desk`); a fold is kept, as on the desktop. Signed out it says so, with LOG IN. A desk asked for on
   a phone screen lands here: the bell's [ DESK ] (`openDesk`, PhoneWindowBridge) and a `?desk` link (phoneHref). Its
   rows land on phone screens: a reply on `/m/thread/<id>`, LIVE NOW's room on `/m/room/<id>` (phoneHref takes
-  `?watch=<id>` on any page since 11a; `?watch=new` and a private room's `&join=` keep the desktop page). The daily
+  `?watch=<id>` on any page since 11a; a room's own link `?join=` goes to `/m/room/join`; `?watch=new` keeps the desktop page). The daily
   AUTO POP-UP stays a desktop window's. A phone opening a shared `/forum?desk=1` from outside still gets the desktop
   page (the proxy forwards by path only; noted on R1201-18). Proof: `drive-phone-play` 1-7, `check-phone-href`.
 - **ARCADE** (11b, `/m/arcade`): the arcade window's own `GamesHub` (`PhoneArcade.tsx`), full width, its plates a thumb

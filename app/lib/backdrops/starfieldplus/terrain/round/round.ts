@@ -20,13 +20,16 @@ import { Far, farStrength } from './far';
 import { Crowns } from './crowns';
 import { CROWNS_ON } from './crown-switch';
 import { GREAT } from './great-switch';
+import type { Night } from './light-now';
+import { SkinLight } from './light-skins';
+import { nightFrom, tellNight } from './light-words';
 import { bare, places, thrownBack, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, comesIn, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, standAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
-export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; /** The country's two woods (paper-country.ts). */ woods: readonly number[]; ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; /** The country's two woods (paper-country.ts). */ woods: readonly number[]; ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; /** What there is besides the sun and the day's sky (`light-now.ts`); none: a bench's own light, by day. */ night?: Night; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
 export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
 /** The most a picture may hold: this lane's budget (BRIEF, 1, and what the small chip said since). */
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
@@ -80,6 +83,8 @@ export class Round {
     corners: (n, S, A) => { const base = cornersOf(n, S, A, this.row); this.drawer.row(n, this.row, base); },
     row: (n, row, base) => { if (this.card === null) return; this.base[n.slot] = base; this.sendCorners(this.card.gl, n.slot, row); },
   };
+  /** THE HILLS' SHADE as the sun goes on (`light-skins.ts`). */
+  readonly light = new SkinLight();
   private cell = 0.002;
   /** How calm the meadow is to be, by the eye's height. */
   calm = 0;
@@ -96,7 +101,7 @@ export class Round {
   step = KNOBS.stepCells;
   /** How wrong, in cells, a node may be drawn with fewer corners. */
   faint: number = FAINT[0];
-  private card: { gl: WebGL2RenderingContext; programs: Programs; P: Record<string, Program>; /** A skin as one picture of whole numbers, before it is taken apart. */ whole: WebGLTexture; wholeFrame: WebGLFramebuffer; corners: WebGLTexture; h: WebGLTexture; skin: WebGLTexture[]; /** The map's sheets (paper.ts): being made, every square's, whose each is (as `places`), and the frame it is made in. */ sheet: WebGLTexture; mapPlaces: WebGLTexture; sheets: WebGLTexture; sheetFrame: WebGLFramebuffer; /** The country's sheets and what they are made from (paper-country.ts). */ lands: WebGLTexture; calm: WebGLTexture; calmFrame: WebGLFramebuffer; /** ...the ways to its rivers; the broad land of level 1, a place for each of its 96 squares. */ ways: WebGLTexture; wayFrame: WebGLFramebuffer; broad: WebGLTexture; layers: number; kind: WebGLTexture; river: WebGLTexture; rivers: WebGLTexture; /** The rivers' cuts (THE LAND'S RECORD), every skin's; and the frame they are drawn through. */ cuts: WebGLTexture; cutFrame: WebGLFramebuffer; /** The grain's chance numbers. */ chances: WebGLTexture; /** Each skin's square: its place on the face (of 1,024) and its level. */ places: WebGLTexture; lays: WebGLTexture[]; frames: WebGLFramebuffer[]; riverFrame: WebGLFramebuffer; copy: WebGLFramebuffer; mesh: WebGLVertexArrayObject; each: WebGLBuffer; bars: WebGLVertexArrayObject; bar: WebGLBuffer; none: WebGLVertexArrayObject; /** Its own picture of the land, the one shown before, and their depth; made for a size. */ own: { w: number; h: number; t: WebGLTexture[]; f: WebGLFramebuffer[]; /** Where it is drawn, some looks a cell. */ m: WebGLFramebuffer; b: WebGLRenderbuffer[]; /** What lies under the water: the picture before it, and its depth. */ u: { t: WebGLTexture[]; f: WebGLFramebuffer } } | null } | null = null;
+  card: { gl: WebGL2RenderingContext; programs: Programs; P: Record<string, Program>; /** A skin as one picture of whole numbers, before it is taken apart. */ whole: WebGLTexture; wholeFrame: WebGLFramebuffer; corners: WebGLTexture; h: WebGLTexture; skin: WebGLTexture[]; /** The map's sheets (paper.ts): being made, every square's, whose each is (as `places`), and the frame it is made in. */ sheet: WebGLTexture; mapPlaces: WebGLTexture; sheets: WebGLTexture; sheetFrame: WebGLFramebuffer; /** The country's sheets and what they are made from (paper-country.ts). */ lands: WebGLTexture; calm: WebGLTexture; calmFrame: WebGLFramebuffer; /** ...the ways to its rivers; the broad land of level 1, a place for each of its 96 squares. */ ways: WebGLTexture; wayFrame: WebGLFramebuffer; broad: WebGLTexture; layers: number; kind: WebGLTexture; river: WebGLTexture; rivers: WebGLTexture; /** The rivers' cuts (THE LAND'S RECORD), every skin's; and the frame they are drawn through. */ cuts: WebGLTexture; cutFrame: WebGLFramebuffer; /** The grain's chance numbers. */ chances: WebGLTexture; /** Each skin's square: its place on the face (of 1,024) and its level. */ places: WebGLTexture; lays: WebGLTexture[]; frames: WebGLFramebuffer[]; riverFrame: WebGLFramebuffer; copy: WebGLFramebuffer; /** The meshes' faces; and for each call of `land` its pieces (`lot`). */ index: WebGLBuffer; lots: ({ mesh: WebGLVertexArrayObject; each: WebGLBuffer; room: number } | undefined)[]; bars: WebGLVertexArrayObject; bar: WebGLBuffer; none: WebGLVertexArrayObject; /** Its own picture of the land, the one shown before, and their depth; made for a size. */ own: { w: number; h: number; t: WebGLTexture[]; f: WebGLFramebuffer[]; /** Where it is drawn, some looks a cell. */ m: WebGLFramebuffer; b: WebGLRenderbuffer[]; /** What lies under the water: the picture before it, and its depth. */ u: { t: WebGLTexture[]; f: WebGLFramebuffer } } | null } | null = null;
   row: Float32Array = new Float32Array(FLOATS);
   private rows = new Float32Array(SLOTS * 20);
   /** HOW HIGH THE SHADE STANDS over the land under the eye, anywhere on the ball (`far.ts`). */
@@ -130,10 +135,9 @@ export class Round {
     const river = tex(T2, 1, gl.RGBA8, SKIN, SKIN, 0, N, N), rivers = tex(T3, 1, gl.RGBA8, SKIN, SKIN, layers, L, L), lays = [0, 1].map(() => tex(T2, 1, gl.RGBA32F, SIDE, SIDE, 0, N, N)), kind = tex(T2, 1, gl.RGBA8, SIDE, SIDE, 0, N, N), whole = tex(T2, 1, gl.RGBA32UI, SKIN, SKIN, 0, N, N), cuts = tex(T3, 1, gl.RG8, SKIN, SKIN, layers, L, L), sheet = tex(T2, 1, gl.RGBA8, SKIN, SKIN, 0, N, N), maps = Math.min(SHEETS, layers), sheets = tex(T3, 1, gl.RGBA8, SKIN, SKIN, maps, N, N), mapPlaces = tex(T2, 1, gl.RGBA16UI, maps, COUNTRY_ON ? 2 : 1, 0, N, N), ways = tex(T3, 1, gl.RGBA8, SKIN, SKIN, maps, L, L), broad = tex(T3, 1, gl.RGBA16F, SKIN, SKIN, 96, L, L), lands = tex(T3, 1, gl.RGBA8, SKIN, SKIN, COUNTRY_ON ? maps : 1, L, L), calm = tex(T2, 1, gl.RGBA8, SIDE, SIDE, 0, N, N), calmed = tex(T2, 1, gl.RGBA8, SKIN, SKIN, 0, N, N);
     const wayFrame = frame(sheet), wayDepth = gl.createRenderbuffer() as WebGLRenderbuffer; gl.bindRenderbuffer(gl.RENDERBUFFER, wayDepth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, SKIN, SKIN); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, wayDepth);
     const dots = tex(T2, 1, gl.RG8, CHANCE, CHANCE, 0, L, L); gl.texParameteri(T2, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T2, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texSubImage2D(T2, 0, 0, 0, CHANCE, CHANCE, gl.RG, gl.UNSIGNED_BYTE, chancePairs()); const places = tex(T2, 1, gl.RGBA16UI, layers, 1, 0, N, N);
-    const mesh = gl.createVertexArray() as WebGLVertexArrayObject, each = gl.createBuffer() as WebGLBuffer, index = gl.createBuffer(); gl.bindVertexArray(mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, meshIndex(), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, each); gl.bufferData(gl.ARRAY_BUFFER, this.rows.byteLength, gl.DYNAMIC_DRAW);
-    for (let k = 0; k < 5; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, k * 16); gl.vertexAttribDivisor(k, 1); }
+    const index = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, meshIndex(), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     const bars = gl.createVertexArray() as WebGLVertexArrayObject, bar = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(bars); gl.bindBuffer(gl.ARRAY_BUFFER, bar); for (let k = 0; k < 2; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, k === 0 ? 4 : 2, gl.FLOAT, false, 24, k * 16); gl.vertexAttribDivisor(k, 1); }
-    this.card = { gl, programs, P, whole, wholeFrame: frame(whole), corners, h, skin, layers, kind, river, rivers, chances: dots, places, lays, frames: [4, 3, 3].map((n) => { const f = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.drawBuffers(Array.from({ length: n }, (_, k) => gl.COLOR_ATTACHMENT0 + k)); return f; }), riverFrame: frame(river), cuts, cutFrame: gl.createFramebuffer() as WebGLFramebuffer, sheet, sheets, mapPlaces, sheetFrame: frame(sheet), lands, calm, calmFrame: frame(calmed), ways, wayFrame, broad, copy: gl.createFramebuffer() as WebGLFramebuffer, mesh, each, bars, bar, none: gl.createVertexArray() as WebGLVertexArrayObject, own: null };
+    this.card = { gl, programs, P, whole, wholeFrame: frame(whole), corners, h, skin, layers, kind, river, rivers, chances: dots, places, lays, frames: [4, 3, 3].map((n) => { const f = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.drawBuffers(Array.from({ length: n }, (_, k) => gl.COLOR_ATTACHMENT0 + k)); return f; }), riverFrame: frame(river), cuts, cutFrame: gl.createFramebuffer() as WebGLFramebuffer, sheet, sheets, mapPlaces, sheetFrame: frame(sheet), lands, calm, calmFrame: frame(calmed), ways, wayFrame, broad, copy: gl.createFramebuffer() as WebGLFramebuffer, index, lots: [], bars, bar, none: gl.createVertexArray() as WebGLVertexArrayObject, own: null };
     this.free = Array.from({ length: layers }, (_, k) => layers - 1 - k); this.freeMaps = Array.from({ length: maps }, (_, k) => maps - 1 - k); this.slots = Array.from({ length: SLOTS }, () => null);
     return this.card;
   }
@@ -142,7 +146,7 @@ export class Round {
   bake(gl: WebGL2RenderingContext, S: Square, name: string, layer: number, again: boolean): void {
     const c = this.card as NonNullable<Round['card']>, step = ((2 / 4 ** S.l) * RADIUS) / CORE, { look } = this;
     gl.activeTexture(gl.TEXTURE0);
-    let map = this.skins.get(name)?.map ?? -1;
+    let map = this.skins.get(name)?.map ?? -1; const cuts: number[] = [];
     if (!again) { gl.bindTexture(gl.TEXTURE_2D, c.places); gl.texSubImage2D(gl.TEXTURE_2D, 0, layer, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, new Uint16Array([S.i & 1023, S.j & 1023, S.l, S.l === 1 ? broadAt(S.f, S.i, S.j) : S.l === 2 ? broadAt(S.f, S.i >> 2, S.j >> 2) : 0])); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.h); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, SIDE, SIDE, 1, gl.RED, gl.FLOAT, S.h); }
     gl.bindTexture(gl.TEXTURE_2D, c.kind); const { both, lay0, lay1 } = S.ready === undefined ? sideOf(S) : { both: S.ready.kind, lay0: S.ready.lays?.[0] ?? null, lay1: S.ready.lays?.[1] ?? null }; // (Side by side already where a helper made it, the land's or the hand's.)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RGBA, gl.UNSIGNED_BYTE, both); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
@@ -153,10 +157,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.riverFrame); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (bars.length > 0) { gl.useProgram(c.P.river.p); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(bars), gl.STREAM_DRAW); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bars.length / 6); gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); }
     // THE LAND'S RECORD: the cuts those rivers lie in (levels 2 to 4 have any, and no look asks for one of a finer level: words.ts, `cutHere`).
-    if (S.l < 5) { const wide: number[] = [], C = S.cuts, F = FACES[S.f], a = -1 + (2 * S.i + 1) / 4 ** S.l, b = -1 + (2 * S.j + 1) / 4 ** S.l, up = [0, 1, 2].map((k) => F[k] + a * F[3 + k] + b * F[6 + k]), l2 = Math.hypot(...up), sun = look.sun, high = (sun[0] * up[0] + sun[1] * up[1] + sun[2] * up[2]) / l2, flat = sun.map((v, k) => v - (high * up[k]) / l2), x = flat[0] * F[3] + flat[1] * F[4] + flat[2] * F[5], y = flat[0] * F[6] + flat[1] * F[7] + flat[2] * F[8], len = Math.hypot(x, y) || 1;
-      if (C !== undefined) for (let k = 0; k < C.length; k += 1) if (C[k] > 0 && Math.sqrt(L[k * 6 + 5]) / step >= PLAIN[0]) wide.push(L[k * 6], L[k * 6 + 1], L[k * 6 + 2], L[k * 6 + 3], L[k * 6 + 4] / step, Math.min(1, C[k] / step / 2));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, c.cutFrame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.cuts, 0, layer); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0.5, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      if (wide.length > 0) { gl.useProgram(c.P.cut.p); gl.uniform2f(c.P.cut.at.uWay, x / len, y / len); gl.uniform1f(c.P.cut.at.uDeep, 2 * step * 0.62); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(wide), gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, wide.length / 6); } }
+    if (S.l < 5) { const C = S.cuts; if (C !== undefined) for (let k = 0; k < C.length; k += 1) if (C[k] > 0 && Math.sqrt(L[k * 6 + 5]) / step >= PLAIN[0]) cuts.push(L[k * 6], L[k * 6 + 1], L[k * 6 + 2], L[k * 6 + 3], L[k * 6 + 4] / step, Math.min(1, C[k] / step / 2));
+      this.cutsInto(gl, S.l, S.f, S.i, S.j, layer, Float32Array.from(cuts)); }
     }
     // THE BALL AND THE MAP: its sheet, where it has one.
     // (It knows nothing of the sun. And levels 0 and 1 are never drawn but as a map: they need no other skin.)
@@ -196,10 +198,18 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
       gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); (m === 0 ? [c.skin[0], c.skin[1], c.rivers, c.skin[2]] : c.skin).forEach((t, k) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, t, m, layer));
       if (m === 1) { gl.useProgram(c.P.half.p); gl.uniform1i(c.P.half.at.uU, 0); } if (m > 0) gl.uniform1i(c.P.half.at.uM, m); gl.viewport(0, 0, SKIN >> m, SKIN >> m); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    this.choice.made(name, layer, S, map); this.hand?.madeSkin(name);
+    this.choice.made(name, layer, S, map); this.light.made(this.skins.get(name), S, cuts); this.hand?.madeSkin(name);
     this.told.made += 1;
   }
 
+  /** ...the cuts drawn, each with the side of it that the sun falls on (again as the sun goes on: `light-skins.ts`). `wide`: six numbers a stretch. */
+  cutsInto(gl: WebGL2RenderingContext, l: number, f: number, i: number, j: number, layer: number, wide: Float32Array): void {
+    const c = this.card as NonNullable<Round['card']>, step = ((2 / 4 ** l) * RADIUS) / CORE, F = FACES[f], a = -1 + (2 * i + 1) / 4 ** l, b = -1 + (2 * j + 1) / 4 ** l, up = [0, 1, 2].map((k) => F[k] + a * F[3 + k] + b * F[6 + k]), l2 = Math.hypot(...up), sun = this.look.sun, high = (sun[0] * up[0] + sun[1] * up[1] + sun[2] * up[2]) / l2, flat = sun.map((v, k) => v - (high * up[k]) / l2), x = flat[0] * F[3] + flat[1] * F[4] + flat[2] * F[5], y = flat[0] * F[6] + flat[1] * F[7] + flat[2] * F[8], len = Math.hypot(x, y) || 1;
+    /* (Straight into its layer: nothing is copied.) */ gl.bindFramebuffer(gl.FRAMEBUFFER, c.cutFrame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.cuts, 0, layer); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0.5, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    if (wide.length > 0) { gl.useProgram(c.P.cut.p); gl.uniform2f(c.P.cut.at.uWay, x / len, y / len); gl.uniform1f(c.P.cut.at.uDeep, 2 * step * 0.62); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, wide, gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, wide.length / 6); }
+  }
+  /** (For `light-skins.ts`, which mustn't ask this file for a sum while it is being read.) */
+  readonly tallOf = tallAt;
   /**
    * THE STORES ARE LAID OUT BEFOREHAND. A card finds the room for a store (35 MB each for the inks) only when something is first drawn into it. From orbit only the map is drawn, so the first ground was drawn just as one began to fall, into
    * four of them at once: a third of a second without a picture. So one cell of nothing goes into each, a few pictures apart, as soon as the drawer is there.
@@ -256,7 +266,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     this.start(gl); this.far.dt = dt; if (this.near !== null) this.near.far = this.far; if (gl.isContextLost()) return;
     if (!this.awake()) { this.told.waiting = 1; gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h); return; } // (Its programs aren't translated yet: nothing is chosen, made or drawn, and nobody waits.)
     this.calm = calmFrom(eye.up ?? 0); this.cell = eye.cell; if (this.hand !== null) { this.hand.go(dt); this.hand.sink(this.roots); if (this.hand.fresh) this.choice.wake(); } // (What is dug changes how low and how high a piece is, and so what is chosen.)
-    this.choice.prepare(gl, eye, dt, most); this.hand?.water?.go(dt, this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.lakes?.work(this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
+    this.choice.prepare(gl, eye, dt, most); this.light.prepare(gl, this, this.card as NonNullable<Round['card']>, eye, dt, most > this.knobs.skins); this.hand?.water?.go(dt, this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.lakes?.work(this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
 
@@ -312,11 +322,21 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   }
   /** Land has come or risen close by: once all of it lies still, the near square of the sun's is made with it. */
   private moving = false;
-  private risen(): void { let some = this.told.corners > 0; for (const { node: n, far } of this.drawn) if (n.risen < 1 && far < 60) { some = true; break; } if (this.moving && !some) this.near?.shade?.landed(); this.moving = some; }
+  private risen(): void { if (this.near?.shade) this.near.shade.moves = this.told.corners > 0 || this.drawn.some(({ node: n }) => n.risen < 1); let some = this.told.corners > 0; for (const { node: n, far } of this.drawn) if (n.risen < 1 && far < 60) { some = true; break; } if (this.near?.shade) this.near.shade.risesHere = some; if (this.moving && !some) this.near?.shade?.landed(); this.moving = some; }
   /** Is this node drawn as a map (paper.ts)? By its nearness alone, a whole node at a time. */
   private onMap({ node: n, far }: Pick, eye: Eye): boolean { return n.l <= COUNTRY.levels && (n.l < 2 || far * eye.cell >= COUNTRY.to) && (this.choice.skinOf(n)?.map ?? -1) >= 0 && (!COUNTRY_ON || far * eye.cell >= COUNTRY.from || this.told_[this.choice.skinOf(n)?.map ?? 0] === 1); }
   /** What of the land lies in a square of the sun's, into it. How many faces. */
   private cast(gl: WebGL2RenderingContext, eye: Eye, way: Way): number { const { faces, nodes, levels, finest, step, faint } = this.told; this.land(gl, eye, false, way); const n = this.told.faces; Object.assign(this.told, { faces, nodes, levels, finest, step, faint }); return n; }
+  /** Whether this card can keep what lies past either end of its depth (`EXT_depth_clamp`), asked once. */
+  private ends: { gl: WebGL2RenderingContext; clamp: number | null } | null = null;
+  /**
+   * The pieces drawn by one call, in a store of their own that begins with them. (They lay one lot after another in ONE store, and each call was told where its lot begins: on a real card, by Direct3D, some calls then drew nothing, and whole pieces of ground were missing
+   * while land came in; the same picture drawn by software had them all. A store that was made anew in place, `bufferData` once more, did the same from then on: so one that gets too small is given up, and another made.)
+   */
+  private lot(gl: WebGL2RenderingContext, c: NonNullable<Round['card']>, m: number, rows: Float32Array, from: number, many: number): void {
+    let L = c.lots[m]; if (L === undefined || L.room < many) { if (L !== undefined) { gl.deleteVertexArray(L.mesh); gl.deleteBuffer(L.each); } L = c.lots[m] = { mesh: gl.createVertexArray() as WebGLVertexArrayObject, each: gl.createBuffer() as WebGLBuffer, room: Math.max(32, 2 ** Math.ceil(Math.log2(many))) }; gl.bindVertexArray(L.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, c.index); gl.bindBuffer(gl.ARRAY_BUFFER, L.each); gl.bufferData(gl.ARRAY_BUFFER, L.room * 80, gl.DYNAMIC_DRAW); for (let k = 0; k < 5; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, k * 16); gl.vertexAttribDivisor(k, 1); } }
+    gl.bindVertexArray(L.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, L.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, from * 20, many * 20);
+  }
   /** The faces themselves, into what is bound, with its depth. `count`: each look adds one step of red instead. `way`: seen from the sun instead, what lies in that square. */
   land(gl: WebGL2RenderingContext, eye: Eye, count = false, way: Way | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
@@ -339,7 +359,6 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     }
     told.nodes = q; told.faces = faces; if (q === 0) return;
     const A = 2 / Math.log2(FAR / NEAR), E = eye.at, high = Math.sqrt(dot(E, E)) - RADIUS; let from = 0;
-    gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 20);
     for (let kind = 0; kind < parts; kind += 1) { const paper = kind === 1 || kind === 4, dug = kind === 2, laked = kind > 2;
     if (!lots.some((n, k) => n > 0 && Math.floor(k / P) === kind)) continue;
     const { p, at } = (laked ? this.rock(gl, way !== null ? 'cast' : count ? 'count' : paper ? 'paper' : 'land') : undefined) ?? (way !== null ? ((dug || laked ? c.P.castDug : null) ?? c.P.cast) : count ? c.P.count : paper ? c.P.paper : (dug || laked ? c.P.dug : null) ?? c.P.land); gl.useProgram(p); look = paper ? this.look : this.lit(eye); if (COUNTRY_ON) { gl.uniform1f(at.uCell, eye.cell); gl.uniform1f(at.uAirs, airsAt(eye.up ?? 0)); gl.uniform3f(at.uWoodBy, look.woods[3] / look.ink[12], look.woods[4] / look.ink[13], look.woods[5] / look.ink[14]); }
@@ -352,17 +371,18 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const face = this.near?.face(eye) ?? null; if (face === null) gl.uniform4f(at.uFace, 0, 0, 0, 0); else gl.uniform4f(at.uFace, ...face);
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), COUNTRY_ON ? eye.rest : eye.tall, SKIRT, 0); gl.uniform3f(at.uFrom, E[0] / 1000, E[1] / 1000, E[2] / 1000); if (!COUNTRY_ON) gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));
-    gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
+    gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend); if (way === null) tellNight(gl, at, look, null, nightFrom(eye.up ?? 0));
+    /* (Nothing is cut off for lying too near or too far: of a great face close by, its depth told at its corners alone, parts come out past either end.) */ if (this.ends?.gl !== gl) this.ends = { gl, clamp: (gl.getExtension('EXT_depth_clamp') as { DEPTH_CLAMP_EXT: number } | null)?.DEPTH_CLAMP_EXT ?? null }; if (this.ends.clamp !== null && way === null) gl.enable(this.ends.clamp);
     gl.disable(gl.CULL_FACE); gl.depthMask(true); if (count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    for (let m = kind * P; m < (kind + 1) * P; from += lots[m], m += 1) if (lots[m] > 0) { for (let k = 0; k < 5; k += 1) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, from * 80 + k * 16); gl.drawElementsInstanced(gl.TRIANGLES, MESHES[m % P].faces * 3, gl.UNSIGNED_SHORT, MESHES[m % P].from * 2, lots[m]); }
+    for (let m = kind * P; m < (kind + 1) * P; from += lots[m], m += 1) if (lots[m] > 0) { this.lot(gl, c, m, rows, from, lots[m]); gl.drawElementsInstanced(gl.TRIANGLES, MESHES[m % P].faces * 3, gl.UNSIGNED_SHORT, MESHES[m % P].from * 2, lots[m]); }
     }
-    gl.disable(gl.BLEND); gl.bindVertexArray(null); if (this.near?.shade) this.near.shade.clear(gl); else { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); }
+    gl.disable(gl.BLEND); gl.bindVertexArray(null); if (this.ends !== null && this.ends.clamp !== null) gl.disable(this.ends.clamp); if (this.near?.shade) this.near.shade.clear(gl); else { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); }
   }
 }
 /** OVER THE CROWNS: the floor under single trees, which is the country's, as so many times the line's own ink of wood. */
 const floorOf = (l: Look): number[] => [0, 1, 2].map((c) => (l.woods[6 + c] * FLOOR) / l.ink[12 + c]);
-/** How far a skirt hangs down, against the distance from which its node is its parent's shape. */
-export const SKIRT = 0.012;
+/** How far a skirt hangs down, against the distance from which its node is its parent's shape. (At 0.012 a real card showed single cells of sky where pieces of different fineness meet.) */
+export const SKIRT = 0.05;
 
 /**
  * HOW TALL THE LAND IS DRAWN, by the eye's height over the ground (metres): the site's ten times from high orbit, the bench's 3 at 400 km, 2 at 40, 1.25 at 4, and true from 200 m down. One smooth curve of the height's logarithm that only climbs.

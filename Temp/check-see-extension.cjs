@@ -315,6 +315,24 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.ok(sites.includes("  await chrome.storage.local.set({ named: [...new Set([...named, ...sites])].sort(), aside: aside.filter((site) => !sites.includes(site)) });\n  // (0.9.5) A site whose leave was asked only to note media is now added by name, as any other.\n  await nameSites(sites);\n"), 'adding by name names the site and takes it off SET ASIDE');
   for (const [file, adds] of [['machine.js', 4], ['panel.js', 1]]) assert.equal((read(file).match(/await addByName\(/g) ?? []).length, adds, `${file}: a site added by name, by any key, is no longer kept apart`);
 }
+// YOUR BROWSER'S OWN HISTORY (0.9.10; SPEC-bring-your-history.md step 3): off until two presses on the SITES page and the browser's own box; the site reads the switch or switches it OFF; given to
+// debaser.site's top frame and one account alone; no address is kept by the extension. (What it does: Temp/check-own-history.cjs and, in a real
+// browser, scripts/drive-see-ownhistory.cjs, with their mutants.)
+{
+  const own = read('ownhistory.js');
+  const machine = read('machine.js');
+  const asks = worker.slice(worker.indexOf('chrome.runtime.onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
+  assert.ok(files.includes('ownhistory.js'), 'ownhistory.js is served with the rest');
+  assert.deepEqual([...new Set([...asks.matchAll(/message\.see === '(own-history[\w-]*)'/g)].map((each) => each[1]))], ['own-history', 'own-history-taken', 'own-history-wiped'], 'the site may say three things of it');
+  assert.ok(!asks.includes('startOwnHistory') && !asks.includes('deleteOwnHistory') && asks.includes("void (message.off === true ? stopOwnHistory() : message.skip === true ? skipOwnHistory(message.reader) : Promise.resolve())"), 'the site switches it off, never on');
+  assert.ok(asks.includes("if (sender.frameId !== 0) return answer({ see: 'own-history', on: false });"), "debaser.site's own top frame only");
+  assert.ok((worker.match(/startOwnHistory\(\)/g) ?? []).length === 1 && worker.includes("else if (message.see === 'own-history-set' && ['on', 'off', 'delete'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true)"), 'on only from the SITES page');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /ownHistory: \{ on: true/.test(read(file))), ['ownhistory.js'], 'the switch goes on in ownhistory.js alone');
+  assert.ok(machine.includes("keyFor('[ BRING MY HISTORY ]', KEY_WORDS.ownHistory, () => {") && machine.includes("keyFor('[ YES, BRING IT ]', KEY_WORDS.ownHistoryYes, () => {") && machine.includes("void chrome.permissions.request({ permissions: ['history'] }).then("), 'two presses, the plain words between them, then the browser\'s own box');
+  assert.ok(manifest.optional_permissions.includes('history') && !manifest.permissions.includes('history'), 'the history is an optional leave, never one it is put in with');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /chrome\.history\b/.test(read(file))).sort(), ['machine.js', 'ownhistory.js'], 'the history is read by IMPORT and this alone');
+  assert.ok(!/\bfetch\(|XMLHttpRequest|sendBeacon|chrome\.(?:tabs|scripting|cookies)/.test(own), 'it sends nothing itself and opens no page');
+}
 const external = worker.slice(worker.indexOf('onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
 assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page (but its own tab\'s trip, by `back`, pinned above)');
 // Its whole contents, whatever the machine does with line ends.

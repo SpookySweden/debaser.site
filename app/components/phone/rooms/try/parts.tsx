@@ -1,13 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { Fragment, memo, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { YouTubePlayable } from '../../../../lib/watch/youtube-player';
-import { usePhoneSheet } from '../../PhoneSheet';
+import { toNewest } from '../seat/giving-way';
 import type { Evening, Film, Line } from './evenings';
 
-/* What both sketches of a room are made of. The player stands at one place in the page and is only ever moved by the style sheet. */
+/* What sketch A of a room is made of (B is the room itself now: ../seat). The player stands at one place in the page and is only ever moved by the style sheet. */
 
 /** The evening as it goes on: what is on, what comes, what was said, and what one does about it. */
 export function useEvening(given: Evening) {
@@ -89,66 +88,6 @@ export function useLeft(player: YouTubePlayable | null, left: readonly Line[], h
   }, [player, left, hear]);
 }
 
-const lay = (picture: HTMLElement, aside: number, scale: number) => {
-  picture.style.transform = `translateX(${aside}px) scale(${scale})`;
-};
-
-/**
- * The picture gives way to the talk: `seat` sticks to the top and is as high as the small picture; `gap` is what the large one needs
- * more, and goes by as one reads. The picture fills what is left between the two at every moment, so it shrinks and grows under the
- * thumb and never lies on a word. Only its transform changes, so the player never hears of it.
- */
-export function useGivingWay(room: RefObject<HTMLElement | null>, box: RefObject<HTMLDivElement | null>, small: boolean) {
-  useEffect(() => {
-    const page = room.current?.closest('.disc-page');
-    const seat = box.current?.parentElement;
-    const gap = seat?.nextElementSibling;
-    const picture = box.current;
-    if (page === null || page === undefined || seat === null || seat === undefined || gap === null || gap === undefined || picture === null) return;
-    // What a turn of the phone changes is measured then, not at every step of the scroll.
-    let sizes = { high: 1, wide: 1, least: 1, beside: false };
-    let was = room.current?.hasAttribute('data-rt-small') ?? false;
-    const look = () => {
-      const free = gap.getBoundingClientRect().bottom - seat.getBoundingClientRect().top;
-      const { high, wide, least, beside } = sizes;
-      // (A sheet stands beside the picture only when the phone lies on its side.)
-      const scale = small && beside ? least : Math.min(1, Math.max(least, free / high));
-      lay(picture, wide * (least >= 1 ? 1 : (scale - least) / (1 - least)), scale);
-      const now = scale < least + 0.02;
-      if (now !== was) room.current?.toggleAttribute('data-rt-small', now);
-      was = now;
-    };
-    const measure = () => {
-      const turned = page.clientWidth > page.clientHeight;
-      // Who turns the phone on its side wants the picture: it is large then, wherever one was reading.
-      if (turned && !sizes.beside) page.scrollTo({ top: 0, behavior: 'instant' });
-      sizes = { high: picture.offsetHeight, wide: (seat.offsetWidth - picture.offsetWidth) / 2, least: seat.offsetHeight / picture.offsetHeight, beside: turned };
-      look();
-    };
-    measure();
-    page.addEventListener('scroll', look, { passive: true });
-    const turning = new ResizeObserver(measure);
-    turning.observe(page);
-    return () => {
-      page.removeEventListener('scroll', look);
-      turning.disconnect();
-    };
-  }, [room, box, small]);
-}
-
-/** What one has just said stands first in the talk: to there, if one was reading further down. */
-export const toNewest = () =>
-  window.requestAnimationFrame(() =>
-    window.requestAnimationFrame(() => {
-      const page = document.querySelector('.disc-page[data-up]');
-      const first = page?.querySelector('.rt-page > .rt-said > li');
-      const picture = page?.querySelector('[data-rt-picture]');
-      if (page === null || page === undefined || first === null || first === undefined || picture === null || picture === undefined) return;
-      const over = first.getBoundingClientRect().top - Math.max(picture.getBoundingClientRect().bottom, page.querySelector('.rt-a .rt-time')?.getBoundingClientRect().bottom ?? 0);
-      if (over < 0) page.scrollBy({ top: over, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    }),
-  );
-
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** In one's own room PLAY or PAUSE, for everybody in it; in somebody else's only the sound, on this phone. */
@@ -203,19 +142,6 @@ export function TimeRow({ player, playing, evening, onPlay, box }: { player: You
       </label>
       <FullKey box={box} className="rt-word" />
     </div>
-  );
-}
-
-const headLine = () => document.querySelector('.disc-head-line');
-/** LEAVE stands in the head, for a room that is somebody else's. One's own is never left, only turned away from. */
-export function LeaveWord({ onLeave }: { onLeave: () => void }) {
-  const head = useSyncExternalStore(() => () => undefined, headLine, () => null);
-  if (head === null) return null;
-  return createPortal(
-    <button type="button" className="disc-word rt-leave" onClick={onLeave} data-rt-leave data-explain="Leaves this room. HOME only turns away from it, and it plays on.">
-      LEAVE ROOM
-    </button>,
-    head,
   );
 }
 
@@ -294,32 +220,6 @@ export function Next({ next, mine, empty = false, onPlay }: { next: readonly Fil
         </button>
       )}
     </>
-  );
-}
-
-/** A sheet from the foot, over everything but the picture; the phone's own back shuts it. */
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (shut: (then?: () => void) => void) => ReactNode }) {
-  const shut = usePhoneSheet(true, onClose);
-  const sheet = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    // Right under the picture and its row, wherever they stand just now. (On its side a sheet stands beside them: the style sheet.)
-    const picture = document.querySelector('[data-rt-picture]');
-    if (sheet.current === null || picture === null) return;
-    const under = picture.getBoundingClientRect().bottom;
-    const row = document.querySelector('.rt-time')?.getBoundingClientRect();
-    const joined = row !== undefined && row.height > 0 && Math.abs(row.top - under) < 3;
-    sheet.current.style.setProperty('--rt-below', `${Math.round(joined ? row.bottom : under)}px`);
-  }, []);
-  return (
-    <section ref={sheet} className="rt-sheet" role="dialog" aria-label={label} data-rt-sheet>
-      <header>
-        <h2>{label}</h2>
-        <button type="button" className="rt-word" onClick={() => shut()} data-rt-shut data-explain="Shuts this and goes back to the room.">
-          CLOSE
-        </button>
-      </header>
-      <div className="rt-sheet-in">{children(shut)}</div>
-    </section>
   );
 }
 

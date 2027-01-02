@@ -6,6 +6,7 @@ import { isReadable } from '../../lib/books/types';
 import { isDocId, titleFromSlug } from '../../lib/docs/rules';
 import PhoneLinks from '../phone/PhoneLinks';
 import MediaTry from '../phone/media/try/MediaTry';
+import { JOIN_ROOM_ID } from '../../lib/phone/rooms';
 import RoomTry from '../phone/rooms/try/RoomTry';
 
 /**
@@ -19,6 +20,7 @@ const DiscMyRoom = dynamic(() => import('./DiscMyRoom'));
 const DiscRooms = dynamic(() => import('./DiscRooms'));
 const DiscPerson = dynamic(() => import('./DiscPerson'));
 const DiscSettings = dynamic(() => import('./DiscSettings'));
+const PhoneJoin = dynamic(() => import('../phone/rooms/PhoneJoin'));
 const PhoneRoom = dynamic(() => import('../phone/rooms/PhoneRoom'));
 const ForumPlace = dynamic(() => import('../phone/forum/page/ForumPlace'));
 const PhoneComms = dynamic(() => import('../phone/PhoneComms'));
@@ -80,6 +82,7 @@ export default function DiscScreen({ path }: { path: string }) {
     case 'music':
       return <DiscMusic />;
     case 'room':
+      if (id === JOIN_ROOM_ID) return <PhoneJoin />;
       return <RoomTry>{id === '' ? <DiscMyRoom /> : <PhoneRoom roomId={id} />}</RoomTry>;
     case 'stream':
       return <DiscRooms />;

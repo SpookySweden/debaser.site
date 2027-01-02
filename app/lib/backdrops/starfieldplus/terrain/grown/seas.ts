@@ -12,8 +12,8 @@
 import { isRained } from '../by-cause';
 import type { World } from '../planet';
 
-/** The one switch. A world keeps what it was made with (`World.seas`). OFF: Luke sees a film first. */
-export const GROWN: { seas: boolean } = { seas: false };
+/** The one switch (seas-switch.ts). */
+export { GROWN } from './seas-switch';
 /** The kinds whose seas are judged: those with land of their own making. */
 export const canShrink = (w: World): boolean => w.hasSea && isRained(w);
 

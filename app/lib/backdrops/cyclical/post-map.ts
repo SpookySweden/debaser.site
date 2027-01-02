@@ -16,7 +16,7 @@ import type { StarState } from '../starfieldplus/state';
 import { sunHere } from '../starfieldplus/sun-now';
 import { galaxyCameraOf } from '../starfieldplus/whereabouts';
 import type { Camera, Vec } from '../starfieldplus/universe';
-import { TIER, type Chart } from './chart';
+import { CHART, LINE, TIER, type Chart } from './chart';
 import { lyText } from './chart-lines';
 import { unitOf } from './hearth-map';
 import { armAngle, LY_PER_UNIT, type Kind } from './layout';
@@ -206,7 +206,7 @@ export function greatSuns(asked: Asked): { suns: number[]; most: number } {
 }
 
 function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, void, void> {
-  const { galaxy, kind } = asked;
+  const { galaxy, kind, chart } = asked;
   const { w, h } = galaxy;
   const c = { ...galaxyCameraOf(galaxy) };
   const sk = asked.skeleton();
@@ -360,6 +360,29 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
       });
       if (places.length > 0) names.push({ id: `arm-${k}`, text, kind: 'arm', x: places[0].x, y: places[0].y, room: 1, places });
     });
+  }
+  // THE CHART'S OWN WAYS (`?chart=1`, `chart.ts`): every lane between neighbouring suns as a thin row of dots, a lone sun's trace in pairs, fainter; in a galaxy with no arms its trunks too, which no road above shows.
+  // No dot lies on the suns at a way's two ends, none under the heart's name, and no word steps aside for one: the map reads as before, with the ways under it.
+  if (CHART.on) {
+    const ash = mix(cream, blue, 0.25);
+    for (let i = 0; i < chart.count; i += 1) {
+      const way = chart.kind[i];
+      if (way === LINE.trunk && kind === 'spiral') continue;
+      const [a, b] = [galaxy.systems[chart.a[i]], galaxy.systems[chart.b[i]]];
+      if (a === undefined || b === undefined) continue;
+      const p = see(a.x, a.y, a.z);
+      const q = see(b.x, b.y, b.z);
+      if (p === null || q === null) continue;
+      const long = Math.hypot(q.x - p.x, q.y - p.y);
+      const clear = 2 * by;
+      for (let d = clear; d < long - clear; d += way === LINE.trace ? 6 : way === LINE.trunk ? 2 : 3) {
+        for (let twin = 0; twin <= (way === LINE.trace ? 1 : 0); twin += 1) {
+          const [X, Y] = [p.x + ((q.x - p.x) * (d + twin)) / long, p.y + ((q.y - p.y) * (d + twin)) / long];
+          if (!forHeart(X, Y)) put(sheet.rest, X, Y, ash, way === LINE.trunk ? 0.55 : way === LINE.lane ? 0.34 : 0.24);
+        }
+      }
+      if (i % 40 === 39) yield;
+    }
   }
   // The ruler: a round number of light-years at the heart's distance, a tenth of the picture or a little more.
   const cell = Math.hypot(c.x, c.y, c.z) / c.focal * LY_PER_UNIT;

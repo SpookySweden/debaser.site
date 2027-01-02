@@ -59,7 +59,7 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   MOVE, SHADE, DITHER, HAND; sizes 1-16, SQUARE/ROUND; PIXEL PERFECT on; FILLED/OUTLINE for shapes; BUCKET's TOUCHING/EVERY and TOLERANCE.
 - Aseprite's keys in pixel projects: B pencil, E eraser, G bucket, I eyedropper (and Alt held), M select (the full list under Settled).
 - A palette strip along one edge: ordered swatches, the MAIN and SECOND colour, X swaps; `[ PALETTES ]` opens the palette library.
-- The quiet line gains `SAVED ON SERVER` beside `SAVED HERE` when signed in (push 5).
+- The quiet line gains `SAVED ON SERVER` beside `SAVED HERE` when signed in (push 5). Since 2 January 2027 `SAVED HERE` reads `SAVED IN THIS BROWSER`, and the MENU says the server's half too.
 
 ## Pushes (each one live and checked before the next)
 | Push | What Luke sees | Main files | Proof (red first) |

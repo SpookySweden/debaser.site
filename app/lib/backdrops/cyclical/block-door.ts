@@ -2,6 +2,11 @@ import type { Engine } from '../engine';
 import { BLOCK, type BlockSays } from './block-words';
 import type { OmegaState } from './dive';
 import { surveyEngine } from './survey';
+import { openAtSun } from '../starfieldplus/sun-face-open';
+import { SUN_FACE, SUN_PLACES } from '../starfieldplus/sun-face-switch';
+import { ONE_HOLE } from './one-hole-switch';
+import { TORN } from './torn';
+import { TORN_ON } from './torn-word';
 
 /**
  * The way in to CYCLICAL OMEGA's block (`block.ts`). The page and the backdrop's thread run this one: WHOLE's engine, and nothing of the
@@ -36,9 +41,21 @@ const now = (): Engine<OmegaState> => block?.blockEngine ?? surveyEngine;
 /** OMEGA as the page runs it. */
 export const omegaDoor: Engine<OmegaState> = {
   ...surveyEngine,
+  // (SUNS UP CLOSE, `?faces=young`: the sky begins at one sun.)
+  init: (env, values) => {
+    const state = surveyEngine.init(env, values);
+    if (SUN_FACE.opens !== null) openAtSun(state, SUN_PLACES[SUN_FACE.opens], values, env);
+    return state;
+  },
   step: (state, values, env) => now().step(state, values, env),
   render: (state, values, pixels, palette, env) => now().render(state, values, pixels, palette, env),
   action: (state, name, values, env) => {
+    // (`?torn=1`, for one tab: `OmegaTorn.tsx`. It is drawn at the holes as they were: the new ones have a law of their own for what falls in, so that tab is without them.)
+    if (name === TORN_ON) {
+      TORN.on = true;
+      ONE_HOLE.on = false;
+      return;
+    }
     if (block === null && OURS.has(name)) {
       if (name === BLOCK.on) fetchBlock();
       return;

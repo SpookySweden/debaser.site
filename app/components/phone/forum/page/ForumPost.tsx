@@ -125,7 +125,7 @@ function useReadToTheEnd(told: (() => void) | null) {
 export type Reached = { thread: ForumThread; one?: ForumComment };
 
 /** One post as it lies on the page: whole, with its last answers and a line to answer on. */
-export default function ForumPost({ thread, marks, me, now, whole, waits, pinned, onReach, to, onTo }: { thread: ForumThread; /** The marks one came in with. */ marks: Record<string, string>; me: string | null; now: number; whole: boolean; /** Something newer waits on it: it is not read yet. */ waits: boolean; pinned: boolean; onReach: (what: Reached) => void; to?: ForumComment; onTo: (one: ForumComment | undefined) => void }) {
+export default function ForumPost({ thread, marks, me, now, whole, alone, waits, pinned, onReach, to, onTo }: { thread: ForumThread; /** The marks one came in with. */ marks: Record<string, string>; me: string | null; now: number; whole: boolean; /** One came for this very post: it is never short. */ alone: boolean; /** Something newer waits on it: it is not read yet. */ waits: boolean; pinned: boolean; onReach: (what: Reached) => void; to?: ForumComment; onTo: (one: ForumComment | undefined) => void }) {
   const forum = useForum();
   const moderation = useModeration();
   const [sent, setSent] = useState(false);
@@ -134,8 +134,22 @@ export default function ForumPost({ thread, marks, me, now, whole, waits, pinned
   const mark = forum.seenByThread[thread.id];
   const newest = [thread.createdAt, ...thread.comments.map((each) => each.createdAt)].reduce((most, each) => (Date.parse(each) > Date.parse(most) ? each : most));
   const unread = !waits && (mark === undefined || Date.parse(mark) < Date.parse(newest));
+  // A pinned post stands first on every visit: read, and with nothing new on it, it is only its name and its first words.
+  const short = pinned && !whole && !alone && marks[thread.id] !== undefined && !fresh.post && fresh.answers.length === 0;
   const end = useReadToTheEnd(unread ? () => forum.markThreadRead(thread.id) : null);
-  const tags = displayTags(thread.tags);
+  // A tag that stands in the words, where one can touch it, is not said twice.
+  const tags = displayTags(thread.tags).filter((tag) => !thread.body.toLowerCase().includes(`#${tag.label.toLowerCase()}`));
+
+  if (short)
+    return (
+      <article id={threadDomId(thread.id)} className="fp-post fp-short" aria-label={thread.title} data-fp-post={thread.id} data-fp-short>
+        <Who author={thread.author} at={thread.createdAt} now={now} fresh={false} pinned onMore={() => onReach({ thread })} />
+        <h2 className="fp-title">{thread.title}</h2>
+        <button type="button" className="fp-line" onClick={() => changeVisit((old) => ({ whole: [...old.whole, thread.id] }))} data-fp-again data-explain="Shows this post whole again, with its answers.">
+          READ IT AGAIN
+        </button>
+      </article>
+    );
 
   return (
     <article id={threadDomId(thread.id)} className="fp-post" aria-label={thread.title} data-fp-post={thread.id}>

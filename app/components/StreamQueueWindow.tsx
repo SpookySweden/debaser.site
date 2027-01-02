@@ -10,7 +10,7 @@ import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { useWatchingIn } from '../lib/watch/use-watching';
 import { artSlot } from '../lib/ui/art/slots';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
-import { fetchEmbedTitle, isEmbedKind } from '../lib/watch/embeds';
+import { fetchEmbedTitle, hasTitleToAsk } from '../lib/watch/embeds';
 import { LINK_REFUSALS, LINK_TITLE_MAX, linkTitle, recognizeLink } from '../lib/watch/links';
 import { noteAddedHere } from '../lib/watch/outside-pictures';
 import { PICTURE_REFUSALS, isTrustedPicture, mayTakeOutPicture, recognizePicture } from '../lib/watch/pictures';
@@ -450,8 +450,8 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     return () => window.clearTimeout(timer);
   }, [linkState]);
 
-  // A YouTube or Vimeo video's real title, from its site, unless the adder has typed their own.
-  const embedded = verdict?.ok && isEmbedKind(verdict.link.kind) ? verdict.link : null;
+  // A YouTube or Vimeo video's real title, or an Internet Archive file's, from its site, unless the adder has typed their own.
+  const embedded = verdict?.ok && hasTitleToAsk(verdict.link) ? verdict.link : null;
   const embeddedUrl = embedded?.url ?? null;
   const embeddedKind = embedded?.kind;
   useEffect(() => {
@@ -512,7 +512,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     }
     if (!verdict.ok) return;
     // ADD pressed before the site's title came back: ask once more rather than keep the placeholder.
-    const named = !nameTyped && isEmbedKind(verdict.link.kind) && linkName === verdict.link.title ? ((await fetchEmbedTitle(verdict.link)) ?? linkName) : linkName;
+    const named = !nameTyped && hasTitleToAsk(verdict.link) && linkName === verdict.link.title ? ((await fetchEmbedTitle(verdict.link)) ?? linkName) : linkName;
     const link: WatchLink = { ...verdict.link, title: linkTitle(named, verdict.link.title) };
     try {
       const words = await put({ link }, straight);
@@ -813,7 +813,10 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     };
   }, [dragging, resting]);
 
-  /** What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. */
+  /**
+   * What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. Every such row is
+   * `select-none`: a drag marked the row's words, and the next one dragged the words instead (2027-01-02).
+   */
   const grabbers: PickUp = {
       onPointerDown(event: ReactPointerEvent<HTMLElement>) {
         if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input') !== null) return;
@@ -1115,7 +1118,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab select-none'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name}>
                       {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
@@ -1145,7 +1148,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name} data-series-block={block.series.id}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab select-none'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name} data-series-block={block.series.id}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button

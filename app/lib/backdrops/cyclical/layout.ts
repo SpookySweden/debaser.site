@@ -21,9 +21,9 @@ export type Kind = 'dwarf' | 'spiral' | 'giant';
 /** How much wider than STARFIELDPLUS's packed cloud a galaxy is: STARFIELDPLUS's far distances are multiplied by this (R8). */
 export const SPAN = 8;
 /** Inside a galaxy, between systems: a full spiral (radius 2,200, 4,400 across) is 100,000 light-years across. */
-export const LY_PER_UNIT = 23;
+export const LY_PER_UNIT = 23; /* REAL C2 */
 /** No two systems nearer than this, centre to centre (or 2.5 times the widest system's reach, if that is more: `minApartOf`). */
-export const MIN_APART = 140;
+export const MIN_APART = 140; /* REAL C2 */
 /** Where two systems may sit, least apart: `MIN_APART`, or 2.5 times the widest reach among `systems` if that is more. */
 export function minApartOf(systems: readonly StarSystem[]): number {
   let widest = 0;
@@ -39,9 +39,9 @@ export const RADIUS: Record<Kind, number> = { dwarf: 1000, spiral: 2200, giant: 
 /** The court: how many systems ring the heart. */
 export const COURT = 6;
 /** The small holes a galaxy has besides its heart (a dwarf, with none, keeps all twelve). */
-export const SMALL_HOLES = 11;
+export const SMALL_HOLES = 11; /* REAL C7 */
 /** The gulf round a heart of radius `r`: no system nearer than this. */
-export const gulfOf = (r: number): number => Math.max(6 * r, 240);
+export const gulfOf = (r: number): number => Math.max(6 * r, 240); /* REAL C4 */
 
 /**
  * What a spiral's arms are (OMEGA GRAND, the one shared thing): how many, how open (`pitch`, degrees), how long the bright bar
@@ -766,7 +766,7 @@ export function* layoutSteps(kind: Kind, seed: number, input: readonly StarSyste
       holes.push({ x: rogue.x, y: rogue.y, z: rogue.z, r: rogue.r });
       continue;
     }
-    const r = 0.5 + random() * 0.9;
+    const r = 0.5 + random() * 0.9; /* REAL C8 */
     let found: Pt | null = null;
     for (let tries = 0; tries < 4000 && found === null; tries += 1) {
       // Past the first hundred tries the places tried reach a little farther out, where the gaps are.

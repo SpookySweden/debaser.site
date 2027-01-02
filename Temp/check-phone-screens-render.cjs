@@ -57,6 +57,9 @@ stub(`${OUT}/components/use-room-identity.js`, { useRoomIdentity: () => auth.use
 stub(`${OUT}/components/RoomDoor.js`, { default: ({ roomId }) => el('div', { 'data-desktop-inside': 'door', 'data-room': roomId }) });
 stub(`${OUT}/components/WatchRoom.js`, { default: ({ read }) => el('div', { 'data-desktop-inside': 'room', 'data-room': read.room.id }) });
 
+// The phone's own layout of a room (only on the record, which is not drawn here): driven by scripts/drive-phone-seat.cjs.
+stub(`${OUT}/components/phone/rooms/seat/RoomSeat.js`, { default: () => el('div', { 'data-room-seat': '' }) });
+
 // FORUM: the board's own sorting has its own checks; here, what the screen asks of it and draws from its answer.
 stub(`${OUT}/components/ForumProvider.js`, { default: ({ children }) => children, useForum: () => forum });
 stub(`${OUT}/lib/forum/board-query.js`, {

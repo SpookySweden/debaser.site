@@ -3,6 +3,7 @@ import { greatDisc, layLineOf, nowOf, onesOf, type MassView } from './mass-holes
 import { CLIP, DOTS, HEATED, LATER, ONE_HOLE } from './one-hole';
 import { ringOf } from './one-hole-map';
 import { makeCycle, type Cycle, type CycleOptions, type HolePlaces } from './rails';
+import { holdTable, TRUE_MAP, type TrueTable } from './true-map';
 
 /**
  * What the second helper thread of the ending does (`mass-rings.worker.ts`), and what is said to it and back: ONE BLACK HOLE's rings on one picture of THE DRAWING OUT, worked out by the same law and the same lines as the picture has. The
@@ -19,6 +20,9 @@ export type RingsAsked = {
   readonly heats: Uint32Array;
   /** Galaxies that are one with another now. */
   readonly one: Int32Array;
+  /** THE TRUE MAP: whether the map's cycle was made by a table; and the table, a megabyte, only when this thread has not had it yet. */
+  readonly byTable: boolean;
+  readonly table?: TrueTable;
 };
 /** Each ring's dots, one ring after another as they were laid into `DOTS`: `of` has three numbers a ring: which body, from which dot, how many. `of` null: it could not. The galaxies' own colours are the picture's: `code`, `heat` and `share` say what an ink that is left open is made of (`LATER`). */
 export type RingsMade = { readonly id: number; readonly of: Int32Array | null; readonly x: Float64Array; readonly y: Float64Array; readonly z: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly code: Uint32Array; readonly heat: Uint8Array; readonly share: Float64Array };
@@ -41,11 +45,14 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
   return (asked) => {
     const { id, u, n, made, laws, mark, f, w, h, view } = asked;
     const none = (): RingsMade => ({ id, of: null, x: new Float64Array(0), y: new Float64Array(0), z: new Float32Array(0), light: new Float32Array(0), ink: new Uint32Array(0), code: new Uint32Array(0), heat: new Uint8Array(0), share: new Float64Array(0) });
-    const by = JSON.stringify([u, n, made, laws]);
+    if (asked.table !== undefined) holdTable(asked.table);
+    const by = JSON.stringify([u, n, made, laws, asked.byTable]);
     if (by !== key || cycle === null) {
       Object.assign(MASS, laws.mass);
       Object.assign(DRAWN, laws.drawn);
       ONE_HOLE.on = true;
+      // (Made as the map's was: by its table or without one, never by one that is here for another.)
+      TRUE_MAP.on = asked.byTable;
       cycle = makeCycle(u, n, made);
       key = by;
     }

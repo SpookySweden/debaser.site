@@ -82,6 +82,11 @@ export function createMockBooksRepository(): BooksRepository {
       const held = places.get(`${person}|${bookRef}`);
       places.set(`${person}|${bookRef}`, held ? { ...held, workRef: work } : { bookRef, cfi: null, page: 0, title: '', progress: 0, finishedAt: null, updatedAt: new Date().toISOString(), workRef: work });
     },
+    async finish(person, bookRef, title) {
+      const now = new Date().toISOString();
+      const held = places.get(`${person}|${bookRef}`) ?? { bookRef, cfi: null, page: 0, title: '', progress: 0, finishedAt: null, updatedAt: now };
+      places.set(`${person}|${bookRef}`, { ...held, title: cleanPlace({ cfi: null, page: 0, title, progress: 0, finishedAt: null }).title || held.title, finishedAt: now, updatedAt: now });
+    },
     async unfinish(person, bookRef) {
       const held = places.get(`${person}|${bookRef}`);
       if (held) places.set(`${person}|${bookRef}`, { ...held, finishedAt: null, updatedAt: new Date().toISOString() });

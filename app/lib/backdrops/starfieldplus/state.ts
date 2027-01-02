@@ -88,6 +88,8 @@ export type StarState = {
   heard: Heard;
   /** How many times wider than THE universe's cloud this galaxy is (`StarWorld.span`; 1: THE universe). */
   span: number;
+  /** THE DEVICE (`cyclical/device-live.ts`): a system by itself, its galaxy no more: the sky about it is as black as about any star, and what shines in is the map's alone. Unset everywhere else. */
+  alone?: true;
   /** HEART (R1207-02, for CYCLICAL OMEGA): the realm's pulse on this galaxy's giant hole, 0 to 1, set by the caller: its rim brightens with it. */
   heartLight: number;
   /** How much of a hole's detail this machine has time for (`CARE`, ./grand.ts). */

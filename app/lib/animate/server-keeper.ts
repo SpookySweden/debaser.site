@@ -1,5 +1,5 @@
 /**
- * Keeping the open project on the server (push 5). The browser saves on every change as before (SAVED HERE); this makes a server version
+ * Keeping the open project on the server (push 5). The browser saves on every change as before (SAVED IN THIS BROWSER); this makes a server version
  * when `serverSaveDue` says so (a minute after the last, once the pen rests 2 s, or after 3 minutes of steady drawing), on KEEP THIS
  * VERSION and Ctrl+S (KEPT), and when the page is hidden (best effort). Each version is built from what the browser has just saved, so the
  * browser copy always lands first. This browser remembers, for each drawing, the server version it last saved or opened: when the server's
@@ -309,6 +309,12 @@ class ServerKeeper {
 }
 
 export const serverKeeper = new ServerKeeper();
+
+/**
+ * Where the browser's own copy is, in words that can't be taken for the server's ("SAVED HERE" was, on 2026-12-24: he read it as
+ * kept on the server while nothing had got there). `serverWords` follows it with the server's half.
+ */
+export const BROWSER_SAVED = 'SAVED IN THIS BROWSER';
 
 /** The status line's words for the server copy. Empty when server keeping is off for this person. */
 export function serverWords(state: string, keptAt: number | null): string {

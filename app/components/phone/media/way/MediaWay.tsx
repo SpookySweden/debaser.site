@@ -12,6 +12,7 @@ import { askFilms, askShelf, askSounds, useList } from './use-lists';
 import Pic from './Pic';
 import { PLAYERS, type Now } from './player';
 import type { Heard, Sound } from './sounds';
+import { letGo } from './use-held';
 import WatchView from './WatchView';
 import './way.css';
 
@@ -42,6 +43,8 @@ export default function MediaWay() {
 
   const choose = (door: (typeof DOORS)[number]) => {
     keepKind(door.kind);
+    // (By a door one comes in anew: no FIND and no word from before.)
+    letGo('watch:find', 'read:find', 'kino:word');
     setChosen(true);
     setDoors(false);
     setGoes({});

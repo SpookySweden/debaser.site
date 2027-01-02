@@ -1,0 +1,9 @@
+[package]
+name = "rounds-net"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rounds-data.workspace = true
+rounds-core.workspace = true
