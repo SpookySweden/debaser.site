@@ -45,8 +45,22 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
     const run = (text) => new Promise((done) => { const id = asks.size + 1; asks.set(id, done); line.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: text, awaitPromise: true, returnByValue: true } })); });
     const until = async (text, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(120)) if ((await run(text)) === true) return true; return false; };
     await until("document.querySelector('[data-dock][data-dock-settled]') !== null", 90_000);
-    await run("localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'low', cell: 6 })); localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); document.head.append(Object.assign(document.createElement('style'), { textContent: 'nextjs-portal{display:none!important}' })); 1");
+    // (A first visitor gets the simple desktop and the tour, with no shelf: this one is signed in, on practice data, and has been here before.)
+    await run(`(() => {
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'low', cell: 6 }));
+      localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+      localStorage.setItem('debaser-companion', JSON.stringify({ computer: false, phone: false }));
+      const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
+      const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
+      localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...kept, users: [...(kept.users ?? []), user], sessionUserId: user.id }));
+      window.__before = true;
+      setTimeout(() => location.reload(), 50);
+      return 1;
+    })()`);
+    await until("window.__before === undefined && document.querySelector('[data-dock][data-dock-settled]') !== null", 90_000);
     await sleep(2500);
+    await run("document.head.append(Object.assign(document.createElement('style'), { textContent: 'nextjs-portal{display:none!important}' })); for (const words of ['NOT NOW', '[ KEEP THESE SETTINGS ]', '[ SKIP ]']) [...document.querySelectorAll('button')].find((key) => key.textContent.includes(words) && key.getClientRects().length > 0)?.click(); 1");
+    await sleep(1200);
     /** The middle of something on the page, on the screen. (In full screen the page begins at the screen's corner.) */
     const press = async (key) => {
       const at = await run(`(() => { const el = ${key}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); const bars = outerHeight - innerHeight, side = (outerWidth - innerWidth) / 2; const full = innerHeight === screen.height; return [Math.round((full ? 0 : screenX + side) + b.x + b.width / 2), Math.round((full ? 0 : screenY + bars - side) + b.y + b.height / 2)]; })()`);
@@ -59,6 +73,7 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
     console.log(`${GAME} IN A REAL WINDOW (${WINDOW}): ${await run('navigator.userAgent')}, ${await run('innerWidth + " x " + innerHeight + " of " + screen.width + " x " + screen.height')}`);
     await press("[...document.querySelectorAll('[data-side-panel] button')].find((b) => b.textContent.includes('GAMES'))");
     say(await until(`document.querySelector('[data-play-key="${GAME}"]') !== null`, 20_000), 'GAMES, pressed, opens the list');
+    if (bad > 0) { await shot('no-list'); throw new Error('the list did not open: the rest would say nothing'); }
     await sleep(700);
     await shot('list');
     await press(`document.querySelector('[data-play-key="${GAME}"]')`);
