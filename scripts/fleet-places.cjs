@@ -32,43 +32,44 @@ const STALE_MS = 10 * 60_000;
 
 /*
  * A NEW PLACE'S LIMIT CLIMBS (2027-01-02, counted job by job: 5 computers at once, then one more every ten minutes). So its
- * limit of the moment is the most that ran there in the last ten minutes, never under the 5 it began with, and it is sent
+ * limit of the moment is the most seen running there in the last hour, never under the 5 it began with, and it is sent
  * at most that plus 2: it stays full, so that it climbs, and nobody stands in its line for half an hour.
+ * WHAT WAS SEEN IS KEPT BETWEEN SENDERS and is good for 90 seconds: reading the jobs of every run of the last ten minutes
+ * at each send used up the account's 5,000 GitHub requests an hour, the same day.
  */
 const FIRST_LIMIT = 5;
-const LOOK_MS = 10 * 60_000;
+const FRESH_MS = 90_000;
+const SEEN_MS = 60 * 60_000;
 
 /**
- * What stands there now: { jobs: running or waiting, peak: most at one moment in the last ten minutes, stale }.
- * `ask(path)`: that repository's API. Null when it cannot be told.
+ * What stands there: { jobs: running or waiting, peak: most seen running at once in the last hour, stale }.
+ * `ask(path)`: that repository's API. `seen`: the readings before, oldest first, [{ at, jobs, running, stale }]; a new one
+ * is added to it. Only runs still open are asked for their jobs. Null when it cannot be told.
  */
-async function loadAt(ask, now = Date.now) {
+async function loadAt(ask, now = Date.now, seen = []) {
+  const at = now();
+  const told = () => {
+    const last = seen[seen.length - 1];
+    return { jobs: last.jobs, peak: Math.max(0, ...seen.filter((s) => at - s.at <= SEEN_MS).map((s) => s.running)), stale: last.stale };
+  };
+  if (seen.length && at - seen[seen.length - 1].at < FRESH_MS) return told();
   const runs = (await ask('actions/runs?per_page=40'))?.workflow_runs;
   if (!runs) return null;
-  const since = now() - LOOK_MS;
   let jobs = 0;
+  let running = 0;
   let stale = false;
-  const edges = [];
   for (const run of runs) {
-    const open = run.status !== 'completed';
-    if (!open && Date.parse(run.updated_at) < since) continue;
+    if (run.status === 'completed') continue;
     const list = (await ask(`actions/runs/${run.id}/jobs?per_page=100`))?.jobs;
     if (!list) return null;
-    if (run.status === 'queued' && now() - Date.parse(run.created_at) > STALE_MS) stale = true;
+    if (run.status === 'queued' && at - Date.parse(run.created_at) > STALE_MS) stale = true;
     // (A run whose jobs are not laid out yet is at least one.)
-    if (open) jobs += list.length === 0 ? 1 : list.filter((job) => job.status !== 'completed').length;
-    for (const job of list) {
-      if (!job.runner_name || !job.started_at) continue;
-      const from = Math.max(Date.parse(job.started_at), since);
-      const to = job.completed_at ? Date.parse(job.completed_at) : now();
-      if (to > from) edges.push([from, 1], [to, -1]);
-    }
+    jobs += list.length === 0 ? 1 : list.filter((job) => job.status !== 'completed').length;
+    running += list.filter((job) => job.status === 'in_progress').length;
   }
-  edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let at = 0;
-  let peak = 0;
-  for (const [, step] of edges) { at += step; peak = Math.max(peak, at); }
-  return { jobs, peak, stale };
+  seen.push({ at, jobs, running, stale });
+  while (at - seen[0].at > SEEN_MS) seen.shift();
+  return told();
 }
 
 /** The most jobs a further place is given at a time: never more than the plan's own. */

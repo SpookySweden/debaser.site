@@ -221,9 +221,17 @@ async function send() {
   } else if (PLACES.length > 1) {
     const found = [];
     // (This repository is the fallback and is not asked about: only the further places have a limit that moves.)
-    for (const p of PLACES) found.push({ ...p, load: p === PLACES[0] ? null : await loadAt((path) => hubs.get(p.remote).ask(path)) });
+    const SEEN = require('node:path').join(require('node:os').tmpdir(), 'debaser-fleet-seen.json');
+    let seen = {};
+    try { seen = JSON.parse(require('node:fs').readFileSync(SEEN, 'utf8')); } catch { /* none kept yet */ }
+    for (const p of PLACES) found.push({ ...p, load: p === PLACES[0] ? null : await loadAt((path) => hubs.get(p.remote).ask(path), Date.now, (seen[p.repo] ||= [])) });
     for (const p of found.slice(1)) console.log(`fleet: ${p.repo}: ${p.load ? `${p.load.jobs} job(s) there, takes ${capOf(p)} for now${p.load.stale ? ', but something has stood over ten minutes' : ''}` : 'could not be asked'}`);
-    goTo(PLACES.find((p) => p.remote === choose(found, plan.length).remote));
+    const to = choose(found, plan.length);
+    // (What is sent now counts for the next sender, who may be handed the same reading.)
+    const kept = seen[to.repo];
+    if (kept?.length) kept[kept.length - 1].jobs += plan.length;
+    try { require('node:fs').writeFileSync(SEEN, JSON.stringify(seen)); } catch { /* the next one asks for itself */ }
+    goTo(PLACES.find((p) => p.remote === to.remote));
   }
   if (dry) return '';
   const push = () => spawnSync('git', ['push', '-q', place.remote, `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
