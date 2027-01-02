@@ -3650,6 +3650,7 @@ export function heartSunsOf(state: CyclicalState, dot: number): number {
  * stage is the one the corner's label says inside it (`fate.ts`), HOME's too (Luke, 2026-12-22: "It goes like any other").
  */
 export function galaxyLine(state: CyclicalState, dot: number): string {
+  const also = GALAXY_ALSO.says?.(state, dot) ?? null;
   const cycle = state.cycle;
   const places = placesOf(cycle);
   const q = cycle.matter;
@@ -3668,8 +3669,10 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   // GL2b: its meeting and its taking (HOME's taking alone: its meeting is by decree, GALAXY-LIFE 13.1).
   const own = lifeDotOf(state, dot);
   const great = greatLine(state, lifePatchOf(patchIndexOf(q.qx[own], q.qy[own])), home);
-  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}${also === null ? '' : `\n${also}`}`;
 }
+/** One more line of a galaxy's hover, from whoever knows more of it than the web does (`life-map.ts`); null: nobody, or nothing. */
+export const GALAXY_ALSO: { says: ((state: CyclicalState, dot: number) => string | null) | null } = { says: null };
 
 /**
  * GL2b: the great list of a cycle (every true meeting, and the ones the hour shows: `great.ts`), or null while it is being made.
@@ -3948,6 +3951,29 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
     }
   }
   return best;
+}
+
+/** Every galaxy of the web on the screen, where it is drawn now, and its zoom (0 on the far map, where one is a cell or two); nothing with PARALLEL's panes, or while the universe is drawn small. */
+export function eachGalaxySeen(state: CyclicalState, env: EngineEnv, each: (dot: number, x: number, y: number, zoom: number) => void): void {
+  if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+  const { rails, cycle } = state;
+  if (isDeep(state.root.cam)) {
+    const view = liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state));
+    placeDots(placed, cycle, rails, view, MARGIN);
+    if (MEET.on) pairsInto(placed, state, view, MARGIN);
+    if (TORN.on) tornInto(placed, state, view);
+    for (let n = 0; n < placed.n; n += 1) each(placed.dot[n], placed.x[n], placed.y[n], placed.zoom[n]);
+    return;
+  }
+  const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
+  const at = cellToUniverse(view, env.w / 2, env.h / 2);
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1) continue;
+    const x = env.w / 2 + nearOn(rails.matterX[i] - at.x, W) * view.s;
+    if (x < 0 || x >= env.w) continue;
+    const y = env.h / 2 + nearOn(rails.matterY[i] - at.y, H) * view.s;
+    if (y >= 0 && y < env.h) each(i, x, y, 0);
+  }
 }
 
 /**

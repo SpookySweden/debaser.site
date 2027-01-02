@@ -18,6 +18,7 @@ import { LIFE, LIFE_READINGS, LIFE_SAYS } from './life-switch';
  * THE MARKS are a map's, and come off with the corner's key: nothing in the sky shines so. Dots round a sun for its most living world, and, at that sun, round each world. Green, stirring and over differ by how many dots, not only by ink.
  */
 const SHOWS = { marks: true };
+export const marksUp = (): boolean => SHOWS.marks;
 /** The page's word; false: it was not one of these. It is no touch: the view goes on. */
 export function lifeHears(action: string): boolean {
   if (action !== LIFE_SAYS.marked && action !== LIFE_SAYS.plain) return false;

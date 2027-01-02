@@ -56,7 +56,8 @@ import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
 import { drawHomeShow, homeShowOf, showReadings, takeShow, withLife, type ShowAsk } from './home-show-sky';
-import { drawLife, lifeHears, lifeReadings, lifeStep, withLifeWords } from './life-live';
+import { drawLife, lifeHears, lifeReadings, lifeStep, marksUp, withLifeWords } from './life-live';
+import { drawLifeMap, lifeMapReadings } from './life-map';
 import { LIFE } from './life-switch';
 import { bodiesOf } from '../starfieldplus/layers';
 import { worldBasics } from '../starfieldplus/terrain/planet';
@@ -1719,6 +1720,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.rung === 'cosmos' || galaxy === null) {
     renderWeb(state, values, pixels, palette, env);
     // MAP INTUITIVE N1: HOME's rings (or its edge line; HOME off, the way to the light) and the ticks of galaxies gone into (`map-marks.ts`).
+    if (LIFE.on && state.rung === 'cosmos') drawLifeMap(state.cosmos, marksUp(), pixels, palette, env);
     drawMapMarks(state.cosmos, pixels, palette, env, omegaEngine.cell(values));
     if (LAND_MARK.on) drawLandMark(state, pixels, palette, env, omegaEngine.cell(values)); // LAND FOR EVERYBODY: the world whose land lies ready
     // GALAXIES MEET: the marks of the great collisions going on (none while a galaxy is entered).
@@ -3222,7 +3224,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];
-    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), rulerReading(state, values), ...paceReadings(values), ...deviceReadings(state)];
+    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), rulerReading(state, values), ...paceReadings(values), ...deviceReadings(state), ...lifeMapReadings(state.cosmos)];
     // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
     // With the cycle they are of: once the turn has come they are the last one's, and the readout gives none (`readoutAt`).
     const bars = cosmos.filter((each) => each.id === 'cycle' || STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
