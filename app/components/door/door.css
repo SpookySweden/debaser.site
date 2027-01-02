@@ -565,11 +565,17 @@
   line-height: 1.2;
 }
 
-.door-look-song em {
+.door-look-cover {
+  position: relative;
+  display: block;
+}
+
+.door-look-cover em {
+  position: absolute;
+  left: calc(var(--spacing) * 4);
+  bottom: calc(var(--spacing) * 4);
   padding: 0 calc(var(--spacing) * 2);
   font-style: normal;
-  color: var(--dye-black);
-  background: var(--who);
 }
 
 .door[data-low] .door-look-words {

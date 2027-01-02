@@ -53,7 +53,7 @@ function free(words: string, look: Look): Found<Picture> {
   const asked = words.toLowerCase().split(/\s+/);
   const near = (each: FreePicture) => asked.filter((word) => `${each.tags} ${each.title} ${each.by}`.toLowerCase().includes(word)).length;
   const things = [...all].sort((one, two) => near(two) - near(one)).map((each) => ({ src: each.url, small: each.url, moves: look === 'moving', title: each.title, by: each.by }));
-  return { things, from: 'Free pictures from Wikimedia Commons' };
+  return { things, from: 'Free, by Wikimedia Commons' };
 }
 
 export async function lookUpPictures(words: string, look: Look): Promise<Found<Picture>> {
@@ -68,7 +68,7 @@ export async function lookUpPictures(words: string, look: Look): Promise<Found<P
 type AppleAnswer = { results?: { trackName?: string; artistName?: string; artworkUrl100?: string; previewUrl?: string; trackId?: number }[] };
 
 /** What our own shelf holds: in the code itself, so it is there whatever else is not. */
-const shelf = (note?: string): Found<Song> => ({ things: [...SHELF], from: 'Free old recordings, from Wikimedia Commons', note });
+const shelf = (note?: string): Found<Song> => ({ things: [...SHELF], from: 'Free, by Wikimedia Commons', note });
 
 /** Songs by name or maker, each with half a minute to hear. Nobody is ever left with nothing to take: without an answer, or without a find, it is the shelf. */
 export async function lookUpSongs(words: string): Promise<Found<Song>> {
