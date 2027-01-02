@@ -2,6 +2,7 @@ import { dye, mix, type Palette } from '../engine';
 import { G } from '../starfieldplus/powers';
 import { seenPlace, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, pointOnEllipse, project, type Orbit, type Projected, type Vec } from '../starfieldplus/universe';
+import type { CardBox } from './edit-words';
 import { HOLE_REACH, MASS_PER_RADIUS, railMotion, refit, UNITS, yearOf, type EditBody, type EditState } from './edit-model';
 
 /**
@@ -158,6 +159,20 @@ const where: Projected = { sx: 0, sy: 0, depth: 0 };
 const spot: Vec = { x: 0, y: 0, z: 0 };
 /** How far out from the middle of the bare desk the pointer to a crash out of sight stands (a share of what is bare), how long its arms are (cells), and how far apart its two are. */
 const POINTER = { out: 0.9, arm: 9, gap: 8 };
+/** Where the page's EDIT card stands over the picture (`edit-words.ts`): a crash under it is as good as out of sight. */
+export const CARD_OVER: { at: CardBox | null } = { at: null };
+const underCard = (x: number, y: number, w: number, h: number, room = 0): boolean => {
+  const box = CARD_OVER.at;
+  return box !== null && x > box.x0 * w - room && x < box.x1 * w + room && y > box.y0 * h - room && y < box.y1 * h + room;
+};
+/** How far from `from` along `way` the pointer's tip stands: as far out as the bare desk goes and the card leaves it in sight; where the card covers all of that, past the card; null: nowhere. */
+function standsAt(from: { x: number; y: number; r: number }, way: { x: number; y: number }, w: number, h: number): { x: number; y: number } | null {
+  const spotAt = (d: number) => ({ x: from.x + way.x * d, y: from.y + way.y * d });
+  const clear = (d: number): boolean => { const p = spotAt(d); return !underCard(p.x, p.y, w, h, 3) && p.x >= 3 && p.y >= 3 && p.x < w - 3 && p.y < h - 3; };
+  for (let d = from.r * POINTER.out; d >= 0; d -= 1) if (clear(d)) return spotAt(d);
+  for (let d = from.r * POINTER.out; d < w + h; d += 1) if (clear(d)) return spotAt(d);
+  return null;
+}
 /**
  * Which way a crash at `there` lies that the picture does not show: a unit direction on the screen (x right, y down) from its middle; null when its cell is in the picture.
  * Behind the camera too: the way one would turn to face it.
@@ -165,7 +180,7 @@ const POINTER = { out: 0.9, arm: 9, gap: 8 };
 export function wayTo(galaxy: StarState, there: Vec, w: number, h: number): { x: number; y: number } | null {
   const { camera } = galaxy;
   project(camera, there.x, there.y, there.z, w, h, where);
-  if (where.depth >= NEAR_PLANE && where.sx >= 0 && where.sy >= 0 && where.sx < w && where.sy < h) return null;
+  if (where.depth >= NEAR_PLANE && where.sx >= 0 && where.sy >= 0 && where.sx < w && where.sy < h && !underCard(where.sx, where.sy, w, h)) return null;
   const [dx, dy, dz] = [there.x - camera.x, there.y - camera.y, there.z - camera.z];
   const right = dx * camera.rx + dy * camera.ry + dz * camera.rz;
   const down = -(dx * camera.ux + dy * camera.uy + dz * camera.uz);
@@ -174,7 +189,7 @@ export function wayTo(galaxy: StarState, there: Vec, w: number, h: number): { x:
   return long > 1e-9 ? { x: right / long, y: down / long } : { x: 1, y: 0 };
 }
 
-/** The path as dots two cells apart and, where it falls into something, a cross of dots in the dye of a coming crash; where that is out of the picture, two dotted arrowheads at its edge that point there. `sun`: where the system's first sun is. */
+/** The path as dots two cells apart and, where it falls into something, a cross of dots in the dye of a coming crash; where that is out of the picture or under the card, two dotted arrowheads at its edge that point there. `sun`: where the system's first sun is. */
 export function drawAhead(a: Ahead, sun: Vec, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
   const [line, red] = [dye(palette, 'white'), dye(palette, 'rose')];
   const { path } = a;
@@ -212,8 +227,10 @@ export function drawAhead(a: Ahead, sun: Vec, galaxy: StarState, pixels: Uint32A
   const way = wayTo(galaxy, spot, w, h);
   if (way !== null) {
     const bare = Number.isNaN(galaxy.aim.x) ? { x: w / 2, y: h / 2, r: Math.min(w, h) / 2 } : galaxy.aim;
+    const tip = standsAt(bare, way, w, h);
+    if (tip === null) return;
     for (const back of [0, POINTER.gap]) {
-      const [x, y] = [bare.x + way.x * (bare.r * POINTER.out - back), bare.y + way.y * (bare.r * POINTER.out - back)];
+      const [x, y] = [tip.x - way.x * back, tip.y - way.y * back];
       // (Each arm goes back from the tip at half a right angle to the way it points.)
       for (const side of [1, -1]) for (let d = 0; d <= POINTER.arm; d += 1) for (const wide of [0, 1]) put(x - (way.x + side * way.y) * d * Math.SQRT1_2 + wide, y - (way.y - side * way.x) * d * Math.SQRT1_2, red, 1);
     }

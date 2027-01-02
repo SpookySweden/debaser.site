@@ -1323,14 +1323,17 @@ function refitChildren(bodies: EditBody[], parent: EditBody, time: number): void
 
 /* BODY EDITOR B9, GOES ROUND. Two deep and no deeper: a world that goes round another has none going round it but its moons. */
 
-/** How far out a world's own reach: its farthest moon, or its rings' edge. */
+/** How far out a world's own reach: the farthest point of its farthest moon's orbit, or its rings' edge. */
 function reachesTo(state: EditState, b: EditBody): number {
-  return state.bodies.reduce((far, m) => (m.parent === b.id && m.role === 'moon' ? Math.max(far, length(sub(m, b)) + m.r) : far), b.r * 2.2);
+  const out = (m: EditBody): number => Math.max(length(sub(m, b)), !m.loose && m.orbit !== null ? m.orbit.a * (1 + m.orbit.e) : 0) + m.r;
+  return state.bodies.reduce((far, m) => (m.parent === b.id && m.role === 'moon' ? Math.max(far, out(m)) : far), b.r * 2.2);
 }
 /** How far from `host` world `b` is set to go round it: clear of the moons and rings of both. */
 const standOff = (state: EditState, b: EditBody, host: EditBody): number => 1.2 * (reachesTo(state, host) + reachesTo(state, b));
 /** The share of the space round a world where it outpulls its sun (its Hill radius) that what goes round it the way it goes itself can keep to for good. */
 const KEEPS = 0.49;
+/** How many times as heavy a world has to be to hold another: nearer alike, neither goes round the other. */
+const HEAVIER = 2;
 /** How many heavier worlds are offered. */
 const MOST_HOSTS = 4;
 const shortName = (state: EditState, b: EditBody): string => b.name.replace(state.name, '').trim() || b.name;
@@ -1342,7 +1345,7 @@ function hostsOf(state: EditState, b: EditBody): { value: string; label: string 
   if (b.role !== 'planet' || heavy(b) || suns.length !== 1 || sun === undefined || state.bodies.some((one) => one.parent === b.id && one.role === 'planet')) return [];
   const holds = (host: EditBody): boolean => {
     if (host.id === b.parent) return true;
-    if (host.role !== 'planet' || host.id === b.id || heavy(host) || host.parent !== sun.id || !(host.m > b.m)) return false;
+    if (host.role !== 'planet' || host.id === b.id || heavy(host) || host.parent !== sun.id || !(host.m >= HEAVIER * b.m)) return false;
     const el = elementsOf(state, host);
     return el !== null && el.e < 1 && el.a < Infinity && standOff(state, b, host) < KEEPS * el.a * (1 - el.e) * Math.cbrt(host.m / (3 * sun.m));
   };

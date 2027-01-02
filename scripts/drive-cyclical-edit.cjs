@@ -404,7 +404,7 @@ async function main() {
       await shot('b7-falls');
       // (Its sun is not in the picture from here: arrowheads at the edge say which way.)
       const edge = await reds();
-      assert.ok(edge.n >= 60, `the crash is out of the picture: red arrowheads point to it (${edge.n} red pixels)`);
+      assert.ok(edge.n >= 60, `the crash is out of the picture: red arrowheads point to it, clear of the card (${edge.n} red pixels)`);
       await picture('b7-card-falls');
       await page.mouse.up();
       await until(async () => /^IT FALLS INTO /.test(await ahead()), 'let go: it falls, and the card goes on saying so');
@@ -715,7 +715,7 @@ async function main() {
       assert.deepEqual(await read(keys), was, 'every number as it was saved, and marked as set');
       console.log(`  ok  ${planet.id} tilted and moved on its rails, saved, the page loaded afresh: ${JSON.stringify(was)}`);
       // One let loose: the others stay on their orbits, in the scene as before it.
-      await tab('type');
+      await tab('speed');
       await page.locator('[data-inspect-does="loose"]').click();
       await until(async () => /LOOSE/.test((await card()).line), '[ LET LOOSE ]');
       await sleep(2000);
