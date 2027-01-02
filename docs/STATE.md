@@ -216,6 +216,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   picture in hand, who meets whom asked once, galaxies placed by turns. Open: the new black holes (`ONE_HOLE.on`, off; branch `claude/holes-on`). Rides: `Temp/map-at-rest/`; `scripts/drive-omega-dots-kept.cjs`.
 - OMEGA, THE TRUE MAP (5902f2921, off): `?truemap=1` (or `=674`, `=678`, `=679`) opens one of three universes kept for looking, with galaxies, holes
   and threads where a table of gravity puts them (`public/truemap/`); without the address, today's map. `scripts/drive-omega-true-map.cjs`.
+- OMEGA, THE WHOLE (off for everybody; `?whole=1` for one tab, in the three universes kept for the true map): one roll out past the whole map goes on, out to the entire universe as a body one can turn; roll in, W or ESC is home.
+  Made ahead by gravity (`public/whole/`, maker `Temp/WHOLE-UNIVERSE/`). Check `check-omega-whole.cjs`, drive `scripts/drive-omega-whole.cjs`.
 - OMEGA, THE NEW BLACK HOLES (off; `?holes=1` turns them on for one tab, together with `?truemap=674` too): one law for all, a ring of what each eats, one pulse for all with its light going outward; a short line in the
   corner says so. Switch `cyclical/one-hole-switch.ts`; drive `scripts/drive-omega-holes-key.cjs`. On for everybody only after the laptop's rides and the coordinator's word.
 - KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in

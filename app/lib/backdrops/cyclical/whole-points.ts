@@ -65,7 +65,7 @@ export function readTable(file: ArrayBuffer): Table | null {
 }
 
 /** `stroke`: a piece of cloth this wide (map widths) is one point, a wider one more, to `most`; of those drawn together to much less only so many are laid (`least`), each for the ones left out too. `full`: so many pieces' matter is the most one point can stand for. */
-export const STREW = { stroke: 0.013, more: 1.35, most: 5, least: 0.34, full: 3 };
+export const STREW = { stroke: 0.0155, more: 1.35, most: 4, least: 0.3, full: 3.4 };
 /** How many squares each way matter is weighed in. */
 const MESH = 256;
 /** The thickness as a byte: eight steps to a doubling, from a sixteenth of the even on. */

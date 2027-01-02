@@ -11,15 +11,15 @@ import type { Chart, Eye } from './whole-view';
  */
 export const PAINT = {
   /** Points laid while one moves, and how many more a picture where one stands. */
-  moving: 620_000, more: 420_000,
+  moving: 700_000, more: 350_000,
   /** How many pictures a finished one stands, where nothing moves, until the next is begun behind it. */
   stands: 75,
   /** How steeply light goes by how thick matter lies about a point, and no thicker than this counts. */
-  power: 0.55, cap: 60,
+  power: 0.7, cap: 60,
   /** What lies at the body's back keeps this much of its light; and its ink is so much colder. */
-  back: 0.4, cold: 0.2,
+  back: 0.3, cold: 0.22,
   /** The scale: the doublings of light from a cell with nothing to one at its brightest. */
-  thin: -1.6, top: 7.4, curve: 1.5, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
+  thin: -1, top: 9, curve: 1.5, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
   /** So many cells to a map width where all of it stands in a window of his size: light is counted against this, so it is the same in every window and at every distance. */
   per: 157,
   /** The map's own dots, as they run together far off. */

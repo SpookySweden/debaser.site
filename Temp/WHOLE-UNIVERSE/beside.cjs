@@ -9,7 +9,7 @@ function offs(dir, n, wide = 1) {
   const ways = T.waysOf(table, X, Y, 1), m = X.length;
   for (let k = 0; k < 8; k++) { const sheet = new Int16Array(own(fs.readFileSync(path.join(dir, `${n}-${k}.sheet`)))), raw = [0, 1].map((c) => Float32Array.from({ length: m }, (_, i) => (ways[k * m * 2 + i * 2 + c] - sheet[I[i] * 3 + c]) / 65536));
     const smooth = raw.map((r) => { let now = r; for (let t = 0; t < 2 * wide; t++) { const b = new Float32Array(m); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += now[((y + j + ny) % ny) * nx + ((x + i + nx) % nx)] * (i ? 1 : 2) * (j ? 1 : 2); b[y * nx + x] = s / 16; } now = b; } return now; });
-    all.push({ raw, smooth }); }
+    all.push({ raw, smooth, to: [0, 1].map((c) => Float32Array.from({ length: m }, (_, i) => ways[k * m * 2 + i * 2 + c] / 65536)) }); }
   return { all, nx, ny, D, p };
 }
 function beside(dir, n, say = console.log) {
