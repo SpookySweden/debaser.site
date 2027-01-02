@@ -1,6 +1,6 @@
-# COLOUR INSIDE A CLOUD, as truths: some clouds within, a row for each law (`nebula-near/patch.cjs`): bash Temp/nebulae-live/colours.sh <out folder> "<laws, ; between>" [clouds=0,1,3] [stops=0.45,0.25]
+# COLOUR INSIDE A CLOUD, as truths: some clouds within, a row for each law (`nebula-near/patch.cjs`): bash Temp/nebulae-live/colours.sh <out folder> "<laws, ; between>" [clouds=0,1,3] [stops=0.65,0.45]
 set -e
-out=$1; laws=$2; clouds=${3:-0,1,3}; stops=${4:-0.45,0.25}
+out=$1; laws=$2; clouds=${3:-0,1,3}; stops=${4:-0.65,0.45}
 mkdir -p "$out" Temp/shots/near/haze
 for g in ${clouds//,/ }; do node Temp/nebula-near/scenes-at.cjs $g $stops $g & done; wait
 n=$(echo "$stops" | tr , '\n' | wc -l); at=""
