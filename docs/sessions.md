@@ -275,6 +275,13 @@ each brief says: push your branch within 20 minutes and after every step, prove 
 (`npm ci`, then the checks by name), never push `main`. The coordinator looks at the branch once, at 30 minutes: nothing
 there means it is stopped and given to someone else.
 
+## Updates go live in bundles (2027-01-02; Luke's rule of 22 December)
+The site is switched at most every 30 minutes (`scripts/host/bundle-wait.cjs`, beside the update on SERVER): each switch
+is a few seconds of no answer, and there were 47 in one day. A push waits its turn and then goes with everything else;
+`npm run deploy-status` waits 45 minutes and says when it builds (rebase on `main` to have that longer wait). **A mend of
+something broken on the live site, on the coordinator's word:** make an empty file `G:\DEBASER-HOST\bundle.now`; the next
+build goes at once and uses it up. Bundling off: `bundle.off` beside it.
+
 ## Speed tests: never on SERVER (Luke, 2026-12-22: "tbh im pretty sure the laptop can also do speedtests, we should keep them off the server entirely")
 There are two kinds of speed question, and each has its machines:
 

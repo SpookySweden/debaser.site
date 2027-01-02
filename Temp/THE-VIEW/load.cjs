@@ -107,4 +107,10 @@ function png(file, pixels, w, h, by = 1, ground = 0) {
   fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]));
 }
 
-module.exports = { REPO, borrow, engine, lib, png, random };
+/** The engine's files and no engine: only what is asked for is read and translated (a check of a law takes seconds so). */
+function light(planted = null) {
+  cache.clear();
+  edit = planted;
+  return { lib };
+}
+module.exports = { REPO, borrow, engine, lib, light, png, random };
