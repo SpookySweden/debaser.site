@@ -63,11 +63,11 @@
   "minute": 19.375
  },
  "giant": {
-  "nth": 0,
-  "sun": 212,
-  "name": "DAN-56",
-  "run": 0,
-  "minute": 27
+  "nth": 230,
+  "sun": 45,
+  "name": "GALTEL-74",
+  "run": 31,
+  "minute": 55.425
  },
  "ember": {
   "nth": 23,
@@ -75,6 +75,34 @@
   "name": "EN ZEVEX",
   "run": 783,
   "minute": 37.375
+ },
+ "pulled": {
+  "nth": 23,
+  "sun": 78,
+  "name": "OS-62",
+  "run": 538,
+  "minute": 39.35
+ },
+ "rainbow-bands": {
+  "nth": 0,
+  "sun": 45,
+  "name": "GAL-38",
+  "run": 735,
+  "minute": 38.575
+ },
+ "rainbow-lands": {
+  "nth": 46,
+  "sun": 62,
+  "name": "DRANAR KORIRI",
+  "run": 623,
+  "minute": 41.375
+ },
+ "rainbow-old": {
+  "nth": 23,
+  "sun": 116,
+  "name": "VEX-20",
+  "run": 639,
+  "minute": 40.975
  },
  "thrown": {
   "nth": 23,

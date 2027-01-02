@@ -1,5 +1,18 @@
 /**
- * SUNS UP CLOSE (`sun-face.ts`), its switch by itself, so that a page can read it without carrying the faces. Off: every picture is as it was (`quiet.ts`). An address with `?faces=1` turns it on for that tab, for OMEGA alone.
+ * SUNS UP CLOSE (`sun-face.ts`), its switch by itself, so that a page can read it without carrying the faces. Off: every picture is as it was (`quiet.ts`). An address with `?faces=1` turns it on for that tab, for OMEGA alone;
+ * with the name of a place instead (`?faces=young`, `SUN_PLACES`) the tab also opens at that sun, in its hour.
  */
 export const SUN_FACE = { on: false as boolean };
-export const facesAsked = (search: string): boolean => new URLSearchParams(search).get('faces') === '1';
+
+/** A real sun of universe `cycle`, worth looking at: when (a share of the cycle), its galaxy by its seed, its number there; the world one stands on (-1: none, before the sun itself), how near, and on the ground how high the sun stands and how far up one looks (degrees, radians). */
+export type SunPlace = { readonly cycle: number; readonly at: number; readonly seed: number; readonly sun: number; readonly world: number; readonly zoom: number; readonly up: number; readonly tilt: number };
+/** (Found with `Temp/SUN-FACES/real.cjs find` and `ground.cjs`, at DETAIL HIGH.) */
+export const SUN_PLACES: Readonly<Record<string, SunPlace>> = {
+  // PLACES
+};
+export function facesAsked(search: string): { readonly place: SunPlace | null } | null {
+  const said = new URLSearchParams(search).get('faces');
+  if (said === null) return null;
+  const place = Object.hasOwn(SUN_PLACES, said) ? SUN_PLACES[said] : null;
+  return said === '1' || place !== null ? { place } : null;
+}
