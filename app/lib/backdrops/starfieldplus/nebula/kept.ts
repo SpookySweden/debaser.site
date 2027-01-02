@@ -706,24 +706,28 @@ export type Fires = { readonly k: number; readonly at: Uint32Array };
 /** ...and as they are laid: `index`: for each dot of the picture 1 and the number of its patch, or 0; the depths' own dots, patch by patch; `come`: how much of those after the first `there` show (of 256: they come point by point). */
 export type Fire = { readonly k: number; readonly index: Int32Array; depths: readonly Pick<Tile, 'under' | 'over'>[]; many: number; there: number; come: number };
 /**
- * Where in a picture made ahead the fine fire is, the most of it first, no more than such a share (`most`) of the dots the screen takes in (the picture is `spare` times as wide): where its own dots are rough and red.
- * (Measured, 2026-12-25, `Temp/nebula-near/threads.cjs`: in the first fifth of the dots by that lie three quarters of the truth's fine edges, in the first tenth a half; looking three times at each beforehand finds no more.)
+ * Where in a picture made ahead the fine fire is, the most of it first, no more than such a share (`most`) of the dots the screen takes in (the picture is `spare` times as wide): where its own dots are rough, in whatever colour.
+ * (Measured, 2026-12-25, `Temp/nebula-near/threads.cjs`: in the first fifth of the dots by that lie three quarters of the truth's fine edges, in the first tenth a half; looking three times at each beforehand finds no more. By the red alone till 2027-01-02: then the dust within a cloud came to be seen, and its tan, blue and grey rims stood in wide boxes beside fine red ones.)
  */
 export function firesIn(tiles: readonly Tile[], most: number, spare: number): Uint32Array {
   const { w, h } = tiles[0];
-  const red = new Float32Array(w * h);
-  for (const { under, over } of tiles) for (let at = 0; at < red.length; at += 1) red[at] = red[at] * (1 - (over[at] >>> 24) / 255) + (under[at] & 255);
+  const [red, green, blue] = [0, 1, 2].map(() => new Float32Array(w * h));
+  for (const { under, over } of tiles) for (let at = 0; at < red.length; at += 1) {
+    const [left, ink] = [1 - (over[at] >>> 24) / 255, under[at]];
+    red[at] = red[at] * left + (ink & 255);
+    green[at] = green[at] * left + ((ink >>> 8) & 255);
+    blue[at] = blue[at] * left + ((ink >>> 16) & 255);
+  }
+  const roughAt = (its: Float32Array, at: number): number => {
+    let [sum, squares] = [0, 0];
+    for (let q = -w; q <= w; q += w) for (let p = -1; p <= 1; p += 1) { const v = its[at + q + p]; sum += v; squares += v * v; }
+    return squares / 9 - (sum / 9) * (sum / 9);
+  };
   const [x0, y0] = [Math.max(1, Math.floor((w * (1 - 1 / spare)) / 2)), Math.max(1, Math.floor((h * (1 - 1 / spare)) / 2))];
   const found: { at: number; much: number }[] = [];
   for (let y = y0; y < h - y0; y += 1) for (let x = x0; x < w - x0; x += 1) {
     const at = y * w + x;
-    let [sum, squares] = [0, 0];
-    for (let q = -1; q <= 1; q += 1) for (let p = -1; p <= 1; p += 1) {
-      const v = red[at + q * w + p];
-      sum += v;
-      squares += v * v;
-    }
-    const much = (squares / 9 - (sum / 9) * (sum / 9)) * red[at];
+    const much = (roughAt(red, at) + roughAt(green, at) + roughAt(blue, at)) * Math.max(red[at], green[at], blue[at]);
     if (much > 400) found.push({ at, much });
   }
   found.sort((a, b) => b.much - a.much || a.at - b.at);
