@@ -116,7 +116,7 @@ const OWN: BackdropDef = {
       key: 'readout',
       tab: 'look',
       label: 'READOUT',
-      tip: 'THE WORDS IN THE BOTTOM-LEFT CORNER: THE CYCLE, ITS PHASE, ITS TIME, AND ENTROPY, POTENTIAL AND FRICTION AS BARS',
+      tip: 'THE WORDS IN THE BOTTOM-LEFT CORNER: THE CYCLE, ITS PHASE, ITS TIME, AND ENTROPY, POTENTIAL AND FRICTION AS BARS (IN ENTROPY’S, FULL: HIDDEN IN THE DARK; HOLLOW: ONLY SPENT)',
       options: [
         { value: 'on', label: 'ON', tip: 'THE CORNER NAMES THE PHASE' },
         { value: 'off', label: 'OFF', tip: 'THE SKY ALONE' },
@@ -156,7 +156,7 @@ const OWN: BackdropDef = {
         { value: 'ignore', label: 'IGNORE', tip: 'THE UNIVERSE IGNORES THE POINTER' },
       ],
     },
-    { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG A SQUARE OF THE SKY IS ON THE SCREEN. 1: THE FINEST, FOR A STRONG COMPUTER', min: 1, max: 6, step: 1, unit: 'px', party: [2, 6] },
+    { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG A SQUARE OF THE SKY IS ON THE SCREEN. 1: THE FINEST, BUT SLOW EVEN ON A STRONG COMPUTER', min: 1, max: 6, step: 1, unit: 'px', party: [2, 6] },
     { kind: 'range', key: 'crowd', tab: 'look', label: 'CROWD', tip: 'HOW FULL EACH SYSTEM IS OF SMALL BODIES AS YOU COME IN: BELTS, CLUMPS, RINGS AND COMETS, WHICH WHAT YOU THROW THROUGH THEM SCATTERS. 0: NONE', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     // THE SKY DIAL (LIVING SKY part 9; Luke, 2026-12-11: "One SKY dial"): how much sky there is, never where: the far stars' depth, the wisps, the clouds and the suns each deal their things once with a rank and this moves only the line on it (`starfieldplus/skydial.ts`). PARTY holds it at the middle.
     { kind: 'range', key: 'sky', tab: 'look', label: 'SKY', tip: 'HOW MUCH SKY THERE IS, FROM SPARSE (LEFT) TO RICH (RIGHT): FAR STARS, WISPS OF GAS, CLOUDS AND SUNS TOGETHER. IT NEVER MOVES ANYTHING, ONLY HOW MUCH SHOWS', min: 0, max: 100, step: 5, unit: '%', party: [50, 50] },

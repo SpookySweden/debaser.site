@@ -5,6 +5,7 @@ import { AS_MADE, type Card, type Group, type Row, type RowKey } from '../../lib
 import { nudged, SLIDER_PLACES, sliderAt, sliderValue } from '../../lib/backdrops/cyclical/edit-slider';
 import { readRow, readTyped } from '../../lib/backdrops/cyclical/edit-type';
 import { TRIED } from '../../lib/backdrops/cyclical/edit-words';
+import { whyAsked } from '../../lib/backdrops/cyclical/why';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
@@ -52,6 +53,11 @@ const TABS: readonly { group: Group; label: string; what: string }[] = [
   { group: 'motion', label: 'MOTION', what: 'ITS ORBIT, ITS SPEED AND HOW IT TURNS' },
   { group: 'surface', label: 'SURFACE', what: 'ITS AIR, RINGS, MOONS AND WARMTH' },
 ];
+
+/** `?why=1` once seen in the address (as the page loads, or later), kept while the page is open, whatever a window does to the address. */
+const askedNow = (): boolean => typeof window !== 'undefined' && whyAsked(window.location.search);
+let whyIn = askedNow();
+const saysWhy = (): boolean => (whyIn ||= askedNow());
 
 /** The tab and the units picked, kept while the page is open. */
 const memory: { tab: Group; units: Map<string, number> } = { tab: 'body', units: new Map() };
@@ -290,6 +296,11 @@ export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead
       <div className="text-ink-quiet" role="status" data-inspect-line="">
         {card.line}
       </div>
+      {card.why !== undefined && saysWhy() && (
+        <div className="inspect-why rule-pixel py-0.5" data-inspect-why="">
+          WHY: {card.why}
+        </div>
+      )}
       <div className="flex flex-wrap gap-1" data-inspect-keys="">
         {onFollow !== undefined && card.gone !== true && (
           <button type="button" className={PLATE} onClick={onFollow} {...explain('THE CAMERA FOLLOWS THIS BODY', 'IT KEEPS IT IN THE MIDDLE AS IT MOVES')}>

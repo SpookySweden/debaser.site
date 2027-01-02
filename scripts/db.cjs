@@ -59,6 +59,7 @@ const { execFileSync } = require('node:child_process');
 const { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { guard, saidBy } = require('./db-quiet.cjs');
 
 /** `.env.local`, read the way the other scripts read it, and the environment winning over it. */
 function env() {
@@ -278,8 +279,8 @@ function run(sql, from, where, environment, json) {
     console.log('');
     process.stdout.write(out.trim() === '' ? '(no rows)\n' : `${out.trim()}\n`);
   } catch (error) {
-    let detail = `${error.stdout?.toString() ?? ''}\n${error.stderr?.toString() ?? ''}`.trim();
-    if (where.secret) detail = detail.split(where.secret).join('***').split(encodeURIComponent(where.secret)).join('***');
+    // Never the error's own message: it holds the whole command, and the command holds the password (scripts/db-quiet.cjs).
+    const detail = saidBy(error, [where.secret, environment.SUPABASE_ACCESS_TOKEN]);
 
     // The failures that are a setup step or a credential, said in one line each. Anything else is the
     // database's own words about the statement, which is the thing worth reading.
@@ -293,7 +294,7 @@ function run(sql, from, where, environment, json) {
       console.error('the token was refused. Make a new one at');
       console.error('https://supabase.com/dashboard/account/tokens and put it in SUPABASE_ACCESS_TOKEN.');
     } else {
-      console.error(detail === '' ? String(error.message) : detail);
+      console.error(detail);
     }
 
     process.exitCode = 1;
@@ -391,6 +392,9 @@ function main() {
   run(sql, from, where, environment, json);
 }
 
-if (require.main === module) main();
+if (require.main === module) {
+  guard();
+  main();
+}
 
 module.exports = { isRead, writeProblem };
