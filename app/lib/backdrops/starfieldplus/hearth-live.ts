@@ -101,8 +101,8 @@ type Look = {
   readying: Generator<void, void> | null; readyFor: Float32Array | null;
   /** THE LIGHT STAYS: its light by place, looked straight down on, and for what it was made; and the next one, so many rows of it made. */
   stays: { readonly crowds: Crowds; readonly of: string; readonly map: Float32Array } | null; staying: { readonly dress: Dress; readonly crowds: Crowds; readonly heart: Heart | null; readonly of: Fit; rows: number } | null;
-  /** How much of that light is told sun by sun just now (`amongShare`). */
-  tells: number;
+  /** How much of that light is told sun by sun just now (`amongShare`), and how far they have come into their own (`STAYS.grown`). */
+  tells: number; grown: number;
 };
 type WayMap = { readonly of: Float32Array; readonly name: string; readonly formed: Formed; readonly map: Float32Array; row: number };
 /** By the galaxy: kept with it, for whoever looks at it again. */
@@ -115,7 +115,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, stays: null, staying: null, tells: 0, readying: null, readyFor: null, formed: null, wayMap: null, wayMaking: null };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, stays: null, staying: null, tells: 0, grown: 0, readying: null, readyFor: null, formed: null, wayMap: null, wayMaking: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -693,6 +693,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   const off = Math.log(Math.max(1e-6, way.away ?? 9)), nearer = ([from, to]: readonly [number, number]): number => evenly([Math.log(from), Math.log(to)], off);
   look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt));
+  look.grown = way.away === undefined ? 0 : nearer(STAYS.grown) * Math.min(1, ask.young * 1.5);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
   const own = unit * sizeOf(formStep(look, ask, false));
@@ -742,7 +743,20 @@ export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Arra
   const unit = unitOf(field.kind, portrait.radius) * sizeOf(look.formed);
   dustRound(look.stays.map, look.mist?.dust ?? ask.gas, camera.x / unit, camera.z / unit);
   look.suns ??= sunInks(ask.palette);
-  drawStays(pixels, w, h, camera, unit, look.stays.crowds, look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25, share, ask.ground);
+  const { grown } = look;
+  drawStays(pixels, w, h, camera, unit, look.stays.crowds, grown > 0 ? grownInks(ask.palette, look.suns, grown) : look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25 + 0.65 * grown, share, ask.ground, grown);
+}
+/** A grown galaxy's suns by their heat, amber to white to blue, come in by `by` over the reds of `from`. */
+const GROWN = ['tangerine', 'daffodil', 'vellum', 'white', 'light-blue'] as const;
+const grownSheet = { inks: new Uint32Array(0) };
+function grownInks(palette: Palette, from: Uint32Array, by: number): Uint32Array {
+  if (grownSheet.inks.length !== from.length) grownSheet.inks = new Uint32Array(from.length);
+  for (let i = 0; i < from.length; i += 1) {
+    const at = (i / (from.length - 1)) * (GROWN.length - 1);
+    const c = Math.min(GROWN.length - 2, Math.floor(at));
+    grownSheet.inks[i] = mix(from[i], mix(dye(palette, GROWN[c]), dye(palette, GROWN[c + 1]), at - c), by);
+  }
+  return grownSheet.inks;
 }
 /** How much of it is told so in this picture: by how far off what is followed is, and less by what the band has. A step of what it needs is made: asked once a picture. */
 export function amongShare(portrait: Portrait, ask: HearthAsk): number {

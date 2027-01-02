@@ -24,6 +24,9 @@ export const STAYS = {
   /** ...and so much more of it from so far off to so near, in the galaxy's radii: there the arms' own glow is behind one, and the band not yet up. */
   more: 3,
   moreAt: [0.2, 0.05] as readonly [number, number],
+  /** PLACE FOUR: from so far off what one goes to (radii) to so near, in a galaxy with young suns left, the suns that stay come into their own: each its own heat's colour (amber, white, a few blue) and no longer
+   * the rose of the young disc behind it, half as many of the faintest, and the nearest few larger. Farther off they are as they were. */
+  grown: [0.35, 0.2] as readonly [number, number],
   /** The largest size is seen from so far, each next one from half as far; and so many sizes. */
   far: 3.2,
   sizes: 9,
@@ -314,7 +317,7 @@ function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number,
  * The suns, `share` of their light. `crowds`: its suns by place; `inks`: suns by their heat, 64 of them from the coolest; `cools`: how far up those a galaxy of this age
  * still has; `own`: how much of its own heat's colour a sun has beside its place's.
  */
-export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number): void {
+export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number, grown = 0): void {
   Object.assign(staysSeen, { share, asked: 0, drawn: 0, dealt: 0 });
   staysCells.count = 0;
   if (share <= 0) return;
@@ -343,13 +346,13 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
       staysSeen.dealt += 1;
     }
     staysSeen.asked += mine.n;
-    staysSeen.drawn += someSuns(pixels, w, h, mine, inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, 1 / (far * (from - whole)), near, band);
+    staysSeen.drawn += someSuns(pixels, w, h, mine, inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, 1 / (far * (from - whole)), near, band, grown);
   }
   // (With none due in this picture, the one that will be first is dealt already: on the way in several would else fall due in the same one.)
   if (staysSeen.dealt === 0 && due >= 0) deal(kept[due], due, side, crowds, ox, oy, oz, ways, halfW / focal, halfH / focal);
 }
 /** Those of a size that are in the picture; how many. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
-function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number): number {
+function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number, grown: number): number {
   const [fx, fy, fz, rx, ry, rz, ux, uy, uz] = ways;
   const { n: count, at, luck, ink: worn, heat } = mine;
   const [halfW, halfH, far2] = [w / 2, h / 2, far * far];
@@ -391,6 +394,9 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
     if (veiled) much *= through(seam, (sy | 0) * w + (sx | 0), Math.sqrt(d2));
     much *= share * luck[n];
     if (much < 0.05) continue;
+    // (A number of its own by where it stands, the same for everybody and whichever way one came.)
+    const pick = grown > 0 ? Math.abs((at[q] * 7919.13 + at[q + 2] * 3571.71) % 1) : 0;
+    if (grown > 0 && much < 0.35 && pick < 0.5 * grown) continue;
     if (much > 1) much = 1;
     // Its colour: its place's, and its own heat's. (The brighter of the two in each channel: a sun never darkens the light it stands before.)
     const c = worn[n];
@@ -407,6 +413,21 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
     const o = (lies >>> 16) & 255;
     const now = (0xff000000 | ((B > o ? B : o) << 16) | ((G > g ? G : g) << 8) | (R > p ? R : p)) >>> 0;
     pixels[i] = now;
+    // THE NEAREST FEW ARE LARGER: a point of light with its neighbours lit half, and of those the nearest with the next but one lit a quarter.
+    if (grown > 0) {
+      const how = Math.sqrt(d2) / far;
+      if (how < 0.45 && pick > 1 - 0.07 * grown) {
+        const reach = how < 0.22 && pick > 1 - 0.02 * grown ? 2 : 1;
+        for (let step = 1; step <= reach; step += 1) {
+          const k = step === 1 ? 0.55 : 0.25;
+          for (const j of [i - step, i + step, i - step * w, i + step * w]) {
+            if (j < 0 || j >= pixels.length) continue;
+            const u = pixels[j] === 0 ? ground : pixels[j];
+            pixels[j] = (0xff000000 | (Math.max((u >>> 16) & 255, (B * k) | 0) << 16) | (Math.max((u >>> 8) & 255, (G * k) | 0) << 8) | Math.max(u & 255, (R * k) | 0)) >>> 0;
+          }
+        }
+      }
+    }
     if (staysCells.count < staysCells.at.length) {
       staysCells.at[staysCells.count] = i;
       staysCells.colour[staysCells.count] = now;
