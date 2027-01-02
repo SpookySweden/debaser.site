@@ -14,6 +14,12 @@ const e = engine(null, { watch: 'real' });
 const { V, clock, palette } = e;
 e.lib('cyclical/ending-switch.ts').ONE_CENTRE.on = !process.argv.includes('--off');
 e.lib('cyclical/one-hole.ts').ONE_HOLE.on = process.argv.includes('--holes');
+// (--december: the law of 24 December, `MASS`, its centre five map widths off the map; the one centre off.)
+if (process.argv.includes('--december')) {
+  e.lib('cyclical/ending-switch.ts').ONE_CENTRE.on = false;
+  Object.assign(e.lib('cyclical/drawing-in.ts').MASS, { on: true });
+  e.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+}
 const GROUND = e.lib('theme.ts').themeGround('signal', true);
 const [out, view] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -50,7 +56,7 @@ for (const m of opt('at', '36.5,40,42,44,46,47,48,49,50').split(',').map(Number)
     spent.push(performance.now() - t);
   }
   const at = Math.round(m * 60);
-  const file = path.join(out, `${view}-${N}${process.argv.includes('--off') ? '-off' : ''}-${Math.floor(at / 60)}-${String(at % 60).padStart(2, '0')}.png`);
+  const file = path.join(out, `${view}-${N}${process.argv.includes('--off') ? '-off' : ''}${process.argv.includes('--december') ? '-december' : ''}-${Math.floor(at / 60)}-${String(at % 60).padStart(2, '0')}.png`);
   png(file, px, CW, CH, Number(opt('by', 2)), GROUND);
   spent.sort((a, b) => a - b);
   console.log(path.basename(file), `made in ${ready.toFixed(0)} ms, ${spent[spent.length >> 1].toFixed(1)} ms a picture (middle of ${frames})`);
