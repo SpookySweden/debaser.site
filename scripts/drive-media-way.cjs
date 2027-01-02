@@ -662,6 +662,7 @@ async function sideways(browser) {
   // LISTEN.
   await page.locator('.disc-foot button', { hasText: 'WATCH' }).tap();
   await sleep(500);
+  ok('to the doors by the key at the foot: no empty step is left behind', (await page.evaluate(() => window.history.state?.wayDepth ?? 0)) === 0);
   await page.locator('.way-doors > button').nth(2).tap();
   await page.waitForSelector('.way-sound', { timeout: 5000 });
   await sleep(900);
@@ -701,8 +702,9 @@ async function sideways(browser) {
   await page.goBack();
   await sleep(500);
   // READ, and FIND in it.
-  await page.locator('.disc-foot button', { hasText: 'LISTEN' }).tap();
-  await sleep(500);
+  await page.goBack();
+  await sleep(700);
+  ok("the phone's back from a view just chosen leads to the three doors", (await page.locator('.way-doors > button').count()) === 3, page.url());
   await page.locator('.way-doors > button').nth(1).tap();
   await page.waitForSelector('.way-news li a', { timeout: 5000 });
   await sleep(400);
