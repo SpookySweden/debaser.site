@@ -13,6 +13,7 @@ import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/pho
 import { starfieldplusEngine } from './starfieldplus/sim';
 import { PACE, TURNS, type Turn } from './starfieldplus/shared-pace';
 import { ONE_TIME } from './starfieldplus/world-pace';
+import { SHARED, hear, refused, takeOut, unheard, type News } from './shared-universe/deeds';
 import { SUNS } from './cyclical/suns-switch';
 import { ONE_HOLE } from './cyclical/one-hole-switch';
 import { putTable, TRUE_MAP } from './cyclical/true-map';
@@ -35,7 +36,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** ONE SHARED UNIVERSE's, the same way. */ shared?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
   | {
       type: 'step';
       steps: number;
@@ -54,6 +55,9 @@ export type ToBackdropThread =
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
   | { type: 'press'; x: number; y: number; move?: boolean }
+  /** ONE SHARED UNIVERSE: the list as SERVER has it (null: not heard any more) and how far its clock is ahead (ms); or a hole that was not taken. */
+  | { type: 'shared'; news: News | null; off: number }
+  | { type: 'unshared'; id: string }
   /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
   | { type: 'probe'; x: number; y: number; id: number };
 
@@ -63,7 +67,7 @@ export type ToBackdropThread =
  */
 export type FromBackdropThread =
   /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
-  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown; /** THE SHARED PACE's list, when it has changed. */ turns?: readonly Turn[] }
+  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown; /** THE SHARED PACE's list, when it has changed. */ turns?: readonly Turn[]; /** ONE SHARED UNIVERSE: what was done here. */ shared?: NonNullable<ReturnType<typeof takeOut>> }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null }
@@ -142,6 +146,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.lookback === true) LOOK_BACK.on = true;
       ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
       PACE.on = ONE_TIME.on && message.pace === true;
+      SHARED.on = PACE.on && message.shared === true;
+      PACE.writes = !SHARED.on;
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
       ONE_HOLE.on = message.engine === 'cyclical' && message.holes === true;
       TRUE_MAP.on = message.engine === 'cyclical' && message.truemap !== undefined;
@@ -179,6 +185,13 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
       return;
     }
+    if (message.type === 'shared') {
+      CYCLICAL_CLOCK.real = () => Date.now() + message.off;
+      if (message.news !== null) hear(message.news);
+      else unheard((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
+      return;
+    }
+    if (message.type === 'unshared') return refused(message.id);
     if (engine === null || state === null) {
       // The hover label waits for its answer before it asks again: one asked before the thread has a picture is told "nothing".
       if (message.type === 'probe') say({ type: 'probed', id: message.id, text: null });
@@ -203,7 +216,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         env.trail = undefined;
       }
       draw();
-      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env), ...(PACE.on && told !== TURNS.list ? { turns: (told = TURNS.list) } : {}) });
+      const shared = SHARED.on ? takeOut() : null;
+      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env), ...(PACE.on && told !== TURNS.list ? { turns: (told = TURNS.list) } : {}), ...(shared === null ? {} : { shared }) });
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
       if (message.at !== undefined) rollMoment(message.at);

@@ -107,6 +107,7 @@ import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
 import { didDeed, PACE, paceStep, speedAt } from '../starfieldplus/shared-pace';
+import { SHARED } from '../shared-universe/deeds';
 import { BEGAN, ONE_TIME, worldSecond } from '../starfieldplus/world-pace';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
@@ -779,7 +780,10 @@ function worldStep(state: OmegaState, values: Values): void {
   if (PACE.on) {
     // (What counts as being at work: on a world, or down in a giant's air; a storm ridden; something changed: `actOmega`.)
     const on = galaxy !== null && galaxy.visit !== null && galaxy.visit.planet >= 0 && (Boolean(galaxy.visit.terrain) || galaxy.ease < 1);
-    paceStep(real, on, galaxy !== null && galaxy.storms.ride !== null, clock.own);
+    const riding = galaxy !== null && galaxy.storms.ride !== null;
+    paceStep(real, on, riding, clock.own);
+    // (ONE SHARED UNIVERSE: SERVER decides the pace, and is told who is at work.)
+    if (SHARED.on) SHARED.work = clock.own ? '' : riding ? 'storm' : on ? 'world' : '';
     BEGAN.speed = speedAt(real);
   }
   const now = CYCLICAL_CLOCK.now();
@@ -2026,7 +2030,10 @@ let stillRoll = 0;
 /** THE SHARED PACE: what changes the universe, and not only the view of it. */
 const DEEDS = /^(nova|hole|shower|clear|edit|add|throw|pull)/;
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
-  if (PACE.on && DEEDS.test(action)) didDeed((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
+  if (PACE.on && DEEDS.test(action)) {
+    didDeed((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
+    if (SHARED.on && !state.cosmos.root.sandbox.clock.own) SHARED.deed = true;
+  }
   if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;

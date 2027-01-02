@@ -20,6 +20,8 @@ import { backdropThread } from '../../lib/backdrops/threads';
 import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdrops/even-wheel';
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
+import { SHARED, hear, refused, sharedAsked, takeOut, unheard } from '../../lib/backdrops/shared-universe/deeds';
+import { openLine, type Line } from '../../lib/backdrops/shared-universe/line';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { HOLES_WORDS, holesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
@@ -262,6 +264,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && oneTimeAsked(window.location.search)) ONE_TIME.on = true;
     // THE SHARED PACE, by `?pace=1`: ONE TIME's one clock, quick until somebody is at work.
     if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
+    // ONE SHARED UNIVERSE, by `?shared=1`: SERVER's list of what everybody does, and its pace. (Not on a stage's copy: the page has its own.)
+    const together = engine.id === 'cyclical' && !stage && !still && sharedAsked();
+    if (together) [PACE.on, ONE_TIME.on, PACE.writes, SHARED.on] = [true, true, false, true];
+    let shared: Line | null = null;
     // EVERY SPECK A SUN, by `?suns=1`, the same way.
     if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
     // ONE BLACK HOLE, by `?holes=1`, the same way.
@@ -308,6 +314,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
         // (THE SHARED PACE: its list, as the sky's thread has it, for the corner's hour.)
         if (reply.turns !== undefined) TURNS.list = reply.turns;
+        if (reply.shared !== undefined) shared?.send(reply.shared);
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
@@ -331,7 +338,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(together ? { shared: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -403,9 +410,24 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     sayDots();
     // THE TRUE MAP: its line, looked at again as one universe follows another.
     // (And ONE BLACK HOLE's: both where both are asked for.)
-    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : [])].join(' · · · ');
-    if (byTable || byHoles) landLine(cornerWords());
-    const trueTimer = byTable ? setInterval(() => landLine(cornerWords()), 2000) : null;
+    const cornerWords = () => [...(shared !== null ? [shared.words()] : []), ...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : [])].join(' · · · ');
+    if (together) {
+      shared = openLine(
+        (news, off) => {
+          if (thread !== null) tell({ type: 'shared', news, off });
+          else {
+            // (Drawn on the page itself: the sky's clock is here, and its file with it already.)
+            void import('../../lib/backdrops/cyclical/sim').then(({ CYCLICAL_CLOCK }) => void (CYCLICAL_CLOCK.real = () => Date.now() + off));
+            if (news !== null) hear(news);
+            else unheard((Date.now() + off - CYCLE_EPOCH) / 1000);
+          }
+        },
+        (id) => (thread !== null ? tell({ type: 'unshared', id }) : refused(id)),
+        () => landLine(cornerWords()),
+      );
+    }
+    if (byTable || byHoles || together) landLine(cornerWords());
+    const trueTimer = byTable || together ? setInterval(() => landLine(cornerWords()), 2000) : null;
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
@@ -745,6 +767,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       paint();
       report();
+      if (shared !== null) {
+        const out = takeOut();
+        if (out !== null) shared.send(out);
+      }
       if (state !== null && engine.marks !== undefined) {
         const marks = engine.marks(state, sized(), env);
         if (marks !== undefined) setBackdropMarks(marks, cell);
@@ -780,6 +806,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('keydown', releaseAnywhere, { capture: true });
       window.removeEventListener('resize', resized);
       setBackdropMeters([]);
+      shared?.close();
       line?.remove();
       if (trueTimer !== null) clearInterval(trueTimer);
       if (hourly !== null) {
