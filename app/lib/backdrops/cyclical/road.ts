@@ -9,7 +9,7 @@ import { bandNow } from '../starfieldplus/sky-band';
 import { SUN_TOLD } from '../starfieldplus/one-light';
 import { sunHere } from '../starfieldplus/sun-now';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { followedNow, wayBack, wayFrom, wayKept } from '../starfieldplus/posts';
+import { followedNow, hasWay, wayBack, wayFrom, wayKept } from '../starfieldplus/posts';
 import { galaxyCameraOf, heartStep, keptAt, outOf, viewOut, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
 
@@ -537,8 +537,9 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   }
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
   visit.zoom = longRoll(visit, true) ?? Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
-  // (NEAR WAYS: in the gulf the view comes level with the galaxy's plane, a little with each roll: its band stands behind the sun one goes to, not out of sight over one's head.)
-  if (nearly('band') && (farNow.along > 0.05 || bandNow.seam > 0.01) && !((visit.low?.now ?? 0) > 0) && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
+  // (NEAR WAYS: in the gulf the view comes level with the galaxy's plane, a little with each roll: its band stands behind the sun one goes to, not out of sight over one's head. GALAXY ARMS: not where the way into a
+  // galaxy is, which comes level by how far off one is: this was kept on the view and never given back, so that out again was not the way in, and one saw black.)
+  if (nearly('band') && (farNow.along > 0.05 || bandNow.seam > 0.01) && !hasWay(galaxy) && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
   return true;
 }
 

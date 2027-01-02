@@ -1,6 +1,7 @@
 /*
  * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
  * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
+ * `--scale`: at rolls 14 to 20, the same eye with the flat disc alone and with the march alone, in both of its looks. `--back 18`: the hour held still, in past roll 18 and out again to it, and the two side by side.
  * `--parts`: is every part joined? The same ride with one part taken away at a time, dot for dot, and a line for each.
  * `on`: the way in (GALAXY ARMS and NEAR WAYS). `bare`: GALAXIES THAT LIVE without them. `suns`: `on` with every speck a sun. `back`: the same with all that is painted giving way.
  */
@@ -24,7 +25,11 @@ const PARTS = {
   'light-ahead': { flag: 'light' },
   'dust': { flag: 'dust' },
 };
-const PARTS_RUN = argv.includes('--parts');
+const PARTS_RUN = argv.includes('--parts'), SCALE = argv.includes('--scale'), BACK = Number(opt('--back', 0));
+const SCALES = [
+  [HL, 'const deep = way.there * way.deep;', 'const deep = globalThis.__deep ?? way.there * way.deep;\n      globalThis.__seen = { there: way.there, deep, share, high: seen.y / own, far: Math.hypot(seen.x, seen.y, seen.z) / own };'],
+  ['starfieldplus/posts-haze.ts', 'if (!ARMS.on) return { ...LOOK, white: 1 };', 'if (!ARMS.on || globalThis.__plain) return { ...LOOK, white: 1 };'],
+];
 // (By a told clock, so that two rides are the same to the dot and only the part taken away is other.)
 // (The page's own clock by the told time, 16.7 ms a step, or a quick computer saw the clouds half up; what a picture takes is timed by the computer's.)
 let tick = 1000;
@@ -34,7 +39,8 @@ performance.now = () => (tick += 0.001);
 function ride(which, sunAt) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: part?.plant ? [part.plant] : [] });
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: SCALE ? SCALES : part?.plant ? [part.plant] : [] });
+  let hour = null;
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
   if (part?.flag) me.L('starfieldplus/near-ways.ts').NEAR_WAYS[part.flag] = false;
@@ -49,7 +55,7 @@ function ride(which, sunAt) {
   const HLN = me.L('starfieldplus/nebula/helper.ts'), said = [], heard = []; let thread = null, hand = null;
   HLN.nebulaThread.start = () => { hand = HLN.makeHelper((m) => heard.push(m), () => tick); return (thread = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => said.push(structuredClone(m)), terminate: () => { said.length = 0; thread = null; } }); };
   const pump = () => { while (said.length > 0) hand.take(said.shift()); while (hand !== null && hand.more()) hand.goOn(); while (heard.length > 0 && thread !== null) thread.onmessage?.({ data: heard.shift() }); };
-  const step = () => { tick += 1000 / 60; me.step(); };
+  const step = () => { tick += 1000 / 60; if (hour !== null) me.now = hour; me.step(); };
   const draw = () => { me.draw(); pump(); for (const one of late.slice()) if ((one.left -= 1) <= 0) { late.splice(late.indexOf(one), 1); one.done(); } };
   for (let k = 0; k < 4; k += 1) { me.step(); draw(); }
   const g = into(me, dotBy(me, kind, nth)), R = g.portrait.radius, W = me.L('starfieldplus/whereabouts.ts'), H = me.L('cyclical/hearth-map.ts');
@@ -61,14 +67,39 @@ function ride(which, sunAt) {
   const dist = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun]; return [(Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / R) * 50000, Math.round((2 * H.unitOf(kind, R) * c.focal) / Math.hypot(c.x, c.y, c.z))]; };
   const aim = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun], d = [s.x - c.x, s.y - c.y, s.z - c.z], q = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz; if (q <= 0) return; const x = w / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) * c.focal) / q, y = h / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) * c.focal) / q; me.env.pointer = { x: Math.max(2, Math.min(w - 3, x)), y: Math.max(2, Math.min(h - 3, y)), down: false }; };
   const rolls = [];
+  if (BACK) hour = me.now;
   for (let roll = 0; roll <= most; roll += 1) {
     if (roll > 0) { aim(); me.act('wheel-in'); }
     for (let j = 0; j < 90; j += 1) { step(); if (j % 3 === 2) draw(); }
     const took = []; for (let j = 0; j < 30; j += 1) { step(); const t = REAL(); draw(); took.push(REAL() - t); }
     took.sort((a, b) => a - b);
     const [ly, wide] = dist(), [light, colour] = see();
-    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice() });
+    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice(), eye: { ...W.galaxyCameraOf(g) } });
+    if (SCALE && roll >= 14 && roll <= 20) {
+      const as = { ...globalThis.__seen }, say = [];
+      for (const [name, deep, plain] of [['as it is', null, false], ['disc alone', 0, false], ['march alone', 1, false], ['march, plain look', 1, true], ['as it is again', null, false]]) {
+        if (deep === null) delete globalThis.__deep; else globalThis.__deep = deep;
+        globalThis.__plain = plain;
+        for (let j = 0; j < 6; j += 1) draw();
+        const [l, c] = see();
+        say.push(`${name} ${l.toFixed(1)}/${c.toFixed(1)}`);
+      }
+      delete globalThis.__deep;
+      globalThis.__plain = false;
+      console.log(`SCALE roll ${roll}: ${ly.toFixed(0)} light-years, disc's share ${as.share?.toFixed(2)}, march's ${as.deep?.toFixed(2)}, eye ${as.high?.toFixed(3)} over the disc and ${as.far?.toFixed(3)} from its middle | light/colour: ${say.join(' | ')}`);
+    }
     if (me.state.rung !== 'galaxy' || ly < (PARTS_RUN ? 0.001 : 120)) break;
+  }
+  if (BACK && rolls[BACK]) {
+    const inn = rolls[BACK], last = rolls.length - 1;
+    for (let roll = last - 1; roll >= BACK; roll -= 1) { me.act('wheel-out'); for (let j = 0; j < 90; j += 1) { step(); if (j % 3 === 2) draw(); } }
+    for (let j = 0; j < 30; j += 1) { step(); draw(); }
+    const eye = W.galaxyCameraOf(g), off = Math.hypot(eye.x - inn.eye.x, eye.y - inn.eye.y, eye.z - inn.eye.z) / R, turned = Math.max(Math.abs(eye.fx - inn.eye.fx), Math.abs(eye.fy - inn.eye.fy), Math.abs(eye.fz - inn.eye.fz));
+    let dots = 0; for (let i = 0; i < me.px.length; i += 1) if (me.px[i] !== inn.px[i]) dots += 1;
+    console.log(`BACK roll ${BACK}: from outside and from inside (${last} rolls in, ${last - BACK} out): the eye ${off.toFixed(5)} radii apart, turned ${turned.toFixed(5)}, ${dots} of ${w * h} dots differ, light ${inn.light.toFixed(1)} and ${see()[0].toFixed(1)}`);
+    const two = new Uint32Array((2 * w + 4) * h).fill(0xff808080);
+    for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { two[j * (2 * w + 4) + i] = inn.px[j * w + i] || 0xff050703; two[j * (2 * w + 4) + w + 4 + i] = me.px[j * w + i] || 0xff050703; }
+    png(path.join(out, `f${Math.round(f * 100)}-roll-${BACK}-outside-left-inside-right.png`), two, 2 * w + 4, h, 2);
   }
   return { rolls, sun };
 }
