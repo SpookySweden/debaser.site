@@ -156,7 +156,8 @@ const PARTS = {
     if ((await until(async () => (await shares.count()) > 0, 8000)) === true) await shares.first().click();
     await sleep(1000);
     await look(page, 'own');
-    const own = await page.locator('[data-door-person="me"]').innerText();
+    // (One's own name and words stand in fields, which are no text of the page.)
+    const own = await page.locator('[data-door-person="me"]').evaluate((on) => [...on.querySelectorAll('textarea')].map((each) => each.value).concat(on.innerText).join(' '));
     ok('the name and the song are on it', /MARA/.test(own) && (await page.locator('[data-door-person="me"] [data-door-play]').count()) === 1, own.replace(/\n/g, ' ').slice(0, 200));
     await dress(page, (name) => look(page, name));
     await appleOnPages(page, (to) => page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' }), '');
@@ -209,6 +210,8 @@ const PARTS = {
     ok('asked again and still no answer: it says so again', (await stuck(one.page)) === true);
     await one.page.click('[data-door-later]');
     ok('LATER lets them in', (await inside(one.page)) === true);
+    // (They are being taken to their own page by then: a second way there at once breaks the first.)
+    await sleep(3000);
     await one.go('/m/disc/you');
     await one.page.waitForSelector('.door-waits', { timeout: 60000 });
     ok('their own page says what waits', true, await one.page.locator('.door-waits').innerText());
@@ -852,7 +855,7 @@ async function tiny(page, name, which) {
     // What else can be pressed near it: none of it may be lost to the box.
     const near = [...document.querySelectorAll('button, input, select, textarea')].filter((each) => {
       const r = each.getBoundingClientRect();
-      return each.checkVisibility() && each.closest('[inert]') === null && r.width > 0 && r.left < at.right + 60 && r.right > at.left - 60 && r.top < at.bottom + 60 && r.bottom > at.top - 60;
+      return each.checkVisibility() && each.closest('[inert]') === null && (box.closest('[role="dialog"]')?.contains(each) ?? true) && r.width > 0 && r.left < at.right + 60 && r.right > at.left - 60 && r.top < at.bottom + 60 && r.bottom > at.top - 60;
     });
     const robbed = near.filter((each) => {
       const r = each.getBoundingClientRect();
@@ -874,11 +877,13 @@ async function tiny(page, name, which) {
       await way.evaluate((box) => box.focus({ focusVisible: true }));
     }
     await sleep(300);
-    const words = await page.evaluate(() => {
+    const words = await way.evaluate((box) => {
+      // (What lies behind an open window cannot be pressed anyway.)
+      const window = box.closest('[role="dialog"]') ?? document;
       const each = document.querySelector('[data-apple-words]');
       const at = each?.getBoundingClientRect();
       if (at === undefined) return null;
-      const keys = [...document.querySelectorAll('button, a, input')].filter((key) => key.checkVisibility() && !key.hasAttribute('data-apple-song') && !(key.closest('[inert]') !== null));
+      const keys = [...window.querySelectorAll('button, a, input')].filter((key) => key.checkVisibility() && !key.hasAttribute('data-apple-song') && !(key.closest('[inert]') !== null));
       const covers = keys.filter((key) => { const r = key.getBoundingClientRect(); return r.width > 0 && r.left < at.right && r.right > at.left && r.top < at.bottom && r.bottom > at.top && document.elementsFromPoint(Math.max(r.left, at.left) + 1, Math.max(r.top, at.top) + 1).includes(key); });
       return { text: each.textContent, at: [at.left, at.top, at.width, at.height].map(Math.round), inside: at.left >= 0 && at.top >= 0 && at.right <= innerWidth && at.bottom <= innerHeight, covers: covers.map((key) => key.innerText.slice(0, 20)) };
     });

@@ -1,4 +1,5 @@
 import { HOME } from './home-switch';
+import { lineWord } from './through-switch';
 import { actAt, ACTS, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
 import { drawnFrom } from './drawing-in';
@@ -105,7 +106,7 @@ export function readoutAt(
   const bars = strips.map((s) => `${s.short} ${s.bar}`);
   const last = bars[bars.length - 1];
   return {
-    title: `CYCLICAL OMEGA · CYCLE ${n} · ${actAt(f).name}`,
+    title: `CYCLICAL OMEGA · CYCLE ${n}${lineWord()} · ${actAt(f).name}`,
     clock,
     age,
     strips,
@@ -115,7 +116,7 @@ export function readoutAt(
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
             const pane = cycleAt(nowMs, minutes, inStep ? 0 : i / panes);
-            return `CYCLE ${pane.n} · ${actAt(pane.f).name}`;
+            return `CYCLE ${pane.n}${lineWord()} · ${actAt(pane.f).name}`;
           })
         : [],
   };
