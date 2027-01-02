@@ -858,6 +858,22 @@ export function threadGrid(view: DarkView): [number, number] {
   return [Math.round((W * view.s) / view.z / keep), Math.round((H * view.s) / view.z / keep)];
 }
 
+/**
+ * ONE GRID FOR EVERYBODY (the coordinator, 2027-01-02; Luke: one universe, the same for everybody): which speck of a thread is lit goes by the grid it is laid on. Each page chose its own as it opened and kept it until space had spread by an
+ * eighth, so two who came at different times saw other specks on the same threads. Now the grid goes by the spread of the moment alone, on a ladder from a universe as wide as at POINT B to one three times as wide in ten even steps (so at
+ * both ends it is the screen's own, and never more than a sixteenth off between): at one moment, in one size of window, all have the same. From one rung to the next the web goes over as it did at every eighth: the next set slides in over the
+ * old one. `on` false is the way back.
+ */
+export const LADDER = { on: true, /** From one rung to the next: the tenth root of 3, written out, so that it is the same on every machine. */ by: 1.1161231740339044 };
+/** The rung nearest to where space has spread `k` times. (By products alone, the same on every machine.) */
+export function onLadder(k: number): number {
+  const { by } = LADDER;
+  let rung = 1;
+  while (k > (rung * (1 + by)) / 2) rung *= by;
+  while (k < ((rung / by) * (1 + by)) / 2) rung /= by;
+  return rung;
+}
+
 function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number, finer: number): void {
   const share = Math.ceil(wideAt(view.z) * 256);
   if (share <= 0) return;
@@ -865,7 +881,11 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   // GL6b: as the spread steps (a 512th at a time), the threads laid stay, drawn where the spread puts them (`by` is the screen's
   // width over the grid's): the next laid on a new grid only when theirs is an eighth off the screen's. GL6c: each set is drawn
   // on the grid it was laid on, and the next goes in over it as ever (`drawTween`), never the whole web laid afresh at once.
-  if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125 && Math.abs(tall / own.tall - 1) < 0.125) [wide, tall] = [own.wide, own.tall];
+  if (LADDER.on && !GRAIN.on && view.k !== undefined) {
+    // (From the screen without its spread, and rounded once: a grid a cell off is another grid, and the web would be laid anew.)
+    const by = (view.s / view.z / view.k) * onLadder(view.k);
+    [wide, tall] = [Math.round(W * by), Math.round(H * by)];
+  } else if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125 && Math.abs(tall / own.tall - 1) < 0.125) [wide, tall] = [own.wide, own.tall];
   const fresh = own.wide !== wide || own.tall !== tall;
   if (fresh && own.shown.bucket >= 0) Object.assign(own, { wide, tall });
   else if (fresh) Object.assign(own, { wide, tall, from: -1, making: null, shown: newLaid(), next: newLaid() });
