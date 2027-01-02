@@ -9,4 +9,5 @@ export { shared } from './shared';
 export { suns } from './suns';
 export { through } from './through';
 export { truemap } from './truemap';
+export { weather } from './weather';
 export { wheel } from './wheel';
