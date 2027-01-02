@@ -184,7 +184,7 @@ export type WatchRepository = {
    * Throws with a sentence fit to show.
    */
   ownRoomLink(refresh: boolean): Promise<string | null>;
-  /** Joining somebody's own room by its link: the room's id, or null for a secret that is not current, or for anybody not signed in. */
+  /** Joining somebody's own room by its link: the room's id, or null for a secret that is not current, or for anybody not signed in. Throws when nobody answered: that says nothing about the link. */
   joinByLink(secret: string): Promise<string | null>;
   /** The settings cog: the host's or a crown's. Throws with a sentence fit to show. */
   saveRoomSettings(input: RoomSettingsInput): Promise<void>;
