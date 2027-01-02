@@ -8,11 +8,15 @@ const WANTED = [['red', 0, 0.09], ['orange', 0.17, 0.24], ['yellow', 0.34, 0.47]
 /** One galaxy of this hour that has them all, as they are seen then; or the one with most of them. */
 async function choose() {
   const K = require('../worlds-let-go/kit.cjs'); let best = null;
-  for (let n = 0; n < 40 && (best === null || best.found.length < WANTED.length); n += 1) {
-    const minute = [20, 24, 28][n % 3], s = await K.open({ at: Date.now() + (minute - (Date.now() / 60_000) % 60) * 60_000, from: (0.1 + n * 0.0211) % 0.95 }).catch(() => null); if (s === null) continue;
+  for (let n = 0; n < 60 && (best === null || best.found.length < WANTED.length); n += 1) {
+    const minute = [12, 16, 20][n % 3], from = (0.1 + n * 0.0211) % 0.95, at = (m) => Date.now() + (m - (Date.now() / 60_000) % 60) * 60_000, s = await K.open({ at: at(minute), from }).catch(() => null); if (s === null) continue;
     const { worldBasics } = s.L('starfieldplus/terrain/planet.ts'), { heatSeen, AGE_COOL } = s.L('starfieldplus/sun-now.ts'), bodies = s.L('starfieldplus/layers.ts').bodiesOf(s.g.systems), cool = 1 - AGE_COOL * (s.g.age ?? 0), all = [];
     for (const [k, p] of K.worldsOf(s, 400, true)) { const sys = bodies[k], body = sys.bodies.find((b) => b.planet === p && b.moon === -1), w = worldBasics(body, sys.suns[0]); if (w.kind === 'temperate' && w.water > 0.15 && w.water < 0.7) all.push({ world: [k, p], heat: heatSeen(s.g, k, s.g.systems[k].heat) * cool }); }
-    const found = WANTED.flatMap(([name, lo, hi]) => { const one = all.find((w) => w.heat >= lo && w.heat < hi); return one === undefined ? [] : [{ name, ...one }]; });
+    // (Only suns that are the same five minutes on, 8 thousand million years: a yellow one may have swollen up red by then, and its world goes with it.)
+    if (WANTED.filter(([, lo, hi]) => all.some((w) => w.heat >= lo && w.heat < hi)).length <= (best?.found.length ?? 0)) continue;
+    const later = await K.open({ at: at(minute + 5), from }).catch(() => null); if (later === null || later.dot !== s.dot) continue;
+    const L = later.L('starfieldplus/sun-now.ts'), cool2 = 1 - L.AGE_COOL * (later.g.age ?? 0), stays = (w) => Math.abs(L.heatSeen(later.g, w.world[0], later.g.systems[w.world[0]].heat) * cool2 - w.heat) < 0.04;
+    const found = WANTED.flatMap(([name, lo, hi]) => { const one = all.find((w) => w.heat >= lo && w.heat < hi && stays(w)); return one === undefined ? [] : [{ name, ...one }]; });
     if (best === null || found.length > best.found.length) best = { minute, dot: s.dot, found };
   }
   return best;
@@ -22,7 +26,8 @@ async function choose() {
   const it = await open(folder, { wide: WIDE, tall: TALL, minute: pick.minute, address: '/forum?bysun=1' }), { page, sky } = it, shot = (what) => page.screenshot({ path: path.join(to, `${what}.png`) });
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); await page.mouse.move(WIDE / 2, TALL * 0.42);
   for (let n = 0; n < 200; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 10 === 0) await sky((d) => globalThis.__gas.dive(d), pick.dot); await nap(500); }
-  for (const { name, world, heat } of pick.found) {
+  // (The hottest first: it is the first to go.)
+  for (const { name, world, heat } of [...pick.found].reverse()) {
     await sky(([k, p]) => globalThis.__gas.go(k, p), world); await nap(1500);
     for (let n = 0; n < 160 && !(await sky(([k]) => { const v = globalThis.__gas.state.galaxy.visit; return v !== null && v !== undefined && v.system === k && v.arrive >= 1; }, world)); n += 1) await nap(250);
     const now = () => sky(([k, p]) => { const g = globalThis.__gas.state.galaxy, w = g.terrain.worlds.get(`${k}:${p}:-1`), t = g.visit?.terrain, made = w === undefined || w === null ? undefined : g.terrain.seen.get(w.key)?.made; return { made: !!w, inks: made === undefined || made.slice(made.lastIndexOf(':') + 1) === '' ? null : Number(made.slice(made.lastIndexOf(':') + 1)), near: !!t, lh: t?.c.lh ?? null }; }, world);
