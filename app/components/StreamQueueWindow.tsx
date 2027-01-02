@@ -813,7 +813,10 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     };
   }, [dragging, resting]);
 
-  /** What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. */
+  /**
+   * What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. Every such row is
+   * `select-none`: a drag marked the row's words, and the next one dragged the words instead (2027-01-02).
+   */
   const grabbers: PickUp = {
       onPointerDown(event: ReactPointerEvent<HTMLElement>) {
         if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input') !== null) return;
@@ -1115,7 +1118,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab select-none'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name}>
                       {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
@@ -1145,7 +1148,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name} data-series-block={block.series.id}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab select-none'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name} data-series-block={block.series.id}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button

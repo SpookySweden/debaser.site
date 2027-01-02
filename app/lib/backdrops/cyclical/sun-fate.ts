@@ -64,9 +64,9 @@ export type Why = (typeof WHY)[keyof typeof WHY];
 export function yearsOf(mass: number, metals: number): number {
   const z = Math.log10(Math.max(7e-5, Math.min(0.03, metals)));
   const m = Math.log10(Math.max(0.3, Math.min(120, mass)));
-  const a = 10.13 + 0.07547 * z - 0.008084 * z * z;
-  const b = -4.424 - 0.7939 * z - 0.1187 * z * z;
-  const c = 1.262 + 0.3385 * z + 0.05417 * z * z;
+  const a = 10.13 + 0.07547 * z - 0.008084 * z * z; /* REAL C13 */
+  const b = -4.424 - 0.7939 * z - 0.1187 * z * z; /* REAL C13 */
+  const c = 1.262 + 0.3385 * z + 0.05417 * z * z; /* REAL C13 */
   return 10 ** (a + b * m + c * m * m);
 }
 

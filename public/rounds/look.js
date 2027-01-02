@@ -31,6 +31,13 @@ const WINDOW = 10;
 const linear = (colour) => colour.map(toLinear);
 /** PlayerSkinBank: the four players. */
 const SKINS = [[0.6415094, 0.289500237, 0.1724813], [0.1682983, 0.3126672, 0.5849056], [0.6313726, 0.270588279, 0.2741943], [0.2627451, 0.5372549, 0.326741636]].map(linear);
+/** Who asks for less movement gets the triangles on the bodies slower. */
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** PlayerSkinParticle: triangles in shades of the player's own colour come and go on the body, between these two (as written, not as light). */
+const SHADES = [[[0.472, 0.197, 0.122], [0.726, 0.343, 0.236]], [[0.187, 0.258, 0.491], [0.281, 0.421, 0.736]]];
+const PLAIN = [[0.6415094, 0.289500237, 0.1724813], [0.1682983, 0.3126672, 0.5849056]];
+/** How many a second and how long, and the size and the field of them, in widths of the body. */
+const SKIN = { rate: 250, lives: 0.3, size: [3.08, 4.1], field: 5.13 };
 /** ColorHandler and the prefabs under 4 Map Objects: what lies over the shapes in a box, how much of it, and the rest. */
 const [GROUND, WOOD, WOOD_OVER] = [[0.216, 0.216, 0.216], [0.2627451, 0.215686277, 0.168627456], 0.882352948].map((c) => (Array.isArray(c) ? linear(c) : c));
 const BEHIND = linear([0.264150918, 0.214581087, 0.168209314]).map((n, i) => GROUND[i] + (n - GROUND[i]) * 0.41);
@@ -274,7 +281,7 @@ export async function makeLook(canvas) {
   const mainTable = table(MAIN);
   const tables = new Map();
   CHOOSING.behind = ARTS[0].behind;
-  CHOOSING.inside = ARTS[6].inside;
+  CHOOSING.inside = [];
   const tableOf = (of) => { if (!tables.has(of)) tables.set(of, table(of.grade)); return tables.get(of); };
   /** The look of the next map is drawn by lot beforehand, and its colours worked out a little with each picture. */
   const byLot = () => ARTS[Math.floor(Math.random() * ARTS.length)];
@@ -354,6 +361,30 @@ export async function makeLook(canvas) {
     shade([[dx - ux * aside - uy * out, dy - uy * aside + ux * out], [dx - ux * aside + uy * out, dy - uy * aside - ux * out]]);
   }
 
+  /** A body: its colour and the triangles on it, as a picture that the body is then drawn with (`across`: how many dots). */
+  const facets = PLAIN.map(() => []);
+  const facetsDue = PLAIN.map(() => 0);
+  function drawSkin(number, across, time) {
+    const all = facets[number], dots = 2 ** Math.min(Math.max(Math.ceil(Math.log2(across)), 5), 10);
+    const pace = CALM ? time / 10 : time;
+    for (const one of all) one.age += pace;
+    while (all.length && all[0].age >= SKIN.lives) all.shift();
+    facetsDue[number] += pace * SKIN.rate;
+    const add = (age) => { const part = Math.random(), [dark, pale] = SHADES[number]; all.push({ age, x: between(-0.5, 0.5) * SKIN.field, y: between(-0.5, 0.5) * SKIN.field, size: between(...SKIN.size), turn: Math.random() * 6.2831853, colour: dark.map((n, i) => between(n, pale[i], part) * 1.059) }); };
+    if (!all.length) for (let i = 75; i > 0; i -= 1) add(i / 75 * SKIN.lives);
+    for (; facetsDue[number] >= 1; facetsDue[number] -= 1) add(0);
+    const skin = target(`skin${number}`, dots, dots, gl.RGBA8);
+    told = { view: [0.5, 0.5], screen: [dots, dots], dot_: 1 / dots, inside: pictures.light };
+    into(skin, [0, 0, 0, 0]);
+    gl.blendFunc(gl.ONE, gl.ZERO);
+    put(DISC, 0, 0, 1, 1, 0, PLAIN[number]);
+    send();
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    for (const { age, x, y, size, turn, colour } of all) { const part = age / SKIN.lives; putPicture('triangle', x, y, size, size, turn, colour, part < 0.5 ? part * 2 : 2 - part * 2); }
+    send();
+    pictures[`skin${number}`] = skin.texture;
+  }
+
   /** What each player's hands, health bar and face remember from one picture to the next. */
   const limbs = [0, 1, 2, 3].map(() => null);
   function drawPlayer(numbers, number, time) {
@@ -382,7 +413,7 @@ export async function makeLook(canvas) {
         if (back < 1) put(PIE, end[0], end[1], 0.32 * scale, 0.32 * scale, back, SHIELD);
       }
     }
-    put(DISC, x, y, 1.104 * 1.06 * scale, 1.104 * 1.06 * scale, 0, skin);
+    putPicture(`skin${number}`, x, y, 1.104 * 1.06 * scale, 1.104 * 1.06 * scale, 0, [1, 1, 1]);
     putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
     // The gun: a barrel and a handle; then what is left in it, or how far it is loaded.
     const mirror = gunX - 0.1 < x ? -1 : 1, turn = Math.atan2(wayY, wayX);
@@ -437,7 +468,7 @@ export async function makeLook(canvas) {
     limb(x + ahead * radius * 0.85, y + 1, x + ahead * (radius + 9), y - 2, reach[0], reach[1], thick, skin);
     limb(x - ahead * radius * 0.85, y + 1, x - ahead * (radius + 6), y - 6, x - ahead * (radius + 9.5), -13, thick, skin);
     put(DISC, x - ahead * (radius + 9.5), -13, 6.6, 6.6, 0, SHIELD);
-    put(WINDOW + DISC, x, y, 2 * radius, 2 * radius, 0, skin, 0.8);
+    putPicture(`skin${number}`, x, y, 2 * radius, 2 * radius, 0, [1, 1, 1]);
     putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
   }
 
@@ -472,6 +503,9 @@ export async function makeLook(canvas) {
       into(inside, [...GROUND, 1]);
       drawShapes(false);
     }
+
+    if (choosing) drawSkin(seen.picker, 2 * LARGE.radius * unit, time);
+    else for (let i = 0; i < seen.count; i += 1) if (seen.player(i)[0]) drawSkin(i, seen.player(i)[3] * 2.3 * unit, time);
 
     shadowMany = 0;
     if (choosing) shadeDisc(0, LARGE.top - LARGE.radius, LARGE.radius);

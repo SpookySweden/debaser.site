@@ -4,7 +4,7 @@ import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
-import { BY_HOLE, byEdgeOrHole, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
+import { BY_HOLE, byEdgeOrHole, holeDate, massFar, massSide, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
 import { fallMany, flowAt } from './ending';
 
 /**
@@ -58,13 +58,13 @@ export type Detail = 'high' | 'medium' | 'low';
  * matter are 85 / 15 to within a fraction of a per cent at every detail.
  */
 export const LATTICES: Record<Detail, { goo: [number, number]; matter: [number, number] }> = {
-  high: { goo: [452, 226], matter: [190, 95] },
+  high: { goo: [452, 226], matter: [190, 95] }, /* REAL A2 A10 */
   medium: { goo: [320, 160], matter: [134, 67] },
   low: { goo: [226, 113], matter: [94, 47] },
 };
 
 /** The ripples' shape: rising with size up to a turnover (`k0`, in waves across the universe), falling past it. */
-export const SPECTRUM = { k0: 6, smooth: 1.4 };
+export const SPECTRUM = { k0: 6, smooth: 1.4 }; /* REAL A5 */
 /**
  * How strongly the web grows: by POINT B about two dots in three have collapsed at least one way, most of them during DARK
  * MATTER (a flat web saturates near 70%, so stronger only sharpens it).
@@ -75,7 +75,7 @@ export const AMP = { base: 3.5 };
  * collapse, sheets over `sheet`, voids from `void` over `voidSpread`. Tuned so burning peaks about a third of the way
  * through (SPEC: "Burning peaks about a third of the way through and then dies down").
  */
-export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 };
+export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 }; /* REAL B11 */
 /**
  * C7, THE SCARS (COSMOLOGY.md; his "each web grows along the last"): from cycle `from` on, the random part of a cycle's ripples
  * is its own fresh field and the fields of the `ages - 1` cycles before it, weighted `keep ^ age` (the same memory the holes and
@@ -105,7 +105,7 @@ export const GENTLE_FROM = 478;
  * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
  * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
  */
-export const GENTLE = { on: true as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
+export const GENTLE = { on: true as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 }; /* REAL B5 */
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
@@ -189,7 +189,7 @@ function birthsOf(u: number, m: number, spread: number): Birth[] {
     const x = random() * W;
     const y = random() * H;
     const life = Math.min(HOLES.longest, 1 + Math.floor(-Math.log(1 - random() * 0.999999) * HOLES.lifePace));
-    const mass0 = Math.exp(sigma * gauss(random));
+    const mass0 = Math.exp(sigma * gauss(random)); /* REAL A8 */
     out.push({ id: hash(u, m, j), x, y, life, mass0 });
   }
   return out;
@@ -295,6 +295,8 @@ export type Cycle = {
   swallow: Float32Array;
   /** The same for the goo, used only when the goo is swallowed. */
   gooOwner: Int16Array;
+  /** THE DRAWING OUT: when its hole has each dot, whatever the edge does: by this the map's copies behind go (`mass-draw.ts`). */
+  gooOwn?: Float32Array;
   gooSwallow: Float32Array;
   /** THE DRAWING IN (`drawing-in.ts`): whether a hole or the dark's edge takes each dot, and when the edge is at each hole (Infinity: never, as in every cycle before it). */
   by: Uint8Array;
@@ -878,6 +880,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooBy = new Uint8Array(gooSwallow.length);
+  const gooOwn = gooAtPointB === 'swallowed' && massFrom(n) ? new Float32Array(goo.n).fill(Infinity) : undefined;
   if (gooAtPointB === 'swallowed') {
     // The goo's hole is read from a coarse map of which hole pulls hardest at each cell's middle (the goo is drawn as
     // density, so a dot right on a border going to the other hole shows nothing), then its distance is measured exactly.
@@ -891,6 +894,8 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       }
     }
     const gooEnds = wentAt(table, n, STILL_FROM);
+    const strays = seeded(hash(CYCLICAL_SEED, 66, u, n));
+    const side = massSide({ u, n });
     for (let i = 0; i < goo.n; i += 1) {
       webAt(goo, i, gooEnds);
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
@@ -899,11 +904,26 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       gooOwner[i] = h;
       const start = startOf(h, 0.6);
       const distance = distanceTo(h, atX, atY);
-      const s = shareOf(distance, fates());
+      const fate = fates();
+      const s = shareOf(distance, fate);
       if (drawn === null) gooSwallow[i] = start + (LAST_SWALLOW - start) * s;
       else {
         const [date, how] = byEdgeOrHole(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
         gooSwallow[i] = date;
+        if (gooOwn !== undefined) {
+          // (ON the map the edge takes the near side early, before its holes do, and the far side late. So in the copies behind, where the edge has come to neither, the near side of one is still full and stands beside the far side of the next, long
+          // empty: a ruled line in the haze at the copy's border. There the near side goes by its own holes too, all of it at the border and ever less of it away from there, each grain by its own luck. And where two holes' parts of the map meet, a
+          // grain goes by whoever's it would be a little off its own place, so that they run into each other. All this only for when it is seen to go: who has it, and what its hole weighs, stays.)
+          const [luck, far, turn] = [strays(), RAGGED.by * strays(), 2 * Math.PI * strays()];
+          const inward = massFar(side, wrapX(atX)) - massFar(side, side === 1 ? 0 : W);
+          const border = [-1, 1].some((d) => map[r * OWN_W + ((c + d + OWN_W) % OWN_W)] !== h || map[((r + d + OWN_H) % OWN_H) * OWN_W + c] !== h);
+          if (border || luck < 1 - smooth(inward / RAGGED.strip)) {
+            if (border) pick(atX + far * Math.cos(turn), atY + far * Math.sin(turn));
+            const k = border ? picked : h;
+            const off = distanceTo(k, atX, atY);
+            gooOwn[i] = holeDate(drawn, k, wrapX(atX), wrapY(atY), off, startOf(k, 0.6), shareOf(off, fate));
+          }
+        }
         gooBy[i] = how;
       }
     }
@@ -928,13 +948,14 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     owner,
     swallow,
     gooOwner,
+    ...(gooOwn === undefined ? {} : { gooOwn }),
     gooSwallow,
     by,
     gooBy,
     joins,
     takes,
     feeds,
-    unit: (2 * holes.length) / matter.n,
+    unit: (2 * holes.length) / matter.n, /* REAL A17 */
     frictionMost: 1,
     hx,
     hy,
@@ -987,6 +1008,8 @@ function listsOf(holes: number, kinds: [owner: Int16Array, swallow: Float32Array
 /** When what the edge takes at `date` comes to the weight of its hole, which joins at `joins` (the heaviest never does: the edge is its own). */
 const weighedAt = (date: number, joins: number): number => (joins < Infinity ? Math.max(date, joins) : date);
 
+/** THE DRAWING OUT, in widths of the map: how far off its own place a grain of dust near the border between two holes' parts of the map asks whose it is, at most; and how far in from the map's near border the dust of its copies goes by its own holes. */
+const RAGGED = { by: 0.016, strip: 0.3 };
 /** How many times through the cycle FRICTION's top is sampled (every 1% of it). */
 const METER_SAMPLES = 85;
 
@@ -1407,7 +1430,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     slide: new Float32Array(n),
     owner: new Int16Array(n),
     swallow: new Float32Array(n).fill(Infinity),
-    unit: (2 * holes.length) / n,
+    unit: (2 * holes.length) / n, /* REAL A17 */
     ignite: new Float32Array(n),
     tau: new Float32Array(n),
     by: new Uint8Array(n),

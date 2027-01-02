@@ -7,6 +7,7 @@ import { makeEffects, PER_MARK } from './effects.js';
 import { call, messenger } from './far.js';
 import { makeLook } from './look.js';
 import { meet } from './meet.js';
+import { makeSound } from './sound.js';
 
 /** The game counts 180 frames a second, whatever this screen does. */
 const FRAMES = 180;
@@ -39,6 +40,7 @@ let canvas = document.getElementById('game');
 let scene;
 let pen;
 const effects = makeEffects();
+const sound = makeSound();
 const says = document.getElementById('says');
 const score = document.getElementById('score');
 const help = document.getElementById('help');
@@ -53,6 +55,16 @@ const HELP_FOR = 15_000;
 const held = new Set();
 /** Pressed since the last frame of the game: a key that is already up again still counts for one. */
 const tapped = new Set();
+/** A card's theme (CardInfo.colorTheme, by the number of the card) and the themes' colours, both as the game shows them. */
+const THEME = '4110020110771842410330117116323240042521130331042238317103230030501';
+const THEMES = ['#ff663c', '#fcef1f', '#83d3f1', '#f3ebe3', '#e425f7', '#00e544', '#f1f21c', '#ccf1ee', '#ff7fcb'];
+/** Five rounds win (RoundCounter). */
+const DOTS = 5;
+/** What the two far apart call themselves. The game, too, shows names only then. */
+const called = ['', ''];
+const callOf = (i) => called[i] || NAMES[i];
+const NAME_FOR = 20_000;
+const tidy = (name) => String(name).replace(/[\p{C}]/gu, '').trim().slice(0, 16);
 const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down', KeyW: 'up', ArrowUp: 'up', Space: 'jump', Mouse0: 'shoot', Mouse2: 'block' };
 /** Where the mouse is, in the game's own units. */
 const mouse = { x: 10, y: 0 };
@@ -112,6 +124,7 @@ function askSomebody() {
   const name = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join('');
   document.getElementById('link').value = `${location.origin}${location.pathname}?meet=${name}`;
   invite.hidden = false;
+  who.hidden = false;
   void beginFar(0, byLink(name));
 }
 
@@ -122,12 +135,16 @@ function byLink(name) {
 }
 
 function press(code, key) { held.add(code); tapped.add(key); }
+addEventListener('pointerdown', sound.wake);
 addEventListener('keydown', (event) => {
+  sound.wake();
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = KEYS[event.code];
   if (key) {
     event.preventDefault();
     if (!event.repeat) press(event.code, key);
+  } else if (event.code === 'KeyM' && !event.repeat) {
+    sound.toggle();
   } else if (game && !event.repeat && far && event.code !== 'KeyH') {
     // The map and the score are both sides' own.
   } else if (game && !event.repeat) {
@@ -315,9 +332,11 @@ function draw(now) {
   effects.step(time);
   if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, jolt: STILL ? [0, 0] : [effects.jolt.x, effects.jolt.y], choosing: seen.picker < 0 ? null : chosenPlace(seen) });
   else drawPlain(seen, wide, high);
+  sound.hear(seen);
   drawScore(seen);
   drawHand(seen);
-  const won = far?.says || (seen.winner < 0 ? '' : `${NAMES[seen.winner]} WINS`);
+  drawNames(seen);
+  const won = far?.says || (seen.winner < 0 ? '' : `${callOf(seen.winner)} WINS`);
   if (says.textContent !== won) says.textContent = won;
 }
 
@@ -391,21 +410,52 @@ function drawScore(seen) {
     const has = [];
     for (let n = 0, card; (card = game.owned(i, n)) >= 0; n += 1) has.push(cardText(card).name);
     const numbers = seen.player(i);
-    return { line: seen.count < 2 ? '' : `${NAMES[i]}: ${numbers[22]} rounds, ${numbers[21]} points`, has: has.join(', ') };
+    return { line: seen.count < 2 ? '' : `${callOf(i)}: ${numbers[22]} rounds, ${numbers[21]} points`, rounds: numbers[22], points: numbers[21], has };
   });
   const now = JSON.stringify(who);
   if (now === written) return;
   written = now;
-  score.replaceChildren(...who.map(({ line, has }, i) => {
-    const one = document.createElement('span');
-    const [title, list] = [document.createElement('b'), document.createElement('small')];
-    title.textContent = line;
-    title.style.color = COLOURS[i];
-    list.textContent = has;
-    one.append(title, list);
-    return one;
+  // RoundCounter and CardBar: a big dot for a round, a small lit one for a point; two letters for a card, the newest at the edge.
+  score.replaceChildren(...who.flatMap(({ line, rounds: won, points, has }, i) => {
+    const dots = Object.assign(document.createElement('span'), { className: 'dots' });
+    dots.setAttribute('role', 'img');
+    dots.setAttribute('aria-label', line);
+    if (line) for (let n = 0; n < DOTS; n += 1) dots.append(Object.assign(document.createElement('i'), { className: n < won ? 'round' : n < won + points ? 'point' : '' }));
+    const bar = Object.assign(document.createElement('span'), { className: 'bar' });
+    for (const name of has) {
+      const one = Object.assign(document.createElement('b'), { textContent: name[0] + name.slice(1, 2).toLowerCase() });
+      one.dataset.name = name;
+      one.setAttribute('aria-label', name);
+      bar.append(one);
+    }
+    dots.dataset.side = bar.dataset.side = i;
+    return [dots, bar];
   }));
 }
+
+/** Their names over their heads. */
+const tags = [0, 1].map(() => document.body.appendChild(Object.assign(document.createElement('span'), { className: 'name' })));
+function drawNames(seen) {
+  tags.forEach((tag, i) => {
+    const shown = far && seen.picker < 0 && i < seen.count && seen.player(i)[0] === 1 ? called[i] : '';
+    if (tag.textContent !== shown) tag.textContent = shown;
+    if (!shown) return;
+    const [, x, y, radius] = seen.player(i), scale = dotsPerPixel();
+    tag.style.transform = `translate(-50%, -100%) translate(${(canvas.width / 2 + x * unit) / scale}px, ${(canvas.height / 2 - (y + radius * 2.1) * unit) / scale}px)`;
+  });
+}
+
+/** One's own name: kept in this browser, and told to the other side alone. */
+const who = document.getElementById('who');
+const myName = who.querySelector('input');
+try { myName.value = tidy(localStorage.getItem('rounds.name') ?? ''); } catch { /* A browser that keeps nothing. */ }
+function nameMe() {
+  const name = tidy(myName.value);
+  if (far) called[far.side] = name;
+  try { localStorage.setItem('rounds.name', name); } catch { /* As above. */ }
+}
+myName.addEventListener('input', nameMe);
+myName.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Enter') myName.blur(); });
 
 let laid = '';
 function drawHand(seen) {
@@ -417,15 +467,17 @@ function drawHand(seen) {
     document.body.classList.toggle('choosing', now !== '');
     if (now !== '') {
       const title = document.createElement('h2');
-      title.textContent = `${seen.count < 2 ? '' : `${NAMES[seen.picker]}: `}CHOOSE A CARD`;
+      title.textContent = `${seen.count < 2 ? '' : `${callOf(seen.picker)}: `}CHOOSE A CARD`;
       title.style.color = COLOURS[seen.picker];
       hand.replaceChildren(title, ...seen.cards.map((card, place) => {
-        const { name, rare, colour, text, lines } = cardText(card);
+        const { name, rare, text, lines } = cardText(card);
         const box = document.createElement('div');
         box.className = `card ${rare}`;
-        box.style.setProperty('--card', `rgb(${colour})`);
+        box.style.setProperty('--theme', THEMES[THEME[card]]);
+        // A long name is written smaller, so that it stays over its card.
+        box.style.setProperty('--fits', Math.min(1, 12 / name.length));
         const picture = Object.assign(document.createElement('img'), { src: `/rounds/art/cards/${card}.webp`, alt: '', width: 480, height: 377 });
-        box.append(picture);
+        box.append(picture, ...['corners', 'frame'].map((piece) => Object.assign(document.createElement('i'), { className: piece })));
         const add = (tag, words, kind = '') => { if (words) box.append(Object.assign(document.createElement(tag), { textContent: words, className: kind })); };
         add('h3', name);
         add('p', text);
@@ -462,7 +514,11 @@ function frame(now) {
     input();
     if (!game.advance()) { owed = 0; break; }
     const many = game.noted();
-    if (many) effects.note(numbersAt(game.marks(), many * PER_MARK), many, scene?.skins ?? []);
+    if (many) {
+      const marks = numbersAt(game.marks(), many * PER_MARK).slice();
+      effects.note(marks, many, scene?.skins ?? []);
+      sound.note(marks, many);
+    }
     tapped.clear();
     if (far) far.moved = now;
   }
@@ -476,6 +532,8 @@ function talk(now) {
   if (now - far.sent >= SEND_EVERY && far.channel.readyState === 'open') {
     far.sent = now;
     far.channel.send(bytesAt(game.packet(), game.packet_for(1 - far.side)).slice());
+    // (Again and again: on this line something may get lost.)
+    if (now - far.named > 1000) { far.named = now; far.channel.send(JSON.stringify({ name: called[far.side] })); }
   }
   far.lead += (game.lead() - far.lead) * 0.05;
   if (game.parted_at() >= 0) { far.over = true; far.channel.close(); far.says = 'THE TWO GAMES NO LONGER AGREE. START A NEW ONE.'; }
@@ -491,11 +549,20 @@ async function beginFar(side, passes) {
   players = 2;
   invite.hidden = true;
   menu.hidden = true;
+  // Who was still writing their name plays now: the keys belong to the game.
+  myName.blur();
   game.start_far(line.terms.map, line.terms.seed, players, side, DELAY);
-  far = { side, channel: line.channel, lead: 0, sent: 0, moved: performance.now(), says: '', over: false };
-  globalThis.ROUNDS = { game, look, far, drawn: scene ? 'look' : 'plain' };
+  far = { side, channel: line.channel, lead: 0, sent: 0, named: 0, moved: performance.now(), says: '', over: false };
+  globalThis.ROUNDS = { game, look, far, sound, drawn: scene ? 'look' : 'plain' };
   says.textContent = '';
+  who.hidden = false;
+  nameMe();
+  setTimeout(() => { who.hidden = true; }, NAME_FOR);
   line.channel.onmessage = (event) => {
+    if (typeof event.data === 'string') {
+      if (event.data.length < 200) try { called[1 - side] = tidy(JSON.parse(event.data).name ?? ''); } catch { /* Not a name. */ }
+      return;
+    }
     const packet = new Uint8Array(event.data);
     if (packet.length > 2048) return;
     bytesAt(game.packet(), packet.length).set(packet);
@@ -519,6 +586,7 @@ try {
     // Who follows a link comes second; `?far=` is for the page this one is framed in, which says who is who.
     menu.hidden = true;
     says.textContent = 'LOOKING FOR THE OTHER SIDE';
+    who.hidden = false;
     const passes = link ? byLink(link.slice(0, 64)) : (take) => messenger(null, take);
     await beginFar(link || asked.get('far') === '1' ? 1 : 0, passes);
   } else says.textContent = '';
@@ -526,7 +594,7 @@ try {
   last = performance.now();
   requestAnimationFrame(frame);
   // For the drive (scripts/drive-rounds.cjs): the game as it is running.
-  globalThis.ROUNDS ??= { game, look, far, drawn: scene ? 'look' : 'plain' };
+  globalThis.ROUNDS ??= { game, look, far, sound, drawn: scene ? 'look' : 'plain' };
 } catch (error) {
   says.textContent = `The game did not load (${error.message}). Reload the page to try again.`;
 }
