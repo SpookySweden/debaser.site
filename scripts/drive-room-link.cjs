@@ -111,8 +111,9 @@ async function guests(browser) {
       for (const [what, link] of [['wrong', 'f'.repeat(64)], ['cut-short', SECRET.slice(0, 20)]]) {
         const dead = await visit(browser, { name: `${kind}-${what}`, signedIn: what === 'wrong', older, link, want: '[data-phone-join="dead"]' });
         ok(`${kind}, ${what}: nobody is let in`, (await members(dead.page)) === 1);
-        const key = await dead.page.locator('[data-phone-join] a').boundingBox();
-        ok(`${kind}, ${what}: the way on is a thumb high`, key !== null && key.height >= 44, `${key?.height}`);
+        // (Its own height: the box on the screen is a little smaller while the screen still slides in.)
+        const high = await dead.page.locator('[data-phone-join] a').evaluate((on) => on.offsetHeight);
+        ok(`${kind}, ${what}: the way on is a thumb high`, high >= 44, `${high}`);
         await dead.page.locator('[data-phone-join] a').click();
         ok(`${kind}, ${what}: and leads to the open rooms`, await until(async () => (await address(dead.page)) === `${at}/stream`, 20000), await address(dead.page));
         await dead.context.close();
