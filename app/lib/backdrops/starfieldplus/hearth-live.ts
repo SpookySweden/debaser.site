@@ -28,7 +28,6 @@ import { sunsIn, sunsReady } from './arms-suns';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
 import { STAYS, crowdsOf, drawStays, dustRound, newCrowds, type Crowds } from './light-stays';
-import { bandNow } from './sky-band';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -692,7 +691,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   hearthSeen.by = by;
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   const off = Math.log(Math.max(1e-6, way.away ?? 9)), nearer = ([from, to]: readonly [number, number]): number => evenly([Math.log(from), Math.log(to)], off);
-  look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt));
+  look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt)) * (1 - nearer(STAYS.lets));
   look.grown = way.away === undefined ? 0 : nearer(STAYS.grown) * Math.min(1, ask.young * 1.5);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
@@ -758,13 +757,13 @@ function grownInks(palette: Palette, from: Uint32Array, by: number): Uint32Array
   }
   return grownSheet.inks;
 }
-/** How much of it is told so in this picture: by how far off what is followed is, and less by what the band has. A step of what it needs is made: asked once a picture. */
+/** How much of it is told so in this picture: by how far off what is followed is. A step of what it needs is made: asked once a picture. */
 export function amongShare(portrait: Portrait, ask: HearthAsk): number {
   const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
   if (!ARMS.on || !HEARTH.on || field?.kind !== 'spiral' || (ask.way ?? 'natural') !== 'natural') return 0;
   const look = LOOKS.get(field.seed);
   if (look === undefined || look.tells <= 0 || !stayed(look, ask)) return 0;
-  return look.tells * (1 - STAYS.young * Math.min(1, ask.young)) * (1 - bandNow.share);
+  return look.tells * (1 - STAYS.young * Math.min(1, ask.young));
 }
 /** Sees to its light by place: whether there is one. (Of all its suns, those that are single dots from outside too: so the glow of `Left` is whole.) */
 function stayed(look: Look, ask: HearthAsk): boolean {

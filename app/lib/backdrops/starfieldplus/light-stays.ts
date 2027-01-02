@@ -27,6 +27,8 @@ export const STAYS = {
   /** PLACE FOUR: from so far off what one goes to (radii) to so near, in a galaxy with young suns left, the suns that stay come into their own: each its own heat's colour (amber, white, a few blue) and no longer
    * the rose of the young disc behind it, half as many of the faintest, and the nearest few larger. Farther off they are as they were. */
   grown: [0.35, 0.2] as readonly [number, number],
+  /** ...and from so far off to so near they go again, over four rolls: the band has them then. (By the band alone they went all at once, and took a third of the colour along.) */
+  lets: [0.07, 0.011] as readonly [number, number],
   /** The largest size is seen from so far, each next one from half as far; and so many sizes. */
   far: 3.2,
   sizes: 9,
