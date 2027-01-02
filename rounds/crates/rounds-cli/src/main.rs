@@ -4,9 +4,11 @@
 //!   rounds-cli diff <trace> [--epsilon <n>]      plays its inputs again and names the first frame and field that differ
 //!   rounds-cli checksum <trace>                  plays its inputs again and prints the checksum after every tick
 //!   rounds-cli maps <trace>                      plays its last inputs on every map, and prints the checksum of each
+//!   rounds-cli blasts <seeds> <part> <parts>     what each card, every two and stacks of them make of a fight, a line each
 //!
 //! Ends with 0 (the same), 1 (a difference) or 2 (it could not judge).
 
+mod bench;
 mod compare;
 
 use rounds_core::{Pcg32, World};
@@ -171,8 +173,18 @@ fn run(args: &[&str]) -> Result<ExitCode, String> {
                 }
             }
         }
+        ["blasts", numbers @ ..] => {
+            let numbers: Result<Vec<usize>, _> = numbers.iter().map(|n| n.parse()).collect();
+            match numbers.as_deref() {
+                Ok([seeds, part, parts]) if part < parts => {
+                    bench::run(*seeds as u32, *part, *parts);
+                    Ok(ExitCode::SUCCESS)
+                }
+                _ => Err("blasts <seeds> <part> <parts>, the first part is 0".into()),
+            }
+        }
         _ => Err(
-            "make <trace> | diff <trace> [--epsilon <n>] | checksum <trace> | maps <trace>".into(),
+            "make <trace> | diff <trace> [--epsilon <n>] | checksum <trace> | maps <trace> | blasts <seeds> <part> <parts>".into(),
         ),
     }
 }
