@@ -10,6 +10,7 @@ import { copySignIn, followOriginals, forgetLanding, frameLanded, guardOwnReques
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
 import { readYouTubeLists, stopReadingYouTube } from './youtube.js';
+import { deleteOwnHistory, handOwnHistory, ownHistoryTaken, ownHistoryWiped, skipOwnHistory, startOwnHistory, stopOwnHistory } from './ownhistory.js';
 import { keyAddress, roomKeysKey, roomKeysLook, roomKeysPage, roomSaid, roomSaidPage } from './roomkey.js';
 import { allowedSites, asideSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
@@ -768,6 +769,21 @@ function fromSite(message, sender, answer) {
       .catch(() => ({ see: 'youtube-lists', ok: false, why: 'unread' }))
       .then(answer);
     return true;
+  } else if (message.see === 'own-history') {
+    // YOUR BROWSER'S OWN HISTORY (0.9.10): the next lines, to debaser.site's own top frame; `off` switches it OFF (never on from here);
+    // `skip`: HISTORY is paused there, so what is visited meanwhile is never brought.
+    if (sender.frameId !== 0) return answer({ see: 'own-history', on: false });
+    void (message.off === true ? stopOwnHistory() : message.skip === true ? skipOwnHistory(message.reader) : Promise.resolve())
+      .then(() => (message.skip === true ? { see: 'own-history', on: true, lines: [] } : handOwnHistory(message.reader)))
+      .catch(() => ({ see: 'own-history', on: false, why: 'unread' }))
+      .then(answer);
+    return true;
+  } else if ((message.see === 'own-history-taken' || message.see === 'own-history-wiped') && typeof message.mark === 'string') {
+    if (sender.frameId !== 0) return answer({ ok: false });
+    void (message.see === 'own-history-taken' ? ownHistoryTaken(message.mark) : ownHistoryWiped(message.mark))
+      .catch(() => undefined)
+      .then(() => answer({ ok: true }));
+    return true;
   } else if (message.see === 'tab-watches-taken' && typeof message.mark === 'string') {
     if (sender.frameId !== 0) return answer({ ok: false });
     void handedOver(message.mark)
@@ -829,6 +845,8 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
   else if (message.see === 'uncopy' && (message.site === null || typeof message.site === 'string') && sender.url?.startsWith(chrome.runtime.getURL('')) === true) void takeCopies(message.site).catch(() => undefined).then(() => answer({ ok: true }));
   // MEDIA IN ORDINARY TABS' switch, from the SITES page alone: on (the browser's box said yes), refused, or off.
   else if (message.see === 'tab-watch-set' && ['on', 'refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true) void (message.set === 'on' ? startTabWatch() : message.set === 'off' ? stopTabWatch() : refusedTabWatch()).catch(() => undefined).then(() => answer({ ok: true }));
+  // YOUR BROWSER'S OWN HISTORY's switch, from the SITES page alone: on (the browser's box said yes), off, or off with what was brought deleted.
+  else if (message.see === 'own-history-set' && ['on', 'off', 'delete'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true) void (message.set === 'on' ? startOwnHistory() : message.set === 'off' ? stopOwnHistory() : deleteOwnHistory()).catch(() => undefined).then(() => answer({ ok: true }));
   else if (message.see === 'youtube-read-set' && ['refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true) void stopReadingYouTube().catch(() => undefined).then(() => answer({ ok: true }));
   else if (BAR_SAYS.includes(message.see) && fromBar(sender)) void barSaid(sender.tab.id, message).catch(() => ({ gone: true })).then(answer);
   else return;

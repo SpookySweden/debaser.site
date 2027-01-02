@@ -415,9 +415,36 @@ line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
 - **Writing** (`ForumWriter.tsx`): the first line of a post is its name. Half-written words are kept in this browser at every letter
   (`app/lib/forum/phone-drafts.ts`); sending without a name goes through `needName` (`app/lib/door/need-name.ts`) and loses nothing.
   A picture is made smaller (2000 wide) and filed only when one sends.
+- **A pinned post one has read is short:** its name and READ IT AGAIN, until something new is said on it; whoever goes to it (FIND, its
+  address, ANSWER) has it whole. On its side the phone is low: GALLERY, STREAMS and ACTIVITY stand in the one row with the name.
 - **A long way is not flown through:** FIND and the cover's lines put one down a screen before the post and glide from there.
 - Not here, and on `/m/forum`: the sorts, FILE UNDER, faces and flags beside names, an answer's number, the exact date.
 - Proof: `node Temp/run-mock-drive.cjs scripts/drive-forum-one-page.cjs --part look|ways|write|rest|sizes`.
+
+## ROOM, the seat (the record: `/m/disc/room`, `/m/disc/room/<id>`)
+A room on THE DISC, laid out for a phone (January 2027). **For whom is one line:** `FOR_ALL` in
+`app/components/phone/rooms/seat/use-seat.ts`; while it is `false`, only with `?try=b` (kept for the tab; `?try=off` ends it).
+`/m/room/<id>` (OLDER PHONE VIEW) is the screen above, untouched. Sketch A can be opened at `?try=a` until about 9 January; then
+`rooms/try/` and `scripts/drive-room-try.cjs` go.
+
+- **The room itself is the site's own** (`WatchRoom.tsx`): player, keeping in step, who leads, who may do what. It hands its pieces
+  (`seat/room-pieces.ts`) to `seat/RoomSeat.tsx`, which only says where each one stands. A rule changed there is changed here.
+- **The player stands at one place in the page** and is moved by the style sheet alone (`useGivingWay`: a transform). Put it in a sheet, or
+  in a branch, and it starts again. `window.__made` in the drive counts it.
+- **A flick down and the picture gives way**, half as large at the top, its name and LARGE beside it; a flick up and it is large. It rests large
+  or small (scroll-snap). No key ever lies on the picture. Small, an unseen key over it makes it large: another site's player
+  would keep the touch to itself.
+- **Chat, the newest on top,** right under the picture, with the hour. What was said over something else stands under its name.
+- **A comment** is left by COMMENT AT 3:12, beside SEND, which is there only while something is written; the moment is the one at which one
+  began. **Nothing new is kept for it** (`app/lib/watch/remarks.ts`, `Temp/check-room-remarks.cjs`): its words begin with the moment
+  ("3:12 the wind here") and the line's own second is the same one. Both must agree, so "10:30 I am off to bed" is chat. On a computer it
+  reads as those words. A mark of its own in the database would be one column; that waits for a yes.
+- **Comments of other evenings come again** as their moment goes by (`seat/use-again.ts`), from the lines the thing's DISCUSS page shows, so
+  who may see them, and whose name, is the database's own rule. Chat of other evenings does not.
+- **The foot:** where one writes, HOME, MORE. Above it NEXT with its name, and PLAY for whoever runs the room. In somebody else's room MUTE
+  stands where PAUSE would, and LEAVE ROOM in the head. Everything else is in MORE, in words; the whole queue, the settings and the devices
+  are still the desktop's windows, opened from there.
+- Proof: `node Temp/run-mock-drive.cjs scripts/drive-phone-seat.cjs --part two|use|look|sizes` (`two`: two people with an account each).
 
 ## SEARCH and NOTIFICATIONS (step 8b, `/m/search`, `/m/notifications`)
 - **SEARCH** (`PhoneSearch.tsx`): the desktop SEARCH window's own body (`SearchBody`), the same groups from the same
