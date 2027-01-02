@@ -31,6 +31,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
+const { signIn } = require('./fleet-token.cjs');
 const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
 const { testedNothing, whose, why } = require('./fleet-main.cjs');
@@ -136,9 +137,9 @@ if (adopt === null) {
 }
 
 // Read once, kept in memory, never printed (scripts/fleet-wait.cjs asks with it).
-const signIn = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8' });
-const token = signIn.status === 0 ? signIn.stdout.trim() : '';
-if (!token) refuse('gh is not signed in here (gh auth token gave nothing)');
+// (scripts/fleet-token.cjs: once, with a time limit, then by git's own credential helper.)
+const token = signIn();
+if (!token) refuse('no sign-in for GitHub came in time: TRY AGAIN (neither gh nor git\'s credential helper answered)');
 
 if (adopt === null) {
   // The commit that goes: HEAD, tracked changes, and the files --also names. Your own index and branch are not touched.
@@ -169,12 +170,11 @@ if (adopt === null) {
 }
 
 /** What this send takes the place of, and what nobody waits for: read from git alone, no request. */
-function toLetGo() {
+async function toLetGo() {
   if (flags.includes('--beside')) return [];
   const mark = markOf(ROOT);
-  const there = spawnSync('git', ['ls-remote', 'origin', `refs/heads/fleet/${group}-*`], { encoding: 'utf8' }).stdout || '';
   const sent = [];
-  for (const [, at, name] of there.matchAll(/^([0-9a-f]{40})\trefs\/heads\/(fleet\/[\w-]+)$/gm)) {
+  for (const [at, name] of await branches(`fleet/${group}-`)) {
     if (name === branch || !ownGroup(name, group)) continue;
     // (Only what was sent from here is in this repository: anybody else's is not looked at.)
     const said = spawnSync('git', ['log', '-1', '--format=%P%n%B', at], { encoding: 'utf8' });
@@ -191,6 +191,9 @@ function toLetGo() {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const giveUp = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exitCode = 2; };
 const gh = github({ repo: REPO, token, sleep });
+/** The fleet's branches as GitHub lists them, [sha, name]; by git when GitHub's answer could not be had. */
+const branches = async (prefix) => (await gh.refs(prefix)) ?? [...(spawnSync('git', ['ls-remote', 'origin', `refs/heads/${prefix}*`], { encoding: 'utf8' }).stdout || '').matchAll(/^([0-9a-f]{40})\trefs\/heads\/([\w/-]+)$/gm)].map(([, sha, name]) => [sha, name]);
+const drop = async (name) => { if (!(await gh.remove(name))) spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${name}`]); };
 
 /** The run named by --adopt, made this waiter's own: what the sender knew comes from its note, the jobs from what was sent. */
 async function takeOver(waiting) {
@@ -198,7 +201,7 @@ async function takeOver(waiting) {
   let name = number ? (await gh.ask(`actions/runs/${number}`))?.head_branch ?? '' : adopt.replace(/^refs\/heads\//, '');
   if (name && !name.startsWith('fleet/')) name = `fleet/${name}`;
   if (!/^fleet\/[\w-]+$/.test(name)) return { no: `--adopt: no run of the fleet is named by "${adopt}"` };
-  const at = (spawnSync('git', ['ls-remote', 'origin', `refs/heads/${name}`], { encoding: 'utf8' }).stdout || '').split('\t')[0];
+  const at = (await branches(name)).find(([, found]) => found === name)?.[0];
   if (!at) return { no: `--adopt: ${name} is not there any more (its answer was read, or it was let go): see the Actions page` };
   if (spawnSync('git', ['cat-file', '-e', at]).status !== 0) git(['fetch', '-q', 'origin', name]);
   const taken = waiting.adopt(name);
@@ -242,7 +245,7 @@ async function askMain(reds) {
   }
   console.log(`fleet: asking main (${base.slice(0, 9)}) about ${there.join(', ')}`);
   const { run, list, lost, denied } = await waitForRun({ gh, branch: asked, minutes: 20, sleep });
-  spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${asked}`]);
+  await drop(asked);
   if (!run || lost || denied) return console.log('fleet: no answer about main: judge the red checks yourself');
   const said = new Map();
   for (const name of there) {
@@ -278,9 +281,9 @@ setInterval(() => waiting.beat(branch), 60000).unref();
 // Stopped on purpose (Ctrl+C): the run is nobody's, the next send lets it go. A waiter that is ended from outside says nothing and is held.
 for (const signal of ['SIGINT', 'SIGBREAK']) process.once(signal, () => { waiting.stopped(branch); process.kill(process.pid, signal); });
 if (adopt === null) {
-  for (const old of new Set([...toLetGo(), ...waiting.forgotten()])) {
+  for (const old of new Set([...await toLetGo(), ...waiting.forgotten()])) {
     if (await gh.letGo(old)) console.log(`fleet: ${old} is let go: nobody waits for it any more`);
-    spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${old}`], { encoding: 'utf8' });
+    await drop(old);
   }
   console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
   console.log(`fleet: if this waiter is ended, within 45 minutes: node scripts/fleet.cjs --adopt ${branch}`);
@@ -331,7 +334,7 @@ function tell({ name: called, text, ok, seconds }, job) {
 }
 const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep, ended: hear });
 waiting.take(branch);
-spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
+await drop(branch);
 // From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
 // nothing is known about the run.
 if (denied) return giveUp(`GitHub refused the sign-in (gh auth status says why): what the run did is not known  ${run?.html_url ?? ''}`);
