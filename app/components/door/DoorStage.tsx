@@ -27,8 +27,8 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
   const folded = me === null && !stands && way === 'peek';
   const onAway = free ? () => answerWho(false) : undefined;
 
-  // A phone that came by a desktop address is at the phone's own door. (Without the sketch's word the site sends it there itself.)
-  const astray = way === 'door' && !phone && window.matchMedia('(pointer: coarse) and (max-width: 47.99rem)').matches;
+  // A phone that came by a desktop address is at the phone's own door. (A desktop page is laid out 1280 wide on a phone too: only the screen tells.)
+  const astray = way === 'door' && !phone && window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 700;
   useEffect(() => {
     if (astray) window.location.replace('/m/disc?try=a');
   }, [astray]);
