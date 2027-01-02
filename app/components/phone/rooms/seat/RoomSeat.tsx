@@ -16,7 +16,7 @@ import { softly, toNewest, useGivingWay } from './giving-way';
 import { More, NextList } from './More';
 import type { RoomPieces, RoomWords } from './room-pieces';
 import { RoomSheet } from './RoomSheet';
-import type { Spoken } from './talk';
+import type { Spoken } from './spoken';
 import { Talk } from './Talk';
 import { SeatLeave } from './use-seat';
 import { useNames, useTalk } from './use-talk';

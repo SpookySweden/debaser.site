@@ -5,7 +5,7 @@ import { momentWords } from '../../../../lib/watch/remarks';
 import { HiddenNote } from '../../../ModerationKeys';
 import { useModeration } from '../../../ModerationProvider';
 import { MessageBody } from '../../../WatchRoom';
-import type { Spoken } from './talk';
+import type { Spoken } from './spoken';
 
 /**
  * All that was said, the newest on top, right under the picture. A comment has its moment in front; whoever steers goes there by

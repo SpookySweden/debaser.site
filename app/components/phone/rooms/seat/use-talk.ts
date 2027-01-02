@@ -4,7 +4,7 @@ import { useMemo, type RefObject } from 'react';
 import type { Playable } from '../../../../lib/watch/playable';
 import type { WatchMessage, WatchQueueEntry } from '../../../../lib/watch/types';
 import { useModeration } from '../../../ModerationProvider';
-import { newestFirst, spoken, spokenAgain, type Spoken } from './talk';
+import { newestFirst, spoken, spokenAgain, type Spoken } from './spoken';
 import { useAgain } from './use-again';
 
 /**
