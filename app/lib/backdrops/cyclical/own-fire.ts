@@ -20,9 +20,11 @@ export const FIRE = {
 };
 /** Where on the run an ink stands goes by its green against its red, which is the same however dim it is: the run's own, from its coolest to its hottest, in so many steps. */
 const STEPS = 512;
-let table: { readonly of: Uint32Array; readonly at: Float32Array } | null = null;
-function whereOn(run: Uint32Array): Float32Array {
-  if (table !== null && table.of === run) return table.at;
+/** The run read once: its three colours by themselves, and where on it each step stands. */
+type Run = { readonly of: Uint32Array; readonly at: Float32Array; readonly r: Float64Array; readonly g: Float64Array; readonly b: Float64Array };
+let table: Run | null = null;
+function readRun(run: Uint32Array): Run {
+  if (table !== null && table.of === run) return table;
   const ratio = Array.from(run, (ink) => ((ink >>> 8) & 255) / Math.max(1, ink & 255));
   const last = run.length - 1;
   const at = Float32Array.from({ length: STEPS + 1 }, (_, n) => {
@@ -31,15 +33,9 @@ function whereOn(run: Uint32Array): Float32Array {
     while (k < last - 1 && ratio[k + 1] < q) k += 1;
     return Math.min(1, Math.max(0, (k + Math.min(1, Math.max(0, (q - ratio[k]) / Math.max(1e-6, ratio[k + 1] - ratio[k])))) / last));
   });
-  table = { of: run, at };
-  return at;
-}
-/** One colour of the run at `s` (0 to 1): its red, green or blue (`by`: 0, 8, 16). */
-function onRun(run: Uint32Array, s: number, by: number): number {
-  const v = s * (run.length - 1);
-  const k = Math.min(run.length - 2, Math.floor(v));
-  const a = (run[k] >>> by) & 255;
-  return a + (((run[k + 1] >>> by) & 255) - a) * (v - k);
+  const one = (by: number): Float64Array => Float64Array.from(run, (ink) => (ink >>> by) & 255);
+  table = { of: run, at, r: one(0), g: one(8), b: one(16) };
+  return table;
 }
 const held = (v: number): number => Math.round(Math.min(255, Math.max(0, v)));
 
@@ -68,17 +64,25 @@ export function hotter(ink: number, much: number, ground = 0): number {
   const b = Math.max(0, ((ink >>> 16) & 255) - through * ((ground >>> 16) & 255));
   // (Other ways of seeing have runs of their own, from any colour to any other: there a ring is simply lighter.)
   if (HEATED.now !== HEATED.natural || r < 1 || g > r || b > r) return lighter(ink, much);
-  const run = HEATED.natural;
-  const s = whereOn(run)[Math.round((g / r) * STEPS)];
-  const light = Math.min(1, r / onRun(run, s, 0));
-  const off = Math.abs(b - light * onRun(run, s, 16)) / r / FIRE.off;
+  const run = readRun(HEATED.natural);
+  const last = run.r.length - 1;
+  const s = run.at[Math.round((g / r) * STEPS)];
+  // (Between which two of the run's steps it stands, and how far from the first to the second.)
+  const k = Math.min(last - 1, Math.floor(s * last));
+  const part = s * last - k;
+  const light = Math.min(1, r / (run.r[k] + (run.r[k + 1] - run.r[k]) * part));
+  const blueOf = run.b[k] + (run.b[k + 1] - run.b[k]) * part;
+  const off = Math.abs(b - light * blueOf) / r / FIRE.off;
   if (off >= 1) return lighter(ink, much);
-  const up = s + FIRE.climb * much * (1 - s) * (0.5 + s);
+  // (And as it burns.)
+  const up = (s + FIRE.climb * much * (1 - s) * (0.5 + s)) * last;
+  const to = Math.min(last - 1, Math.floor(up));
+  const on = up - to;
   const more = FIRE.lift * much;
   const lit = (light * (1 + more)) / (1 + light * more);
-  const red = held(lit * onRun(run, up, 0) + r - light * onRun(run, s, 0));
-  const green = held(lit * onRun(run, up, 8) + g - light * onRun(run, s, 8));
-  const blue = held(lit * onRun(run, up, 16) + b - light * onRun(run, s, 16));
+  const red = held(lit * (run.r[to] + (run.r[to + 1] - run.r[to]) * on) + r - light * (run.r[k] + (run.r[k + 1] - run.r[k]) * part));
+  const green = held(lit * (run.g[to] + (run.g[to + 1] - run.g[to]) * on) + g - light * (run.g[k] + (run.g[k + 1] - run.g[k]) * part));
+  const blue = held(lit * (run.b[to] + (run.b[to + 1] - run.b[to]) * on) + b - light * blueOf);
   const hot = pixel(red, green, blue);
   return off > 0 ? mix(hot, lighter(ink, much), off) : hot;
 }

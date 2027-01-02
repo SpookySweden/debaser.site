@@ -981,12 +981,13 @@ function pulseDots(discs: readonly Disc[], ground: number): void {
     DOTS.light[n] = 1;
   }
 }
-/** A tiny ring's list, whose inks are kept for the next pictures: those from `a` to `c`, lit, in a list of their own. */
+/** A tiny ring's list, whose inks are kept for the next pictures: those from `a` to `c` that are there at `now` (`layList`), lit, in a list of their own. */
 let lit = { ink: new Uint32Array(0), luma: new Int32Array(0) };
-function pulsedList(dots: TinyLaid['dots'], a: number, c: number, ground: number): Laid {
+function pulsedList(dots: TinyLaid['dots'], a: number, c: number, now: number, ground: number): Laid {
   if (!(PULSED.much > 0)) return dots;
   if (lit.ink.length < dots.ink.length) lit = { ink: new Uint32Array(dots.ink.length * 2), luma: new Int32Array(dots.ink.length * 2) };
   for (let k = a; k < c; k += 1) {
+    if (dots.comes[k] > now || dots.leaves[k] <= now) continue;
     lit.ink[k] = pulsed(dots.ink[k], PULSED.much * dots.near[k], ground);
     lit.luma[k] = brightOf(lit.ink[k]);
   }
@@ -1271,7 +1272,7 @@ function laidOf(ask: HolesAsk, one: Shown, is: Dots, next: Dots, { leaves, comes
 }
 function layTiny(pixels: Uint32Array, { w, h, ground }: HolesAsk, { goes }: Tiny, { dots, copies }: TinyLaid): void {
   for (const { a, b, c, discs } of copies) {
-    const list = pulsedList(dots, a, c, ground);
+    const list = pulsedList(dots, a, c, goes, ground);
     layList(pixels, list, a, b, goes);
     layDiscs(pixels, w, h, discs);
     layList(pixels, list, b, c, goes);
