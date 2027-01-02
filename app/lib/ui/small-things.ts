@@ -70,7 +70,7 @@ const SHUT_BY_MS = 250;
  * player bar). False: there is none, or its key did not shut it.
  */
 export function shutOpenList(): boolean {
-  const key = [...document.querySelectorAll<HTMLElement>('[aria-expanded="true"]:is([aria-haspopup="menu"], [aria-haspopup="listbox"], [aria-haspopup="true"])')].findLast(inSight);
+  const key = [...document.querySelectorAll<HTMLElement>('[aria-expanded="true"]:is([aria-haspopup="menu"], [aria-haspopup="listbox"], [aria-haspopup="true"])')].filter(inSight).at(-1);
   if (key === undefined || key === stuck) return false;
   key.click();
   window.setTimeout(() => {

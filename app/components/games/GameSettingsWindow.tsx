@@ -14,7 +14,7 @@ export default function GameSettingsWindow() {
   const headroom = useRoomForTheBrowsersLine();
   if (game.id === null) return null;
   return (
-    <DockWindow id="game" layoutId={`game-${game.id}`} title={playTitle(game.id)} onClose={closeGameSettings} dock="top" defaultSize={{ w: 640, h: 400 }} minSize={{ w: 320, h: 200 }} headroom={headroom} ofGame>
+    <DockWindow id="game" layoutId={`game-${game.id}`} title={playTitle(game.id)} onClose={closeGameSettings} dock="top" defaultSize={{ w: 640, h: 480 }} minSize={{ w: 320, h: 200 }} headroom={headroom} ofGame>
       <GameKeys />
       <div className={TITLE_BAR_INACTIVE}>
         <span>SETTINGS</span>

@@ -477,7 +477,8 @@ ok("on top of the room's window: the window leaves room above itself for the tal
   assert.match(dock, /min\(\$\{live\.rect\.y \+ drop\}px, \$\{foot\} - \$\{live\.rect\.h - drop\}px\)\)\)` : live\.rect\.y \+ drop,/, 'drawn that much lower');
   assert.match(dock, /height: aboveBottomBar \? `min\(\$\{live\.rect\.h - drop\}px, \$\{foot\} - \$\{highest\}px\)\)` : live\.rect\.h - drop,/, 'shorter by the same, so its foot stays put');
   assert.match(dock, /const highest = Math\.max\(layoutTop\(\), filled \? 0 : \(headroom \?\? 0\)\);/, 'and never drawn above the headroom it leaves, unless it fills the page');
-  assert.match(dock, /data-headroom=\{headroom\}/, 'and marked, so the companion knows which window to stand on');
+  // (A running game's settings have room above them for the browser's own line: nobody stands on those.)
+  assert.match(dock, /data-headroom=\{ofGame \? undefined : headroom\}/, 'and marked, so the companion knows which window to stand on');
   assert.equal((read('app/components/WatchWindow.tsx').match(/headroom=\{headroom\}/g) ?? []).length, 2, "the stream room's window, live or not yet");
   assert.doesNotMatch(read('app/components/ArcadeWindow.tsx'), /headroom/, 'no other window moves');
   assert.match(read('app/components/Companion.tsx'), /useEffect\(\(\) => holdLedgeHeight\(size\.h\), \[size\.h\]\);/, 'each figure drawn says how tall it is');
