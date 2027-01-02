@@ -33,7 +33,7 @@ let many = 0;
  * THE LAST LIGHT: once the dark has come round and there is only an island left, all of it is pulled from every side, and warms: the more the nearer to the edge, by how far the dark has come (map widths). So the last
  * there is to see is the brightest. `most`: how far towards gold.
  */
-const ISLE = { from: 0.36, to: 0.49, most: 0.8 };
+const ISLE = { from: 0.34, to: 0.47, most: 1 };
 /** Where in the band the flare is. */
 const flareAt = (s: number): number => soft((s + 0.2) / 0.2) * (1 - soft((s - 0.13) / 0.11));
 
@@ -71,7 +71,7 @@ export function gatherBand(cycle: Cycle & HolePlaces, rails: RailState): void {
     const own = BAND_OUT.own * (luck(i, 2) - 0.5);
     const s = 1 - (d - reach) / wide;
     const flare = Math.max(flareAt(s + own), 0);
-    const warm = isle > 0 ? isle * (1 - 0.55 * c01((d - reach) / Math.max(0.01, last - reach))) * (0.7 + 0.3 * luck(i, 9)) : 0;
+    const warm = isle > 0 ? isle * (1 - 0.4 * c01((d - reach) / Math.max(0.01, last - reach))) * (0.7 + 0.3 * luck(i, 9)) : 0;
     if (!(s + own > BAND_OUT.long) && !(flare > 0) && !(warm > 0.02)) continue;
     flags[i] = 1;
     which[many] = i;
@@ -158,6 +158,13 @@ export function paintBand(pixels: Uint32Array, w: number, h: number, { s: per, o
     if (hot > 0.35 && luck(i, 12) < hot) {
       lay(x + 1, y, colour, 1);
       lay(x, y + 1, colour, 0.8);
+    }
+    // (The last there are burn larger: a few cells each, whole ones.)
+    if (warms[n] > 0.5 && red < 0.5) {
+      lay(x + 1, y, colour, 1);
+      lay(x, y + 1, colour, 1);
+      lay(x + 1, y + 1, colour, 0.9);
+      if (luck(i, 13) < (warms[n] - 0.5) * 2) for (const [dx, dy] of [[-1, 0], [2, 1], [0, -1], [1, 2]]) lay(x + dx, y + dy, colour, 0.6);
     }
   }
 }

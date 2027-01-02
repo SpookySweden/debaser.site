@@ -2,7 +2,7 @@
 /**
  * THE ONE CENTRE BY ITS ADDRESS (`?ending=1`, `app/lib/backdrops/cyclical/ending-switch.ts`), in a real browser, the whole ending at CYCLE 10. Nothing live.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-ending-key.cjs --built [--shots Temp/shots] [--whole]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-ending-key.cjs --built [--shots Temp/shots] [--whole] [--with holes=1]
  *
  * One visit without the address, one with it. By the picture and by the corner's line:
  *   1 without it no line   2 with it a line that says what follows from the law and what we chose, and the tab opens just before the turn   3 the web is there at first, thins, and is all but gone by POINT B
@@ -12,7 +12,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
 const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const BASE = opt('--base', 'http://localhost:3000'), SHOTS = opt('--shots', null), WHOLE = process.argv.includes('--whole'), sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const BASE = opt('--base', 'http://localhost:3000'), SHOTS = opt('--shots', null), WHOLE = process.argv.includes('--whole'), WITH = opt('--with', ''), sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const SAYS = 'THE ENDING';
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] }), errors = [];
@@ -63,7 +63,7 @@ const SAYS = 'THE ENDING';
   await none.context.close();
   await claim('1 without the address', () => { assert.equal(noLine, null, `the corner says: ${noLine}`); return 'no line'; });
 
-  const { context, page, from } = await open('?ending=1');
+  const { context, page, from } = await open(`?ending=1${WITH ? `&${WITH}` : ''}`);
   if (WHOLE) { await page.mouse.move(900, 450); for (let k = 0; k < 8; k += 1) { await page.mouse.wheel(0, 240); await sleep(150); } }
   await sleep(4000);
   const line = await words(page);
@@ -73,7 +73,7 @@ const SAYS = 'THE ENDING';
   let [same, before] = [0, ''];
   for (const m of [36.5, 38, 40, 42, 44, 45, 46, 47, 48, 49, 50, 50.5, 51.5]) {
     await sleep(Math.max(0, (m - minute()) * 10_000));
-    at[m] = await look(page, `ending-${String(Math.floor(m))}-${String(Math.round((m % 1) * 60)).padStart(2, '0')}${WHOLE ? '-whole' : ''}`);
+    at[m] = await look(page, `ending-${String(Math.floor(m))}-${String(Math.round((m % 1) * 60)).padStart(2, '0')}${WHOLE ? '-whole' : ''}${WITH ? `-${WITH.replace(/\W+/g, '-')}` : ''}`);
     const now = `${at[m].lit}/${at[m].hole}`;
     if (now === before) same += 1;
     before = now;
