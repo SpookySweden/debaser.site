@@ -3,6 +3,7 @@
  *   node Temp/suns-motion/look.cjs <name> [today] [noglow] [held] [point] [along] [glide] [pass=0.3] [from=6000] [to=0] [secs=12] [which=middle]
  *   today: the crowd off | noglow: AFTERGLOW 0 | held: no sun lights or goes out | point: a sun's halo as large as it is from there | along: a sun's light lies along the way it went in the picture | glide: faint ones share their light between dots
  *   real: the page's own code draws it all, and lays the lines itself (counted as `along`) | keep: the raw pictures stay, for beside.cjs | root=<tree>: that tree's page
+ *   at=500 turn=1 [jerk=4]: standing that many light-years off, the view turned to and fro, at the most so many radians a second (jerk: the hand heard only every so many pictures)
  * Into Temp/suns-motion/out: <name>.mp4, twelve stills, twelve sheets of 12 pictures laid over one another (the crowd alone: early blue, late yellow), and <name>.json.
  */
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp'), { execFileSync } = require('node:child_process'), { stand, W, H, LY } = require('../every-speck/kit.cjs');
@@ -14,7 +15,8 @@ const T = stand(which, { ...(ROOT === undefined ? {} : { root: path.resolve(ROOT
 // (`point`: a glow keeps its size on the screen only as far as the crowd is not there; among the crowd it is as large as it is from there.)
 let crowd = 0; if (is('point')) { const W0 = T.K.at('starfieldplus/whereabouts'), was0 = W0.bloomStretch, share = T.A.crowdShare; T.A.crowdShare = (...a) => (crowd = share(...a)); W0.bloomStretch = (...a) => was0(...a) ** (1 - crowd); }
 if (rest.some((r) => r.startsWith('pass='))) T.A.ANY_SUN.passes = num('pass', 0.3);
-const way = (n) => { const run = N - 1 - EASE, at = n < EASE ? (n * n) / (2 * EASE) : n < N - 1 - EASE ? n - EASE / 2 : run - (N - 1 - n) ** 2 / (2 * EASE); return FROM * (goal / FROM) ** (at / run); };
+const AT = num('at', 0), TURN = num('turn', 0), JERK = num('jerk', 1), yawOf = (n) => { const m = Math.floor(n / JERK) * JERK; return (TURN * 6) / (2 * Math.PI) * Math.sin((2 * Math.PI * m) / 360); };
+const way = (n) => { if (AT > 0) return AT; const run = N - 1 - EASE, at = n < EASE ? (n * n) / (2 * EASE) : n < N - 1 - EASE ? n - EASE / 2 : run - (N - 1 - n) ** 2 / (2 * EASE); return FROM * (goal / FROM) ** (at / run); };
 /* ---- the crowd laid here, for the tries: the kernel's list, its looks, and where each dot was a picture ago (by its place, from the last eye) */
 let last = null, listed = null; const room = new Float32Array(W * H * 3), cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), crisp = (f) => cl((f - 0.5) * CRISP + 0.5), easy = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const put = (x, y, c, s) => { if (x < 0 || y < 0 || x >= W || y >= H || s <= 0.004) return; const i = (y * W + x) * 3; for (let k = 0; k < 3; k += 1) { const v = c[k], w = room[i + k]; room[i + k] = w + (Math.max(0, v - w) * 0.75 + (v - (v * w) / 255) * 0.25) * s; } };
@@ -49,9 +51,9 @@ function follow(was, now) {
     if (a.m < 0.75 && !is('glide')) { faint += 1; const ux = Math.floor(b.x) - Math.floor(a.x), uy = Math.floor(b.y) - Math.floor(a.y); if ((ux || uy) && d < 1) { hops += 1; aside += (Math.acos(cl((ux * (b.x - a.x) + uy * (b.y - a.y)) / (Math.hypot(ux, uy) * d + 1e-12))) * 180) / Math.PI; } } }
   return { many: now.length, asked, wrong, quick, hops, aside: hops ? aside / hops : 0, faint, speed: median(speed), movers: median(movers), slow: median(slow) };
 }
-const raw = path.join(OUT, `${name}.raw`), fd = fs.openSync(raw, 'w'), told = [], keep = []; T.off(FROM, 150); let was = listed; const H0 = H * 2, box = (t) => Buffer.from(`<svg width="${W * 2}" height="44"><rect width="100%" height="100%" fill="#2a2a2a"/><text x="10" y="33" font-family="DejaVu Sans Mono,monospace" font-size="30" font-weight="bold" fill="#ffd070">${t}</text></svg>`), ring = [], jobs = [];
+const raw = path.join(OUT, `${name}.raw`), fd = fs.openSync(raw, 'w'), told = [], keep = []; T.off(AT > 0 ? AT : FROM, 150); let was = listed; const H0 = H * 2, box = (t) => Buffer.from(`<svg width="${W * 2}" height="44"><rect width="100%" height="100%" fill="#2a2a2a"/><text x="10" y="33" font-family="DejaVu Sans Mono,monospace" font-size="30" font-weight="bold" fill="#ffd070">${t}</text></svg>`), ring = [], jobs = [];
 for (let n = 0; n < N; n += 1) {
-  const ly = way(n); T.hold(ly); T.step(); listed = null; alone = null; T.draw(); const seen = T.shown(); fs.writeSync(fd, seen); const row = { n, ly, pace: n > 0 ? (way(n - 1) - ly) * 60 : 0, ...flicker(seen) };
+  const ly = way(n); T.hold(ly); if (TURN > 0) T.g.visit.yaw += yawOf(n); T.step(); listed = null; alone = null; T.draw(); const seen = T.shown(); fs.writeSync(fd, seen); const row = { n, ly, pace: n > 0 ? (way(n - 1) - ly) * 60 : 0, ...flicker(seen) };
   if (listed !== null) { if (was !== null) Object.assign(row, follow(was, listed)); ring.push(alone); if (ring.length > 12) ring.shift(); } was = listed;
   if (n % 60 === 30 && listed !== null) { const F = T.K.at('starfieldplus/sun-now').livedBy(T.g).f * law.STEPS, per = 60 * (row.life = F - (told[n - 1]?.at ?? F)); let young = 0; for (const a of listed) { const s = law.sunAt(tables, a.name); if (s !== null && (F - s.born < per || s.dies - F < per)) young += 1; } row.turned = young; }
   if (listed !== null && n % 60 === 29) row.at = T.K.at('starfieldplus/sun-now').livedBy(T.g).f * law.STEPS;

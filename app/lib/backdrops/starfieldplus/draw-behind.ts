@@ -37,7 +37,7 @@ import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
 import { hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
-import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
+import { carriedBy, crowdShare, drawCrowd } from '../cyclical/any-sun';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -485,7 +485,7 @@ export function* drawBehind(f: OpenFrame) {
       stands: 1 / kept,
       haze: body * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
       sun: state.outer.sun,
-      light: (1 - CARRIED * crowd) * (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (1 - carriedBy(state, crowd)) * (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,

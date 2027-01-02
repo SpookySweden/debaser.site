@@ -10,7 +10,7 @@ import type { StarState } from '../starfieldplus/state';
 import type { Camera } from '../starfieldplus/universe';
 import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
-import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
+import { bornOf, KINDS, LIT, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
 import { SUNS } from './suns-switch';
 
@@ -63,14 +63,14 @@ const longs = (k: Kernel, what: number, many: number): Float64Array => new Float
 
 const TABLES = new WeakMap<object, Tables>();
 /** The tables of a galaxy, made once and kept as long as its map is. */
-export function tablesFor(field: Field): Tables {
-  return TABLES.get(field) ?? (made(field, SIDE) as Tables);
+export function tablesFor(field: Field, lit: number = LIT): Tables {
+  return TABLES.get(field) ?? (made(field, SIDE, lit) as Tables);
 }
 /** ...or some rows of them: a galaxy one only comes near to has them made ahead, a little in every picture, so that they are there when its suns come. (All at once they take some 50 to 70 ms.) */
 const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 4;
-function made(field: Field, rows: number): Tables | null {
+function made(field: Field, rows: number, lit: number): Tables | null {
   let by = BEGUN.get(field);
-  if (by === undefined) BEGUN.set(field, (by = tablesBy(field, LY_PER_UNIT)));
+  if (by === undefined) BEGUN.set(field, (by = tablesBy(field, LY_PER_UNIT, lit)));
   const t = by(rows);
   if (t !== null) { TABLES.set(field, t); BEGUN.delete(field); }
   return t;
@@ -106,11 +106,22 @@ function nearestLy(state: StarState, camera: Camera): number {
 /** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. (A browser without the kernel keeps today's sky: nothing goes where nothing would come.) */
 export function crowdShare(state: StarState, camera: Camera, outside: number): number {
   const field = state.portrait?.field as unknown as Field | undefined;
-  if (!ANY_SUN.on || state.features.omega !== true || field?.kind !== 'spiral' || livedBy(state) === null || open() === null) return 0;
+  if (!ANY_SUN.on || state.features.omega !== true || field?.kind !== 'spiral' || open() === null) return 0;
+  const lived = livedBy(state);
+  if (lived === null) return 0;
   const t = Math.max(0, Math.min(1, (ANY_SUN.from - nearestLy(state, camera)) / (ANY_SUN.from - ANY_SUN.whole)));
   const share = t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
-  if (share <= 0 && !TABLES.has(field)) made(field, ROWS);
+  if (share <= 0 && !TABLES.has(field)) made(field, ROWS, litOf(lived.book));
   return share;
+}
+/** The step a galaxy's first suns lit at. */
+const litOf = (book: { readonly from?: number }): number => book.from ?? LIT;
+/** How much of the body's light the crowd has taken over: that of its four greatest kinds, as far as they are still made. */
+export function carriedBy(state: StarState, crowd: number): number {
+  const lived = crowd > 0 ? livedBy(state) : null;
+  if (lived === null) return 0;
+  const k = KINDS.length - 1;
+  return CARRIED * crowd * bornOf(k, (lived.f * STEPS) / KINDS[k].lasts - 0.5, litOf(lived.book));
 }
 
 /** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, how far it has come since the last picture, and its address. */
@@ -170,7 +181,7 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
 export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, palette: Palette, ground: number, share: number): void {
   const field = state.portrait?.field as unknown as Field | undefined, lived = livedBy(state), k = open();
   if (share <= 0 || field === undefined || lived === null || k === null) return;
-  const t = tablesFor(field);
+  const t = tablesFor(field, litOf(lived.book));
   if (now.room !== w * h) {
     if (k.window(w * h) === 0) return;
     now.room = w * h;
@@ -178,7 +189,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   if (now.of !== t) {
     new Uint16Array(k.memory.buffer, k.at(4), t.lies.length).set(t.lies);
     new Uint8Array(k.memory.buffer, k.at(5), t.dust.length).set(t.dust);
-    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], 0], n * 8));
+    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], t.lit], n * 8));
     // (Nothing the kernel keeps from one picture to the next is from another galaxy.)
     k.galaxy();
     now.of = t;
