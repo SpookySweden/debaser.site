@@ -248,6 +248,14 @@ export function startGameKeys(): () => void {
   const foot = (event: Event) => {
     if (!siteLifted() || !(event.target instanceof Element) || event.target.closest('[data-dock], [data-bars-foot], [data-foot-strip]') === null) return;
     footAt = performance.now();
+    // A key of the bar's that stands for a window open already (QUEUE) would shut it unseen: the site comes back with it instead.
+    // (The dock's buttons see to that themselves, and a key that opens a small list of the bar's own stays as it is.)
+    if (event.target.closest('[aria-expanded="true"]:not([aria-haspopup])') !== null && event.target.closest('[data-dock]') === null) {
+      event.preventDefault();
+      event.stopPropagation();
+      showSite();
+      return;
+    }
     // A list or a box it opens on the page itself would stand there unseen: the site comes back with that too.
     const there = new Set<Element>(document.body.children);
     window.setTimeout(() => {

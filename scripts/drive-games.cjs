@@ -11,6 +11,7 @@
  *                                                  --part foot      the bar at the bottom edge, and what is pressed there
  *                                                  --part rounds    ROUNDS in its frame
  *                                                  --part rounds-not   ROUNDS can't start: the site is back by itself, and says so
+ *                                                  --part bar-list  a small list of the bar's own, in a game
  *                                                  --part swap      from one game straight into the other
  *                                                  --part no-lock   a browser that keeps ESC for itself in full screen (Firefox)
  *                                                  --part deaf      the site's own keys do nothing while it is out of sight
@@ -376,24 +377,19 @@ const parts = {
     await sleep(300);
     now = await look(page);
     say(now.windowsSeen.includes('forum') && now.windowsSeen.includes(MEDIA), 'FORUM, open already: it is shown, not folded away unseen', now.windowsSeen);
-    // A small list of the bar's own, in the game.
-    await page.keyboard.press('Tab');
-    await until(page, 'away');
-    await bar(page);
-    await page.evaluate(() => [...document.querySelectorAll('[data-bars-foot] [aria-haspopup="true"], [data-foot-strip] [aria-haspopup="true"], [data-bars-foot] [aria-haspopup="menu"]')].find((key) => key.getClientRects().length > 0)?.click());
-    await sleep(500);
-    const list = await page.evaluate(() => {
-      const open = document.querySelector('[data-bars-foot] [aria-expanded="true"][aria-haspopup], [data-foot-strip] [aria-expanded="true"][aria-haspopup]');
-      if (open === null) return 'none opened';
-      const box = [...document.body.children].findLast((each) => each.classList.contains('z-popout') && each.getClientRects().length > 0);
-      return box === undefined ? 'no box' : getComputedStyle(box).visibility;
-    });
-    say(list === 'visible', 'the bar\'s own small list is in sight in the game', list);
-    await page.keyboard.press('Escape');
-    await sleep(300);
-    say(!(await look(page)).settings, 'ESC shuts that list first');
-    await page.keyboard.press('Tab');
-    await until(page, 'away', false);
+    // QUEUE on the player bar is a switch: pressed in the game it shows its window, whether it was shut or open.
+    for (const was of ['shut', 'open']) {
+      await page.evaluate(() => document.activeElement?.blur?.());
+      await page.keyboard.press('Tab');
+      await until(page, 'away');
+      await bar(page);
+      await page.locator('[data-bar-queue]:visible').first().click({ timeout: 6000 });
+      await until(page, 'away', false);
+      await page.waitForSelector('[data-dock-window="queue"], [data-dock-window="queues"]', { timeout: 8000 }).catch(() => undefined);
+      await sleep(300);
+      now = await look(page);
+      say(!now.away && now.windowsSeen.some((name) => name.startsWith('queue')), `QUEUE on the bar, its window ${was}: the site comes back with it open`, now.windowsSeen);
+    }
     // By the mouse alone, all the way round.
     await bar(page);
     await page.locator('[data-dock-game="cyclical"]').click();
@@ -494,6 +490,32 @@ const parts = {
     await sleep(700);
     now = await look(page);
     say(now.scene === 'mystify' && !now.full && (await page.locator('[data-game-frame]').count()) === 0, 'the frame is gone, the background and the window are back', now);
+    say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
+  },
+
+  async 'bar-list'(browser) {
+    const { page, errors } = await open(browser, { path: '/files?kind=video&games=1', viewport: { width: 1180, height: HEIGHT } });
+    console.log('A SMALL LIST OF THE BAR\'S OWN');
+    await playFilm(page);
+    await begin(page, 'cyclical');
+    await until(page, 'away');
+    await bar(page);
+    const keys = '[data-bars-foot] :is([aria-haspopup="true"], [aria-haspopup="menu"]), [data-foot-strip] :is([aria-haspopup="true"], [aria-haspopup="menu"])';
+    const named = await page.evaluate((keys) => [...document.querySelectorAll(keys)].filter((key) => key.getClientRects().length > 0).map((key) => key.getAttribute('aria-label') ?? key.textContent), keys);
+    if (!say(named.length > 0, `the bar has a key with a small list (${named.join('; ')})`, await page.evaluate(() => [...document.querySelectorAll('[data-bars-foot] button, [data-foot-strip] button')].map((key) => key.textContent.trim() || key.getAttribute('aria-label')).join(' ')))) return;
+    await page.locator(keys).filter({ visible: true }).first().click({ timeout: 6000 });
+    await sleep(500);
+    const box = await page.evaluate(() => {
+      const open = document.querySelector('[aria-expanded="true"][aria-haspopup]');
+      if (open === null) return 'none opened';
+      const list = document.getElementById(open.getAttribute('aria-controls') ?? '') ?? [...document.body.children].findLast((each) => each.classList.contains('z-popout') && each.getClientRects().length > 0) ?? open.parentElement.querySelector('[role="menu"]');
+      return list == null ? 'no list' : getComputedStyle(list).visibility;
+    });
+    say(box === 'visible', 'the bar\'s own small list is in sight', box);
+    say((await look(page)).away, 'and the site stays out of the way');
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    say(!(await look(page)).settings && (await page.evaluate(() => document.querySelector('[data-bars-foot] [aria-expanded="true"][aria-haspopup], [data-foot-strip] [aria-expanded="true"][aria-haspopup]') === null)), 'ESC shuts that list, and nothing else');
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 
@@ -650,22 +672,26 @@ const parts = {
   },
 };
 
+/** The practice film, put on and playing. */
+async function playFilm(page) {
+  await page.waitForFunction(() => {
+    if (document.querySelector('button[aria-label=\'Play "DRIVE VIDEO" here\']') !== null) return true;
+    const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
+    (shut.find((button) => button.textContent.includes('DRIVE VIDEO')) ?? shut.find((button) => button.textContent.includes('[+] VIDEOS')))?.click();
+    return false;
+  }, null, { timeout: 60_000, polling: 800 });
+  await page.evaluate(() => document.querySelector('button[aria-label=\'Play "DRIVE VIDEO" here\']').click());
+  await page.waitForFunction(() => [...document.querySelectorAll('video')].some((one) => one.src.includes('flower') && one.readyState > 1), null, { timeout: 30_000 });
+  await page.evaluate(() => { const one = [...document.querySelectorAll('video')].find((each) => each.src.includes('flower')); one.loop = true; one.muted = true; void one.play(); });
+}
+
 /** Every state, and every way out of each. `busy`: what is going on in the site meanwhile. */
 async function states(browser, busy) {
   const film = busy === 'film';
   const { page, errors } = await open(browser, film ? { path: '/files?kind=video&games=1' } : {});
   console.log(`EVERY STATE, EVERY WAY OUT: ${busy}`);
-  if (film) {
-    await page.waitForFunction(() => {
-      if (document.querySelector('button[aria-label=\'Play "DRIVE VIDEO" here\']') !== null) return true;
-      const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
-      (shut.find((button) => button.textContent.includes('DRIVE VIDEO')) ?? shut.find((button) => button.textContent.includes('[+] VIDEOS')))?.click();
-      return false;
-    }, null, { timeout: 60_000, polling: 800 });
-    await page.evaluate(() => document.querySelector('button[aria-label=\'Play "DRIVE VIDEO" here\']').click());
-    await page.waitForFunction(() => [...document.querySelectorAll('video')].some((one) => one.src.includes('flower') && one.readyState > 1), null, { timeout: 30_000 });
-    await page.evaluate(() => { const one = [...document.querySelectorAll('video')].find((each) => each.src.includes('flower')); one.loop = true; one.muted = true; void one.play(); });
-  } else {
+  if (film) await playFilm(page);
+  else {
     await windowKey(page, 'media');
     await page.waitForSelector(`[data-dock-window="${MEDIA}"] input`, { timeout: 30_000 });
   }
