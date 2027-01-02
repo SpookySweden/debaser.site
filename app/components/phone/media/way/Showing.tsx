@@ -42,7 +42,9 @@ export default function Showing({ now, among, today, onChange, onWord }: { now: 
     setSeason(now.season ?? 1);
     setBlock(Math.floor(((now.episode ?? 1) - 1) / EPISODES));
   }
-  useLayoutEffect(() => under.current?.scrollTo({ top: 0, behavior: 'instant' }), [thing.id]);
+  useLayoutEffect(() => {
+    under.current?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [thing.id]);
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;

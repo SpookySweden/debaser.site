@@ -9,6 +9,7 @@ export const NOT_THE_LIST = '.way-show, .way-find, .way-now, .disc-foot';
 /** The parts of a view, turned by their keys or sideways, round and round; each is where one left it. */
 export function useTurns<T extends string>(top: RefObject<HTMLElement | null>, parts: readonly { id: T; label: string }[], part: T, put: (to: T) => void) {
   const places = useRef(new Map<T, number>());
+  const frame = useRef(0);
   const turn = useCallback(
     (to: T) => {
       const page = top.current?.closest('.disc-page');
@@ -16,7 +17,15 @@ export function useTurns<T extends string>(top: RefObject<HTMLElement | null>, p
       put(to);
       // (Its own word touched again: to its top.)
       const at = to === part ? 0 : (places.current.get(to) ?? 0);
-      requestAnimationFrame(() => page?.scrollTo({ top: at, behavior: 'instant' }));
+      // (The list is as long as it was a moment after it is drawn: until then it goes as far as it can.)
+      let tries = 0;
+      const settle = () => {
+        page?.scrollTo({ top: at, behavior: 'instant' });
+        tries += 1;
+        if (page !== null && page !== undefined && page.scrollTop < at - 1 && tries < 20) frame.current = requestAnimationFrame(settle);
+      };
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(settle);
     },
     [part, put, top],
   );

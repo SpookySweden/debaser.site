@@ -11,6 +11,8 @@
 
 .disc-page:has(> .way) {
   overflow-x: hidden;
+  /* (Sideways is ours: Sideways.tsx. What scrolls sideways itself still does.) */
+  touch-action: pan-y pinch-zoom;
   padding-top: calc(var(--disc-head, 0px) + var(--disc-row));
 }
 
@@ -18,8 +20,6 @@
   --way-side: calc(var(--spacing) * 4);
   display: flow-root;
   color: var(--color-ink);
-  /* (Sideways is ours: Sideways.tsx. What scrolls sideways itself still does.) */
-  touch-action: pan-y pinch-zoom;
 }
 
 .way b,

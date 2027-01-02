@@ -72,7 +72,9 @@ export default function HearingNow({ sound, hearing, onSound }: { /** Gone on to
   const list = useMemo(() => (parts.length > 1 ? parts : NONE), [parts]);
   const under = useRef<HTMLDivElement>(null);
   const of = sound?.id;
-  useLayoutEffect(() => under.current?.scrollTo({ top: 0, behavior: 'instant' }), [of]);
+  useLayoutEffect(() => {
+    under.current?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [of]);
   /** Sideways: a book and a radio show by their parts, songs by the list they were touched in. */
   const aim = (way: Way): Aside | null => {
     if (sound === null) return { name: way === 1 ? 'The next one' : 'The one before', go: way === 1 ? player.next : player.previous };

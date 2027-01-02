@@ -606,7 +606,7 @@ async function sideways(browser) {
   await swipe(WIDTH * 0.5, HEIGHT * 0.6, WIDTH * 0.44, HEIGHT * 0.6, 300);
   await sleep(500);
   ok('a little way and let go: it stays, and nothing opens', (await on()) === 'KINO' && !(await has(page, '.way-show')) && (await page.locator('.way-goes').evaluate((each) => each.style.transform)) === '');
-  const go = await pull(WIDTH * 0.8, HEIGHT * 0.6, WIDTH * 0.35);
+  const go = await pull(WIDTH * 0.8, HEIGHT * 0.6, WIDTH * 0.25);
   const card = await page.evaluate(() => { const each = document.querySelector('.way-aside'); const box = each.getBoundingClientRect(); return { says: each.textContent, sure: each.hasAttribute('data-sure'), in: box.left < window.innerWidth && box.right <= window.innerWidth + 1, goes: document.querySelector('.way-goes').getBoundingClientRect().left }; });
   await shot('s1-pulled');
   ok('the list goes along with the finger, and the name of the next comes in', card.says === 'YOUTUBE' && card.sure && card.in && card.goes < -100, JSON.stringify(card));
@@ -614,9 +614,9 @@ async function sideways(browser) {
   await sleep(700);
   ok('let go: YOUTUBE, and the strip says so', (await on()) === 'YOUTUBE' && (await scrolled()) < 5, `${await on()} ${await scrolled()}`);
   await before();
-  ok('back again: KINO, at the spot one left', (await on()) === 'KINO' && Math.abs((await scrolled()) - at) <= 4, `${at} > ${await scrolled()}`);
+  ok('back again: KINO, at the spot one left', (await on()) === 'KINO' && Math.abs((await scrolled()) - at) <= 4, `${at} > ${await scrolled()}, ${await on()}`);
   await before();
-  ok('before the first comes the last', (await on()) === 'ALL');
+  ok('before the first comes the last', (await on()) === 'ALL', await on());
   await after();
   // What plays: films by the list, a series by its episodes.
   await page.locator('.disc-page[data-up]').evaluate((each) => each.scrollTo(0, 0));
