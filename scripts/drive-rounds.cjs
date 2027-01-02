@@ -104,7 +104,7 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   await page.waitForTimeout(60);
   await page.mouse.up();
   await page.waitForTimeout(3200);
-  const taken = await page.evaluate(() => [...document.querySelectorAll('#score small')].map((one) => one.textContent));
+  const taken = await page.evaluate(() => [...document.querySelectorAll('#score .bar')].map((one) => [...one.children].map((card) => card.dataset.name).join(', ')));
   ask(`each has the card they took: ${taken}`, taken[0] === before.shown[1] && taken[1] === second.shown[4]);
   const target = await other();
   ask(`the button brings a second player: ${JSON.stringify(target)}`, target.up === 1 && target.health === 1);

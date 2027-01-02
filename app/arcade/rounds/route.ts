@@ -31,7 +31,7 @@ const PAGE = `<!doctype html>
 </head>
 <body>
 <canvas id="game" aria-label="ROUNDS, the game"></canvas>
-<p id="score"></p>
+<div id="score"></div>
 <div id="hand" role="group" aria-label="Choose a card" hidden></div>
 <p id="help"><span><b>A D</b> run</span> <span><b>SPACE</b> jump, hold for higher</span> <span><b>LEFT MOUSE</b> shoot</span> <span><b>RIGHT MOUSE</b> block</span> <span><b>1 2</b> players, the second on a gamepad</span> <span><b>C</b> take a card, alone</span> <span><b>N</b> next map</span> <span><b>R</b> start again</span> <span><b>H</b> this line</span></p>
 <div id="menu">
@@ -45,6 +45,7 @@ const PAGE = `<!doctype html>
 <input id="link" readonly>
 <button id="copy" type="button">COPY</button>
 </div>
+<label id="who" hidden>YOUR NAME <input maxlength="16" autocomplete="nickname" spellcheck="false"></label>
 <p id="says" role="status">Loading...</p>
 </body>
 </html>
