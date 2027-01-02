@@ -2,7 +2,7 @@
 /**
  * CYCLICAL OMEGA's EDIT card and saved scenes in a real browser (SPEC-starfield-3 pushes 5 and 7), at 1366 x 768.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>] [--only undo: UNDO, COPY and PASTE on the sun's card, the path ahead and the keys that end a body on a world's; scenes: a sun and a world set on their rails, then that world let loose, each saved, the page loaded afresh and the scene put back]
+ *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>] [--only undo: UNDO, COPY and PASTE on the sun's card, the path ahead and the keys that end a body on a world's; scenes: a sun and a world set on their rails, then that world let loose, each saved, the page loaded afresh and the scene put back; host: from world to world till one can go round a heavier one, and does]
  *
  * On a local dev server on mock data only (it signs nobody in; nothing may reach the live database):
  *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
@@ -102,7 +102,12 @@ async function main() {
       await page.keyboard.press(key);
     };
     const shut = async () => {
-      await page.keyboard.press('Escape');
+      // (Coming back from SANDBOX its window is not always the one in front: ESC again, and at the last its own key.)
+      for (let n = 0; n < 3 && (await page.locator(SETTINGS).count()) > 0; n += 1) {
+        await page.keyboard.press('Escape');
+        await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 2500 }).catch(() => {});
+      }
+      if ((await page.locator(SETTINGS).count()) > 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
       await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 });
       await sleep(300);
     };
@@ -660,6 +665,53 @@ async function main() {
       for (let i = 0; i < data.length; i += info.channels) if (data[i] + data[i + 1] + data[i + 2] > 150) n += 1;
       return n;
     };
+    /** BODY EDITOR B9, GOES ROUND: from world to world (FOLLOW) till a card has the row; then round the world it names, its moons with it, and taken back. */
+    const theHost = async (first) => {
+      const leave = async () => {
+        await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click({ timeout: 1500 }).catch(() => {});
+        for (let e = 0; e < 5 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); e += 1) { await page.keyboard.press('Escape'); await sleep(500); }
+      };
+      const rounds = page.locator('[data-inspect-row="circles"] button');
+      let world = first;
+      const met = [];
+      for (let n = 0; n < 16; n += 1) {
+        if (world !== null) {
+          await page.locator('[data-inspect-tab="motion"]').click();
+          await sleep(200);
+          met.push(world.id);
+          if ((await rounds.count()) > 1) break;
+        }
+        world = null;
+        await leave();
+        // (Once round its worlds, then the next full system.)
+        if (n % 7 === 6) { await knob('big'); await sleep(6000); }
+        await knob('follow');
+        await sleep(4000);
+        await shut();
+        await sandbox();
+        world = await press((id) => !/^s[0-9]+b?$/.test(id) && !met.includes(id), 30);
+      }
+      assert.ok(world !== null && (await rounds.count()) > 1, `a world that can go round another, among ${met.join(', ')}`);
+      await oneLine('the motion tab with GOES ROUND');
+      await picture('b9-card-goes-round');
+      const was = { line: (await card()).line, distance: num(await rowText('distance')), year: num(await rowText('year')) };
+      const name = (await rounds.nth(1).innerText()).trim();
+      await shot('b9-goes-round-before');
+      await rounds.nth(1).click();
+      await until(async () => / · ON RAILS · ROUND /.test((await card())?.line ?? ''), `GOES ROUND ${name}: its card says so`);
+      const near1 = num(await rowText('distance'));
+      await sleep(5000);
+      await shot('b9-goes-round');
+      const line = (await card()).line;
+      assert.match(line, / · ON RAILS · ROUND /, 'five seconds on, still round it');
+      assert.ok(near(num(await rowText('distance')), near1) && near1 < was.distance, `as far from it as it was set (${near1} AU, ${was.distance} from its sun before)`);
+      for (let n = 0; n < 10; n += 1) { await page.mouse.move(W / 4, H / 2); await page.mouse.wheel(0, 120); await sleep(300); }
+      await sleep(1500);
+      await shot('b9-goes-round-wide');
+      await page.locator('[data-inspect-undo]').click();
+      await until(async () => (await card())?.line === was.line && near(num(await rowText('distance')), was.distance) && near(num(await rowText('year')), was.year), '[ UNDO ]: round its sun, as far out as it was');
+      console.log(`  ok  ${world.id} (${met.length} worlds looked at) set going round ${name}: "${line}", ${near1} AU from it; taken back: "${was.line}", ${was.distance} AU`);
+    };
     /** BODY EDITOR B10: what a scene keeps. The world of the card (its sun set already) is tilted and moved, then let loose; each time saved, the page loaded afresh, the scene loaded, and the cards read again. */
     const theScenes = async (planet, sunWas) => {
       const tab = async (key) => {
@@ -715,12 +767,15 @@ async function main() {
       assert.deepEqual(await read(keys), was, 'every number as it was saved, and marked as set');
       console.log(`  ok  ${planet.id} tilted and moved on its rails, saved, the page loaded afresh: ${JSON.stringify(was)}`);
       // One let loose: the others stay on their orbits, in the scene as before it.
-      await tab('speed');
+      // (Its path stood nearly on end first: let loose among the others it ran into the next world two seconds later, as its card said it would, and one body fewer was the truth.)
+      await tab('climb');
+      await typeIn('climb', '80');
       await page.locator('[data-inspect-does="loose"]').click();
       await until(async () => /LOOSE/.test((await card()).line), '[ LET LOOSE ]');
       await sleep(2000);
       const many = await live();
       assert.ok(many >= 3, `its system is live (${many} bodies)`);
+      assert.doesNotMatch((await card()).text, /FALLS INTO/, 'and it is going to hit nothing');
       await shot('b10-loose-saved');
       await save('ONE LOOSE');
       await loadAfresh('ONE LOOSE');
@@ -738,11 +793,11 @@ async function main() {
       console.log(`  ok  let loose, saved and loaded afresh: ${many} bodies, as many twelve seconds on; RESET there goes back to the universe's own (${JSON.stringify(made)})`);
       // The sun of the first scene.
       await loadAfresh('ON RAILS');
-      await page.locator('[data-omega-inspect] button', { hasText: '[ CLOSE ]' }).click({ timeout: 1500 }).catch(() => {});
-      for (let n = 0; n < 4 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); n += 1) { await page.keyboard.press('Escape'); await sleep(600); }
-      for (let n = 0; n < 12; n += 1) { await sky('-'); await sleep(500); if (/ · SYSTEM$/.test(await title())) break; }
+      // (Rolled out with the wheel, in SANDBOX: outside it the settings' window comes back and takes the keys.)
+      await page.mouse.move(W / 2, H / 2 - 40);
+      for (let n = 0; n < 60 && !/ · SYSTEM$/.test(await title()); n += 1) { await page.mouse.wheel(0, 120); await sleep(350); }
+      assert.match(await title(), / · SYSTEM$/, 'rolled out to its system');
       await sleep(5000);
-      await sandbox();
       const star = await press((id) => id === sunWas.id, 60);
       await shot('b10-sun-loaded');
       assert.ok(star !== null, 'its sun pressed');
@@ -845,6 +900,7 @@ async function main() {
     }
     const quick = arg('--only', '') === 'undo';
     const kept = arg('--only', '') === 'scenes';
+    const host = arg('--only', '') === 'host';
     // (A scene's sun is set and stays so: BODY EDITOR B10.)
     const sunKept = {};
     if (kept) {
@@ -853,7 +909,8 @@ async function main() {
       await until(async () => near(num(await rowText('mass')), 1.05 * num(was)) && (await marks()) > 0, `the sun a twentieth heavier (${was})`);
       assert.doesNotMatch((await card()).line, /LOOSE/, 'on its rails');
       Object.assign(sunKept, { id: sun.id, mass: await rowText('mass'), radius: await rowText('radius'), marks: await marks() });
-    } else if (quick) await theUndo();
+    } else if (host) console.log('      (its sun left as it is)');
+    else if (quick) await theUndo();
     else {
     const suns = await heavier("the sun's card");
     await shot('card-sun-heavier');
@@ -913,6 +970,12 @@ async function main() {
     console.log(`      ${planet.id}: ${planet.line} (${planet.rows.join(', ')})`);
     await shot('card-1');
     await whole(planet, 'the first card');
+    if (host) {
+      await theHost(planet);
+      assert.deepEqual(errors, [], 'no error on the page');
+      console.log('drive-cyclical-edit: a world goes round another, and back');
+      return;
+    }
     if (kept) {
       await theScenes(planet, sunKept);
       assert.deepEqual(errors, [], 'no error on the page');
