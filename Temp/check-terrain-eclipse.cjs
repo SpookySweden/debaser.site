@@ -35,6 +35,9 @@ function claims(plant = null) {
   const [up, low, ground, was] = [at(dark, 5, 2), at(dark, 5, 58), at(broad, 80, 88), at(day, 5, 58)];
   claim('PICTURE', lum(up) < 0.5 * lum(at(day, 5, 2)) && lum(ground) < 0.5 * lum(at(day, 80, 88)) && lum(low) > lum(up) * 1.3 && low[0] / (low[2] + 1) > 1.5 * (was[0] / (was[2] + 1)), `overhead ${up}, low ${low}, ground ${ground}`);
   claim('ELSEWHERE', none.every((c, n) => c === day[n]), `${none.filter((c, n) => c !== day[n]).length} cells changed while the shadow lies on another part of the world`);
+  // 11. NEVER BACK: as the moon comes in from aside no part of the picture grows lighter again, till the face is whole hidden.
+  const means = [4, 2, 1.4, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.06, 0.02, 0].map((aside) => { const px = flat({ x: 1 + toward[0] * 62, y: toward[1] * 62, z: aside * 0.53, r: 0.273 }); return [[0, 20], [60, 89]].map(([a, b]) => { let t = 0; for (let y = a; y < b; y += 1) for (let x = 0; x < W; x += 1) t += lum(at(px, x, y)); return t / ((b - a) * W); }); }), back = Math.max(...means.slice(1).flatMap((m, n) => m.map((v, c) => v - means[n][c])));
+  claim('NEVER BACK', back < 1.5, `overhead ${means.map((m) => m[0].toFixed(0)).join(' ')}; the ground ${means.map((m) => m[1].toFixed(0)).join(' ')}`);
   return { red, said };
 }
 const PLANTS = [
@@ -47,6 +50,7 @@ const PLANTS = [
   ['EYE', 'eclipse.ts', 'KEEPS = 0.12,', 'KEEPS = 0,'],
   ['QUICK', 'eclipse.ts', 'smooth(0.3, 2, seconds)', 'smooth(0.01, 2, seconds + 1)'],
   ['PICTURE', 'eclipse.ts', 'if (red > 0) out = mix(out, times(d.dusk, f), 0.8 * red);', ''],
+  ['NEVER BACK', 'eclipse.ts', 'const eye = Math.exp((told / (wide * tall)) * within);', 'const eye = here;'],
   ['ELSEWHERE', 'eclipse.ts', 'if (c >= a + b) return 1;', 'if (c >= a + b) return 0.9;'],
 ];
 const { red, said } = claims(); console.log(said.join('\n')); let bad = red.length;
