@@ -1,7 +1,7 @@
 import { blockAsked } from './cyclical/block-words';
-import { CYCLE_MINUTES, cycleAt, PINNED, universeMs } from './cyclical/cycle';
+import { CYCLE_MINUTES, cycleAt, keepPin, PINNED, universeMs } from './cyclical/cycle';
 import { KEPT, putTable, TRUE_MAP, trueMapAsked } from './cyclical/true-map';
-import { backdropValues } from './store';
+import { drawnValues } from './theme';
 
 /**
  * THE TRUE MAP on a page (`?truemap=1`; `cyclical/true-map.ts` says what a table is). For now only a few universes have a table, and everybody's CYCLE is another count of universes; so the tab is PINNED to one of them (`PINNED`, cycle.ts): it
@@ -14,10 +14,15 @@ const OPENS = 1 / 3;
 const files = new Map<number, ArrayBuffer>();
 
 const minutesNow = (): number => {
-  const { minutes } = backdropValues('cyclical');
+  const { minutes } = drawnValues('cyclical');
   return typeof minutes === 'number' ? minutes : CYCLE_MINUTES.default;
 };
-const universeNow = (): number => cycleAt(universeMs(Date.now()), minutesNow()).n;
+/** The knob may have been turned while no world was running to hear of it (another background on, a table still on its way): the pin goes by it from here. */
+const heedKnob = (): void => keepPin(minutesNow(), Date.now());
+const universeNow = (): number => {
+  heedKnob();
+  return cycleAt(universeMs(Date.now()), minutesNow()).n;
+};
 
 /** Whether this tab shows the true map; pins it the first time it is asked. (Once asked for it stays, whatever a window does to the address. With THE BLOCK on too the map is a cut of the block, and has no table.) */
 export function trueMapHere(search: string): boolean {
@@ -26,7 +31,10 @@ export function trueMapHere(search: string): boolean {
     PINNED.by = null;
     return false;
   }
-  if (TRUE_MAP.on) return true;
+  if (TRUE_MAP.on) {
+    heedKnob();
+    return true;
+  }
   const n = trueMapAsked(search, Date.now());
   if (n === null) return false;
   TRUE_MAP.on = true;
