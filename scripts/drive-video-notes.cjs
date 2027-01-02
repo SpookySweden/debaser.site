@@ -11,7 +11,10 @@
  * BEGUN    until a video runs the keys are away from the line under it that says how to start it; a player that never says its time has them after 20 s
  * LEFT     signing out leaves nothing to see; signed in again it is all there
  * NO ORDERS a player that takes none is not moved: the page says where to go
- * CLEAR    nothing of it lies over the player, its keys are 44 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
+ * DRAW     the video waits under a sheet that lies exactly on the picture; what is drawn is kept at its second in parts of the picture,
+ *          comes back by itself when the video runs over it or is put on it, once, for 4 s, on the same spot at another size;
+ *          PUT AWAY takes it off at once, COME BACK: NO keeps it away; nothing comes while one draws
+ * CLEAR    nothing of it lies over the player, its keys are 48 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
  * On the phone a video plays in the site's one player, on the desktop on the screen of one's own room: PLAY on a row goes there.
  * `--part real`: the same with YouTube's own player and one long-lived film, as a phone, muted, at home only (an embed does not play on GitHub's
  * computers): what the stand-ins may have got wrong.
@@ -57,6 +60,7 @@ let at = Number(asked.get('start') ?? asked.get('startAt') ?? 95), from = perfor
 window.begin = () => { from = performance.now(); runs = true; };
 window.now = () => at + (runs ? (performance.now() - from) / 1000 : 0);
 window.runs = () => runs;
+window.jump = (to) => { at = to; from = performance.now(); setTimeout(say, 150); };
 const say = () => {
   if (silent || (!tube && !runs)) return;
   t.textContent = now().toFixed(1) + (runs ? '' : ' II');
@@ -194,12 +198,12 @@ const faults = (page) =>
     const out = [];
     const rect = (each) => each.getBoundingClientRect();
     const picture = document.querySelector('[data-room-picture]');
-    for (const name of ['[data-video-notes-keys]', '[data-video-notes-page]']) {
+    for (const name of ['[data-video-notes-keys]', '[data-video-notes-more]', '[data-video-notes-page]']) {
       const each = document.querySelector(name);
       if (each === null) continue;
       const a = rect(each);
       // (The keys clear the room's whole window, the page its picture and the window's own keys above it.)
-      const layer = document.querySelector('[data-floating-player]') ?? (name.includes('keys') ? (picture?.closest('[data-dock-window]') ?? null) : picture);
+      const layer = document.querySelector('[data-floating-player]') ?? (!name.includes('page') ? (picture?.closest('[data-dock-window]') ?? null) : picture);
       if (name.includes('page') && picture !== null && a.top < rect(picture).top - 1 && a.right > rect(picture).left) out.push('the page lies over the keys of the room');
       if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) out.push(`${name} leaves the screen`);
       if (layer !== null) {
@@ -209,7 +213,7 @@ const faults = (page) =>
         if (wide > 1 && high > 1) out.push(`${name} lies over the player by ${Math.round(wide)}x${Math.round(high)}`);
       }
       for (const key of each.querySelectorAll('button')) {
-        if (rect(key).height > 0 && (rect(key).height < 43.5 || rect(key).width < 43.5)) out.push(`"${key.textContent.trim()}" is ${Math.round(rect(key).width)}x${Math.round(rect(key).height)}`);
+        if (rect(key).height > 0 && (rect(key).height < 47.5 || rect(key).width < 47.5)) out.push(`"${key.textContent.trim()}" is ${Math.round(rect(key).width)}x${Math.round(rect(key).height)}`);
         if (!key.matches('[data-video-watched] > button') && parseFloat(getComputedStyle(key).fontSize) < 18) out.push(`"${key.textContent.trim()}" is ${getComputedStyle(key).fontSize}`);
       }
       // Words: every one of them 16 px or more, a title and a note's own 18.
@@ -233,6 +237,133 @@ const clear = async (page, when) => {
   ok(`CLEAR ${when}: beside the player, large enough, nothing sideways`, found.length === 0, found.join('; '));
 };
 const shot = (page, name) => page.screenshot({ path: join(OUT, `${phone() ? 'phone' : 'desktop'}-${THEME}-${name}.png`) });
+
+/** The picture as the player has it, and the sheet over it with what is painted on it there. */
+const sheet = (page, x = 0.5, y = 0.5) =>
+  page.evaluate(
+    ([px, py]) => {
+      const frame = document.querySelector('[data-floating-player] :is(iframe, video)') ?? document.querySelector('[data-room-picture] [data-watch-video]');
+      const outer = document.querySelector('[data-video-notes-sheet]');
+      const four = (each) => { const r = each.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+      if (outer === null || outer.style.visibility === 'hidden') return null;
+      const canvas = outer.querySelector('canvas');
+      const wide = Math.min(canvas.clientWidth, (canvas.clientHeight * 16) / 9);
+      const at = (part, whole, size) => Math.round(((whole - size) / 2 + part * size) * (canvas.width / canvas.clientWidth));
+      const ink = [...canvas.getContext('2d').getImageData(at(px, canvas.clientWidth, wide), at(py, canvas.clientHeight, (wide * 9) / 16), 1, 1).data];
+      return { state: outer.dataset.videoNotesSheet, frame: four(frame), canvas: four(canvas), ink };
+    },
+    [x, y],
+  );
+const lies = (at) => at !== null && at.frame.every((each, n) => Math.abs(each - at.canvas[n]) <= 2);
+const isYellow = (ink) => ink[3] > 200 && ink[0] > 200 && ink[1] > 180 && ink[2] < 90;
+/** Somebody moves the video in its own player. */
+const jump = (page, to) => (phone() ? playerFrame(page).evaluate((at) => window.jump(at), to) : page.evaluate((at) => window.__yt.filter((each) => !each.state().gone).at(-1).press.seek(at), to));
+/** A hand drawn over the picture, from one place on it to another. */
+async function stroke(page, from, to) {
+  const { canvas } = await sheet(page);
+  const wide = Math.min(canvas[2], (canvas[3] * 16) / 9);
+  const high = (wide * 9) / 16;
+  const place = ([x, y]) => [canvas[0] + (canvas[2] - wide) / 2 + x * wide, canvas[1] + (canvas[3] - high) / 2 + y * high];
+  const [a, b] = [place(from), place(to)];
+  const between = (n) => [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20];
+  if (phone()) {
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+    await touch('touchStart', [a]);
+    for (let n = 1; n <= 20; n += 1) { await sleep(16); await touch('touchMove', [between(n)]); }
+    await touch('touchEnd', []);
+    await cdp.detach();
+  } else {
+    await page.mouse.move(...a);
+    await page.mouse.down();
+    for (let n = 1; n <= 20; n += 1) { await sleep(16); await page.mouse.move(...between(n)); }
+    await page.mouse.up();
+  }
+  await sleep(150);
+}
+
+async function pen(page) {
+  await press(page.locator('[data-video-notes-open]'));
+  await jump(page, 200);
+  await sleep(2500);
+  await press(page.locator('[data-video-draw]'));
+  await until(async () => (await sheet(page))?.state === 'drawing');
+  await sleep(700);
+  const stood = await player(page);
+  const open = await sheet(page);
+  ok('DRAW: the video waits under a sheet exactly on its picture', !stood.runs && lies(open), `${JSON.stringify(stood)} picture ${open.frame}, sheet ${open.canvas}`);
+  await stroke(page, [0.2, 0.2], [0.8, 0.8]);
+  await press(page.locator('[data-video-drawing-ink="1"]'));
+  await stroke(page, [0.2, 0.8], [0.45, 0.55]);
+  const two = (await sheet(page, 0.3, 0.7)).ink;
+  await press(page.locator('[data-video-drawing-undo]'));
+  await sleep(150);
+  const one = await sheet(page, 0.3, 0.7);
+  ok('DRAW: the line lies under the hand in its ink, and UNDO takes the last one', isYellow((await sheet(page)).ink) && two[3] > 200 && two[0] > 200 && two[1] < 90 && one.ink[3] === 0, `${(await sheet(page)).ink} / ${two} / ${one.ink}`);
+  await stroke(page, [0.1, 0.9], [0.9, 0.9]);
+  await clear(page, 'while one draws');
+  await shot(page, 'a-drawing');
+  await press(page.locator('[data-video-drawing-done]'));
+  const drawn = await until(async () => (await mine(page)).notes.find((each) => each.drawing !== undefined));
+  const ends = drawn === null ? [] : [...drawn.drawing.strokes[0].points.slice(0, 2), ...drawn.drawing.strokes[0].points.slice(-2)];
+  ok('DRAW: kept at the second it stands at, in parts of the picture', drawn !== null && Math.abs(drawn.seconds - stood.at) < 0.3 && drawn.drawing.strokes.length === 2 && ends.every((each, n) => Math.abs(each - [0.2, 0.2, 0.8, 0.8][n]) < 0.02), `${drawn?.seconds} of ${stood.at}, ${ends}`);
+  const on = await until(async () => (await player(page)).runs, 3000);
+  await sleep(1800);
+  ok('DRAW: the video goes on, and what was just drawn does not come back at once', on === true && (await sheet(page)) === null);
+
+  /** How the drawing comes and goes while the video runs for so long: when it was first seen, and for how long. */
+  const look = async (ms) => {
+    let first = null;
+    let seen = 0;
+    for (const from = Date.now(); Date.now() - from < ms; await sleep(100)) {
+      const at = await sheet(page);
+      if (at === null) continue;
+      if (first === null) first = { ...at, second: (await player(page)).at, from: Date.now() };
+      seen = Date.now() - first.from;
+    }
+    return { first, seen };
+  };
+  await jump(page, drawn.seconds - 2.5);
+  const passed = await look(9500);
+  ok('DRAW: it comes back by itself when the video runs over its second, once, for about 4 seconds', passed.first !== null && passed.first.second >= drawn.seconds - 0.2 && passed.first.second < drawn.seconds + 1.8 && passed.seen > 3000 && passed.seen < 5200 && isYellow(passed.first.ink) && lies(passed.first), `its second ${drawn.seconds.toFixed(1)}, seen from ${passed.first?.second.toFixed(1)} for ${(passed.seen / 1000).toFixed(1)} s, ${passed.first?.ink}`);
+  await jump(page, drawn.seconds + 60);
+  const beyond = await look(2500);
+  await jump(page, drawn.seconds);
+  const landed = await until(() => sheet(page), 4000);
+  ok('DRAW: a jump past it brings nothing, a jump onto it does', beyond.first === null && landed !== null);
+  await sleep(300);
+  await clear(page, 'with a drawing over the picture');
+  await shot(page, 'b-back');
+  await press(page.locator('[data-video-notes-more] [data-video-drawing-away]'));
+  const gone = await until(async () => (await sheet(page)) === null, 400);
+  ok('DRAW: PUT AWAY takes it off at once', gone === true);
+
+  // Another size of the player, and the press on its note.
+  const size = page.viewportSize();
+  await page.setViewportSize(phone() ? { width: 320, height: 700 } : { width: 1000, height: 660 });
+  await sleep(1200);
+  await press(page.locator('[data-video-notes-open]'));
+  await press(page.locator(`[data-video-note="${drawn.id}"] [data-video-note-jump]`));
+  const small = await until(() => sheet(page), 3000);
+  await shot(page, 'c-smaller');
+  ok('DRAW: a press on its note shows it, on the same spot of a picture of another size', small !== null && lies(small) && Math.abs(small.frame[2] - open.frame[2]) > 30 && isYellow(small.ink), `${open.frame[2]} wide, then ${small?.frame[2]}: picture ${small?.frame}, sheet ${small?.canvas}, ${small?.ink}`);
+  await page.setViewportSize(size);
+  await sleep(800);
+
+  // The setting.
+  await press(page.locator('[data-video-notes-page] [data-video-drawing-come-back]'));
+  await press(page.locator('[data-video-notes-open]'));
+  await sleep(4500);
+  await jump(page, drawn.seconds - 1.5);
+  const kept = await look(5000);
+  ok('DRAW: with COME BACK: NO it stays away', kept.first === null, kept.first === null ? '' : `seen at ${kept.first.second.toFixed(1)}`);
+  await press(page.locator('[data-video-notes-open]'));
+  await press(page.locator(`[data-video-note="${drawn.id}"] [data-video-note-jump]`));
+  ok('DRAW: a press on its note shows it all the same', (await until(() => sheet(page), 3000)) !== null);
+  await shot(page, 'd-list');
+  await press(page.locator('[data-video-notes-page] [data-video-drawing-come-back]'));
+  await sleep(4500);
+}
 
 async function run(browser) {
   // ------------------------------------------------------------ without the switch
@@ -302,6 +433,9 @@ async function run(browser) {
   await press(page.locator('[data-video-note-taken] button'));
   const back = await until(async () => (await mine(page)).notes[0]);
   ok('TAKE: UNDO puts the same note back', JSON.stringify(back) === JSON.stringify(note) && (await until(() => page.locator('[data-video-note]').count())) === 1);
+
+  // ------------------------------------------------------------ the pen
+  await pen(page);
 
   // ------------------------------------------------------------ found again
   await sleep(6000);
@@ -377,7 +511,22 @@ async function run(browser) {
     await clear(page, 'beside a film');
     await shot(page, '8-film');
 
+    // The film cannot be stopped: it runs over a drawing of its own while one draws the next.
     await press(page.locator('[data-video-notes-open]'));
+    await press(page.locator('[data-video-draw]'));
+    await until(async () => (await sheet(page))?.state === 'drawing');
+    await stroke(page, [0.2, 0.5], [0.8, 0.5]);
+    await press(page.locator('[data-video-drawing-done]'));
+    const over2 = await until(async () => (await mine(page)).notes.find((each) => each.drawing !== undefined && each.video === filmNote.video));
+    await jump(page, over2.seconds - 3);
+    await sleep(1200);
+    await press(page.locator('[data-video-draw]'));
+    const meanwhile = [];
+    for (let n = 0; n < 14; n += 1) { await sleep(300); meanwhile.push(await sheet(page)); }
+    ok('DRAW: nothing comes back while one draws', (await player(page)).at > over2.seconds + 0.8 && meanwhile.every((each) => each?.state === 'drawing' && each.ink[3] === 0), `the film at ${(await player(page)).at.toFixed(1)}, the other drawing at ${over2.seconds.toFixed(1)}`);
+    await press(page.locator('[data-video-drawing-cancel]'));
+    ok('DRAW: CANCEL keeps nothing', (await mine(page)).notes.filter((each) => each.drawing !== undefined && each.video === filmNote.video).length === 1);
+
     await page.getByRole('button', { name: 'Player 3' }).tap({ timeout: 15000 });
     await until(async () => playerFrame(page)?.url().includes('nontongo'));
     await sleep(8000);
