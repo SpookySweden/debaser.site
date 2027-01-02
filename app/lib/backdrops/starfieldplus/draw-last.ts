@@ -21,6 +21,7 @@ import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
 import type { Field } from '../cyclical/field';
+import { formIn } from '../cyclical/form-look';
 import { unitOf } from '../cyclical/hearth-map';
 import type { Kind } from '../cyclical/layout';
 import type { Palette } from '../engine';
@@ -67,7 +68,7 @@ function stepSkyBand(f: DrawBodies): number {
   Object.assign(bandNow, { share: 0, seam: 0, goal: -1, lit: 0 });
   if (!nearly('band') || !state.features.omega || state.rushing || portrait?.skyField === undefined || state.age === undefined || visit === null || visit.heart !== undefined || visit.spot !== undefined) return 0;
   const kept = nearOf(state), { band } = kept, goal = state.systems[visit.system], { gcam } = f;
-  bandStep(band, portrait.skyField(state.age) as Field, goal.x, goal.y, goal.z, still, state.age);
+  bandStep(band, portrait.skyField(state.age, formIn(f.values)) as Field, goal.x, goal.y, goal.z, still, state.age);
   // (It comes by just so much as the galaxy's own drawing goes: that is seen from where one stands, this from the sun one goes to, and by then the two are the same.)
   const want = !nearly('seam') ? 0 : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
   kept.seam = still ? want : kept.seam + Math.max(-SEAM_PACE, Math.min(SEAM_PACE, want - kept.seam));
@@ -106,7 +107,7 @@ function drawPassing(f: DrawBodies, pixels: Uint32Array, share: number, marks: U
   const { state, sb, w, h, gcam, sunColour, white } = f, k = f.visiting, { portrait, visit } = state;
   if (share <= 0 || k < 0 || portrait?.skyField === undefined || visit === null || visit.heart !== undefined || !state.features.omega || state.rushing) return;
   const goal = state.systems[k], old = state.age ?? 0;
-  const crowd = Math.min(0.85, portrait.skyField(state.age).at(gcam.x, gcam.y, gcam.z, undefined, 'sky').stars * 2.2 + 0.15);
+  const crowd = Math.min(0.85, portrait.skyField(state.age, formIn(f.values)).at(gcam.x, gcam.y, gcam.z, undefined, 'sky').stars * 2.2 + 0.15);
   const inks = old > 0.6 ? [sunColour(0.1, 0.3), sunColour(0.25, 0.5), mix(sunColour(0.35, 0.4), white, 0.5), sunColour(0.15, 0.7)] : [sunColour(0.9, 0.3), sunColour(0.25, 0.5), white, sunColour(0.12, 0.7), mix(sunColour(0.4, 0.4), white, 0.5), sunColour(0.75, 0.2)];
   passingSuns(pixels, w, h, gcam, (portrait.field?.seed ?? 0) | 0, crowd, { x: goal.x + sb.off[k * 3], y: goal.y + sb.off[k * 3 + 1], z: goal.z + sb.off[k * 3 + 2] }, share, inks, marks);
 }

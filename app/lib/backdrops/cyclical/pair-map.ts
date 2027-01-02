@@ -17,7 +17,7 @@ import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type Hol
 import { gliding, speedNow } from './sandbox';
 import {
   coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
-  SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
+  flatOf, grownTo, SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
 
@@ -223,7 +223,7 @@ export function passOf(cycle: Cycle & HolePlaces, m: Meeting, patch: number): Pa
 /** How a galaxy's oval lies, as `stampFor` and the stamps' own steps have it. */
 const laidOf = (trait: number): Pick<Body, 'cells' | 'flat' | 'tilt'> => {
   const spiral = (trait & 3) === 1;
-  return { cells: halfOf(trait, MEET.at), flat: spiral ? Math.round((SMUDGE.flat / longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
+  return { cells: halfOf(trait, MEET.at), flat: spiral ? Math.round(flatOf(trait, longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
 };
 
 /** The meetings begun by now and what each dot is to them; null: none (or the switch is off). */
@@ -310,7 +310,7 @@ function seatOf(state: CyclicalState, meet: Meet, who: 0 | 1, view: LiftView, lo
   const s = baseOf(view.w, view.h) * (view.k ?? 1);
   const at = (q: 0 | 1, zoom: number): Place => ({ x: nearOn(now.rails[q].x - view.x, W) * s * zoom, y: nearOn(now.rails[q].y - view.y, H) * s * zoom });
   const h = at(0, hz);
-  const cells = halfOf(traitsOf(state.cycle)[meet.host], hz) * lensOf(state);
+  const cells = halfOf(traitsOf(state.cycle)[meet.host], hz) * grownTo(state, meet.host) * lensOf(state);
   const share = who === 0 ? plan.heavy - 1 : plan.heavy;
   let [x, y] = [h.x, h.y];
   if (who === 1 && now.still > 0) {
@@ -433,7 +433,7 @@ export function pairJobs(state: CyclicalState, view: LiftView, skip: number, sti
     if (state.rails.matterIn[meet.host] === 1 || meet.host === skip || meet.visitor === skip || goingNow(state, meet.host).shown < 1) continue;
     const zoom = zoomOf(view.height, lift[meet.host]);
     if (zoom <= SMUDGE.blend) continue;
-    const size = halfOf(traits[meet.host], zoom) * lensOf(state);
+    const size = halfOf(traits[meet.host], zoom) * grownTo(state, meet.host) * lensOf(state);
     const at = seatOf(state, meet, 0, view);
     const reach = size * 6;
     if (at.x < -reach || at.y < -reach || at.x > view.w + reach || at.y > view.h + reach) continue;
@@ -503,7 +503,7 @@ function cellsOf(state: CyclicalState, view: LiftView, meet: Meet): [number, num
   const traits = traitsOf(state.cycle);
   const [hz, vz] = zoomsOf(state, meet, view.height, 0, LIFT.fade);
   const lens = lensOf(state);
-  return [halfOf(traits[meet.host], hz) * lens, halfOf(traits[meet.visitor], vz) * lens];
+  return [halfOf(traits[meet.host], hz) * grownTo(state, meet.host) * lens, halfOf(traits[meet.visitor], vz) * grownTo(state, meet.visitor) * lens];
 }
 /** Its grains' next moments worked out a few at a time (`aheadOf`): whether they are all there. */
 function isAhead(state: CyclicalState, view: LiftView, meet: Meet, still: boolean): boolean {
@@ -555,7 +555,7 @@ function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: 
     const light = seen === 0 ? 0 : lightOf(zoom, view.seen);
     const at = seatOf(state, meet, who, view);
     if (shown && dot === state.standIn?.dot) c.stood = c.n;
-    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], zoom, dot, light);
+    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * grownTo(state, dot) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], zoom, dot, light);
   }
 }
 
@@ -808,13 +808,13 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
     const zoom = zoomOf(view.height, lift[meet.host]);
     // (Riding one, the others' marks are away: you have what you came for.)
     if (meet.now.f >= 1 || ride.on !== null || zoom === 0 || state.rails.matterIn[meet.host] === 1) continue;
-    const half = halfOf(traits[meet.host], zoom) * lensOf(state);
+    const half = halfOf(traits[meet.host], zoom) * grownTo(state, meet.host) * lensOf(state);
     const { x, y } = seatOf(state, meet, 0, view);
     // (Round the host; round both while the visitor is close by, so it never cuts through one.)
     const v = seatOf(state, meet, 1, view);
     const off = Math.hypot(v.x - x, v.y - y);
     const alone = Math.max(MEET_MARK.least, half * SMUDGE.halo + MEET_MARK.gap);
-    const both = off + halfOf(traits[meet.visitor], zoom) * lensOf(state) * SMUDGE.halo + MEET_MARK.gap;
+    const both = off + halfOf(traits[meet.visitor], zoom) * grownTo(state, meet.visitor) * lensOf(state) * SMUDGE.halo + MEET_MARK.gap;
     const r = alone + Math.max(0, both - alone) * (1 - ease((off / half - 1.8) / 1.2));
     if (half > MEET_MARK.near || x < 0 || y < 0 || x >= w || y >= h) continue;
     // (Never round a black hole, whose own ring it would be taken for.)

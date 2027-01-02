@@ -41,7 +41,7 @@ export type Portrait = {
   /** The extra clouds the SKY dial shows over 50, dealt when first asked for (CYCLICAL's `structure.ts`). */
   readonly moreClouds?: () => readonly import('./nebulae').Cloud[];
   /** Its field for the far stars (`./starsky.ts`, LIVING SKY part 3), at the stage an age is at; none: the old FAR STARS knob. */
-  readonly skyField?: (age: number | undefined) => import('./starsky').SkyField;
+  readonly skyField?: (age: number | undefined, form?: import('../cyclical/form-look').Form | null) => import('./starsky').SkyField;
   /**
    * LIVING SKY: the galaxy's field (CYCLICAL's `field.ts`, as it is young: the sim takes the share of its gas left from the
    * values), which the near wisps read; with none there are no wisps.

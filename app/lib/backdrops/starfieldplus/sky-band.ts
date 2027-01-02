@@ -35,7 +35,7 @@ export function bandStep(band: Band, field: Field, x: number, y: number, z: numb
   if (band.field !== field || Math.hypot(x - band.x, y - band.y, z - band.z) > field.radius * 0.02) {
     Object.assign(band, { field, x, y, z, work: null });
     const mine = (): boolean => band.field === field && band.x === x && band.y === y && band.z === z;
-    if (all || !askSky({ kind: field.kind, seed: field.seed, radius: field.radius, stage: field.stage, age, x, y, z }, (sky) => {
+    if (all || !askSky({ kind: field.kind, seed: field.seed, radius: field.radius, stage: field.stage, age, x, y, z, ...(field.form === undefined ? {} : { form: field.form }) }, (sky) => {
       if (!mine()) return;
       if (sky !== null) band.wait = sky;
       else band.work = skySteps(field, field.radius, x, y, z, age);

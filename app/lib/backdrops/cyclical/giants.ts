@@ -1,3 +1,4 @@
+import { lumpsOf } from './form-look';
 import { heapsOf, THIN, type Heaps } from './grains';
 import type { Meeting } from './great';
 import { RADIUS } from './layout';
@@ -237,9 +238,28 @@ function kept(seed: number, make: () => Swarm): Swarm {
   return swarm;
 }
 /** (One that has just eaten changes as one looks: its suns are asked for each time.) */
-export function giantSwarm(giant: Giant, seed: number): Swarm {
+/** `rag` (GALAXIES THAT LIVE, `form.ts`): how much of it still lies in the lumps it began as, in eighths. */
+export function giantSwarm(giant: Giant, seed: number, rag = 0): Swarm {
   const make = (): Swarm => ({ place: (n, into) => sunAt(giant, seed, n, into), fills: giant.flat });
+  if (rag > 0) return kept(seed * 16 + rag + 2 ** 36, () => ({ place: lumpyPlace(giant, seed, rag / 8), fills: giant.flat + (HEAPS - giant.flat) * (rag / 8) }));
   return giant.shells > 0 || giant.second > 0 ? make() : kept(seed, make);
+}
+/** A giant's suns while `rag` of them still lie in its first lumps: each in one of them, and as the lumps run together, at its own place. */
+function lumpyPlace(giant: Giant, seed: number, rag: number): Swarm['place'] {
+  const lumps = lumpsOf(seed, rag);
+  return (n, into) => {
+    sunAt(giant, seed, n, into);
+    dealFor(seed ^ 0x6c75, n);
+    if (luck() >= rag) return;
+    const lump = lumps[Math.floor(luck() * lumps.length) % lumps.length];
+    // (Thick in its middle, and thinning out to nothing: a crowd of suns, not a patch.)
+    const out = 1.9 * lump.wide * luck() * Math.sqrt(luck());
+    const turn = 2 * Math.PI * luck();
+    into[0] = lump.x + out * Math.cos(turn);
+    into[1] = lump.y + out * Math.sin(turn);
+    // (Young, and no heart of its own yet.)
+    into[2] = luck() < 0.2 ? 0.1 : 0.5;
+  };
 }
 export function dwarfSwarm(seed: number): Swarm {
   return kept(seed, () => {
