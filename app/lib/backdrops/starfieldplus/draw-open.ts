@@ -7,7 +7,7 @@ import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
 import { nearly } from './near-ways';
 import { LAND } from '../fly-the-land';
 import { ownInk } from './own-ink';
-import { trueInk } from './true-colour';
+import { bareInk, trueInk } from './true-colour';
 import { SEEING, looking, sunInk, worldInk, worldWarm } from '../seeing/looking';
 import { warmthAt } from '../cyclical/variety';
 import { coreOf } from './skydial';
@@ -74,7 +74,10 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
     if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
     const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
-    return SEEING.layer === 'natural' && (nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far;
+    const seen = SEEING.layer === 'natural' && (nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far;
+    // (What grows there not all grown yet: so much of it over the bare world's own.)
+    const grown = state.terrain.alive?.(k, p);
+    return grown === undefined || grown >= 1 ? seen : mix(bareInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k)), seen, grown);
   };
   const white = dye(palette, 'white');
   const size = sizeOf(state, values);

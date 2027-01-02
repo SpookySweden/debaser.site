@@ -1,0 +1,85 @@
+import { greenAt, habitability, HABIT, LIFE_YEARS, type WorldFacts } from './where';
+
+/**
+ * PORTABLE: THE LIVING WORLDS OF ONE GALAXY. `where.ts` says what life needs; this reads it for each world of a galaxy under its own sun's own life, once, as years of the universe's age: when it stirs, when it turns green, when it is over,
+ * and if it never lives, why not. Who asks for a moment (`stageOf`, `greenOf`, `whyOf`) gives the age. Pure: no clock, no Math.random, nothing kept, inputs never changed.
+ *
+ * The one shape of a living world: the sky colours and names them by it, and whoever lives there is hung on its `id`.
+ */
+
+/** Why a world never bears life. The first that holds, in the order it would stop anything. */
+export type Never = 'ground' | 'air' | 'sun' | 'water' | 'frozen' | 'burning' | 'dry' | 'locked' | 'torn' | 'short';
+export type LivingWorld = {
+  /** The sky's own name for the body (`s16p0`), its system and its place there. */
+  readonly id: string;
+  readonly system: number;
+  readonly planet: number;
+  readonly kind: string;
+  readonly facts: WorldFacts;
+  /** The years its sun lights, life stirs, the ground is green, and it is over (its sun swells); null: never. */
+  readonly litAt: number | null;
+  readonly stirsAt: number | null;
+  readonly greenAt: number | null;
+  readonly endsAt: number | null;
+  readonly never: Never | null;
+};
+/** A world as the sky has it, and its sun's quiet life in years (null: it never lights; it never ends). */
+export type WorldAsk = { id: string; system: number; planet: number; kind: string; seed: number; water: number; air: number; living: number; litAt: number | null; outAt: number | null };
+
+/** What stops life on a kind of world that has air and too little mild, wet ground. */
+const STOPS: Readonly<Record<string, Never>> = { ice: 'frozen', volcanic: 'burning', desert: 'dry', salt: 'dry', eye: 'locked', shattered: 'torn' };
+const GROUNDLESS: ReadonlySet<string> = new Set(['gas', 'anomaly']);
+
+/** How long a whole world takes to turn green, and to go bare again once its sun swells. (The span the first biospheres take, `LIFE_YEARS`; and a third of it. A wave over a world, never a switch.) */
+export const SPREAD = { green: LIFE_YEARS.greenTo - LIFE_YEARS.greenFrom, fades: (LIFE_YEARS.greenTo - LIFE_YEARS.greenFrom) / 3 } as const;
+
+export function livingWorld(ask: WorldAsk): LivingWorld {
+  const { id, system, planet, kind, litAt, outAt } = ask;
+  const facts: WorldFacts = { seed: ask.seed, litAt, outAt, water: ask.water, living: ask.living, thick: ask.air > 0, ...(kind === 'eye' ? { locked: true } : {}) };
+  const none = (never: Never): LivingWorld => ({ id, system, planet, kind, facts, litAt, stirsAt: null, greenAt: null, endsAt: null, never });
+  if (GROUNDLESS.has(kind)) return none('ground');
+  if (!facts.thick) return none('air');
+  if (litAt === null) return none('sun');
+  if (facts.water <= 0) return none('water');
+  if (habitability(facts, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');
+  const green = greenAt(facts);
+  const stirsAt = Math.max(litAt, LIFE_YEARS.igniteFrom);
+  if (green === null || (outAt !== null && stirsAt >= outAt)) return none('short');
+  return { id, system, planet, kind, facts, litAt, stirsAt, greenAt: outAt !== null && green >= outAt ? null : green, endsAt: outAt, never: null };
+}
+
+export type Stage = 'BARE' | 'STIRRING' | 'GREEN' | 'OVER';
+export function stageOf(w: LivingWorld, years: number): Stage {
+  if (w.never !== null || w.stirsAt === null || years < w.stirsAt) return 'BARE';
+  if (w.endsAt !== null && years >= w.endsAt) return 'OVER';
+  return w.greenAt !== null && years >= w.greenAt ? 'GREEN' : 'STIRRING';
+}
+
+const smooth = (u: number): number => { const t = u <= 0 ? 0 : u >= 1 ? 1 : u; return t * t * (3 - 2 * t); };
+/** How green its ground is, 0 to 1: it comes up over `SPREAD.green` years, and goes over `SPREAD.fades` once its sun swells. */
+export function greenOf(w: LivingWorld, years: number): number {
+  if (w.never !== null || w.greenAt === null || years < w.greenAt) return 0;
+  const up = (at: number): number => smooth((at - (w.greenAt as number)) / SPREAD.green);
+  if (w.endsAt === null || years < w.endsAt) return up(years);
+  return up(w.endsAt) * (1 - smooth((years - w.endsAt) / SPREAD.fades));
+}
+
+const NEVER: Readonly<Record<Never, string>> = {
+  ground: 'NO GROUND TO STAND ON', air: 'NO AIR', sun: 'NO SUN YET', water: 'NO WATER', frozen: 'FROZEN, TOO FAR FROM ITS SUN', burning: 'FIRE, TOO NEAR ITS SUN', dry: 'TOO DRY', locked: 'ONE SIDE ALWAYS DAY, ONE ALWAYS NIGHT',
+  torn: 'ITS GROUND IS TORN UP STILL', short: 'ITS SUN WENT TOO SOON',
+};
+/** A span of years in round words. */
+export function spanWords(years: number): string {
+  const [n, unit] = years >= 1e9 ? [years / 1e9, 'BILLION'] : [years / 1e6, 'MILLION'];
+  const text = n >= 10 ? String(Math.round(n)) : n.toFixed(1);
+  return years < 1e6 ? 'UNDER A MILLION YEARS' : `${text.replace(/\.0$/, '')} ${unit} YEARS`;
+}
+/** What a world is now and why, in one line. */
+export function whyOf(w: LivingWorld, years: number): string {
+  if (w.never !== null) return `BARE: ${NEVER[w.never]}`;
+  const stage = stageOf(w, years);
+  if (stage === 'BARE') return 'BARE: ITS SUN IS NOT ALIGHT YET';
+  if (stage === 'STIRRING') return `LIFE STIRS: ITS SUN HAS BURNT FOR ${spanWords(years - (w.litAt as number))}`;
+  if (stage === 'OVER') return `LIFE IS OVER: ITS SUN SWELLED ${spanWords(years - (w.endsAt as number))} AGO`;
+  return `GREEN FOR ${spanWords(years - (w.greenAt as number))}: AIR, ${Math.round(w.facts.water * 100)}% SEA, A MILD SUN`;
+}

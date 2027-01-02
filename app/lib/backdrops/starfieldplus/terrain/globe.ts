@@ -45,6 +45,7 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
+import { aliveOf, grownInks, type Alive } from './alive';
 import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { CLOUD_DAY, CLOUD_DEEP, CLOUD_ONE, DOTS_UP, LEVEL_BY, ONE_DOTS, ONE_LIGHT, REACH_BY, SLOPES, STEP_BY, STEP_FINE, STILL, airInk, airLeast, airTables, cloudFrame, cloudStep, dotsFrame, oneInks, oneShare } from './one-light';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
@@ -88,6 +89,8 @@ type Seen = {
 };
 
 export type TerrainState = {
+  /** How far what grows on a planet has come up by now (`alive.ts`); unset: all of it. */
+  alive?: Alive;
   seen: Map<string, Seen>;
   /** The universe's bodies (bodies.ts), made the first time a world is asked for. */
   bodies: SystemBodies[] | null;
@@ -754,15 +757,16 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}`;
+  const grown = aliveOf(ts.alive, w.key);
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}${grown === undefined ? '' : `:${grown}`}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
   const inks = { world: v.colour, sun: v.sun };
   const read = w.read;
   const inkedOf = (near: boolean): Uint32Array => v.inks ?? (read ? fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255)) : huedPaletteOf(w, v.palette, inks, near));
-  const pal = inkedOf(false);
-  const palNear = inkedOf(true);
+  const pal = v.inks === undefined ? grownInks(inkedOf(false), grown) : inkedOf(false);
+  const palNear = v.inks === undefined ? grownInks(inkedOf(true), grown) : inkedOf(true);
   const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
