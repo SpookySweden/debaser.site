@@ -23,7 +23,7 @@ const MINE = `/m/disc/room${ASK}`;
 const THEIRS = `/m/disc/room/${ROOM}${ASK}`;
 
 /** The rooms as practice data keeps them: mine, with a film on and three waiting, and one of another evening with a comment in the same film. */
-function tables({ blank = false, alone = false, people = 0, on = 'film' } = {}) {
+function tables({ blank = false, alone = false, people = 0, on = 'film', room: kind = {} } = {}) {
   const at = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
   const room = (id, host, label, more) => ({ id, originalHostId: host, originalHostLabel: label, hostId: host, forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: at(90), updatedAt: at(0), endedAt: null, origin: 'music', isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true, chatOnDiscuss: true, ...more });
   const film = (tube, title) => ({ url: `https://www.youtube.com/watch?v=${tube}`, kind: 'youtube', title });
@@ -32,7 +32,7 @@ function tables({ blank = false, alone = false, people = 0, on = 'film' } = {}) 
   const now = { film: film('aqz-KE-bpKQ', 'Big Buck Bunny'), song: { url: '/drive-audio/song-1.wav', kind: 'audio', title: 'A SONG OF THE DRIVE' }, theirs: { url: 'https://vidlink.pro/movie/10378', kind: 'embed', title: 'A film with a player of its own' }, still: { url: '/assets/concepts/concept-sheet-01.png', kind: 'picture', title: 'A drawing' } }[on];
   const show = (n) => ({ id: 'seat-show', title: 'The Lamp', episode: n });
   return {
-    rooms: [room(ROOM, ME, 'DRIVE C', { currentEntryId: blank ? null : 'e-now', isPlaying: !blank }), room('seat-other', FRIEND, 'DRIVE B', { origin: 'stream', endedAt: at(5000), startedAt: at(5100), updatedAt: at(5000) })],
+    rooms: [room(ROOM, ME, 'DRIVE C', { currentEntryId: blank ? null : 'e-now', isPlaying: !blank, ...kind }), room('seat-other', FRIEND, 'DRIVE B', { origin: 'stream', endedAt: at(5000), startedAt: at(5100), updatedAt: at(5000) })],
     queue: [
       entry('e-before', ROOM, 0, film('eRsGyueVLvQ', 'Sintel'), 0),
       entry('e-now', ROOM, 1, now, 1),
@@ -50,7 +50,7 @@ function tables({ blank = false, alone = false, people = 0, on = 'film' } = {}) 
   };
 }
 
-async function ready(browser, { size = UP, address = MINE, rooms = {}, signedIn = true } = {}) {
+async function ready(browser, { size = UP, address = MINE, rooms = {}, signedIn = true, shows = '[data-room-seat]' } = {}) {
   const all = await phone(browser, { ...size, signedIn });
   await standIn(all.context);
   await all.context.addInitScript((seed) => {
@@ -59,7 +59,7 @@ async function ready(browser, { size = UP, address = MINE, rooms = {}, signedIn 
     if (window.localStorage.getItem('debaser.watch.v1') === null) window.localStorage.setItem('debaser.watch.v1', JSON.stringify(seed));
   }, tables(rooms));
   await all.go(address);
-  await all.page.waitForSelector('[data-room-seat]');
+  await all.page.waitForSelector(shows);
   return all;
 }
 /** A second phone in the same browser, signed in as somebody else: only what the page is told of who is signed in differs. */
@@ -260,6 +260,19 @@ const PARTS = {
     await guest.page.locator('[data-guest-name-save]').tap();
     ok('then it is said', (await until(async () => { const [line] = await lines(guest.page); return line.words === 'Hello from outside' && /^YOU/.test(line.who); }, 6000)) === true, JSON.stringify((await lines(guest.page))[0]));
     await guest.context.close();
+    // A stream of one's own is not walked away from by mistake.
+    const host = await ready(browser, { address: THEIRS, rooms: { room: { origin: 'stream' } } });
+    await going(host.page);
+    await host.page.locator('[data-rt-leave]').tap();
+    const ask = host.page.locator('.rt-notes [role="alertdialog"]');
+    ok('who runs a stream is asked before it goes, where the thumb is', (await until(async () => (await ask.count()) === 1 && (await ask.boundingBox()).y > 500, 4000)) === true, (await ask.count()) === 1 ? await ask.innerText() : 'no question');
+    await ask.locator('button', { hasText: 'STAY' }).tap();
+    ok('STAY, and the film goes on', (await until(async () => (await ask.count()) === 0, 3000)) === true && (await playing(host.page)));
+    await host.page.goBack();
+    ok("the phone's back asks the same", (await until(async () => (await ask.count()) === 1, 4000)) === true && (await host.page.locator('[data-room-seat]').count()) === 1);
+    await ask.locator('button', { hasText: 'END STREAM' }).tap();
+    ok('and the end of it leaves the room', (await until(async () => (await host.page.locator('[data-room-seat]').count()) === 0, 8000)) === true, host.page.url());
+    await host.context.close();
     // Nothing on.
     const empty = await ready(browser, { rooms: { blank: true } });
     ok('nothing on: it says so and where to find something', /NOTHING IS ON/.test(await empty.page.locator('.rt-nothing').innerText()) && (await empty.page.locator('[data-rt-put]').count()) === 1);
@@ -328,7 +341,7 @@ const PARTS = {
     await sleep(1500);
     await look(friend, 'theirs');
     await context.close();
-    for (const [name, given] of [['empty', { rooms: { blank: true } }], ['alone', { rooms: { alone: true } }], ['guest', { address: THEIRS, signedIn: false }], ['song', { rooms: { on: 'song' } }], ['theirs', { rooms: { on: 'theirs' } }], ['still', { rooms: { on: 'still' } }], ['visitors-own', { signedIn: false }]]) {
+    for (const [name, given] of [['empty', { rooms: { blank: true } }], ['alone', { rooms: { alone: true } }], ['guest', { address: THEIRS, signedIn: false }], ['song', { rooms: { on: 'song' } }], ['theirs', { rooms: { on: 'theirs' } }], ['still', { rooms: { on: 'still' } }], ['door', { address: THEIRS, rooms: { room: { origin: 'stream', hostId: FRIEND, originalHostId: FRIEND, originalHostLabel: 'DRIVE B', privacy: 'password' } }, shows: '.rt-wait' }]]) {
       const other = await ready(browser, given).catch((error) => { ok(`${name}: the room opens`, false, error.message.split('\n')[0]); return null; });
       if (other === null) continue;
       await sleep(2500);
