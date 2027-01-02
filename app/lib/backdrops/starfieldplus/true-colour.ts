@@ -19,12 +19,13 @@ import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
-import { hueOf, huesApart, shareAt } from './terrain/hue';
+import { hueAge, hueOf, huesApart, shareAt } from './terrain/hue';
 import { GROWN } from './terrain/grown/dry';
 import { heatBySun } from './terrain/by-sun';
 import { huedPaletteOf, LAND_COLOURS, paletteOf, TONES } from './terrain/palette';
 import { sharesOf, type First } from './terrain/climate-first';
-import { hueWorldOf, worldBasics, type HueWorld, type World, type WorldKind } from './terrain/planet';
+import { hueWorldOf, lightOf, worldBasics, type HueWorld, type World, type WorldKind } from './terrain/planet';
+import { rockInk } from './terrain/rock-ink';
 import { type StarSystem } from './universe';
 
 type Face = readonly (readonly [number, number])[];
@@ -136,6 +137,19 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   const at = (v: number): number => Math.round(low + ((v - least) / (most - least)) * (top - low));
   return pixel(at(r), at(g), at(b));
 }
+
+/** A WORLD'S OWN COLOUR HAS A CAUSE (terrain/rock-ink.ts): what the ground of planet `p` of system `k` is made of; null for one with no ground. Worked out once, and again after an EDIT. */
+export function rockOf(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number, palette: Palette): number | null {
+  let kept = ROCKS.get(ts);
+  if (kept === undefined) ROCKS.set(ts, (kept = new Map()));
+  const was = kept.get(k * 16 + p);
+  if (was !== undefined && was.look === LOOK.version && was.palette === palette) return was.ink;
+  const hw = hueWorldAt(ts, systems, k, p), planet = systems[k]?.planets[p];
+  const ink = hw === null || planet === undefined ? null : rockInk({ key: hw.key, thick: hw.thick, water: hw.water, age: hueAge(hw), light: lightOf(systems[k].heat, planet.a), metal: hw.kind === 'metal' }, palette);
+  kept.set(k * 16 + p, { look: LOOK.version, palette, ink });
+  return ink;
+}
+const ROCKS = new WeakMap<TerrainState, Map<number, { look: number; palette: Palette; ink: number | null }>>();
 
 type Kept = { kind: WorldKind; hw: HueWorld | null; look: number; palette: Palette | null; own: number; sun: number; heat: number | null; ink: number };
 const KEPT = new WeakMap<TerrainState, Map<number, Kept>>();

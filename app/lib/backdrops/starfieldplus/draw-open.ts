@@ -7,7 +7,7 @@ import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
 import { nearly } from './near-ways';
 import { LAND } from '../fly-the-land';
 import { ownInk } from './own-ink';
-import { trueInk } from './true-colour';
+import { rockOf, trueInk } from './true-colour';
 import { SEEING, looking, sunInk, worldInk, worldWarm } from '../seeing/looking';
 import { warmthAt } from '../cyclical/variety';
 import { coreOf } from './skydial';
@@ -71,12 +71,17 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const planetColour = (tone: number, k?: number, a?: number) => (layer === 'heat' && a !== undefined && k !== undefined && k >= 0 && k < state.systems.length ? worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, a)) : layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   // WORLDS BY THEIR SUN (`terrain/by-sun.ts`): how hot system `k`'s sun is as it is drawn now; null with that off, and where a sun's colour is not its heat's (a chosen set, another layer).
   const heatOver = (k: number): number | null => (!BY_SUN.on || (layer !== null && layer !== 'natural') || (layer === null && !skyFor(k)) ? null : state.sb.how[k] === DWARF ? heatShown(0.75) : heatShown(heatSeen(state, k, state.systems[k].heat) * cool));
+  /** Planet `p` of system `k`'s own colour: its rock's, by its causes (with WORLDS BY THEIR SUN); else the one it was dealt. */
+  const ownColour = (k: number, p: number): number => {
+    const planet = state.systems[k].planets[p];
+    return (BY_SUN.on && !isBanded(planet) && heatOver(k) !== null ? rockOf(state.terrain, state.systems, k, p, palette) : null) ?? planetColour(planet.tone, k, planet.a);
+  };
   // TRUE COLOUR (`./true-colour.ts`): a planet whose land TERRAIN draws close up is its land's hue from afar too.
   const landed = chosen !== 'white' && (state.features.terrain || TERRAIN.on);
   const planetInk = (k: number, p: number): number => {
     const planet = state.systems[k].planets[p];
     if (SEEING.layer === 'heat') return worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, planet.a));
-    const own = planetColour(planet.tone, k);
+    const own = ownColour(k, p);
     if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
     const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), heatOver(k));
@@ -138,7 +143,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const trail = Math.max((num(values, 'warp') / 100) * 8, warp * 3);
   return {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, camera, black, picked, chosen, fromSet, cool, skyFor, layer, sunColour, planetColour,
-    planetInk, heatOver, white, size, readable, orbitsShown, glow, twinkle, focal, rush, far, staged, portrait, wave, reach, least, gas, farSys, still,
+    planetInk, heatOver, ownColour, white, size, readable, orbitsShown, glow, twinkle, focal, rush, far, staged, portrait, wave, reach, least, gas, farSys, still,
     farGround, solids, starless, heartShare, clumpInk, streak, trail,
   };
 }

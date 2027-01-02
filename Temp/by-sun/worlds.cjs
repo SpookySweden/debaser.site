@@ -9,7 +9,7 @@ function worldsOf(L) {
   for (let k = 0; k < all.length; k += 1) for (const b of all[k].bodies) {
     if (b.kind === 'gas' || b.kind === 'anomaly' || b.moon !== -1 || b.planet < 0) continue;
     const h = L.PLANET.hueWorldOf(b, all[k].suns[0]);
-    out.push({ id: b.id, kind: h.kind, heat: all[k].suns[0].heat, water: h.water, thick: h.thick, look: L.HUE.hueOf(h).look, hw: h, tone: L.systems[k].planets[b.planet].tone });
+    out.push({ id: b.id, kind: h.kind, heat: all[k].suns[0].heat, water: h.water, thick: h.thick, light: L.PLANET.lightOf(all[k].suns[0].heat, b.starDistance), look: L.HUE.hueOf(h).look, hw: h, tone: L.systems[k].planets[b.planet].tone });
   }
   return out;
 }

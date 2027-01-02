@@ -26,7 +26,7 @@ import { bodiesOf } from '../layers';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BY_SUN } from './by-sun-switch';
-import { heatBySun, whiteBySun } from './by-sun';
+import { heatBySun, litBySun, whiteBySun } from './by-sun';
 import { BELTS, BIOME, BIOMES, beltsOf, isSea, isSeaIce, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
@@ -2351,8 +2351,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const rippleTime = ((now.airClock ?? now.clock) * RIPPLE_SLOW * 65536) | 0;
   const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
   const lightDim = mix(lightOn, black, 0.45);
-  const cloudLit = mix(v.colour, white, 0.8);
-  const cloudShade = mix(v.colour, white, 0.5);
+  // (WORLDS BY THEIR SUN: a cloud is white in its sun's own light; the haze low in the sky, `white`, is that light scattered.)
+  const sunWhite = litBySun(v.palette.white ?? pixel(255, 255, 255), heatHere(w, v));
+  const cloudLit = mix(v.colour, sunWhite, 0.8);
+  const cloudShade = mix(v.colour, sunWhite, 0.5);
   const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
   let cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
   const stormCol = mix(black, mix(v.colour, white, 0.45), 0.7);
@@ -2689,7 +2691,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const duskness = Math.max(0, 1 - Math.abs(muCam) / 0.2);
     for (let n = 0; n < DECK_TONES; n += 1) {
       const thickK = n / (DECK_TONES - 1);
-      let c = mix(mix(cloudLit, white, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
+      let c = mix(mix(cloudLit, sunWhite, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
       c = mix(mix(cloudNight, black, thickK * 0.45), c, dayK);
       c = mix(c, cloudDusk, duskness * (0.75 - 0.35 * thickK));
       if (two) c = skyInTwo(c, ofTwo * twoSky);

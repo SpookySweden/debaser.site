@@ -7,7 +7,7 @@
  *
  * ONE switch, `BY_SUN.on` (by-sun-switch.ts), off: every picture is as it always was. An address with `?bysun=1` turns it on for that tab, for OMEGA alone. Worked out once for a world, with its inks: nothing for each picture.
  */
-import { pixel, shade } from '../../engine';
+import { mix, pixel, shade } from '../../engine';
 import { BIOME } from './biome';
 import { BY_SUN } from './by-sun-switch';
 import { litBy } from './ground-inks';
@@ -24,18 +24,14 @@ export const heatBySun = (sunHeat: number | undefined): number | undefined => (B
  */
 export const heatShown = (heat: number): number => Math.round(Math.min(1, Math.max(0, heat)) * 64) / 64;
 
-/**
- * The heat of the sun as it is NOW (`../sun-now.ts`: it reddens with its years, swells red, is laid bare white), as the sky draws it: a world's colours go by the light that falls on it, not by the sun it was born under.
- * In steps too small to see (a whole set of inks is made for each, in under a millisecond): a few dozen in a sun's life.
- */
-export const heatShown = (heat: number): number => Math.round(Math.min(1, Math.max(0, heat)) * 64) / 64;
-
 /** What lives, and which row of the table it follows. */
 const LIVING: ReadonlyMap<number, 'grass' | 'straw' | 'moss' | 'marsh' | 'broad' | 'needle'> = new Map([
   [BIOME.GRASS, 'grass'], [BIOME.SAVANNA, 'straw'], [BIOME.FOREST, 'broad'], [BIOME.JUNGLE, 'broad'], [BIOME.BOREAL, 'needle'], [BIOME.WETLAND, 'marsh'], [BIOME.TUNDRA, 'moss'],
 ]);
-/** Open water, and its rows. */
-const WATER: ReadonlyMap<number, 'sea' | 'deep' | 'shallows'> = new Map([[BIOME.SEA, 'sea'], [BIOME.DEEP, 'deep'], [BIOME.SHELF, 'shallows']]);
+/** Open water, ice and snow, and their rows. (Ice under a red sun stays a cold grey beside its rosy snow: lit as any white thing is, the two and the rock were one pink.) */
+const WATER: ReadonlyMap<number, 'sea' | 'deep' | 'ice' | 'snow'> = new Map([[BIOME.SEA, 'sea'], [BIOME.DEEP, 'deep'], [BIOME.SEA_ICE, 'ice'], [BIOME.ICE, 'ice'], [BIOME.SNOW, 'snow']]);
+/** The colour ice has under a sun of such heat. */
+export const iceUnder = (heat: number): number => pixel(...(litBy(heat).ice as [number, number, number]));
 /** What makes its own light: no sun colours it. */
 const OWN_LIGHT: ReadonlySet<number> = new Set([BIOME.LAVA]);
 export const lives = (kind: number): boolean => LIVING.has(kind);
@@ -43,25 +39,42 @@ export const lives = (kind: number): boolean => LIVING.has(kind);
 /** How light a colour looks (0 to 255). */
 const light = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 /** The least light of level living ground, of white's: darker than that its shape can't be read. */
-export const LEAST = 0.13;
+export const LEAST = 0.15;
+
+/** How much of its light the open sea loses under the reddest sun. */
+const SWALLOWS = 0.64;
 
 /** The ink of a kind of ground, `ink` under our sun, under one of such heat. */
 export function kindUnder(kind: number, ink: number, heat: number): number {
   if (OWN_LIGHT.has(kind)) return ink;
+  // (The shallows are the sea seen thin: half way in hue from it to fresh water, as light as they were. Each channel by itself made the globe's teal a swamp's green under a red sun.)
+  if (kind === BIOME.SHELF) {
+    const L = litBy(heat), to = pixel(...([0, 1, 2].map((c) => Math.round((L.sea[c] + L.fresh[c]) / 2)) as [number, number, number]));
+    // (A third of its colour goes: seen thin over sand, not deep.)
+    const grey = Math.round(light(to)), thin = mix(to, pixel(grey, grey, grey), 0.36);
+    return mix(ink, shade(thin, light(ink) / Math.max(1, light(thin))), leafWins(heat));
+  }
   const row = LIVING.get(kind) ?? WATER.get(kind);
-  if (row === undefined) return inLight(ink, heat);
+  if (row === undefined) return litBySun(ink, heat) as number;
   const now = litBy(heat)[row], ours = litBy(OURS)[row];
   const by = (c: number): number => (now[c] === ours[c] ? (ink >>> (c * 8)) & 255 : Math.round(un((lin((ink >>> (c * 8)) & 255) * lin(now[c])) / Math.max(1e-4, lin(ours[c])))));
   const out = pixel(by(0), by(1), by(2));
+  // (Water swallows red light within a few metres, and a red sun has little else to give: its open sea is nearly black. In the table's own wine it was the colour of its meadows, and no coast could be seen.)
+  if (kind === BIOME.SEA || kind === BIOME.DEEP) return shade(out, 1 - SWALLOWS * Math.min(1, Math.max(0, (0.22 - heat) / 0.12)));
+  if (!LIVING.has(kind)) return out;
+  // (As light as that makes it, in the table's own hue: the globe's greens are stronger than the table's, and some green was left in a wood under a red sun.)
+  const own = pixel(...(now as [number, number, number])), leaf = mix(out, shade(own, light(out) / Math.max(1, light(own))), turned(heat));
   const least = Math.min(light(ink), LEAST * 255);
-  return LIVING.has(kind) && light(out) < least ? shade(out, least / Math.max(1, light(out))) : out;
+  return light(leaf) < least ? shade(leaf, least / Math.max(1, light(leaf))) : leaf;
 }
+/** How far a leaf's hue has gone over to the table's: nothing from 0.3 to 0.5, where the table has leaves as ours; all of it from a red sun and from a hot one. */
+const turned = (heat: number): number => Math.min(1, Math.max(0, (0.3 - heat) / 0.18, (heat - 0.5) / 0.25));
 
 /** The day's air: clean, its hue is its sun's light scattered; full of dust or ash (`dusty`), the dust's own colour in that light. */
 export const airUnder = (ink: number, heat: number, dusty: boolean): number => (dusty ? inLight(ink, heat) : dayAir(ink, heat));
 /** ...and what lies in the light and has no hue of its own (cloud, the pale horizon). */
 export const whiteBySun = (white: number, heat: number | undefined): number => (heat === undefined ? white : whiteUnder(white, heat));
-/** A thing's own colour in that sun's light; itself with no heat given. */
-export const litBySun = (ink: number, heat: number | undefined): number => (heat === undefined ? ink : inLight(ink, heat));
+/** A thing's own colour in that sun's light; itself with no heat given, and under ours (`inLight` holds what is nearly white a little under it: no more than that sun is far from ours). */
+export const litBySun = (ink: number, heat: number | undefined): number => (heat === undefined ? ink : mix(ink, inLight(ink, heat), leafWins(heat)));
 /** How far a sun is from ours, 0 to 1: how much of a land painted in its world's own colour its living part leaves for the leaf's. */
 export const leafWins = (heat: number): number => 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2));
