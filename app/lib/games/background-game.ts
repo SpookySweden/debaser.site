@@ -147,12 +147,20 @@ export function playGame(id: PlayId): void {
     resumeGame();
     return;
   }
+  // (Somebody far away plays in the one that runs: it is left only after asking, as by CLOSE GAME.)
+  if (now.online) {
+    askToCloseGame();
+    return;
+  }
   if (now.id === null) before = { full: screenIsFull() || installedGoesFullscreen(), window: backdropWindowState().open };
+  const leaving = now.id === 'rounds' ? now.frame : null;
+  if (leaving !== null) goodbye?.();
   closeBackdropWindow();
   setFootUp(false);
   // ROUNDS lies in a frame over the background, which stands still meanwhile (`backgroundCovered`, ../backdrops/runtime.ts).
   playBackdrop(id === 'cyclical' ? 'cyclical' : null);
-  set({ ...NONE, id, away: true, entered: now.entered + 1, frame: id === 'rounds' ? now.entered + 1 : null });
+  set({ ...NONE, id, away: true, entered: now.entered + 1, frame: id === 'rounds' ? now.entered + 1 : leaving });
+  if (leaving !== null) takeFrameAway(leaving);
   enterSiteFullscreen();
 }
 
@@ -165,7 +173,7 @@ export function resumeGame(): void {
 /** Lifts the rest of the site away, or lays it down again. */
 export function liftSite(away: boolean): void {
   if (now.id === null || now.away === away) return;
-  setFootUp(false);
+  if (away) setFootUp(false);
   set({ away });
 }
 
@@ -182,6 +190,11 @@ let goodbye: (() => void) | null = null;
 export function onGoodbye(next: (() => void) | null): void {
   goodbye = next;
 }
+function takeFrameAway(frame: number): void {
+  window.setTimeout(() => {
+    if (now.frame === frame && now.id !== 'rounds') set({ frame: null });
+  }, GOODBYE_MS);
+}
 
 /** Ends the game: the background, the settings window and the screen are as they were before it. */
 export function closeGame(trouble: string | null = null): void {
@@ -190,11 +203,7 @@ export function closeGame(trouble: string | null = null): void {
   const frame = now.frame;
   goodbye?.();
   set({ ...NONE, entered: now.entered, frame, trouble });
-  if (frame !== null) {
-    window.setTimeout(() => {
-      if (now.frame === frame && now.id === null) set({ frame: null });
-    }, GOODBYE_MS);
-  }
+  if (frame !== null) takeFrameAway(frame);
   setFootUp(false);
   playBackdrop(null);
   if (was === 'cyclical') {
@@ -216,7 +225,7 @@ export function askToCloseGame(): void {
 
 /** What a framed game says of itself. */
 export function frameSays(more: Partial<Pick<GameNow, 'ready' | 'online' | 'offers'>>): void {
-  if (now.id === null || now.frame === null) return;
+  if (now.id !== 'rounds') return;
   set(more.online === false ? { ...more, asks: false } : more);
 }
 
@@ -251,6 +260,8 @@ export type KeyFacts = {
 export type KeyMeans = null | 'hold' | 'pass' | 'site' | 'settings' | 'shut settings' | 'screen' | 'leave picture';
 
 export function keyMeans(facts: KeyFacts): KeyMeans {
+  // (SHIFT + ESC and the like are the browser's and the system's.)
+  if (facts.key === 'Escape' && facts.held) return null;
   if (facts.key === 'Escape') {
     if (facts.picture) return facts.repeat ? 'hold' : 'leave picture';
     if (facts.small) return 'pass';

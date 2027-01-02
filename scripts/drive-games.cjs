@@ -11,6 +11,7 @@
  *                                                  --part foot      the bar at the bottom edge, and what is pressed there
  *                                                  --part rounds    ROUNDS in its frame
  *                                                  --part rounds-not   ROUNDS can't start: the site is back by itself, and says so
+ *                                                  --part swap      from one game straight into the other
  *                                                  --part no-lock   a browser that keeps ESC for itself in full screen (Firefox)
  *                                                  --part deaf      the site's own keys do nothing while it is out of sight
  *                                                  --part nobody    without the address nothing of it is there
@@ -374,6 +375,24 @@ const parts = {
     await sleep(300);
     now = await look(page);
     say(now.windowsSeen.includes('forum') && now.windowsSeen.includes(MEDIA), 'FORUM, open already: it is shown, not folded away unseen', now.windowsSeen);
+    // A small list of the bar's own, in the game.
+    await page.keyboard.press('Tab');
+    await until(page, 'away');
+    await bar(page);
+    await page.evaluate(() => [...document.querySelectorAll('[data-bars-foot] [aria-haspopup="true"], [data-foot-strip] [aria-haspopup="true"], [data-bars-foot] [aria-haspopup="menu"]')].find((key) => key.getClientRects().length > 0)?.click());
+    await sleep(500);
+    const list = await page.evaluate(() => {
+      const open = document.querySelector('[data-bars-foot] [aria-expanded="true"][aria-haspopup], [data-foot-strip] [aria-expanded="true"][aria-haspopup]');
+      if (open === null) return 'none opened';
+      const box = [...document.body.children].findLast((each) => each.classList.contains('z-popout') && each.getClientRects().length > 0);
+      return box === undefined ? 'no box' : getComputedStyle(box).visibility;
+    });
+    say(list === 'visible', 'the bar\'s own small list is in sight in the game', list);
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    say(!(await look(page)).settings, 'ESC shuts that list first');
+    await page.keyboard.press('Tab');
+    await until(page, 'away', false);
     // By the mouse alone, all the way round.
     await bar(page);
     await page.locator('[data-dock-game="cyclical"]').click();
@@ -474,6 +493,39 @@ const parts = {
     await sleep(700);
     now = await look(page);
     say(now.scene === 'mystify' && !now.full && (await page.locator('[data-game-frame]').count()) === 0, 'the frame is gone, the background and the window are back', now);
+    say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
+  },
+
+  async swap(browser) {
+    const { page, errors } = await open(browser, { backdrop: 'mystify' });
+    console.log('FROM ONE GAME STRAIGHT INTO THE OTHER');
+    await begin(page, 'rounds');
+    await page.waitForFunction(() => document.querySelector('[data-game-frame]')?.contentWindow.ROUNDS !== undefined, null, { timeout: 60_000 });
+    await sleep(500);
+    await page.evaluate(() => window.focus());
+    await page.locator('[data-game-frame]').evaluate((frame) => frame.contentWindow.focus());
+    await page.keyboard.press('Tab');
+    await until(page, 'away', false);
+    await begin(page, 'cyclical');
+    await page.waitForFunction(() => document.documentElement.getAttribute('data-game') === 'cyclical', null, { timeout: 8000 }).catch(() => undefined);
+    await page.waitForSelector('[data-backdrop-scene="cyclical"]', { state: 'attached', timeout: 20_000 }).catch(() => undefined);
+    await sleep(900);
+    let now = await look(page);
+    say(now.game === 'cyclical' && now.scene === 'cyclical' && now.away && now.full, 'OMEGA chosen over ROUNDS: the universe is the background', now);
+    say((await page.locator('[data-game-frame]').count()) === 0, 'the frame is gone');
+    await page.keyboard.press('Tab');
+    await until(page, 'away', false);
+    await begin(page, 'rounds');
+    await page.waitForFunction(() => document.querySelector('[data-game-frame]')?.contentWindow.ROUNDS !== undefined, null, { timeout: 60_000 });
+    now = await look(page);
+    say(now.game === 'rounds' && now.scene === 'mystify' && now.chosen === 'mystify', 'and back again, over the chosen background', now.scene);
+    await bar(page);
+    await page.locator('[data-dock-game-close]').click();
+    await until(page, 'game', false);
+    await until(page, 'full', false);
+    await sleep(600);
+    now = await look(page);
+    say(now.scene === 'mystify' && !now.full && !now.settings, 'closed, it is as it was before the first', now);
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 

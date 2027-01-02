@@ -88,7 +88,8 @@ export function setFootHiddenByGame(next: boolean): void {
   if (byGame === next) return;
   byGame = next;
   mark(MARK, footHides() || next);
-  if (!next) setFootUp(false);
+  // (Somebody who has it hiding anyway keeps it up under the pointer: the edge lets it go as always.)
+  if (!next && !footHides()) setFootUp(false);
   tell();
 }
 

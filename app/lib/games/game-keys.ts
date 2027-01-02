@@ -118,6 +118,8 @@ function handKeyboard(): void {
 let footAt = -Infinity;
 /** How long after such a press a window it opens counts as opened by it, ms. */
 const OPENED_BY_FOOT_MS = 2500;
+/** How long a small thing takes to be there after the press that opens it, ms. */
+const OPENS_MS = 180;
 /** A window of the site's has opened (or a page was gone to). Asked for from the bar while the site is away, the site comes back with it: it would have opened unseen. */
 export function siteOpened(): void {
   if (siteLifted() && performance.now() - footAt < OPENED_BY_FOOT_MS) showSite();
@@ -226,7 +228,13 @@ export function startGameKeys(): () => void {
     }
   };
   const foot = (event: Event) => {
-    if (siteLifted() && event.target instanceof Element && event.target.closest('[data-dock], [data-bars-foot], [data-foot-strip]') !== null) footAt = performance.now();
+    if (!siteLifted() || !(event.target instanceof Element) || event.target.closest('[data-dock], [data-bars-foot], [data-foot-strip]') === null) return;
+    footAt = performance.now();
+    // A list or a box it opens on the page itself would stand there unseen: the site comes back with that too.
+    const there = new Set<Element>(document.body.children);
+    window.setTimeout(() => {
+      if (siteLifted() && [...document.body.children].some((each) => !there.has(each) && each.getClientRects().length > 0 && getComputedStyle(each).visibility === 'hidden')) showSite();
+    }, OPENS_MS);
   };
 
   window.addEventListener('keydown', key, { capture: true });

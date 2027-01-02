@@ -2,6 +2,7 @@
 
 import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { FOOT_PARTS } from '../lib/ui/foot-hide';
 
 /**
  * A small box drawn just above an element of the player, on the top layer (`z-popout`).
@@ -10,6 +11,8 @@ import { createPortal } from 'react-dom';
  * *inside* it - the song panel, BARR's PLAY ANYWAY question - would open underneath an open MUSIC
  * window. This draws it on the page's top layer instead, lined up with the anchor's left or right edge
  * and kept in place when the window is resized or scrolled.
+ *
+ * Opened from the bar at the foot while a game has the site lifted away (`../lib/games/background-game.ts`), it stays in sight with it.
  */
 export default function AboveAnchor({
   anchor,
@@ -22,7 +25,7 @@ export default function AboveAnchor({
   className: string;
   children: ReactNode;
 }) {
-  const [place, setPlace] = useState<{ bottom: number; x: number } | null>(null);
+  const [place, setPlace] = useState<{ bottom: number; x: number; ofFoot: boolean } | null>(null);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -33,6 +36,7 @@ export default function AboveAnchor({
       setPlace({
         bottom: window.innerHeight - box.top + 4,
         x: Math.max(0, side === 'right' ? window.innerWidth - box.right : box.left),
+        ofFoot: element.closest(FOOT_PARTS) !== null,
       });
     };
 
@@ -49,7 +53,7 @@ export default function AboveAnchor({
   if (place === null) return null;
 
   return createPortal(
-    <div className={`fixed z-popout ${className}`} style={side === 'right' ? { bottom: place.bottom, right: place.x } : { bottom: place.bottom, left: place.x }}>
+    <div className={`fixed z-popout ${className}`} data-game-keep={place.ofFoot ? '' : undefined} style={side === 'right' ? { bottom: place.bottom, right: place.x } : { bottom: place.bottom, left: place.x }}>
       {children}
     </div>,
     document.body,

@@ -3,7 +3,7 @@
  * red. The code is put back afterwards. Each needs a server of its own, so at GitHub, side by side:
  *
  *   node Temp/games/plants.cjs --list
- *   node scripts/fleet.cjs GAMES-PLANTS --single -- "node Temp/games/plants.cjs tab-focus" "node Temp/games/plants.cjs esc-shuts" ...
+ *   node scripts/fleet.cjs GAMES-PLANTS --single -- "node Temp/games/plants.cjs tab-focus esc-shuts" "node Temp/games/plants.cjs ..." ...
  */
 const { spawnSync } = require('node:child_process');
 const { readFileSync, writeFileSync } = require('node:fs');
@@ -39,21 +39,26 @@ const PLANTS = {
   'never-asks': ['rounds', 'closing asks once', [GAME, `  if (!now.online || now.asks) {`, `  if (now.id !== null) {`]],
   'frame-keys': ['rounds', 'ESC from inside the frame', [FRAME, `if (said.rounds === 'key' && typeof said.key === 'string') {`, `if (said.rounds === 'never') {`]],
   'says-nothing': ['rounds-not', 'the site is back by itself', [FRAME, `if (said.rounds === 'cannot')`, `if (said.rounds === 'never')`]],
+  'bar-list-unseen': ['foot', 'the bar\'s own small list is in sight', ['app/components/AboveAnchor.tsx', `data-game-keep={place.ofFoot ? '' : undefined}`, `data-planted=""`], [KEYS, `getComputedStyle(each).visibility === 'hidden')) showSite();`, `false)) showSite();`]],
+  'swap-keeps': ['swap', 'the frame is gone', [GAME, `    if (now.frame === frame && now.id !== 'rounds') set({ frame: null });`, ``]],
   'site-hears': ['deaf', 'opens no DOWNLOADS unseen', [KEYS, `      if (siteLifted() && fullscreenBox() === null) keepFromSite(event);`, ``]],
   'no-lock-stuck': ['no-lock', 'opens the settings, in one press', [KEYS, `    if (left && !kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {`, `    if (left && kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {`]],
   'f11-opens': ['no-lock', 'the settings do not stay open', [KEYS, `if (event.key === 'F11' && performance.now() - openedAt < LEFT_BY_F11_MS) closeGameSettings();`, ``]],
   'for-all': ['nobody', 'no key in the side panel', ['app/lib/games/games-on.ts', `const FOR_ALL = false;`, `const FOR_ALL: boolean = true;`]],
 };
 
-const name = process.argv[2];
-if (name === '--list' || name === undefined) {
+const names = process.argv.slice(2);
+if (names[0] === '--list' || names.length === 0) {
   for (const [each, [part, claim]] of Object.entries(PLANTS)) console.log(`${each.padEnd(16)} ${part.padEnd(16)} ${claim}`);
   process.exit(0);
 }
-if (PLANTS[name] === undefined) {
-  console.error(`plants: none is called ${name}`);
+const unknown = names.filter((name) => PLANTS[name] === undefined);
+if (unknown.length > 0) {
+  console.error(`plants: none is called ${unknown}`);
   process.exit(2);
 }
+/** One after the other, each on code put back. */
+for (const name of names) {
 const [part, claim, ...edits] = PLANTS[name];
 const was = new Map();
 try {
@@ -71,10 +76,11 @@ try {
   console.log(`${caught ? 'CAUGHT' : 'NOT CAUGHT'} ${name} (${part}): ${claim}`);
   for (const line of red) console.log(line.slice(0, 400));
   if (!caught) console.log(run.stdout.slice(-3000), run.stderr.slice(-1500));
-  process.exitCode = caught ? 0 : 1;
+  if (!caught) process.exitCode = 1;
 } catch (error) {
   console.error(`plants: ${error.message}`);
   process.exitCode = 2;
 } finally {
   for (const [path, text] of was) writeFileSync(path, text);
+}
 }

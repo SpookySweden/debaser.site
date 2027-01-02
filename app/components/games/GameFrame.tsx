@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { closeGame, frameSays, onGoodbye, openGameSettings, playTitle } from '../../lib/games/background-game';
+import { closeGame, frameSays, gameNow, onGoodbye, openGameSettings, playTitle } from '../../lib/games/background-game';
 import { gameKey, setFramed } from '../../lib/games/game-keys';
 import { onFrameSetting, readSettings } from '../../lib/games/frame-words';
 
@@ -32,6 +32,8 @@ export default function GameFrame({ covered, leaving }: { covered: boolean; /** 
     const heard = (event: MessageEvent<Said>) => {
       if (event.origin !== window.location.origin || event.source !== own.contentWindow || typeof event.data !== 'object' || event.data === null) return;
       const said = event.data;
+      // (Its game is closed, or another has begun: what it still says is nobody's.)
+      if (gameNow().id !== 'rounds') return;
       if (said.rounds === 'ready') {
         ready.current = true;
         frameSays({ ready: true });
