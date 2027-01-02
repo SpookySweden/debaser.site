@@ -63,11 +63,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rounds-net"
+version = "0.0.0"
+dependencies = [
+ "rounds-core",
+ "rounds-data",
+]
+
+[[package]]
 name = "rounds-web"
 version = "0.0.0"
 dependencies = [
  "rounds-core",
  "rounds-data",
+ "rounds-net",
 ]
 
 [[package]]

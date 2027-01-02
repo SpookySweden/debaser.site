@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * OMEGA's DOT SIZE at 1, the finest, beside 2, in a real browser on mock data, 1920 x 1080: that the sky has as many dots as the screen has points, that a
- * marked star's name can still be read, and (on a computer with its own card) what a picture costs the drawing thread, far out and farther in.
+ * marked star's name can still be read, and (on a computer with its own card) how many pictures a second come, far out and farther in.
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-finest.cjs --built
  * Pictures: Temp/shots/finest-*.png. The times say nothing on a computer that reckons pictures in software or is shared.
  */
@@ -39,13 +39,14 @@ const software = os.platform() === 'linux';
       assert.equal(size.cell, String(cell), `the page draws at ${size.cell}`);
       const draw = [];
       for (const worker of page.workers()) {
-        const ok = await worker.evaluate(() => { if (typeof self.requestAnimationFrame !== 'function' || self.__told) return false; const ask = self.requestAnimationFrame.bind(self); self.__told = { took: [], between: [], last: 0 }; self.requestAnimationFrame = (f) => ask((t) => { const t0 = performance.now(); if (self.__told.last) self.__told.between.push(t - self.__told.last); self.__told.last = t; f(t); self.__told.took.push(performance.now() - t0); }); return true; }).catch(() => false);
+        // (Each picture ends in one call that puts it on the canvas, by the card or without: when those came is the pace.)
+        const ok = await worker.evaluate(() => { if (self.__told) return false; self.__told = []; const note = (kind, name) => { const was = kind?.prototype?.[name]; if (was) kind.prototype[name] = function (...given) { const now = performance.now(); if (now - (self.__told.at(-1) ?? 0) > 2) self.__told.push(now); return was.apply(this, given); }; }; note(self.OffscreenCanvasRenderingContext2D, 'putImageData'); note(self.WebGL2RenderingContext, 'drawArrays'); note(self.WebGLRenderingContext, 'drawArrays'); return true; }).catch(() => false);
         if (ok) draw.push(worker);
       }
       const times = async (name) => {
-        for (const worker of draw) await worker.evaluate(() => { self.__told.took.length = 0; self.__told.between.length = 0; });
+        for (const worker of draw) await worker.evaluate(() => { self.__told.length = 0; });
         await sleep(7000);
-        for (const worker of draw) { const t = await worker.evaluate(() => ({ took: self.__told.took, between: self.__told.between })); if (t.took.length > 5 && mid(t.took, 0.9) > 0.3) console.log(`TIME ${os.hostname()} dots of ${cell}, ${name}: a picture ${mid(t.took, 0.5).toFixed(1)} ms in the middle, one in twenty ${mid(t.took, 0.95).toFixed(1)}; from one to the next ${mid(t.between, 0.5).toFixed(1)} / ${mid(t.between, 0.95).toFixed(1)} (${t.took.length})`); }
+        for (const worker of draw) { const came = await worker.evaluate(() => self.__told.slice()); const gaps = came.slice(1).map((v, n) => v - came[n]); if (gaps.length > 5) console.log(`TIME ${os.hostname()} dots of ${cell}, ${name}: ${(came.length / 7).toFixed(0)} pictures a second; from one to the next ${mid(gaps, 0.5).toFixed(1)} ms, one in twenty ${mid(gaps, 0.95).toFixed(1)}`); }
         await page.screenshot({ path: path.join(OUT, `finest-${cell}-${name.replace(/ /g, '-')}.png`) });
       };
       await times('the map');

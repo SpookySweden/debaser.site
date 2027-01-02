@@ -239,7 +239,6 @@ Where a great river ends it builds land out into the shallows, four to nine arms
 | `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
 | `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
 
-
 ## A world from afar (2026-12-25; with `?land=1` alone)
 
 From a point to the map one world: over 40 cells of radius the card draws the ball, from 40 to 2.5 the page's own thread, under that it is a point of the same ball's mean colour. Told by the disc's cells, never by the way to it. Brief and report: `docs/lanes/world-afar/`.
@@ -265,7 +264,6 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 | `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing |
 | `starfieldplus/band-make.ts`, `band-hand.ts`, `band.worker.ts`, `band-boot.ts`, `band-helper.ts` | that sky being made (1.3 seconds' work), the helper thread it is made on, and the page's side of it; with none the page makes it itself, slowly |
 | `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`) |
-
 | `starfieldplus/dust-passing.ts` | `dust`: the nearest crumbs of that dust, going by as one goes through it |
 | `starfieldplus/dust-specks.ts` | `dust`: from inside it, its light as grains all round, thick toward the sun |
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |
@@ -341,6 +339,18 @@ What one sees of a hole is what falls into it and what stands behind it, everywh
 
 Its times beside today's page: `Temp/holes-times.cjs`; cell for cell beside a commit: `holes-same.cjs`; the tick `holes-tick.cjs`; as the wheel stops `holes-stop.cjs`; what is held `holes-memory.cjs` (all in `Temp/`).
 Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; with today's ending (`MASS.on` off), the first landing: `Temp/check-omega-holes-first.cjs`, its cost and memory `Temp/one-hole/cost-holes.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
+
+## Another line of causes (`?through=1`, `?through=-1`; off without the address)
+
+The same universe again from its start, with one cause changed: the same web, and every galaxy made from another number. Without the address every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `cyclical/through-switch.ts` | the switch (`THROUGH.line`, 0: everybody's), what the address asks for, and the words of the corner and of the page's top line |
+| `cyclical/through.ts` | the law: the one cause of a line (`causeOf`; below everybody's: the last galaxy the line above takes in, `lastTaken`) and a galaxy's number in it (`inLine`), which `galaxies.ts` `patchSeed` asks for |
+| `through-here.ts` | on a page: pins the tab to the universe's start, at the reader's own CYCLE |
+
+Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
 
 ## Worlds grown old and young, and what a dried sea left
 

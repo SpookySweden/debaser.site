@@ -6,6 +6,8 @@ import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
 import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
+import { LAND_MARK } from '../land-for-all';
+import { drawLandMark } from '../land-for-all-mark';
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
@@ -45,7 +47,7 @@ import { NOWHERE, PICKER_ON, WORLD_HUSH, WORLD_MOON, WORLD_OVER, WORLD_PICK, typ
 import { drawNames } from './system-names';
 import { overSaid, pickerSays, pickerStep, pickMoon, pickWorld, saysName } from './system-says';
 import { markStar } from './mark-live';
-import { MAP_ON, POST_ACTION } from '../post-names';
+import { CHART_ON, MAP_ON, POST_ACTION } from '../post-names';
 import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
 import { LOOK_BACK } from '../look-back-key';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -70,9 +72,9 @@ import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
-import { cardLive, copyLive, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, openEdit, pasteLive, resetLive, standFrom, undoLive, type EditLive } from './edit-live';
+import { cardLive, copyLive, drawGoes, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, leftEmpty, letCameraGo, letTry, openEdit, pasteLive, resetLive, standFrom, tryLive, undoLive, type EditLive } from './edit-live';
 import { keepRails } from './keep-rails';
-import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
+import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
 import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
@@ -1669,6 +1671,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     renderWeb(state, values, pixels, palette, env);
     // MAP INTUITIVE N1: HOME's rings (or its edge line; HOME off, the way to the light) and the ticks of galaxies gone into (`map-marks.ts`).
     drawMapMarks(state.cosmos, pixels, palette, env, omegaEngine.cell(values));
+    if (LAND_MARK.on) drawLandMark(state, pixels, palette, env, omegaEngine.cell(values)); // LAND FOR EVERYBODY: the world whose land lies ready
     // GALAXIES MEET: the marks of the great collisions going on (none while a galaxy is entered).
     if (MEET.on && state.rung === 'cosmos') drawMeetMarks(state.cosmos, pixels, palette, env);
     // MAP INTUITIVE N2: the bracket round the galaxy a click would go to (or is going to).
@@ -1748,6 +1751,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (bare !== null) bareSky(pixels, bare, env.w, env.h, there);
   // (WEIGHT draws no sky to lay it on: over its chart, which comes as it thins.)
   else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));
+  if (state.edit && state.rung === 'galaxy') drawGoes(state.edit, galaxy, pixels, palette, env.w, env.h);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
   drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
   // HOME ARRIVAL (card 1b): the home's name above its planet, in HOME only.
@@ -1761,6 +1765,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const post = there >= 1 ? postAsked(state, gv) : null;
   if (post !== null) drawPostMap(post, pixels, palette, env.ground ?? 0, env.still === true);
   if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
+  if (LAND_MARK.on && there >= 1) drawLandMark(state, pixels, palette, env, omegaEngine.cell(values));
   if (pickerHas('names') || pickerHas('list')) {
     // THE PICKER: what is read here, and its names (`system-says.ts`, `system-names.ts`).
     const read = pickerStep(galaxy, gv, !state.dark && scaleOf(state) >= 2, env.still === true, state.edit?.version ?? 0, state.seed === HOME_SEED ? (state.home ?? null) : null);
@@ -2034,6 +2039,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (takeShow(state, action)) return;
   // (The page's word on the dots: no touch either.)
   if (action.startsWith(DOTS_TOLD)) return tellDots(action === dotsTold(true));
+  // THE CHART asked for in the address (`?chart=1`, `chart.ts`): on from here for this tab. The map it is drawn on is asked for just after.
+  if (action === CHART_ON) {
+    CHART.on = true;
+    return;
+  }
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
   if (action === MAP_ON) {
     if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };
@@ -2087,7 +2097,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
-  if (action.startsWith('edit')) {
+  if (action.startsWith('edit') || action.startsWith('try|')) {
     actEdit(state, action, values);
     return;
   }
@@ -2685,7 +2695,11 @@ function actEdit(state: OmegaState, action: string, values: Values): void {
     return;
   }
   if (live === null || live === undefined || galaxy === null || state.rung !== 'galaxy') return;
-  if (action === EDIT_COPY) copyLive(live, galaxy);
+  const tried = readEditAction(action, 'try');
+  if (tried !== null) {
+    if (tried.id === live.id && typeof tried.value === 'number') tryLive(live, galaxy, tried.key, tried.value);
+  } else if (action === EDIT_LET) letTry(live);
+  else if (action === EDIT_COPY) copyLive(live, galaxy);
   else if (action === EDIT_PASTE) standFast(galaxy, galaxyValues(state, values), () => pasteLive(live, galaxy));
   else if (action === EDIT_RESET || action === EDIT_UNDO) {
     // A system back on its rails is visited again (taking it off them had left the visit).
@@ -2701,6 +2715,8 @@ function actEdit(state: OmegaState, action: string, values: Values): void {
   } else {
     const word = readEditAction(action);
     if (word !== null && word.id === live.id) standFast(galaxy, galaxyValues(state, values), () => editLive(live, galaxy, word.key, word.value));
+    // (A world blown up or taken away: back to its sun, its end seen on the way.)
+    if (word?.key === 'end' && leftEmpty(live, galaxy)) goTo(galaxy, live.k, galaxyValues(state, values), -1);
   }
 }
 
