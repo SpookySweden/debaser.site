@@ -3,6 +3,7 @@
 const path = require('node:path'), sharp = require('sharp');
 const { load, fly, paletteOf, TERRAIN } = require('../terrain-readable/lib.cjs'), { rgb } = require('../terrain-readable/film.cjs'), { worldsOf } = require('./worlds.cjs');
 const [, , out, id = 's17p0'] = process.argv, [W, H, Z] = [480, 270, 2], HEATS = [0.03, 0.1, 0.13, 0.16, 0.2, 0.25, 0.4, 0.85];
+require('node:fs').mkdirSync(path.dirname(out), { recursive: true });
 (async () => {
   let rock = null; const L = load({ more: (get) => { rock = get(path.join(TERRAIN, 'rock-ink.ts')); } }); L.FIN.READ.on = false; L.get('by-sun-switch.ts').BY_SUN.on = true;
   const palette = paletteOf(L), w = worldsOf(L).find((o) => o.id === id), own = rock.rockInk({ key: w.hw.key, thick: w.thick, water: w.water, age: L.HUE.hueAge(w.hw), light: w.light, metal: false }, palette), parts = [];

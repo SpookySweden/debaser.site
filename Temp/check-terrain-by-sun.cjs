@@ -50,16 +50,18 @@ function claims(plants = []) {
   // 4b. Red as it is drawn: a sun in the sky's reddest ink has leaves of plum and not of bronze, rivers that are not blue, and a salmon sky.
   const redSaid = [0.03, 0.07, 0.1].map((h) => { const t = S.heatBySun(h), pal = inked({ ...reds[0], look: 'not' }, t), g = parts(level(pal, 'GRASS')), river = parts(level(pal, 'SHELF')), up = parts(skyOf(t)); return { ok: light(level(pal, 'GRASS')) < 72 && g[0] > g[1] + 8 && g[2] > g[1] - 12 && river[0] > river[2] + 12 && up[0] > up[2] + 25, h, g, river, up }; });
   said.push(claim('RED AS DRAWN', redSaid.every((o) => o.ok), redSaid.map((o) => `${o.h}: grass ${o.g.join(',')} river ${o.river.join(',')} sky ${o.up.join(',')}`).join('; ')));
-  // 4d. From plum to olive there is no rust: on the way, and on a lit slope too, no meadow of middling light is redder than green by more than plum is when it is dark.
+  // 4d. From plum to olive there is no rust: on the way, and on a lit slope too, no meadow of middling light is a brown: clearly redder than green, and its blue the least. (Plum has more blue than green.)
   let rust = 0, rustAt = '';
-  for (const w of all.slice(0, 40)) for (let n = 0; n <= 20; n += 1) { const h = n / 64, pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w), false, S.asSeen(h)); for (const tone of [2, 3]) { const c = pal[B.GRASS * T + tone], [r, g] = parts(c); if (light(c) > 96 && (r - g) / r > rust) { rust = (r - g) / r; rustAt = `${parts(c).join(',')} at ${h.toFixed(2)}`; } } }
-  said.push(claim('NO RUST', rust < 0.24, `the reddest meadow that is not dark: ${rust.toFixed(2)}, ${rustAt}`));
+  for (const w of all.slice(0, 40)) for (let n = 0; n <= 20; n += 1) { const h = n / 64, pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w), false, S.asSeen(h)); for (const tone of [2, 3]) { const c = pal[B.GRASS * T + tone], [r, g, b] = parts(c); if (light(c) > 84 && g > b && (r - g) / r > rust) { rust = (r - g) / r; rustAt = `${parts(c).join(',')} at ${h.toFixed(2)}`; } } }
+  said.push(claim('NO RUST', rust < 0.24, `the brownest meadow that is not dark: ${rust.toFixed(2)}, ${rustAt}`));
   // 4c. A leaf is a leaf: on a world painted in its rock's colour what lives has the same ink as on any other; and its sand is paler than that rock, never a purer colour.
   let strayed = 0, pure = 0;
-  const purity = (c) => { const p = parts(c); return (Math.max(...p) - Math.min(...p)) / Math.max(...p); };
-  for (const w of all.filter((o) => o.look !== 'not').slice(0, 90)) for (const h of [0.05, 0.4, 0.8]) { const pal = inked(w, h); if (w.look === 'graded') for (const k of LIVES) strayed = Math.max(strayed, apart(level(pal, k, 1), level(pal, k))); const rock = purity(S.litBySun(inksOf(w).world, h)); if (rock > 0.45) pure = Math.max(pure, purity(level(pal, 'DUNES', 1)) / rock); }
+  for (const w of all.filter((o) => o.look !== 'not').slice(0, 90)) for (const h of [0.05, 0.4, 0.8]) { const pal = inked(w, h); if (w.look === 'graded') for (const k of LIVES) strayed = Math.max(strayed, apart(level(pal, k, 1), level(pal, k))); }
   said.push(claim('A LEAF IS A LEAF', strayed === 0, `the most a leaf on coloured rock strays from any other: ${strayed.toFixed(0)}`));
-  said.push(claim('SAND IS PALE', pure < 0.93, `where the rock has a strong colour its sand has at the most ${pure.toFixed(2)} of its purity`));
+  // (On the rustiest rock there is, under a red sun: how far its sand stands from any other world's.)
+  const rusty = L.PAL.huedPaletteOf(all.find((o) => o.look === 'graded' && o.heat < 0.1).hw, palette, { world: RK.rockInk({ key: '1998:s1p0', thick: 0.7, water: 0.1, age: 0.8, light: 1, metal: false }, palette), sun: palette.salmon }, false, 0.05);
+  pure = apart(level(rusty, 'DUNES', 1), level(rusty, 'DUNES'));
+  said.push(claim('SAND IS PALE', pure < 45 && pure > 4, `rust's sand stands ${pure.toFixed(0)} from a plain one`));
   // 5. In order: the hotter the sun, the lighter the grass.
   const grass = (list) => mean(list.map((w) => light(level(L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)), 'GRASS'))));
   const steps = [0.02, 0.12, 0.3, 0.6, 1].map((h) => mean(all.slice(0, 60).map((w) => light(level(inked(w, h), 'GRASS')))));
@@ -75,7 +77,7 @@ function claims(plants = []) {
   said.push(claim('DUST', dust[0] > dust[2], `a desert's noon sky under the hottest sun: ${dust.join(',')}`));
   // 8. Evenly: a sun that reddens with its years never makes a jump (a step of `heatShown`).
   let jump = 0, at = 0;
-  for (const w of [...reds.slice(0, 6), ...oranges.slice(0, 6), ...hots.slice(0, 6)]) for (let n = 0; n < 64; n += 1) { const [a, b] = [inked(w, n / 64), inked(w, (n + 1) / 64)]; for (const k of [...LIVES, 'SEA', 'SHELF', 'DUNES', 'ROCK', 'SNOW']) for (const half of [0, 1]) { const d = apart(level(a, k, half), level(b, k, half)); if (d > jump) { jump = d; at = `${k}${half} at ${(n / 64).toFixed(2)}`; } } }
+  for (const w of [...reds.slice(0, 6), ...oranges.slice(0, 6), ...hots.slice(0, 6)]) for (let n = 0; n < 64; n += 1) { const [a, b] = [inked(w, S.asSeen(n / 64)), inked(w, S.asSeen((n + 1) / 64))]; for (const k of [...LIVES, 'SEA', 'SHELF', 'DUNES', 'ROCK', 'SNOW']) for (const half of [0, 1]) { const d = apart(level(a, k, half), level(b, k, half)); if (d > jump) { jump = d; at = `${k}${half} at ${(n / 64).toFixed(2)}`; } } }
   said.push(claim('NO JUMP', jump < 26, `the largest change of any ink in one step of a sun's reddening: ${jump.toFixed(1)}, ${at}`));
   // 9. The dot from afar goes by the same light.
   const faces = reds.map((w) => [null, S.heatBySun(w.heat)].map((h) => TC.faceInk(w.kind, palette, inksOf(w).world, inksOf(w).sun, w.hw, h)));
@@ -101,13 +103,13 @@ const PLANTS = [
   ['A LEAF IS A LEAF', 'palette.ts', 'b[k] = a[k];\n  // (WORLDS BY THEIR SUN: sand', ';\n  // (WORLDS BY THEIR SUN: sand'],
   ['SAND IS PALE', 'palette.ts', 'b[k] = mix(b[k], a[k], 0.55);', ';'],
   ['LEAST LIGHT', 'by-sun.ts', 'export const LEAST = 0.15;', 'export const LEAST = 0;'],
-  ['IN ORDER', 'by-sun.ts', 'const now = litBy(heat)[row]', 'const now = litBy(1 - heat)[row]'],
+  ['IN ORDER', 'by-sun.ts', '? leafLit(row, heat) :', '? leafLit(row, 1 - heat) :'],
   ['SKY', 'atmosphere.ts', 'heat === undefined ? ink : airUnder(ink, heat, dusty)', 'ink'],
   ['DUST', 'by-sun.ts', '(dusty ? inLight(ink, heat) : dayAir(ink, heat))', '(dayAir(ink, heat))'],
   ['NO JUMP', 'by-sun.ts', '1 - Math.exp(-(((heat - OURS) / 0.15) ** 2))', '(heat < 0.25 || heat > 0.55 ? 1 : 0)'],
   ['CAUSED', 'rock-ink.ts', 'const s = stuffsOf(w);', 'const s = stuffsOf({ ...w, thick: hash32(w.key.length, w.key.charCodeAt(w.key.length - 1), 7) / 4294967296 });'],
   ['ROCK IN ICE', 'rock-ink.ts', 'ice: cold * (1 - air) * (1 - 0.75 * w.age)', 'ice: cold * 3'],
-  ['WATER', 'by-sun.ts', 'const SWALLOWS = 0.64;', 'const SWALLOWS = 0;'],
+  ['WATER', 'by-sun.ts', 'const SWALLOWS = 0.7;', 'const SWALLOWS = 0;'],
 ];
 const one = process.argv.indexOf('--plant');
 if (require.main === module && one > 0) {

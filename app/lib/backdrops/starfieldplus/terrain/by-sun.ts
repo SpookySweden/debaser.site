@@ -53,7 +53,7 @@ const light = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) 
 export const LEAST = 0.15;
 
 /** How much of its light the open sea loses under the reddest sun. */
-const SWALLOWS = 0.64;
+const SWALLOWS = 0.7;
 /** ...and how much is left of it under a sun of such heat. */
 const swallowed = (heat: number): number => 1 - SWALLOWS * Math.min(1, Math.max(0, (0.22 - heat) / 0.12));
 
