@@ -70,8 +70,9 @@ import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
-import { cardLive, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
-import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
+import { cardLive, copyLive, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, openEdit, pasteLive, resetLive, standFrom, undoLive, type EditLive } from './edit-live';
+import { keepRails } from './keep-rails';
+import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
 import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
@@ -1113,6 +1114,7 @@ function live(galaxy: StarState, seed: number): StarState {
     holdMoons(sb, h / 2);
     gravity(sb, systems, count, h, strength);
     holdMoons(sb, h / 2);
+    keepRails(sb, h);
     crowdSub(crowd, galaxy, h);
     fatedAfter(galaxy); // FATED (F3): a guided comet back on its path
   };
@@ -2683,11 +2685,13 @@ function actEdit(state: OmegaState, action: string, values: Values): void {
     return;
   }
   if (live === null || live === undefined || galaxy === null || state.rung !== 'galaxy') return;
-  if (action === EDIT_RESET) {
+  if (action === EDIT_COPY) copyLive(live, galaxy);
+  else if (action === EDIT_PASTE) standFast(galaxy, galaxyValues(state, values), () => pasteLive(live, galaxy));
+  else if (action === EDIT_RESET || action === EDIT_UNDO) {
     // A system back on its rails is visited again (taking it off them had left the visit).
     const wasTaken = live.taken && live.k >= 0;
-    standFast(galaxy, galaxyValues(state, values), () => resetLive(live, galaxy));
-    if (wasTaken && galaxy.visit?.system !== live.k) goTo(galaxy, live.k, galaxyValues(state, values), -1);
+    standFast(galaxy, galaxyValues(state, values), () => (action === EDIT_RESET ? resetLive : undoLive)(live, galaxy));
+    if (wasTaken && !live.taken && galaxy.visit?.system !== live.k) goTo(galaxy, live.k, galaxyValues(state, values), -1);
   }
   else if (action === EDIT_FOLLOW) {
     const p = /p(\d+)$/.exec(live.id);

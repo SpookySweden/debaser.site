@@ -968,7 +968,9 @@ export function drawMark(state: Omega & object, pixels: Uint32Array, palette: Pa
   const last = go === null ? 1 : Math.min(1, (go.leg.rolls - go.t) / 2);
   const breath = env.still === true ? 1 : MARK_LIVE.least + (1 - MARK_LIVE.least) * (0.5 + 0.5 * Math.cos((2 * Math.PI * galaxy.clock) / MARK_LIVE.breath));
   const ink = mix(ground, dye(palette, 'moon-ink'), 0.95 * breath);
-  const size = cell < MARK_LIVE.big && w >= 240 ? 2 : 1;
+  // (At the finest dots its name would be a few screen pixels high: twice as many dots to a stroke there, and its corners as much wider.)
+  const fine = cell <= 1 && w >= 480 ? 2 : 1;
+  const size = (cell < MARK_LIVE.big && w >= 240 ? 2 : 1) * fine;
   const cells = new Set<number>();
   const put = (x: number, y: number): void => {
     for (let a = 0; a < size; a += 1) for (let b = 0; b < size; b += 1) if (x + a >= 0 && x + a < w && y + b >= 0 && y + b < h) cells.add((y + b) * w + x + a);
@@ -989,7 +991,7 @@ export function drawMark(state: Omega & object, pixels: Uint32Array, palette: Pa
   const [cx, cy] = [Math.round(sx - 0.5), Math.round(sy - 0.5)];
   drawLight(live, pixels, palette, w, h, cx, cy, near, last);
   const open = Number.isFinite(galaxy.stageShown[star]) ? Math.round(galaxy.stageShown[star]) + 3 : 0;
-  const r = Math.min(Math.max(MARK_LIVE.corner, open), Math.floor(Math.min(w, h) * 0.4));
+  const r = Math.min(Math.max(MARK_LIVE.corner * fine, open), Math.floor(Math.min(w, h) * 0.4));
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (let k = 0; k < MARK_LIVE.arm * 2; k += 2) {
     put(cx + x * (r - k * size) - (size - 1), cy + y * r - (size - 1));
     put(cx + x * r - (size - 1), cy + y * (r - k * size) - (size - 1));
