@@ -1,6 +1,5 @@
 /**
- * BEDROCK HORIZONS' page (SPEC-bedrock-horizons.md, step F; Luke, 2026-12-05: "i want to make the link to the server and the
- * explaination available on the website as a project"). Everything the page says is here, so a new address or a new version
+ * BEDROCK HORIZONS' page (SPEC-bedrock-horizons.md, step F). Everything the page says is here, so a new address or a new version
  * of the game is one line.
  *
  * It says only what has been seen to work. Consoles: no way in has been tried, and the page says so. Backups aren't

@@ -111,7 +111,7 @@ async function main() {
   if (!viaCloud) {
     const url = pcUrl();
     if (url === undefined) {
-      console.error("The live database is the one on Luke's desktop PC (G:\\DEBASER-HOST), which this machine cannot reach.");
+      console.error("The live database is on the site's own host, which this machine cannot reach.");
       console.error('Run this on the desktop, or add --cloud for the old cloud project.');
       process.exitCode = 1;
     } else {

@@ -48,7 +48,7 @@ export const CYCLICAL_OMEGA_PROJECT: ArchiveProject = {
   cover: '/assets/projects/cyclical-omega.png',
 };
 
-/** The Minecraft server with the far view (Luke, 2026-12-05); its words and addresses are `lib/projects/horizons.ts`. */
+/** The Minecraft server with the far view (2026-12-05); its words and addresses are `lib/projects/horizons.ts`. */
 export const BEDROCK_HORIZONS_PROJECT: ArchiveProject = {
   id: 'bedrock-horizons',
   title: 'BEDROCK HORIZONS',
