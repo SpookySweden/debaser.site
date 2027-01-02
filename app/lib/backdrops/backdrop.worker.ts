@@ -1,5 +1,5 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
-import { wholeDoor } from './cyclical/whole-door';
+import { throughDoor } from './cyclical/through-door';
 import { CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
@@ -37,7 +37,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE ONE CENTRE's, the same way, and the moment the tab is pinned to. */ ending?: { readonly pin: Pin | null }; /** ANOTHER LINE OF CAUSES, the same way, and the moment the tab is pinned to. */ through?: { readonly line: number; readonly pin: Pin | null }; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE ONE CENTRE's, the same way, and the moment the tab is pinned to. */ ending?: { readonly pin: Pin | null }; /** ANOTHER LINE OF CAUSES, the same way, and the moment the tab is pinned to. */ through?: { readonly line: number; readonly black: boolean; readonly pin: Pin | null }; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
   | {
       type: 'step';
       steps: number;
@@ -83,7 +83,7 @@ if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).Work
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: wholeDoor as Engine<unknown>,
+  cyclical: throughDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
@@ -150,6 +150,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       ONE_CENTRE.on = message.engine === 'cyclical' && message.ending !== undefined;
       PINNED.by = message.engine === 'cyclical' ? (message.truemap?.pin ?? message.ending?.pin ?? message.through?.pin ?? null) : null;
       THROUGH.line = message.engine === 'cyclical' ? (message.through?.line ?? 0) : 0;
+      THROUGH.black = THROUGH.line !== 0 && message.through?.black === true;
       for (const file of message.truemap?.files ?? []) putTable(file);
       if (message.canvas !== undefined) {
         canvas = message.canvas;

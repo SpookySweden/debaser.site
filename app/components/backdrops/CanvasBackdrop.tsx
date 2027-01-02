@@ -26,10 +26,10 @@ import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { fetchTables, tablesHere, trueMapHere, trueMapWords } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
-import { throughHere } from '../../lib/backdrops/through-here';
-import { THROUGH, throughWords } from '../../lib/backdrops/cyclical/through-switch';
+import { throughBlack, throughHeard, throughHere } from '../../lib/backdrops/through-here';
+import { THROUGH } from '../../lib/backdrops/cyclical/through-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
-import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
+import { backdropMeters, backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
@@ -282,6 +282,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
+      if (words === '') {
+        line?.remove();
+        line = null;
+        return;
+      }
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
     };
@@ -339,7 +344,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, black: throughBlack(), pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -411,9 +416,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     sayDots();
     // THE TRUE MAP: its line, looked at again as one universe follows another.
     // (And ONE BLACK HOLE's: both where both are asked for.)
-    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : []), ...(byThrough ? [throughWords(THROUGH.line)] : [])].join(' · · · ');
+    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : []), ...(byThrough ? [throughHeard(backdropMeters(), thread !== null)] : [])].filter((words) => words !== '').join(' · · · ');
     if (byTable || byHoles || byEnding || byThrough) landLine(cornerWords());
-    const trueTimer = byTable ? setInterval(() => landLine(cornerWords()), 2000) : null;
+    // (And THE CROSSING's: the page's clock goes by what the sky says of it.)
+    const trueTimer = byTable || byThrough ? setInterval(() => landLine(cornerWords()), byThrough ? 200 : 2000) : null;
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
