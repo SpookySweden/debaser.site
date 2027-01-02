@@ -124,7 +124,8 @@ const steps = (went) => went.map(([, s]) => s);
   for (let k = 0; k < 20; k += 1) { stay(v, 'world', 0.3, 5); stay(v, 'star', 0.3, 5); }
   assert.equal(v.n.place, 'star', 'the edge between two places is not a place');
   const auto = { detail: 'auto', cell: 4 }; const asks = [{ id: A.AUTO_DOTS }];
-  assert.deepEqual([A.autoDots(asks, auto), A.autoDots([], auto), A.autoDots(asks, { ...auto, cell: 3 }), A.autoDots(asks, { ...auto, cell: 5 }), A.autoDots(asks, { ...auto, detail: 'high' }), A.autoDots(asks, null)], [1, 0, 0, 0, 0, 0], 'a DOT SIZE or a DETAIL picked is kept');
+  assert.deepEqual([A.autoDots(asks, auto), A.autoDots([], auto), A.autoDots(asks, { ...auto, cell: 3 }), A.autoDots(asks, { ...auto, cell: 5 }), A.autoDots(asks, { ...auto, detail: 'medium' }), A.autoDots(asks, { ...auto, detail: 'low' }), A.autoDots(asks, { ...auto, detail: 'high', cell: 3 }), A.autoDots(asks, null)], [1, 0, 0, 0, 0, 0, 0, 0], 'a DOT SIZE or a DETAIL picked is kept');
+  assert.equal(A.autoDots(asks, { ...auto, detail: 'high' }), 1, 'but for HIGH: its dots may go one size larger too (Luke, 2 January 2027)');
   assert.equal(L.of('cyclical/def.ts').CYCLICAL_DEF.defaults.cell, A.COMES, 'DOT SIZE as it comes');
 }
 
