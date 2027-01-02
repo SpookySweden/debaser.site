@@ -8,7 +8,7 @@ import { dyeFor, useSketch } from '../../lib/door/try-store';
 import { DEFAULT_AVATAR_SRC } from '../../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { currentAvatarVersion, currentSongVersion } from '../../lib/profile/visibility';
-import { useAuth } from '../AuthProvider';
+import { useOptionalAuth } from '../AuthProvider';
 import PersonPage from './Person';
 import './door.css';
 
@@ -17,7 +17,7 @@ const MINE: Pick<Person, 'id' | 'lately' | 'about' | 'posts' | 'said'> = { id: '
 /** A person's page in the door's sketches: somebody's (`userId`), or one's own (`null`). */
 export default function PersonTry({ userId }: { userId: string | null }) {
   const { which, me } = useSketch();
-  const { user } = useAuth();
+  const user = useOptionalAuth()?.user ?? null;
   const phone = usePathname().startsWith('/m');
   const [others, setOthers] = useState(false);
   if (which === null) return null;

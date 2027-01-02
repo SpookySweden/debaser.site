@@ -496,7 +496,7 @@ const PARTS = {
   async real(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
     const auth = () => page.evaluate(() => JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[]}'));
-    const profile = async (name) => page.evaluate((id) => (JSON.parse(localStorage.getItem('debaser.profile.mock.v1') ?? '{}').profiles ?? []).find((each) => each.userId === id) ?? null, (await auth()).users.find((each) => each.displayName === name)?.id);
+    const profile = async (name) => page.evaluate((id) => JSON.parse(localStorage.getItem('debaser.profile.mock.v1') ?? '{}').profiles?.[id] ?? null, (await auth()).users.find((each) => each.displayName === name)?.id);
     const out = () => page.evaluate(() => { const all = JSON.parse(localStorage.getItem('debaser.auth.mock.v1')); for (const key of Object.keys(all)) if (/session|current/i.test(key)) all[key] = null; localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(all)); });
     await go('/m/disc?try=real');
     await door(page);

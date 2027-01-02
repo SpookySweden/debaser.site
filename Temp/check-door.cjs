@@ -65,6 +65,22 @@ const draw = (at, component = DoorStage) => {
   return asBrowser(() => renderToStaticMarkup(el(component, { pathname: at, way: wayOf(at) })));
 };
 
+const keep = require(path.join(OUT, 'lib', 'door', 'keep.js'));
+const { DYES } = require(STORE);
+test('with accounts behind it: only an account made just now and still bare is filled from the walk', () => {
+  const now = Date.parse('2027-01-02T12:00:00Z');
+  const bare = { avatar: { versions: [] }, song: { versions: [] }, tags: [{ label: 'NEW HERE' }] };
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', bare, now), true);
+  assert.equal(keep.isNew('2026-12-01T11:59:00Z', bare, now), false, 'an old account');
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, tags: [] }, now), false, 'one that came back after it was lost');
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, avatar: { versions: [{}] } }, now), false, 'one with a picture');
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, song: { versions: [{}] } }, now), false, 'one with a song');
+});
+test('every colour of the door has one for a name, and comes back as itself', () => {
+  assert.equal(new Set(DYES.map(keep.colourOfDye)).size, DYES.length);
+  for (const dye of DYES) assert.ok(/^#[0-9a-f]{6}$/.test(keep.colourOfDye(dye)) && keep.dyeOfColour(keep.colourOfDye(dye), 'X') === dye, dye);
+});
+
 test('MEDIA, a room by its link and signing in are open; the front is the door', () => {
   for (const at of ['/media', '/m/media', '/m/disc/media', '/m/disc/room/x1', '/stream', '/account', '/m/disc/account']) assert.equal(wayOf(at), 'open', at);
   for (const at of ['/', '/forum', '/m/disc', '/m', '/m/disc/forum', '/m/disc/room', '/files', '/m/disc/you', '/mediator']) assert.equal(wayOf(at), 'door', at);

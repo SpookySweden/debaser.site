@@ -25,7 +25,7 @@ export type Joining = { from: string; what: string; /** They came to be who they
 export const JOINING_MS = 15 * 60 * 1000;
 export const LOADED_AT = Date.now();
 export type Draft = { step: Step; name: string; picture: Picture | null; song: Song | null; joining?: Joining | null };
-export type Sketch = { which: Which | null; me: Me | null; draft: Draft; /** Real only: whether it is known yet who this is. */ known?: boolean; /** Real only: the key has worked and all is kept; the door may go. */ arrived?: boolean };
+export type Sketch = { which: Which | null; me: Me | null; draft: Draft; /** Real only: whether it is known yet who this is. */ known?: boolean; /** Real only: the key has worked and all is kept; the door may go. */ arrived?: boolean; /** Real only: what was written last on the site, and by whom. */ written?: readonly { who: string; words: string }[] };
 
 const KEY = 'debaser.door.try.v2';
 const EMPTY: Draft = { step: 'name', name: '', picture: null, song: null };
@@ -138,6 +138,10 @@ export function setReal(me: Me | null, known: boolean, keepIt: typeof keeper) {
   listeners.forEach((tell) => tell());
   if (me !== null && (before.draft.joining ?? null) === null) answerWho(true);
 }
+export const setWritten = (written: Sketch['written']) => {
+  now = { ...read(), written };
+  listeners.forEach((tell) => tell());
+};
 /** The key has worked. `lost`: what could not be put on the account, in words. */
 export function arrive(lost: string | null) {
   said = lost;

@@ -1,26 +1,15 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getAuthRepository } from '../../lib/auth/auth-repository';
-import { authorLabel } from '../../lib/auth/author';
 import { PEOPLE } from '../../lib/door/try-people';
 import { useSketch } from '../../lib/door/try-store';
-import { useForum } from '../ForumProvider';
 
 /** One line at a time of what is going on inside, so that a stranger sees there is somebody in. */
 export function useLately(every = 4200): { who: string; words: string } | null {
   const [at, setAt] = useState(0);
-  const { which } = useSketch();
-  const { threads } = useForum();
   // With accounts behind the door nobody is made up: the last that was written, by whom. Nothing at all where nothing is.
-  const written = useMemo(
-    () =>
-      [...threads]
-        .sort((one, two) => two.createdAt.localeCompare(one.createdAt))
-        .slice(0, 5)
-        .map((each) => ({ who: authorLabel(each.author), words: `wrote: ${each.title}` })),
-    [threads],
-  );
+  const { which, written = [] } = useSketch();
   useEffect(() => {
     const timer = window.setInterval(() => setAt((before) => before + 1), every);
     return () => window.clearInterval(timer);
