@@ -226,6 +226,15 @@ const PARTS = {
     for (let i = 0; i < 3; i += 1) await page.click('[data-blocks-undo]');
     await sleep(900);
     ok('three times UNDO is three steps back', (await kept(page)).look === null && Math.abs((await at('textbox-1')).x - wide.x) < 4);
+    await page.click('[data-blocks-add]');
+    await sleep(300);
+    await page.click('[data-blocks-kind="showcase"]');
+    await sleep(700);
+    await page.click('[data-picks-add]');
+    await page.waitForSelector('[data-showcase-picker]');
+    await sleep(500);
+    ok('a window opened from a block lies over the page', await page.evaluate(() => { const box = document.querySelector('[data-picker-search]').getBoundingClientRect(); return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('[data-popout-window]') !== null; }));
+    await look(page, 'picker');
     await go(page, '/forum');
     await sleep(2500);
     ok('away from the page one’s own look is back', (await page.evaluate(() => document.documentElement.dataset.theme)) === THEME, await page.evaluate(() => document.documentElement.dataset.theme));

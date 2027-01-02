@@ -18,11 +18,7 @@
   padding-bottom: calc(var(--spacing) * 6);
 }
 
-/* A window opened from a block (a letter, the list of songs) stands over the page, which on a desktop lies over the site. */
-:root:has(.door-blocks) {
-  --z-index-popout: 121;
-}
-
+/* A window opened from a block (a letter, the list of songs) is in letters as large as the page's. */
 :root:has(.door-blocks) [data-popout-window] {
   --text-label: var(--text-heading);
   --text-key: var(--text-heading);
