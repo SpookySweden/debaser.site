@@ -8,6 +8,9 @@ const opt = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[pro
 const [w, h] = opt('size', '600x323').split('x').map(Number), N = Number(opt('n', '60')), out = opt('out', 'Temp/shots'), part = opt('part', 'all');
 const s = story({ w, h, N });
 const [W, LL, SW, C, ST, O] = ['../life/worlds', 'cyclical/life-live', 'cyclical/life-switch', 'cyclical/cosmology', 'starfieldplus/sim', 'cyclical/dive'].map((name) => s.lib(`${name}.ts`));
+// (`--bysun`: with WORLDS BY THEIR SUN on too.)
+if (process.argv.includes('--bysun')) s.lib('starfieldplus/terrain/by-sun-switch.ts').BY_SUN.on = true;
+const by = process.argv.includes('--bysun') ? '-bysun' : '';
 const say = (state, word) => s.E.action(state, word, s.values, s.env);
 const minute = () => (((s.clock.now - s.moment(N, 0)) / 600_000) * 10).toFixed(2);
 // (A flight takes time, and at this pace seconds are a billion years: the moment is set again before each picture, and hardly goes on while it is drawn.)
@@ -85,8 +88,8 @@ if (part === 'face') for (const look of ['not', 'fully']) {
     for (let k = 0; k < 40; k += 1) px = s.draw(state);
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) strip[(y + Math.floor(n / 3) * h) * w * 1.5 + x + (n % 3) * (w / 2)] = px[y * w + x + w / 4];
   });
-  png(path.join(out, `face-${look}.png`), strip, w * 1.5, h * 2, 2, s.ground);
-  console.log(`PICTURE face-${look}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face six times: its sun just lit; its shallows alive; the land 90, 180, 290 and 450 million years on`);
+  png(path.join(out, `face-${look}${by}.png`), strip, w * 1.5, h * 2, 2, s.ground);
+  console.log(`PICTURE face-${look}${by}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face six times: its sun just lit; its shallows alive; the land 90, 180, 290 and 450 million years on`);
 }
 // The same world from low down, bare and alive: what one finds who goes there.
 if (part === 'low') {

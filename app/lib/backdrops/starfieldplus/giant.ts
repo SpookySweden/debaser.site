@@ -207,9 +207,9 @@ export type Inks = Uint32Array;
 
 /**
  * Draws one: `r` its radius on the picture (cells), `inks` its TONES, `bright` how much of them it shows (a pulse, or its last dimming), `turn` how far it has turned.
- * Its last gas is thinner than a dot: there the picture shows through.
+ * Its last gas is thinner than a dot: there the picture shows through. `crisp`: its tones in flat steps with the narrowest seam, as `sun-face.ts` has them.
  */
-export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: GiantLook, inks: Inks, clock: number, turn: number, bright: number, still = false, shows = 1): void {
+export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: GiantLook, inks: Inks, clock: number, turn: number, bright: number, still = false, shows = 1, crisp = false): void {
   const { side } = SKIN;
   const skin = skinOf(look, clock, still);
   const part = skin.row / side;
@@ -243,6 +243,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
   const outer = (most + soft * 1.4) ** 2;
   const breaks = 1 - soft * 1.55;
   const steps = (TONES - 1) * bright;
+  const [seam, wideSeam] = crisp ? [0.44, 0.12] : [0.16, 0.68];
   const dusty = look.dust > 0;
   /** How hot it is there, on its skin: a place on the disc, as it is seen, 1 at its rim. */
   const heatAt = (ax: number, ay: number, mu: number): number => {
@@ -335,7 +336,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const tone = Math.min(TONES - 1, light * steps);
       const low = tone | 0;
       // (Steps with a narrow dithered seam: clear tones, never a smear.)
-      const n = Math.max(least, Math.min(TONES - 1, tone - low > 0.16 + 0.68 * dither ? low + 1 : low));
+      const n = Math.max(least, Math.min(TONES - 1, tone - low > seam + wideSeam * dither ? low + 1 : low));
       pixels[y * w + x] = inks[n];
     }
   }

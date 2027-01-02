@@ -10,6 +10,8 @@ import type { StarSystem } from './universe';
 
 /** One system in `wild` keeps rainbow suns and planets; inside a black hole's sealed vault one in `vault`. */
 export const MIX = { wild: 1 / 50, vault: 1 / 4 };
+/** One system in how many, for words. */
+export const wildOneIn = (): number => Math.round(1 / MIX.wild);
 
 /**
  * THE VAULTS' HOOK: the galaxy states that lie inside a sealed vault (dark matter's, `cyclical/darkmatter.ts`). Whoever builds

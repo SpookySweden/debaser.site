@@ -508,6 +508,8 @@ const PARTS = {
     const wide = await desk(browser, 'a');
     await go(wide.page, '/profile/nova?try=a');
     await here(wide.page);
+    const head = await wide.page.evaluate(() => { const at = (which) => { const box = document.querySelector(which).getBoundingClientRect(); return [box.left, box.top, box.right].map(Math.round); }; return { face: at('.door-person-first'), name: at('.door-person .door-name') }; });
+    ok('on a desktop a made-up person’s face is at the left, and the name beside it', head.face[0] < 200 && head.name[0] >= head.face[2] && head.name[1] < 400, JSON.stringify(head));
     await look(wide.page, 'nova-desk-head');
     await into(wide.page, 'frame');
     await sleep(400);

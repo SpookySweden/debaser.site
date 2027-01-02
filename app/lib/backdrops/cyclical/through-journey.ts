@@ -3,8 +3,9 @@ import type { Values } from '../knobs';
 import { BALL, ballAt } from './ball';
 import { cycleAt, ease, PINNED } from './cycle';
 import { OPENING, pourOf } from './darkmatter';
+import { zoomMost } from '../starfieldplus/framing';
 import { galaxyCameraOf } from '../starfieldplus/whereabouts';
-import { TO_MIDDLE, type OmegaState } from './dive';
+import { galaxyValues, TO_MIDDLE, type OmegaState } from './dive';
 import { heaviestOf } from './drawing-in';
 import { HOLE, holeInto, hash, H, W } from './rails';
 import { cycleMs } from './sandbox';
@@ -47,6 +48,8 @@ export const lookAt = (q: number): number => Math.PI * (1 - ease((q - CROSSING.t
 /** How many half-widths from the ball's middle the eye is at `q`. */
 export const radiiAt = (q: number): number => 1 + CROSSING.first * Math.exp(q);
 
+type Seen = readonly [number, number, number];
+const AHEAD: Seen = [0, 0, 1];
 type Way = {
   n: number;
   /** Where in the crossing: in the black, on the way, past it; home again. */
@@ -59,6 +62,9 @@ type Way = {
   /** Whether one has been set beside the centre, and the steps it was tried. */
   inside: boolean;
   tries: number;
+  /** Where the ball stands for the eye (to its right, up, ahead); and for how many steps more the reader's own hand turns the view. */
+  seen: Seen;
+  hand: number;
   comes: number;
 };
 const WAYS = new WeakMap<OmegaState, Way>();
@@ -75,7 +81,7 @@ function wayNow(state: OmegaState, values: Values): Way | undefined {
   const had = WAYS.get(state);
   if (had !== undefined || THROUGH.line === 0) return had;
   const { n, f } = momentNow(values);
-  const way: Way = { n, at: THROUGH.black ? 'black' : 'past', q: 0, to: 0, goes: 0, f: THROUGH.black ? 0 : f, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, comes: 0 };
+  const way: Way = { n, at: THROUGH.black ? 'black' : 'past', q: 0, to: 0, goes: 0, f: THROUGH.black ? 0 : f, last: CYCLICAL_CLOCK.real(), inside: false, tries: 0, seen: AHEAD, hand: 0, comes: 0 };
   THROUGH.black = false;
   WAYS.set(state, way);
   return way;
@@ -92,12 +98,36 @@ function setBeside(state: OmegaState, way: Way): void {
   way.tries += 1;
 }
 
-/** The opening comes from straight ahead, wherever that is as one begins: in the black there was nothing to look at, so this is no turn. */
-function faceIt({ galaxy }: OmegaState): void {
+/**
+ * The ball, and with it the way the opening comes from, stands where it is seen: straight ahead as one begins (in the black there was nothing to look at, so that is no turn), and from there only the reader's own hand moves it. The view
+ * turns by other things too: inside a galaxy its sun is held in the middle of what the windows leave free, and that is another place once one is opened, moved or hidden.
+ */
+function holdIt({ galaxy }: OmegaState, way: Way, env: EngineEnv): void {
   if (galaxy === null) return;
-  const { fx, fy, fz } = galaxyCameraOf(galaxy);
-  TO_MIDDLE.set(galaxy, { x: fx, y: fy, z: fz });
+  const { fx, fy, fz, rx, ry, rz, ux, uy, uz } = galaxyCameraOf(galaxy);
+  const at = TO_MIDDLE.get(galaxy);
+  way.hand = env.pointer?.down === true ? TURNS_ON : Math.max(0, way.hand - 1);
+  const now: Seen = at === undefined ? AHEAD : [at.x * rx + at.y * ry + at.z * rz, at.x * ux + at.y * uy + at.z * uz, at.x * fx + at.y * fy + at.z * fz];
+  if (way.hand > 0) way.seen = now;
+  const [a, b, c] = way.seen;
+  // (Only if it has truly moved: a last figure would have the whole sky aimed anew in every picture.)
+  if (at !== undefined && Math.hypot(now[0] - a, now[1] - b, now[2] - c) < 1e-3) return;
+  TO_MIDDLE.set(galaxy, { x: rx * a + ux * b + fx * c, y: ry * a + uy * b + fy * c, z: rz * a + uz * b + fz * c });
 }
+/**
+ * How far out of the galaxy one stands: nothing of it is seen in the opening, so it is only the way out that goes by it. Rolled past its far end one is on the map; and that end comes nearer when the dots grow, or a window is opened. So
+ * during the crossing one stands well inside it (`share`), and at its end when the crossing is over: one roll more is the way out, as for everybody who waits for a first light.
+ */
+function standAt(state: OmegaState, values: Values, share: number): void {
+  const { galaxy } = state;
+  const visit = galaxy?.visit ?? null;
+  if (galaxy === null || visit === null || visit.planet >= 0) return;
+  visit.zoom = zoomMost(galaxy, visit, galaxyValues(state, values)) * share;
+  visit.shown = visit.zoom;
+}
+const WELL_INSIDE = 0.1;
+/** So many steps a view turned by hand may glide on. */
+const TURNS_ON = 120;
 
 /** Everybody's line again, at everybody's moment: the whole map, out of the black. */
 function goHome(state: OmegaState, way: Way, values: Values, env: EngineEnv): void {
@@ -146,10 +176,15 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     }
     setBeside(state, way);
   }
+  if (way.inside) standAt(state, values, WELL_INSIDE);
   wholeDoor.step(state, values, way.at === 'black' ? { ...env, pointer: null, trail: undefined } : env);
   way.inside ||= state.rung === 'galaxy';
+  if (way.at === 'out' && way.inside) holdIt(state, way, env);
   // (The line below has no ball: the first roll is the whole of it.)
-  if (way.at === 'out' && (way.q >= CROSSING.all || THROUGH.line < 0)) way.at = 'past';
+  if (way.at === 'out' && (way.q >= CROSSING.all || THROUGH.line < 0)) {
+    way.at = 'past';
+    standAt(state, values, 1);
+  }
 }
 
 const BLACK = pixel(0, 0, 0);
@@ -180,6 +215,7 @@ function render(...[state, values, pixels, palette, env]: Parameters<Engine<Omeg
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);
 const INWARD: ReadonlySet<string> = new Set(['wheel-in', 'zoom-in']);
+const TURNING: ReadonlySet<string> = new Set(['left', 'right', 'up', 'down']);
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
   const way = wayNow(state, values);
   if (way === undefined || way.at === 'home') return wholeDoor.action?.(state, name, values, env);
@@ -188,14 +224,16 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   const [out, into] = [OUTWARD.has(name), INWARD.has(name)];
   if (!out && !into) {
     // (In the black there is nothing to look at, and nothing to do but roll.)
-    if (way.at !== 'black') wholeDoor.action?.(state, name, values, env);
+    if (way.at === 'black') return;
+    if (TURNING.has(name)) way.hand = TURNS_ON;
+    wholeDoor.action?.(state, name, values, env);
     return;
   }
   const below = THROUGH.line < 0;
   if (way.at === 'black') {
     if (below ? out : into) return goHome(state, way, values, env);
-    faceIt(state);
-    Object.assign(way, { at: 'out', to: CROSSING.notch });
+    Object.assign(way, { at: 'out', to: CROSSING.notch, seen: AHEAD, hand: 0 });
+    holdIt(state, way, { ...env, pointer: null });
   } else way.to = Math.max(0, way.to + (out ? CROSSING.notch : -CROSSING.notch));
   if (env.still === true) step(state, values, env);
 }
