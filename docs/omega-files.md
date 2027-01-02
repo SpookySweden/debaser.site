@@ -354,6 +354,23 @@ The same universe again from its start, with one cause changed: the same web, an
 
 Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
 
+## One system that outlives its universe (THE DEVICE, `?device=1`)
+
+In SANDBOX alone, kept in that browser alone (`localStorage`, `debaser.omega.device.v1`). The address opens SANDBOX with the device's row; without it no key, no word, and the sky waits for a word that never comes. The shell is held up
+by the light that can't leave it: its energy is what its own sun has left to burn, by the shell's own clock. Nothing else is spent, and dragging the strip moves nothing within.
+
+| File | What it does |
+|---|---|
+| `cyclical/device-switch.ts` | the switch (`DEVICE.on`), the words between the page and the sky (`DEVICE_SAYS`), where one stands (`WHERE`) |
+| `cyclical/device.ts` | the law, pure: its clock (`ownAt`, `goesOn`), its energy (`energyAt`, `burnsTo`), its sun's lines in its galaxy's book (`bookFor`, `readAt`), what comes through an end (`patternOf`, `gathersAlong`, `grownFrom`), the record read back (`readHeld`) |
+| `cyclical/device-live.ts` | the sky: sealing, the shell with its galaxy round it or nothing (`stand`), what shines in once that is gone (`shinesIn`), the empty place outside (`emptied`), the pattern in another universe (`layDown`, `laidHere`) |
+| `app/components/backdrops/DeviceShelf.tsx` | the row: the one that keeps and writes the record, tells the sky each second, runs the universe past its end, and looks ahead |
+
+`dive.ts` asks it in about a dozen places (`isWithin`, `isAlone`, `deviceStep`, `ownSun`, `clockHere`, `laidHere`, ...), each of which gives the old answer while there is no record. Its end is asked of `goneAt` (`way-out.ts`) and of
+nothing else, so a new law of the ending reaches it by itself. Not built: several at once, others seeing it, its way back into the universe there is now. Its picture is a slot (`assets/sprites/omega-device.png`).
+
+Proof: `Temp/check-omega-device.cjs` (`--plants`); the same pictures without it `Temp/THE-DEVICE/same.cjs`; stills `Temp/THE-DEVICE/bench.cjs`; in a browser `scripts/drive-omega-device-key.cjs`.
+
 ## Worlds grown old and young, and what a dried sea left
 
 DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KINDS` in `terrain/planet.ts` (all off).

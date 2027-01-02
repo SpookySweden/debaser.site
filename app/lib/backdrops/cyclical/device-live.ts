@@ -195,8 +195,10 @@ export function deviceHears(state: OmegaState, action: string, values: Values, e
   if (held === null) return no(d, 'NOTHING IS PROTECTED');
   if (action === DEVICE_SAYS.inside) {
     if (held.state !== 'sealed') return no(d, 'THE SHELL IS OPEN');
-    mapNow(state, values, env);
-    stand(state, d, dotStill(state, held, values), values, env);
+    if (!d.inside) {
+      mapNow(state, values, env);
+      stand(state, d, dotStill(state, held, values), values, env);
+    }
     d.answer = { device: d.held, why: '' };
   } else if (action === DEVICE_SAYS.outside) {
     if (d.inside) goOut(state, d, values, env);
@@ -406,7 +408,13 @@ export function deviceStep(state: OmegaState, values: Values, env: EngineEnv): v
   // Its galaxy gone, or (the universe dragged back to before that) there again.
   if (dot < 0 !== d.alone) {
     keepWithin(state, d);
+    const { sky, dot: was } = state;
     stand(state, d, dot, values, env);
+    // (What shone in till now shines in still: the same galaxies in the same places.)
+    if (d.alone && sky && ownUniverse(state, held, values)) {
+      Object.assign(state, { sky, dot: was });
+      d.sky = cosmos.cycle;
+    }
   } else if (!d.alone) {
     const rails = trueRails(cosmos.rails);
     if (dot < rails.matterX.length) d.place = { x: rails.matterX[dot], y: rails.matterY[dot] };
