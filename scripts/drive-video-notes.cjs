@@ -255,9 +255,12 @@ const sheet = (page, x = 0.5, y = 0.5) =>
     [x, y],
   );
 const lies = (at) => at !== null && at.frame.every((each, n) => Math.abs(each - at.canvas[n]) <= 2);
+const isPink = (ink) => ink[3] > 200 && ink[0] > 200 && ink[1] < 90;
 const isYellow = (ink) => ink[3] > 200 && ink[0] > 200 && ink[1] > 180 && ink[2] < 90;
 /** Somebody moves the video in its own player. */
 const jump = (page, to) => (phone() ? playerFrame(page).evaluate((at) => window.jump(at), to) : page.evaluate((at) => window.__yt.filter((each) => !each.state().gone).at(-1).press.seek(at), to));
+/** One line to the browser for the finger, kept: closing it after a stroke now and then swallowed the next tap. */
+const fingers = new WeakMap();
 /** A hand drawn over the picture, from one place on it to another. */
 async function stroke(page, from, to) {
   const { canvas } = await sheet(page);
@@ -267,12 +270,12 @@ async function stroke(page, from, to) {
   const [a, b] = [place(from), place(to)];
   const between = (n) => [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20];
   if (phone()) {
-    const cdp = await page.context().newCDPSession(page);
+    if (!fingers.has(page)) fingers.set(page, await page.context().newCDPSession(page));
+    const cdp = fingers.get(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
     await touch('touchStart', [a]);
     for (let n = 1; n <= 20; n += 1) { await sleep(16); await touch('touchMove', [between(n)]); }
     await touch('touchEnd', []);
-    await cdp.detach();
   } else {
     await page.mouse.move(...a);
     await page.mouse.down();
@@ -299,7 +302,7 @@ async function pen(page) {
   await press(page.locator('[data-video-drawing-undo]'));
   await sleep(150);
   const one = await sheet(page, 0.3, 0.7);
-  ok('DRAW: the line lies under the hand in its ink, and UNDO takes the last one', isYellow((await sheet(page)).ink) && two[3] > 200 && two[0] > 200 && two[1] < 90 && one.ink[3] === 0, `${(await sheet(page)).ink} / ${two} / ${one.ink}`);
+  ok('DRAW: the line lies under the hand in its ink, and UNDO takes the last one', isYellow((await sheet(page)).ink) && isPink(two) && one.ink[3] === 0, `${(await sheet(page)).ink} / ${two} / ${one.ink}`);
   await stroke(page, [0.1, 0.9], [0.9, 0.9]);
   await clear(page, 'while one draws');
   await shot(page, 'a-drawing');
@@ -345,8 +348,10 @@ async function pen(page) {
   await press(page.locator('[data-video-notes-open]'));
   await press(page.locator(`[data-video-note="${drawn.id}"] [data-video-note-jump]`));
   const small = await until(() => sheet(page), 3000);
+  // (The pink line too: the yellow one goes through the middle at any size.)
+  const low = await sheet(page, 0.5, 0.9);
   await shot(page, 'c-smaller');
-  ok('DRAW: a press on its note shows it, on the same spot of a picture of another size', small !== null && lies(small) && Math.abs(small.frame[2] - open.frame[2]) > 30 && isYellow(small.ink), `${open.frame[2]} wide, then ${small?.frame[2]}: picture ${small?.frame}, sheet ${small?.canvas}, ${small?.ink}`);
+  ok('DRAW: a press on its note shows it, on the same spot of a picture of another size', small !== null && lies(small) && Math.abs(small.frame[2] - open.frame[2]) > 30 && isYellow(small.ink) && low !== null && isPink(low.ink), `${open.frame[2]} wide, then ${small?.frame[2]}: picture ${small?.frame}, sheet ${small?.canvas}, ${small?.ink} / ${low?.ink}`);
   await page.setViewportSize(size);
   await sleep(800);
 
