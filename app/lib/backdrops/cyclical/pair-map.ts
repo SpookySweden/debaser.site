@@ -17,7 +17,7 @@ import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type Hol
 import { gliding, speedNow } from './sandbox';
 import {
   coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
-  grownTo, SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
+  flatOf, grownTo, SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
 
@@ -223,7 +223,7 @@ export function passOf(cycle: Cycle & HolePlaces, m: Meeting, patch: number): Pa
 /** How a galaxy's oval lies, as `stampFor` and the stamps' own steps have it. */
 const laidOf = (trait: number): Pick<Body, 'cells' | 'flat' | 'tilt'> => {
   const spiral = (trait & 3) === 1;
-  return { cells: halfOf(trait, MEET.at), flat: spiral ? Math.round((SMUDGE.flat / longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
+  return { cells: halfOf(trait, MEET.at), flat: spiral ? Math.round(flatOf(trait, longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
 };
 
 /** The meetings begun by now and what each dot is to them; null: none (or the switch is off). */

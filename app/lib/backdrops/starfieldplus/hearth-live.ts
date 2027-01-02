@@ -14,7 +14,7 @@ import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inks
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
 import { formRows, readyForms, type Ran } from '../cyclical/form-map';
-import { type Form } from '../cyclical/form-look';
+import { leansTo, thickOf, type Form } from '../cyclical/form-look';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -137,13 +137,7 @@ const over = ([a, b]: readonly [number, number], v: number): number => {
 const LOG_NEAR = [Math.log(HANDS.near[0]), Math.log(HANDS.near[1])] as const;
 const LOG_BALL = [Math.log(HANDS.ball[0]), Math.log(HANDS.ball[1])] as const;
 const evenly = ([a, b]: readonly [number, number], v: number): number => Math.max(0, Math.min(1, (v - a) / (b - a)));
-/**
- * GALAXIES THAT LIVE: HOW THICK IT IS. Its gas is stirred up and stands as high as it is wide by `THICK` while it is lumps, and lies down as a disc as they go. A round body pressed to q of its width looks, from an angle
- * i over its plane, sqrt(sin^2 i + q^2 cos^2 i) as high as wide (any pressed ball's outline): its maps are one sheet, so the sheet is leaned toward the eye by as much. The camera itself is nobody's to move.
- */
-const THICK = 0.62;
-export const thickOf = (kind: Kind, form: Form | null | undefined): number => (form === null || form === undefined || kind !== 'spiral' ? 0 : THICK * form.rag);
-const leansTo = (high: number, thick: number): number => Math.sqrt(Math.min(1, high * high + thick * thick * (1 - high * high)));
+/** GALAXIES THAT LIVE: a young one is thick (`form-look.ts` thickOf): its maps are one sheet, so the sheet is leaned toward the eye by as much. The camera itself is nobody's to move. */
 /** The camera as it stands to a sheet leaned so (turned about the galaxy's middle by its own level line: the middle stays where it is on the screen). `by`: how much of that. */
 export function leaned(camera: Camera, thick: number, by: number): Camera {
   const far = Math.hypot(camera.x, camera.y, camera.z);
@@ -637,8 +631,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const unit = unitOf(field.kind, portrait.radius);
   // (Never beside a sun one is at, however far out of the disc it stands.)
   const form = GALAXIES_LIVE.on ? ask.form : null;
-  const by = over([0, 0.3], ask.wave) * (form === null || form === undefined ? outsideNow(field.kind, camera, unit) : outsideNow(field.kind, camera, unit, form.size, thickOf(field.kind, form)));
-  const seen = leaned(camera, thickOf(field.kind, form), by);
+  const by = over([0, 0.3], ask.wave) * (form === null || form === undefined ? outsideNow(field.kind, camera, unit) : outsideNow(field.kind, camera, unit, form.size, thickOf(field.kind === 'spiral', form)));
+  const seen = leaned(camera, thickOf(field.kind === 'spiral', form), by);
   const kept = LOOKS.get(field.seed);
   if (by <= 0) {
     if (kept !== undefined) kept.last = 0;
