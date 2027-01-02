@@ -45,8 +45,11 @@ async function ride(browser, asked, name) {
     threads.push(w);
     w.evaluate(shift, by).catch(() => {});
     // (What the gas's helper says back: which run of which age, and when.)
-    w.evaluate(() => { self.__gas = []; const say = self.postMessage.bind(self); self.postMessage = (m, ...rest) => { if (m !== null && typeof m === 'object' && 'map' in m && 'seed' in m) self.__gas.push({ at: performance.timeOrigin + performance.now(), age: m.young ?? 'grown', quick: m.quick === true, none: m.map === null }); return say(m, ...rest); }; }).catch(() => {});
+    // (And how long each picture took the thread that draws, from its being asked for till it is handed over.)
+    w.evaluate(() => { self.__took = []; const wrap = () => { const own = self.onmessage; if (own === null) return void setTimeout(wrap, 20); self.onmessage = (e) => { const t = performance.now(); self.__drew = false; own.call(self, e); if (self.__drew) self.__took.push([performance.timeOrigin + t, performance.now() - t]); }; }; wrap(); }).catch(() => {});
+    w.evaluate(() => { self.__gas = []; const say = self.postMessage.bind(self); self.postMessage = (m, ...rest) => { if (m?.type === 'drawn') self.__drew = true; if (m !== null && typeof m === 'object' && 'map' in m && 'seed' in m) self.__gas.push({ at: performance.timeOrigin + performance.now(), age: m.young ?? 'grown', quick: m.quick === true, none: m.map === null }); return say(m, ...rest); }; }).catch(() => {});
   });
+  const tookBy = async (from, to) => { const all = (await Promise.all(threads.map((w) => w.evaluate(() => self.__took ?? []).catch(() => [])))).flat().filter(([at]) => at >= from && at < to).map(([, ms]) => ms).sort((a, b) => a - b); return { n: all.length, mid: all[all.length >> 1] ?? 0, late: all[Math.floor(all.length * 0.95)] ?? 0, most: all[all.length - 1] ?? 0, over: all.filter((ms) => ms > 35).length }; };
   const gasSaid = async () => (await Promise.all(threads.map((w) => w.evaluate(() => self.__gas ?? []).catch(() => [])))).flat().sort((a, b) => a.at - b.at);
   await page.goto(`${BASE}/forum${asked ? '?galaxies=1' : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
@@ -98,7 +101,8 @@ async function ride(browser, asked, name) {
     whole = /· GALAXY/.test(await words());
   }
   const late = await drawn(3000);
-  if (asked && arrived > 0) { await sleep(9000); await shot('in-11-later'); }
+  if (arrived > 0) { await sleep(9000); await shot('in-11-later'); }
+  if (arrived > 0) for (const [what, from, to] of [['on the map', began, arrived], ['in the galaxy', arrived, Date.now()]]) { const t = await tookBy(from, to); console.log(`  ${name}: ${what}: ${t.n} pictures, middle ${t.mid.toFixed(1)} ms, one in twenty over ${t.late.toFixed(1)}, longest ${t.most.toFixed(1)}, over 35 ms: ${t.over} (pictures of the thread that draws)`); }
   // (The page's own clock is moved; the threads' is the computer's.)
   const gas = (await gasSaid()).filter((g) => g.age !== 'grown').map((g) => ({ ...g, after: (g.at - arrived) / 1000 }));
   if (asked) console.log(`  ${name}: threads heard ${threads.length}; young gas: ${gas.map((g) => `${g.quick ? 'small' : 'whole'} ${g.age} ${g.none ? 'FAILED ' : ''}${g.after.toFixed(1)} s`).join(', ') || 'none'}`);

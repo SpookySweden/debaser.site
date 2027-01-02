@@ -521,6 +521,8 @@ export function* drawBehind(f: OpenFrame) {
       // (GALAXIES THAT LIVE: a heart that feeds throws them however small it is.)
       const thrower = form !== null && own?.kind === 'spiral' && jetsOf.r < JETS_FROM ? { ...jetsOf, r: JETS_FROM } : jetsOf;
       const jets = { radius: portrait.radius, heart: thrower, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: feeds * (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
+      // (Over its own white light they were dark lines: the more it blazes, the whiter they are.)
+      if (form !== null && own?.kind === 'spiral') jets.gold = mix(jets.gold, white, Math.min(1, 0.35 + lives.blaze));
       if (jetsOf.truly === undefined) drawJets(pixels, w, h, camera, jets);
       else {
         // THE HOLE IS FAR: the galaxy's great jets are seen from outside it, as they were, out of a point (from a sun they would point at a thing too far off to see); and come right to the hole, their foot is, by the hole's own size.
