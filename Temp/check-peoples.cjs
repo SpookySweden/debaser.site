@@ -22,6 +22,7 @@ const PLANTS = {
   'two-at-one-sun': [2, `${G}state.ts`, "    shut(s.out.holds[s.hold[sun]], s.year, cause);\n    const f = s.folk[was];", '    const f = s.folk[was];'],
   'no-reason-given': [2, `${G}choose.ts`, 'makeWar(s, f, o, cause, aim);', 'makeWar(s, f, o, -1, aim);'],
   'front-in-the-dark': [3, `${G}history.ts`, 'open: dark ? -1 : fronts.length });\n    if (!dark) fronts.push(', 'open: fronts.length });\n    fronts.push('],
+  'war-on-strangers': [3, `${G}choose.ts`, 'for (const [q, ways] of touches(s, f)) {\n    const o = s.folk[q];\n    if (!o.alive', 'for (const [q, ways] of s.live.filter((x) => x !== f && x.within < 0 && x.suns.length > 0).map((x) => [x.id, touches(s, f).get(x.id) ?? [...s.realm.near[f.home]]] as const)) {\n    const o = s.folk[q];\n    if (!o.alive'],
   'guilt-off': [4, `${G}choose.ts`, 'return wrong * (to === null ? 1 : 1 + opinion(f, to) / 20);', 'return 0 * wrong;'],
   'young-by-lot': [4, `${G}choose.ts`, "  pickBest(options, BRAIN.topWindow, BRAIN.topMost, roll(s, f))?.do();\n}", '  options[Math.floor(roll(s, f) * options.length)].do();\n}'],
   'war-by-the-clock': [5, `${G}choose.ts`, "['hunger', Math.max(des * 1.2, short ? clamp01(0.25 + (crowd - CROWD.plain) / CROWD.full) * 1.1 : 0) * gain, -3],", "['hunger', s.year % 30_000 < 3_000 ? 3 : 0, -3],"],
@@ -92,7 +93,8 @@ claim(3, 'fronts lie on lanes, and wars are between neighbours', () => {
   told.forEach((h, i) => {
     const lanes = new Set(galaxies[i].lanes.map((l) => Math.min(l.a, l.b) * 4096 + Math.max(l.a, l.b)));
     const realm = R.realmOf(galaxies[i], 450e6);
-    const holder = (sun, year) => h.holds.find((r) => r.sun === sun && F.holdsAt(r, year))?.people ?? -1;
+    // (Who held a sun at any moment of a year: in one year one may come to a sun and its neighbour give up theirs, and they did touch.)
+    const heldIn = (sun, who, year) => h.holds.some((r) => r.sun === sun && r.people === who && r.from <= year && r.to >= year);
     for (const w of h.wars) {
       // (What began before year 0 began on ground whose rows are not told.)
       if (w.from < 0) continue;
@@ -100,9 +102,9 @@ claim(3, 'fronts lie on lanes, and wars are between neighbours', () => {
       // (Or they share a world: the one lives in the other's ground until that very year.)
       const shared = h.within.some((x) => x.people === w.sides[0] && x.under === w.sides[1] && x.from <= w.from && x.to >= w.from);
       oneWorld += shared && w.fronts.length === 0 ? 1 : 0;
-      // (In that year, or as it stood the year before: a sun may change hands twice in one year.)
-      const touch = (year) => realm.ways.some((x) => { const [p, q] = [holder(x.a, year), holder(x.b, year)]; return (p === w.sides[0] && q === w.sides[1]) || (p === w.sides[1] && q === w.sides[0]); });
-      assert.ok(shared || touch(w.from) || touch(w.from - 1), 'a war begins between two who touch');
+      const [p, q] = w.sides;
+      const touch = realm.ways.some((x) => (heldIn(x.a, p, w.from) && heldIn(x.b, q, w.from)) || (heldIn(x.a, q, w.from) && heldIn(x.b, p, w.from)));
+      assert.ok(shared || touch, `a war begins between two who touch (${h.causes[w.cause].kind}, year ${w.from})`);
       for (const f of w.fronts) {
         fronts += 1;
         assert.ok(lanes.has(f.a * 4096 + f.b), 'a front lies on a lane of the chart');
@@ -148,10 +150,13 @@ claim(4, 'who they are decides what they do', () => {
 
 claim(5, 'wars come from want', () => {
   const calm = loader([...swaps, [`${G}laws.ts`, 'steady: 0.14, moonless: 0.3, cold: 0.1', 'steady: 0, moonless: 0, cold: 0'], [`${G}laws.ts`, 'tires: 0.0035', 'tires: 0'], [`${G}laws.ts`, 'bare: 1.05, known: 0.75', 'bare: 3.05, known: 2.75']]);
-  const plenty = galaxies.map((g) => calm('app/lib/life/galaxy/history').historyOf(g, { years: YEARS }).wars.length);
-  const real = told.map((h) => h.wars.length);
+  const rich = galaxies.map((g) => calm('app/lib/life/galaxy/history').historyOf(g, { years: YEARS }));
+  const plenty = rich.map((h) => h.wars.length), real = told.map((h) => h.wars.length);
+  // (And where nobody goes short, nobody goes to war for hunger: a war by the clock would.)
+  const hungry = (list) => list.reduce((a, h) => a + h.wars.filter((w) => h.causes[w.cause].kind === 'hunger').length, 0);
+  assert.ok(hungry(told) > 10 && hungry(rich) < hungry(told) * 0.15, `hardly a war for hunger where all have plenty (${hungry(rich)} against ${hungry(told)})`);
   assert.ok(mean(plenty) < mean(real) * 0.4, `where all have plenty, far fewer wars (${plenty.join(', ')} against ${real.join(', ')})`);
-  return `${plenty.join(', ')} where all have plenty, ${real.join(', ')} as it is`;
+  return `${plenty.join(', ')} where all have plenty, ${real.join(', ')} as it is; for hunger ${hungry(rich)} against ${hungry(told)}`;
 });
 
 claim(6, 'every choice says why, and a year is read at once', () => {
