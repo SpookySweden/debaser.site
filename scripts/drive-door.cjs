@@ -210,6 +210,8 @@ const PARTS = {
     ok('asked again and still no answer: it says so again', (await stuck(one.page)) === true);
     await one.page.click('[data-door-later]');
     ok('LATER lets them in', (await inside(one.page)) === true);
+    // (They are being taken to their own page by then: a second way there at once breaks the first.)
+    await sleep(3000);
     await one.go('/m/disc/you');
     await one.page.waitForSelector('.door-waits', { timeout: 60000 });
     ok('their own page says what waits', true, await one.page.locator('.door-waits').innerText());
