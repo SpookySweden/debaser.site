@@ -113,6 +113,7 @@ function perBeat(beats, puts, period) {
   }
   return has;
 }
+const at_ = (v, u) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))].toFixed(1) : '-');
 async function main() {
   const args = process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'];
   const browser = await chromium.launch({ executablePath: findChrome(), args }), wrong = [], all = { off: [], beat: [], on: [] };
@@ -215,6 +216,20 @@ async function main() {
       // (AUTO: until its dots have grown and the new grid is ready, or three minutes and a half: what is measured is what one then sees.)
       if (opt('--detail', 'high') === 'auto' && !process.argv.includes('--remembered') && !process.argv.includes('--core')) { const from = Date.now(); while (Date.now() - from < 210000 && (await one.page.evaluate(() => window.__levels?.at(-1)?.[2])) !== 5) await sleep(1000); const grown = (await one.page.evaluate(() => window.__levels?.at(-1)?.[2])) === 5; console.log(grown ? 'DOTS grown: measured 25 s after' : 'DOTS never grew'); if (grown) await sleep(25000); console.log('DOTS the longest the picture stood still as they grew (ms, and when against the change, s): ' + (await one.page.evaluate(() => { const at = performance.timeOrigin + 1000 * (window.__levels?.find((l) => l[2] === 5)?.[0] ?? 1e9), puts = window.__hand.puts.filter((p) => p > at - 3000 && p < at + 8000); let most = 0, when = 0; puts.forEach((p, k) => { if (k > 0 && p - puts[k - 1] > most) { most = p - puts[k - 1]; when = (puts[k - 1] - at) / 1000; } }); return most.toFixed(0) + ' at ' + when.toFixed(1) + ', of ' + puts.length + ' pictures'; }))); await one.page.evaluate(() => { for (const key of Object.keys(window.__hand)) if (Array.isArray(window.__hand[key])) window.__hand[key].length = 0; }); await sleep(1000); }
       // (--core: a page simply left open: how much of a processor's core the whole browser takes, over a minute, by the browser's own count of its processes.)
+      // (--pulse: the shared pulse, at a moment the clock knows (--pulse-at, ms after --at): the pictures before it, its first half second, the seconds of its light, and after.)
+      if (process.argv.includes('--pulse')) {
+        const at = MOMENT + Number(opt('--pulse-at', 0)), wait = await one.page.evaluate((m) => m - Date.now(), at);
+        await sleep(Math.max(0, wait - 7000)); await one.page.evaluate(() => { for (const key of Object.keys(window.__hand)) if (Array.isArray(window.__hand[key])) window.__hand[key].length = 0; });
+        await sleep(7000 + 13500);
+        const s = await one.page.evaluate((m) => { const real = performance.timeOrigin + performance.now(), pulse = real + (m - Date.now()); return { pulse, stages: window.__hand.stages, puts: window.__hand.puts, beats: window.__hand.beats }; }, at);
+        const even = grid(s.beats, s.beats[0], s.beats[s.beats.length - 1]), per = perBeat(even.beats, s.puts.map((put) => ({ at: put })), even.period), work = s.stages.map((g) => ({ ms: g.heard - s.pulse, took: g.all - g.putting - g.telling }));
+        for (const [what, from, to] of [['before it', -6000, 0], ['its first half second', 0, 500], ['its light going out', 500, 4500], ['cooling', 4500, 6200], ['after it', 6200, 12500]]) {
+          const some = work.filter((g) => g.ms >= from && g.ms < to).map((g) => g.took), beats = even.beats.map((b, k) => [b - s.pulse, per[k]]).filter(([b]) => b >= from && b < to);
+          console.log(`PULSE ${CYCLE}, ${WIDE} x ${TALL}, ${opt('--detail', 'high')}, ${what}: ${some.length} pictures, middle ${at_(some, 0.5)} ms, one in twenty over ${at_(some, 0.95)}, longest ${at_(some, 1)}; ${beats.filter(([, p]) => p === null).length} of ${beats.length} beats with nothing new`);
+        }
+        console.log(`PULSE the six pictures round its beginning, ms: ${work.filter((g) => g.ms > -50 && g.ms < 120).map((g) => `${g.ms.toFixed(0)}: ${g.took.toFixed(1)}`).join(', ')}`);
+        await one.context.close(); continue;
+      }
       if (process.argv.includes('--core')) {
         const cdp = await browser.newBrowserCDPSession(), now = async () => new Map((await cdp.send('SystemInfo.getProcessInfo')).processInfo.map((p) => [p.id, p]));
         await one.page.evaluate(() => { for (const key of Object.keys(window.__hand)) if (Array.isArray(window.__hand[key])) window.__hand[key].length = 0; });
@@ -236,7 +251,7 @@ async function main() {
       console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures, the thread at each ${at(r.takes, 0.5).toFixed(1)} ms, one in twenty ${at(r.takes, 0.95).toFixed(1)}; turning ${r.turning.empty} of ${r.turning.beats} with nothing new; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
     }
-  if (process.argv.includes('--core')) { await browser.close(); process.exit(0); }
+  if (process.argv.includes('--core') || process.argv.includes('--pulse')) { await browser.close(); process.exit(0); }
   const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), share = (way) => (100 * sum(way, 'late')) / sum(way, 'many'), answer = (way) => at(all[way].flatMap((r) => r.answers), 0.5), named = { off: 'today', beat: 'the beat mended', on: 'one in hand' };
   for (const way of WAYS) { const takes = all[way].flatMap((r) => r.takes); console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}, ${named[way]}: at rest ${share(way).toFixed(1)} beats in 100 with nothing new, turning ${((100 * all[way].reduce((t, r) => t + r.turning.empty, 0)) / all[way].reduce((t, r) => t + r.turning.beats, 0)).toFixed(1)}, a hand that stops and starts ${((100 * all[way].reduce((t, r) => t + r.starts.empty, 0)) / all[way].reduce((t, r) => t + r.starts.beats, 0)).toFixed(1)} and ${all[way].reduce((t, r) => t + r.starts.jumps, 0)} jumps; the thread at a picture ${at(takes, 0.5).toFixed(1)} ms, one in twenty ${at(takes, 0.95).toFixed(1)}; the first answer ${answer(way).toFixed(0)} ms`); }
   for (const way of WAYS) { const list = all[way].flatMap((r) => r.stages); if (list.length) console.log(`STAGES ${CYCLE}:${MINUTE}, ${WIDE} x ${TALL}, ${named[way]}, ${list.length} pictures, ms in the middle (one in twenty): ${[['in', 'heard by the thread'], ['work', 'worked out'], ['put', 'put on the canvas'], ['tell', 'told'], ['out', 'heard by the page']].map(([k, name]) => `${name} ${at(list.map((g) => g[k]), 0.5).toFixed(2)} (${at(list.map((g) => g[k]), 0.95).toFixed(2)})`).join(', ')}`); }
