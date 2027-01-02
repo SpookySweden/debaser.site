@@ -42,6 +42,7 @@ const { testedNothing, whose, why } = require('./fleet-main.cjs');
 const CLAIMS = require('./claims.cjs');
 const { readPlan, spreadWithin } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
+const { planOnce } = require('./fleet-plan.cjs');
 
 const args = process.argv.slice(2);
 const dash = args.indexOf('--');
@@ -76,7 +77,8 @@ function shards(want, count) {
   const all = [...new Set(git(['ls-files', 'Temp', 'scripts']).split('\n').map((p) => p.split('/')).filter((p) => p.length === 2 && /^check-.*\.cjs$/.test(p[1])).map((p) => p[1]))];
   let asked = all;
   // The runner's own pick, and who shares what with whom, asked here (it reads files and git and runs nothing), so that it can be spread out.
-  const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', ...(want === 'changed' ? ['--changed'] : []), '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
+  const key = require('node:crypto').createHash('sha1').update([want === 'changed', git(['rev-parse', 'HEAD']), git(['diff', 'HEAD', '--binary']), spawnSync('git', ['rev-parse', '--verify', '-q', 'origin/main'], { encoding: 'utf8' }).stdout, also.join()].join('\0')).digest('hex');
+  const said = planOnce({ key, make: () => spawnSync(process.execPath, ['scripts/run-checks.cjs', ...(want === 'changed' ? ['--changed'] : []), '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '' });
   suite = [...new Set(said.match(/check-[\w.-]+\.cjs/g) || [])];
   if (want === 'changed') {
     const from = said.indexOf('alone, after the rest:');

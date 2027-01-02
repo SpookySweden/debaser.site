@@ -61,6 +61,7 @@ import BarCarry from './BarCarry';
 import PlayerBox from './PlayerBox';
 import { openPersonalScreen } from '../lib/ui/personal-screen';
 import { useFloatModes } from '../lib/ui/bar-float';
+import { cardIsCarried, subscribeBarDrop } from '../lib/ui/bar-drop';
 import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
@@ -202,6 +203,7 @@ export default function MusicPlayer() {
   const compact = useCompactViewport();
   const twoBars = useTwoBarsHere();
   const floats = useFloatModes();
+  const carried = useSyncExternalStore(subscribeBarDrop, cardIsCarried, () => false);
   // A video on the personal bar (step 5) brings the bar up, a room open and no song or not.
   const personalVideoOn = usePersonalVideo() !== null;
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
@@ -287,8 +289,9 @@ export default function MusicPlayer() {
   const hide = () => setBarOpen(false);
   const options = () => setSettingsOpen(true);
   const both = roomId !== null && personalInUse;
-  // Side by side (the swap key) only while neither is plucked off; a floating bar is drawn in the half frame too.
-  const dockedFor = (name: 'personal' | 'room'): Docked => ({ both: both || floats[name], swap: both && !floats.personal && !floats.room, floating: floats[name], sendTo: both ? (name === 'personal' ? 'room' : 'personal') : null });
+  // Side by side (the swap key) only while neither is plucked off; a floating bar is drawn in the half frame too, and so is one that
+  // gives half the foot to the space for a carried card (2027-01-02: in its full-width form its display was 25 px wide there).
+  const dockedFor = (name: 'personal' | 'room'): Docked => ({ both: both || floats[name] || carried, swap: both && !floats.personal && !floats.room, floating: floats[name], sendTo: both ? (name === 'personal' ? 'room' : 'personal') : null });
 
   return (
     <>

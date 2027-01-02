@@ -35,7 +35,7 @@ export const LIFE_YEARS = {
 /** The ignition's wave: a world's start falls within this share of the ignition window; its glow takes `rise` years to full. */
 export const WAVE = { spread: 0.6, rise: 5e6 } as const;
 /** Habitability's line (a world under it is winnowed), and the pieces of it (LIFE-LAYER.md §2). */
-export const HABIT = { line: 0.2, wetFrom: 0.1, lockedShare: 0.25 } as const;
+export const HABIT = { line: 0.2, wetFrom: 0.1 } as const;
 /** "Old enough": a seeded wait after a world's sun lit before it goes GREEN (his 100 to 250 Myr), and its rise to full. */
 export const OLD_ENOUGH = { least: 100e6, most: 250e6, rise: 20e6 } as const;
 /** The sky's warmth, kelvin: room warm in the primordials' time; typical life begins under a cold sky, by its own sun. */
@@ -55,12 +55,10 @@ export type WorldFacts = {
   outAt?: number | null;
   /** Its surface that is water, 0 to 1. */
   water: number;
-  /** Its surface in living biomes (GRASS ... TUNDRA, with SHELF and SEA), 0 to 1. */
+  /** Its surface in living biomes (GRASS ... TUNDRA, with SHELF and SEA), 0 to 1. Of a world with one face to its sun: its ring of twilight, which is all of it that is mild. */
   living: number;
   /** Thick air. */
   thick: boolean;
-  /** Tidally locked: only its twilight band counts. */
-  locked?: boolean;
 };
 
 export type LifeStage = 'BARREN' | 'STIRRING' | 'GREEN';
@@ -91,11 +89,11 @@ export function skyWarmth(years: number): number {
 /** Its sun is burning at this age. */
 const litNow = (w: WorldFacts, years: number): boolean => w.litAt !== null && years >= w.litAt && (w.outAt == null || years < w.outAt);
 
-/** Habitability, 0 to 1 (§2): lit, temperate (living share), wet, thick air, calm (locked: its twilight band only). */
+/** Habitability, 0 to 1 (§2): lit, temperate (living share: a locked world's is its twilight band, counted once, there), wet, thick air. */
 export function habitability(w: WorldFacts, years: number): number {
   if (!litNow(w, years) || !w.thick) return 0;
   const wet = w.water <= 0 ? 0 : w.water < HABIT.wetFrom ? w.water / HABIT.wetFrom : 1;
-  return clamp01(w.living) * wet * (w.locked ? HABIT.lockedShare : 1);
+  return clamp01(w.living) * wet;
 }
 
 /** When the ignition's wave reaches this world (years): seeded through the first WAVE.spread of the window. */

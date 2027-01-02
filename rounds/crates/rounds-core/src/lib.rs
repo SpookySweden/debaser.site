@@ -171,7 +171,8 @@ impl World {
         self.fields.clear();
     }
 
-    fn give(&mut self, player: usize, card: u8) {
+    /// Somebody gets a card without choosing it.
+    pub fn give(&mut self, player: usize, card: u8) {
         self.owned[player].push(card);
         self.players[player].stats.take(&CARDS[usize::from(card)]);
     }

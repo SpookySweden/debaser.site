@@ -19,8 +19,9 @@ const RATE_WORDS: Readonly<Record<string, string>> = { '0.001': '1/1000', '0.01'
 const few = (n: number): string => (n >= 1000 ? Math.round(n).toLocaleString('en-US') : n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1) : n.toPrecision(1));
 
 function Key({ id, label, explain, act, on = false, busy }: { id: string; label: string; explain: string; act: () => void; on?: boolean; busy: boolean }) {
+  const explainProps = { 'data-explain': explain };
   return (
-    <button type="button" className={on ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={act} disabled={busy} data-sandbox-key={`device-${id}`} data-explain={explain}>
+    <button type="button" className={on ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={act} disabled={busy} data-sandbox-key={`device-${id}`} {...explainProps}>
       {label}
     </button>
   );

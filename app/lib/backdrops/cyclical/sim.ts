@@ -47,6 +47,11 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
 import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swarm } from './giants';
+import { formInto, meetingsOfPatch } from './form';
+import { heartAt } from './heart-life';
+import { lieOfStep, lieStep } from './lie';
+import { codeOf, leansTo, newForm, thickOf, QUIET_HEART, type Form, type HeartLife } from './form-look';
+import { GALAXIES_LIVE } from './galaxies-switch';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
@@ -1717,16 +1722,18 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
 /** Past this half a smudge always hits some. */
 const SMUDGE_SURE = 3;
 
-/** A dot's trait: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn), bits 8-10: its size (7b: 0.65 to 1.35 times the kind's, in eight steps). */
+/** (Bits 11-15: how a spiral lies, `lieOf`.) A dot's trait: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn), bits 8-10: its size (7b: 0.65 to 1.35 times the kind's, in eight steps). */
 export const TRAIT_PLAIN = 1;
 const NO_TRAITS = new Uint16Array(0);
 const TRAITS = new WeakMap<object, Uint16Array>();
+const TRAITS_LIVE = new WeakMap<object, Uint16Array>();
 
 /** The trait of the galaxy in patch `patch`, of kind `kind` (HOME's is its own: `traitsOf`). */
 export const traitOf = (kind: number, patch: number): number => kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
 /** Each matter dot's trait byte, from the place its patch holds (made once with the cycle: about 2 ms over 18,000 dots at HIGH). */
 export function traitsOf(cycle: Cycle): Uint16Array {
-  const kept = TRAITS.get(cycle);
+  const live = GALAXIES_LIVE.on;
+  const kept = (live ? TRAITS_LIVE : TRAITS).get(cycle);
   if (kept) return kept;
   const places = placesOf(cycle);
   const m = cycle.matter;
@@ -1735,9 +1742,9 @@ export function traitsOf(cycle: Cycle): Uint16Array {
   const home = 1 | (1 << 2) | ((hash(CYCLICAL_SEED, 32, patchIndexOf(W / 2, H / 2)) & 31) << 3);
   for (let i = 0; i < m.n; i += 1) {
     const patch = patchIndexOf(m.qx[i], m.qy[i]);
-    out[i] = places.home[patch] === 1 ? home : traitOf(places.kind[patch], patch);
+    out[i] = places.home[patch] === 1 ? home : traitOf(places.kind[patch], patch) | (live && places.kind[patch] === 1 ? lieStep(galaxySeed(cycle.u, cycle.n, m, i)) << 11 : 0);
   }
-  TRAITS.set(cycle, out);
+  (live ? TRAITS_LIVE : TRAITS).set(cycle, out);
   return out;
 }
 
@@ -1808,6 +1815,10 @@ export function smudgeRadius(zoom: number, trait: number): number {
   return Math.min(SMUDGE.most, ZOOM.smudge * zoom * SMUDGE.size[trait & 3] * sizeOf(trait) * boost);
 }
 
+/** GALAXIES THAT LIVE: how the galaxy of this trait lies (`lie.ts`), the sine of its angle to the eye; 0: as they all did. */
+export const lieOf = (trait: number): number => ((trait & 3) === 1 ? lieOfStep(trait >> 11) : 0);
+/** A spiral's short half against its long one, `long` times its old length. */
+export const flatOf = (trait: number, long: number): number => lieOf(trait) || SMUDGE.flat / long;
 /** The step of it in its trait. */
 export const sizeStepOf = (trait: number): number => (trait >> 8) & 7;
 
@@ -1818,6 +1829,29 @@ export const sizeOf = (trait: number): number => {
   return step === 0 ? 1 : SMUDGE.sizes[0] + ((SMUDGE.sizes[1] - SMUDGE.sizes[0]) * (step - 1)) / 6;
 };
 
+const FORM_NOW = newForm();
+/** GALAXIES THAT LIVE (`form.ts`): the shape dot `i`'s life has given it by now (one object, written anew each time it is asked). */
+export function formNow(state: CyclicalState, i: number): Form {
+  const { cycle, rails } = state;
+  const { kind } = placesOf(cycle);
+  const patch = patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]);
+  return formInto(FORM_NOW, { kind: KIND_IDS[traitsOf(cycle)[i] & 3], patch, ignite: cycle.ignite[i], tau: cycle.tau[i], meetings: meetingsOfPatch(allMeetings(cycle), patch), kindOf: (p) => KIND_IDS[kind[p]] }, rails.f);
+}
+/** How its heart lives by now. (Kept for the last one asked, for a four-thousandth of the cycle: it asks what the galaxy was like a while before, two dozen times.) */
+const HEART_KEPT = { cycle: null as Cycle | null, i: -1, f: -1, heart: QUIET_HEART };
+export function heartLifeNow(state: CyclicalState, i: number): HeartLife {
+  const { cycle, rails } = state;
+  const f = Math.round(rails.f * 4000) / 4000;
+  if (HEART_KEPT.cycle === cycle && HEART_KEPT.i === i && HEART_KEPT.f === f) return HEART_KEPT.heart;
+  const { kind } = placesOf(cycle);
+  const patch = patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]);
+  const heart = heartAt({ kind: KIND_IDS[traitsOf(cycle)[i] & 3], patch, ignite: cycle.ignite[i], tau: cycle.tau[i], meetings: meetingsOfPatch(allMeetings(cycle), patch), kindOf: (p) => KIND_IDS[kind[p]] }, f);
+  Object.assign(HEART_KEPT, { cycle, i, f, heart });
+  return heart;
+}
+/** How large it has grown, against its full size (1 while they don't live). */
+export const grownTo = (state: CyclicalState, i: number): number => (GALAXIES_LIVE.on ? formNow(state, i).size : 1);
+
 /** How much longer a spiral is than its old length at this zoom: 1 at 16, 1.5 at 48. */
 export function longOf(zoom: number): number {
   return 1 + SMUDGE.longer * smooth((zoom - 16) / 32);
@@ -1826,7 +1860,7 @@ export function longOf(zoom: number): number {
 /** The cells a shaped smudge of radius `r` and this trait covers, with the halo round it: its oval's area. */
 function shapeCells(r: number, trait: number, long: number): number {
   const kind = trait & 3;
-  return Math.PI * r * r * (kind === 1 ? SMUDGE.flat * long : 1) * (kind === 0 ? 1 : SMUDGE.halo * SMUDGE.halo) + 1;
+  return Math.PI * r * r * (kind === 1 ? (lieOf(trait) * long || SMUDGE.flat) * long : 1) * (kind === 0 ? 1 : SMUDGE.halo * SMUDGE.halo) + 1;
 }
 
 /**
@@ -1873,7 +1907,7 @@ export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, i
         const shown = Math.min(part, left);
         shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), shown, false);
         grainsAt(pixels, w, h, c.x[j], c.y[j], stamp, shown);
-        coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);
+        if (STAMP_NOW.core) coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);
         (c.stampedDots ??= [])[c.stamped] = c.dot[j];
         (c.stampedStamps ??= [])[c.stamped] = stamp;
         c.stamped += 1;
@@ -1901,7 +1935,7 @@ function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: numbe
   const stamp = own > 0 ? stampFor(c, j, ink) : null;
   if (stamp !== null) {
     grainsAt(pixels, w, h, c.x[j], c.y[j], stamp, Math.min(shown, own));
-    coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own), going.light);
+    if (STAMP_NOW.core) coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own), going.light);
   }
   return shapeCells(c.r[j], c.trait[j], long);
 }
@@ -1930,7 +1964,7 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const kind = trait & 3;
   // (`stroke`, THE DRAWING IN: drawn out along the coast, no more cells in all, and turned to it the short way; a round one has no lean of its own.)
   const a = (kind === 1 ? r * long : r) * (stroke?.long ?? 1);
-  const b = (kind === 1 ? r * SMUDGE.flat : r) / Math.sqrt(stroke?.long ?? 1);
+  const b = (kind === 1 ? (lieOf(trait) * long || SMUDGE.flat) * r : r) / Math.sqrt(stroke?.long ?? 1);
   const own = (((trait >> 3) & 31) * Math.PI) / 32;
   const turn = stroke === null ? 0 : stroke.lean - own - Math.PI * Math.round((stroke.lean - own) / Math.PI);
   const angle = own + (kind === 1 ? (stroke?.out ?? 0) : 1) * turn;
@@ -2090,7 +2124,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
     else if (smudge === 0) pixels[y * w + x] = colour;
     else {
       const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
-      const r = smudgeRadius(view.z, trait);
+      const r = smudgeRadius(view.z, trait) * grownTo(state, i);
       const reachR = shaped ? r * longOf(view.z) * SMUDGE.halo * (band !== null && rails.f > band.from[i] ? drawnOut : 1) + 1 : r;
       for (const sx of copiesOf(fx, ws, w, reachR, true)) {
         for (const sy of copiesOf(fy, hs, h, reachR, true)) {
@@ -2199,14 +2233,14 @@ function stampsOf(state: CyclicalState): ReturnType<typeof makeCache> {
 /** So many stamps may be made again: once a step, not once a picture, so that a picture drawn twice is the same twice. */
 export const stampsAgain = (state: CyclicalState): void => stampsOf(state).begin(STAMPS.made);
 /** The stamp drawn now: its long half in cells, the galaxy's twelve colours (four ages by three tones), its young share. */
-export const STAMP_NOW = { cells: 0, young: 0, gain: 1, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
+export const STAMP_NOW = { cells: 0, young: 0, gain: 1, /** (GALAXIES THAT LIVE: one that is still lumps has no heart to show.) */ core: true, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
 /** A galaxy's light as `drawDeep` puts it on the floor (-1: its ink as it is). */
 export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
 /** The giant or the dwarf drawn now, and the light its suns are to have (null: another galaxy, or its stamp). */
-const SWARM_NOW: { swarm: Swarm | null; want: number; older: number; shines: number[] } = { swarm: null, want: 0, older: 0, shines: [0, 0, 0, 0, 0, 0] };
+const SWARM_NOW: { swarm: Swarm | null; want: number; lies: number; older: number; shines: number[] } = { swarm: null, want: 0, lies: LIES, older: 0, shines: [0, 0, 0, 0, 0, 0] };
 const swarmInk = (tone: number, older: boolean): number => STAMP_NOW.ink(tone, older ? 1 : 0);
 /** The least half (cells) a galaxy is drawn sun by sun at. */
 export const SWARM_FROM = 2;
@@ -2214,7 +2248,7 @@ const NO_CELLS = { dens: new Uint8Array(0), shift: new Int8Array(0) };
 /** The galaxy `stampFor` was asked for last, put down: a giant and a dwarf sun by sun (`giants.ts`), another by its stamp. */
 function grainsAt(pixels: Uint32Array, w: number, h: number, x: number, y: number, stamp: Stamp, part: number): void {
   const { swarm, want, older, shines } = SWARM_NOW;
-  if (swarm !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, swarm, want, LIES, swarmInk, shines, older, part);
+  if (swarm !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, swarm, want, SWARM_NOW.lies, swarmInk, shines, older, part);
   else stampAt(pixels, w, h, x, y, stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, part, STAMP_NOW.gain);
 }
 /**
@@ -2233,16 +2267,20 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   const r = c.r[j];
   // The oval as `shapeAt` draws it: a spiral long and flat, turned by its trait; a giant and a dwarf round.
   const a = kindIx === 1 ? r * long : r;
-  const flat = kindIx === 1 ? SMUDGE.flat / long : 1;
+  const flat = kindIx === 1 ? (GALAXIES_LIVE.on ? leansTo(flatOf(trait, long), thickOf(true, formNow(source.state, i))) : SMUDGE.flat / long) : 1;
   // EACH GIANT ITS OWN, and each dwarf: no stamp, its own suns one by one (from where there is room for more than a cell or two).
   const swarms = !always && kindIx !== 1 && GIANT.on && ONE_LIGHT.on && STAMPS.on;
-  if (!always && !(swarms ? a >= SWARM_FROM : stampable(look, a, flat))) return null;
+  // (GALAXIES THAT LIVE: as its life has made it by now; lumps are seen as lumps however few cells they have.)
+  const form = GALAXIES_LIVE.on ? formNow(source.state, i) : null;
+  const lumpy = form !== null && form.rag > 0.3 && a >= SWARM_FROM;
+  if (!always && !(swarms ? a >= SWARM_FROM : stampable(look, lumpy ? Math.max(a, STAMPS.least) : a, flat))) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
   const seed = galaxySeed(state.u, state.n, state.cycle.matter, i);
   const giant = swarms && kindIx === 2 ? giantOf(state.cycle, patchIndexOf(state.cycle.matter.qx[i], state.cycle.matter.qy[i]), state.rails.f, allMeetings(state.cycle)) : null;
-  SWARM_NOW.swarm = giant !== null ? giantSwarm(giant, seed) : swarms ? dwarfSwarm(seed) : null;
-  const stamp: Stamp = swarms ? { look, seed, n: 0, half: Math.round(a), flat: giant?.flat ?? 1, tilt: giant?.lean ?? 0, arms: 0, bar: false, sense: 0, ...NO_CELLS } : stampsOf(state).get(look, kind, seed, a, flat, tilt, always || source.whole === true);
+  SWARM_NOW.lies = LIES;
+  SWARM_NOW.swarm = giant !== null ? giantSwarm(giant, seed, form === null ? 0 : Math.round(form.rag * 8)) : swarms ? dwarfSwarm(seed) : null;
+  const stamp: Stamp = swarms ? { look, seed, n: 0, half: Math.round(a), flat: giant?.flat ?? 1, tilt: giant?.lean ?? 0, arms: 0, bar: false, sense: 0, ...NO_CELLS } : stampsOf(state).get(look, kind, seed, a, flat, tilt, always || source.whole === true, form === null ? undefined : codeOf(form));
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
@@ -2255,19 +2293,25 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   const m = Math.min(1, Math.sqrt(state.rails.friction[i] * BURN_FULL));
   STAMP_NOW.young = state.rails.potential[i] * m;
   STAMP_NOW.cells = a;
+  STAMP_NOW.core = form === null || form.rag <= 0.5;
+  // (GALAXIES THAT LIVE: its suns are as bright together however small the room they stand in: one just lit burns hardest of all, so they stand the thicker.)
+  const gathered = form === null ? 1 : 1 / (form.size * form.size);
+  // (But never so thick that they close up: lumps are a few small places, each with black between its suns.)
+  const lies = LIES * Math.min(1.5, gathered);
   // A GALAXY'S LIGHT IS ONE SUM: as many grains as the light takes that it has at this distance, its core's taken off (`coreAt`).
   STAMP_NOW.gain = 1;
   if (swarms) {
-    const across = kindIx === 0 ? 0 : acrossOf(a);
-    SWARM_NOW.want = Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * a * a - across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core)));
+    SWARM_NOW.lies = lies;
+    const across = kindIx === 0 || !STAMP_NOW.core ? 0 : acrossOf(a);
+    SWARM_NOW.want = Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * gathered * a * a - across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core)));
     // (From the one colour its smudge has to its older suns' as its own sky comes.)
     // (A dwarf's suns are all of one age.)
     SWARM_NOW.older = kindIx === 0 ? 0 : smooth(Math.min(1, Math.max(0, Math.log(c.zoom[j] / ONE_LIGHT.from) / Math.log(ONE_LIGHT.full / ONE_LIGHT.from))));
     for (let tone = 1; tone <= 3; tone += 1) for (const old of [false, true]) SWARM_NOW.shines[tone - 1 + (old ? 3 : 0)] = lightOf(swarmInk(tone, old));
   } else if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
-    const across = kindIx === 0 ? 0 : acrossOf(a);
+    const across = kindIx === 0 || !STAMP_NOW.core ? 0 : acrossOf(a);
     const core = across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core));
-    STAMP_NOW.gain = grainsFor(stamp.thick, stamp.half, flat, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)));
+    STAMP_NOW.gain = grainsFor(stamp.thick, stamp.half, flat, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * gathered - core / (a * a)), lies);
   }
   return stamp;
 }
@@ -2309,7 +2353,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     const ink = MEET.on ? burstInk(state, i, inkOf(state, i, heat, 0, dwarfs)) : inkOf(state, i, heat, 0, dwarfs);
     // (No brighter than its own colour goes: past that it would turn white.)
     const colour = light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
-    const r = zoom < ZOOM.smudgeFrom ? 0 : smudgeRadius(zoom, traits[i]) * (lens === 1 ? 1 : lensFor(state, i));
+    const r = zoom < ZOOM.smudgeFrom ? 0 : smudgeRadius(zoom, traits[i]) * (lens === 1 ? 1 : lensFor(state, i)) * grownTo(state, i);
     if (holding !== null && i !== state.standIn?.dot && ((atHoles !== null && atHoles[i] === GIVES) || holds(holding, x, y, r * longOf(zoom) * SMUDGE.halo + 1))) {
       crowdAdd(HELD.crowd, x, y, r, colour, traits[i], zoom, i, light);
       continue;
@@ -3988,10 +4032,10 @@ export const webColours = (state: CyclicalState, palette: Palette, ground: numbe
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
   const z = Math.min(zoom, ZOOM.most);
   const trait = traitsOf(state.cycle)[i];
-  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1) * lensFor(state, i);
+  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1) * lensFor(state, i) * grownTo(state, i);
   // Only a spiral is long and flat; a giant and a dwarf are round.
   const long = (trait & 3) === 1 ? longOf(z) : 1;
-  return { half: r * long, flat: (trait & 3) === 1 ? SMUDGE.flat / long : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };
+  return { half: r * long, flat: (trait & 3) === 1 ? flatOf(trait, long) : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };
 };
 
 /** How long dot `i`'s oval is drawn at `zoom`, against the web's deepest. */

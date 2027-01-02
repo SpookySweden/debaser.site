@@ -5,6 +5,7 @@
  */
 import { makeEffects, PER_MARK } from './effects.js';
 import { call, messenger } from './far.js';
+import { makeHost } from './host.js';
 import { makeLook } from './look.js';
 import { meet } from './meet.js';
 import { makeSound } from './sound.js';
@@ -93,6 +94,47 @@ let pointed = -1;
 /** Left and right towards it are pressed every other frame: to the game one press is one step. */
 let stepped = false;
 
+/** The site lies over the game. Alone, or two here, the game waits then; online it never does: the other side plays on. */
+let covered = false;
+const paused = () => covered && !far;
+/** What there is to set, for the site to draw. `locked`: not now. */
+const settings = () => [
+  { id: 'sound', label: 'SOUND', kind: 'switch', on: !sound.told().quiet },
+  { id: 'loud', label: 'LOUDNESS', kind: 'range', value: Math.round(sound.told().loud * 100), from: 0, to: 100, step: 5 },
+  // (Another look is the page anew.)
+  { id: 'look', label: 'LOOK', kind: 'choice', value: scene ? 'real' : 'plain', options: [['real', 'THE REAL ONE'], ['plain', 'PLAIN SHAPES']], locked: Boolean(far), restarts: true },
+  { id: 'name', label: 'YOUR NAME ONLINE', kind: 'text', value: myName.value, most: 16 },
+  { id: 'keys', label: 'THE LINE OF KEYS', kind: 'switch', on: !help.classList.contains('away') },
+  { id: 'again', label: 'START AGAIN', kind: 'press', locked: Boolean(far) },
+  { id: 'next', label: 'NEXT MAP', kind: 'press', locked: Boolean(far) },
+  { id: 'alone', label: 'ALONE', kind: 'press', locked: Boolean(far) },
+  { id: 'here', label: '2 PLAYERS HERE', kind: 'press', locked: Boolean(far) },
+  { id: 'online', label: 'ONLINE, BY A LINK', kind: 'press', locked: Boolean(far) || !invite.hidden },
+];
+const SETS = {
+  sound: (on) => { if (Boolean(on ?? sound.told().quiet) === sound.told().quiet) sound.toggle(); },
+  loud: (value) => sound.setLoud(Number(value) / 100),
+  name: (value) => { myName.value = tidy(value); nameMe(); },
+  keys: (on) => help.classList.toggle('away', on === undefined ? undefined : !on),
+};
+/** Not in the middle of a game with somebody else. */
+const SETS_ALONE = {
+  look(value) { const to = new URL(location.href); if (value === 'plain') to.searchParams.set('plain', ''); else to.searchParams.delete('plain'); if (to.href !== location.href) location.replace(to); },
+  again: () => begin(look().map),
+  next: () => begin(look().map + 1),
+  alone: () => here(1),
+  here: () => here(2),
+  online: () => { if (invite.hidden) askSomebody(); },
+};
+const host = makeHost({
+  does: {
+    cover(on) { covered = on; held.clear(); tapped.clear(); sound.hush(paused()); if (!on) window.focus(); },
+    set(id, value) { if (Object.hasOwn(SETS, id)) SETS[id](value); else if (!far && Object.hasOwn(SETS_ALONE, id)) SETS_ALONE[id](value); },
+    bye() { sound.hush(true); if (far && !far.over) { far.over = true; far.channel.close(); } },
+  },
+  tells: { state: () => ({ online: Boolean(far) && !far.over, paused: paused() }), settings },
+});
+
 function begin(map) {
   // Alone without cards, to try things out; C gives one.
   game.start((map + game.maps()) % game.maps(), (Math.random() * 2 ** 32) >>> 0, players, players > 1 ? 1 : 0);
@@ -102,6 +144,7 @@ function begin(map) {
 function here(count) {
   players = count;
   begin(look().map);
+  host.settings();
 }
 
 /** What a button does is over when the game begins: the keys belong to the game again. */
@@ -137,6 +180,7 @@ function byLink(name) {
 function press(code, key) { held.add(code); tapped.add(key); }
 addEventListener('pointerdown', sound.wake);
 addEventListener('keydown', (event) => {
+  if (covered) return;
   sound.wake();
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = KEYS[event.code];
@@ -145,6 +189,7 @@ addEventListener('keydown', (event) => {
     if (!event.repeat) press(event.code, key);
   } else if (event.code === 'KeyM' && !event.repeat) {
     sound.toggle();
+    host.settings();
   } else if (game && !event.repeat && far && event.code !== 'KeyH') {
     // The map and the score are both sides' own.
   } else if (game && !event.repeat) {
@@ -330,13 +375,13 @@ function draw(now) {
   const time = Math.min(Math.max(now - drawnAt, 0) / 1000, 0.1);
   drawnAt = now;
   effects.step(time);
-  if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, jolt: STILL ? [0, 0] : [effects.jolt.x, effects.jolt.y], choosing: seen.picker < 0 ? null : chosenPlace(seen) });
+  if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, ...(STILL ? {} : effects.jolts()), choosing: seen.picker < 0 ? null : chosenPlace(seen) });
   else drawPlain(seen, wide, high);
   sound.hear(seen);
   drawScore(seen);
   drawHand(seen);
   drawNames(seen);
-  const won = far?.says || (seen.winner < 0 ? '' : `${callOf(seen.winner)} WINS`);
+  const won = far?.says || (paused() ? 'PAUSED' : '') || (seen.winner < 0 ? '' : `${callOf(seen.winner)} WINS`);
   if (says.textContent !== won) says.textContent = won;
 }
 
@@ -505,6 +550,13 @@ function drawHand(seen) {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  // It waits: nothing moves and next to nothing is drawn, so that what lies over it has the computer.
+  if (paused()) {
+    owed = 0;
+    last = now;
+    if (now - drawnAt > 250) draw(now);
+    return;
+  }
   // Ahead of the other side: a little slower, so that both guess equally much.
   const slower = far ? 1 - Math.min(Math.max(far.lead, 0), 10) / 200 : 1;
   owed = Math.min(owed + ((now - last) / 1000) * FRAMES * slower, MOST_AT_ONCE);
@@ -543,7 +595,7 @@ function talk(now) {
 /** Side 0 calls, side 1 answers. What is played here goes on until they have met. */
 async function beginFar(side, passes) {
   const servers = [{ urls: 'stun:stun.cloudflare.com:3478' }];
-  const gone = () => { if (far && !far.over) { far.over = true; far.says = 'THE OTHER SIDE HAS LEFT'; } };
+  const gone = () => { if (far && !far.over) { far.over = true; far.says = 'THE OTHER SIDE HAS LEFT'; host.state(); } };
   const terms = { map: Math.floor(Math.random() * game.maps()), seed: (Math.random() * 2 ** 32) >>> 0 };
   const line = await call({ side, passes, servers, terms, gone });
   players = 2;
@@ -554,6 +606,9 @@ async function beginFar(side, passes) {
   game.start_far(line.terms.map, line.terms.seed, players, side, DELAY);
   far = { side, channel: line.channel, lead: 0, sent: 0, named: 0, moved: performance.now(), says: '', over: false };
   globalThis.ROUNDS = { game, look, far, sound, drawn: scene ? 'look' : 'plain' };
+  sound.hush(false);
+  host.state();
+  host.settings();
   says.textContent = '';
   who.hidden = false;
   nameMe();
@@ -582,6 +637,8 @@ try {
   pen = scene ? null : canvas.getContext('2d', { alpha: false });
   if (!scene && !pen) { const plain = canvas.cloneNode(); canvas.replaceWith(plain); canvas = plain; pen = canvas.getContext('2d', { alpha: false }); }
   begin(0);
+  draw(performance.now());
+  host.ready();
   if (link || asked.has('far')) {
     // Who follows a link comes second; `?far=` is for the page this one is framed in, which says who is who.
     menu.hidden = true;
@@ -597,4 +654,5 @@ try {
   globalThis.ROUNDS ??= { game, look, far, sound, drawn: scene ? 'look' : 'plain' };
 } catch (error) {
   says.textContent = `The game did not load (${error.message}). Reload the page to try again.`;
+  host.cannot(error.message);
 }

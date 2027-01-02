@@ -5,7 +5,7 @@ import { AIR, TILT, airDistance, descentOf } from './air';
 import { sunk } from './grand';
 import { GROUND } from './ground';
 import { darkOf } from './hole-far';
-import { gasDistance, goesIn } from './gas/live';
+import { gasDistance, gasGrows, gasPace, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit, notchOf } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
@@ -29,6 +29,15 @@ import {
   rulerAt, stretched, tipPitch, turnToward, visitAt, visitTarget,
 } from './whereabouts';
 
+/** How much of its way the last step brought the flight on. */
+let came = 0;
+/** INTO A GAS WORLD: how much nearer this picture may bring the world one flies to, while the flight waits for its air (`gasGrows`; null: as ever). */
+let grows: ReturnType<typeof gasGrows> = null;
+/** How many cells the world one flies to is across its radius, from where the last picture was seen. */
+function cellsOf(state: StarState, visit: Visit, values: Values): number {
+  const { camera } = state, at = visitTarget(state, visit, visitAt);
+  return (Math.max(state.w, state.h) * 0.55 * radiusOf(state, visit, values)) / Math.max(1e-9, Math.hypot(at.x - camera.x, at.y - camera.y, at.z - camera.z));
+}
 /** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag (`dx`, `dy`) or by itself. */
 export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
@@ -69,7 +78,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   // (Motion off, OMEGA: there is no trip, each still picture is of the place gone to.)
   const there = env.still === true && state.features.omega;
-  visit.arrive = there ? 1 : Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
+  // (INTO A GAS WORLD: slower while its air is still growing, so that nothing goes over into another in sight.)
+  came = gasPace(state, goesIn(state, visit.system, visit.planet) ? cellsOf(state, visit, values) : 0) / 60 / visit.seconds;
+  grows = gasGrows(state);
+  visit.arrive = there ? 1 : Math.min(1, visit.arrive + came);
   if (there) state.outer.slip = 0;
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
   const road = state.turn !== undefined && state.portrait !== null;
@@ -363,7 +375,7 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     side = Math.hypot(px, py, pz);
   }
   const angle = Math.acos(cos);
-  const before = kept !== undefined && (kept.slowed || kept.onward) ? kept.arrive : Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
+  const before = kept !== undefined && (kept.slowed || kept.onward) ? kept.arrive : Math.max(0, visit.arrive - came);
   const goal: Vec = { x: ex / end, y: ey / end, z: ez / end };
   let onward = kept !== undefined && kept.onward ? { ...kept.place } : null;
   const at = (a: number, out: Vec): Vec => {
@@ -412,7 +424,8 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
   if (kept !== undefined && onward !== null) roundWith(onward, kept.goal, goal, ease(before));
   const was = at(before, flownWas);
   // What earlier frames were held back is made up now where it may be (so a flight keeps its time when it can).
-  visit.arrive = Math.min(1, visit.arrive + (owed.get(visit) ?? 0));
+  // (But for what a gas world's air is waited for: that was no delay, and at one go it would all be made up in sight.)
+  if (grows === null) visit.arrive = Math.min(1, visit.arrive + (owed.get(visit) ?? 0));
   owed.delete(visit);
   if (!near(was, at(visit.arrive, flownNow))) {
     let [lo, hi] = [before, visit.arrive];
@@ -460,10 +473,10 @@ function goRound(visit: Visit, kept: Way, camera: Camera, target: Vec, fx: numbe
   const cos = kept.look.x * fx + kept.look.y * fy + kept.look.z * fz;
   const left = Math.acos(Math.max(-1, Math.min(1, cos)));
   const most = MOST_TURN * 0.95;
-  const away = Math.max(distance, kept.away / CLOSING);
+  const away = Math.max(distance, kept.away / (grows === null ? CLOSING : Math.min(CLOSING, Math.exp(grows.most))));
   const look = roundTo(kept.look, to, left <= most ? 1 : most / left, { x: 0, y: 0, z: 0 });
   [camera.x, camera.y, camera.z] = [target.x - look.x * away, target.y - look.y * away, target.z - look.z * away];
-  const late = kept.late + 1;
+  const late = kept.late + Number(grows === null || !grows.waits);
   visit.arrive = left <= most && away === distance ? 1 : Math.min(visit.arrive, 1 - 1e-6);
   if (visit.arrive < 1 && late >= LATEST) {
     // (A world whose year is short, time run fast, turns its day side away quicker than the view can follow: he is there, on the side he has come to, and

@@ -6,10 +6,10 @@
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
 import { FAR, GOES, NONE, type Ring, SURE, TONES, followAll, less, lookAll, ringRound, rowOf, toldTo } from './near';
-import { RING, bentBy, ringShown, tallest, tendRing } from './rings';
+import { BENT_BY, RING, bentBy, ringShown, tallest, tendRing } from './rings';
 import { tendRows } from './rows';
 import { LEVELS, WINDOW, type Skin, calm, ready } from './skin';
-import { type Room, levelsTo, roomFor } from './tops';
+import { type Room, levelsTo, roomFor, roomPiece } from './tops';
 import { DEEP } from './way';
 
 export type GasView = {
@@ -17,6 +17,8 @@ export type GasView = {
   cx: number; cy: number; r: number; height: number; focal: number;
   /** The height the wheel is taking it to (absent: it hangs still). */
   goes?: number;
+  /** How far the near clouds have come (0: there are none yet, 1 or absent: wholly): as they come they rise out of their decks, the nearest first (`near.ts` `toldTo`), and `comesIn`: how much of that a step is. */
+  comes?: number; comesIn?: number;
   /** The clock, in steps of a sixtieth, and how high the camera will be so many steps on (absent: nothing is foretold, what is near is worked out at once). */
   now?: number; later?: (steps: number) => number;
   /** Toward its sun, and the world's own frame, both in the frame facing it: x right, y down, z away. */
@@ -40,7 +42,7 @@ export type GasView = {
 
 /** A view with every field there, in one order, whatever it has none of said so: the browser makes the drawer's quick code for one shape of it, and threw that away each time a ring, a moon or the wheel's way came or went. */
 export const viewed = (v: GasView): GasView => ({
-  cx: v.cx, cy: v.cy, r: v.r, height: v.height, focal: v.focal, goes: v.goes, now: v.now, later: v.later, lx: v.lx, ly: v.ly, lz: v.lz, frame: v.frame, sun: v.sun, black: v.black, clock: v.clock, ground: v.ground,
+  cx: v.cx, cy: v.cy, r: v.r, height: v.height, focal: v.focal, goes: v.goes, comes: v.comes ?? 1, comesIn: v.comesIn ?? 0, now: v.now, later: v.later, lx: v.lx, ly: v.ly, lz: v.lz, frame: v.frame, sun: v.sun, black: v.black, clock: v.clock, ground: v.ground,
   two: v.two, ring: v.ring, ringOf: v.ringOf, sunWide: v.sunWide, moons: v.moons, dye: v.dye, still: v.still,
 });
 
@@ -50,8 +52,8 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (v: number): number => { const c = clamp01(v); return c * c * (3 - 2 * c); };
 /** How many cells apart the net's points are. */
 export const NET = 4;
-/** What the last picture did, for the checks. */
-export const DONE = { nodes: 0, looks: 0, rows: 0, fine: 0 };
+/** What the last picture did, for the checks. (Fractions to begin with: `RING` in `rings.ts` says why.) */
+export const DONE = { nodes: 0.5, looks: 0.5, rows: 0.5, fine: 0.5 };
 
 /** Under this height over the middle top one is among the first clouds, at the middle top wholly (in radii). */
 const AMONG = 0.32 * DEEP;
@@ -210,7 +212,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   DONE.fine = finest;
   // How much the clouds' height is to be seen: nothing while they are thinner than a fraction of a cell.
   // (Told line by line, below: a cloud `FAR_OFF` away is a few cells high.)
-  const FAR_OFF = toldTo(height, focal);
+  const { comes = 1, comesIn = 0 } = v, FAR_OFF = toldTo(height, focal) * comes;
   const relief = FAR_OFF > 0.002 ? 1 : 0;
   const inAir = depthNow(height);
   const [sr, sg, sb] = v.sun;
@@ -239,7 +241,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
       if (UP[g] > highest) highest = UP[g];
       if (UP[g] < lowest) lowest = UP[g];
     }
-    tendRing({ skin, look, ink, focal, height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, { from, to, highest, lowest, now: v.now, later: v.later, still: v.still === true });
+    tendRing({ skin, look, ink, focal, height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, comes, comesIn, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, { from, to, highest, lowest, now: v.now, later: v.later, still: v.still === true });
     struck = SPARKS.some((p) => p.light > 0);
     const it = ringShown();
     findAll(it, cols * lines, round, camX, camY, perRad / cosLat, perRad, height, ((camX - it.x) / perRad) * cosLat, (it.y - camY) / perRad, stands === Infinity ? Infinity : stands + 0.03, struck);
@@ -350,7 +352,8 @@ let BENT = false, CO0 = new Float32Array(0), UP0 = new Float32Array(0);
  * lines' own columns and tangents are in `CO` and `UP`; the answers take their place.
  */
 function findAll(it: ReturnType<typeof ringShown>, many: number, round: number, x: number, y: number, perEast: number, perNorth: number, height: number, east: number, north: number, clears: number, struck: boolean): void {
-  const f = FA, [bent, least] = bentBy(height, x, y, perEast, perNorth);
+  bentBy(height, x, y, perEast, perNorth);
+  const f = FA, bent = BENT_BY[0], least = BENT_BY[1];
   if (bent > 2) followAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f, bent, least);
   else lookAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f);
   // (The lightning wants to know where each line went, before the answers take its place.)
@@ -750,8 +753,11 @@ function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEn
 }
 /** The most points its net can have in a picture so wide and high (`drawGas`: two cells apart for a ball under 130 across its radius, else four): a kernel is laid out for all of them at once, or it was laid out anew at every size the ball grew to. */
 const netMost = (w: number, h: number): number => Math.max((Math.ceil(w / NET) + 3) * (Math.ceil(h / NET) + 3), (Math.min(150, Math.ceil(w / 2)) + 3) * (Math.min(150, Math.ceil(h / 2)) + 3));
-/** A world's kernel laid out before it is first drawn. */
-export function roomAhead(skin: Skin, w: number, h: number): void { if (R.length < netMost(w, h)) netOf(netMost(w, h)); roomFor(skin, w * h, netMost(w, h), SKY_TABLES); }
+/** A world's kernel laid out before it is first drawn, one piece a call; true: there is nothing left to lay. (`most`: with room for a map so large.) */
+export function roomAhead(skin: Skin, w: number, h: number, most = 0): boolean {
+  if (R.length < netMost(w, h)) { netOf(netMost(w, h)); return false; }
+  return roomPiece(skin, w * h, netMost(w, h), SKY_TABLES, most);
+}
 function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: Skin, ink: Float32Array, x0: number, x1: number, y0: number, y1: number, cols: number, step: number, finest: number, near: number, struck: boolean): void {
   const { black, dye } = v;
   const kr = black & 255, kg = (black >>> 8) & 255, kb = (black >>> 16) & 255;

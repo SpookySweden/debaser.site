@@ -25,6 +25,8 @@ import type { Body, Sun, SystemBodies } from '../bodies';
 import { bodiesOf } from '../layers';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
+import { BY_SUN } from './by-sun-switch';
+import { heatBySun, litBySun, whiteBySun } from './by-sun';
 import { BELTS, BIOME, BIOMES, beltsOf, isSea, isSeaIce, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
@@ -33,7 +35,7 @@ import { GROWN_FIRE } from './grown/fire';
 import { firePast } from './grown/fire-thread';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, SOFT_AT, TONES, huedPaletteOf, mixBelts, softNear } from './palette';
+import { GLOWS, LAND_COLOURS, SOFT_AT, TONES, huedPaletteOf, mixBelts, paletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
@@ -45,6 +47,8 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
+import { aliveOf, inkStep, rockInks, type Alive } from './alive';
+import { growLand } from './alive-land';
 import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { CLOUD_DAY, CLOUD_DEEP, CLOUD_ONE, DOTS_UP, LEVEL_BY, ONE_DOTS, ONE_LIGHT, REACH_BY, SLOPES, STEP_BY, STEP_FINE, STILL, airInk, airLeast, airTables, cloudFrame, cloudStep, dotsFrame, oneInks, oneShare } from './one-light';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
@@ -88,6 +92,8 @@ type Seen = {
 };
 
 export type TerrainState = {
+  /** How far what grows on a planet has come up by now (`alive.ts`); unset: all of it. */
+  alive?: Alive;
   seen: Map<string, Seen>;
   /** The universe's bodies (bodies.ts), made the first time a world is asked for. */
   bodies: SystemBodies[] | null;
@@ -442,6 +448,8 @@ export type GlobeView = {
   /** Its own colour (as the sky draws it) and its sun's. */
   colour: number;
   sun: number;
+  /** How hot that sun is as it is now, 0 red to 1 blue (by-sun.ts `heatShown`; null: its colour is not its heat's, a chosen set's or a layer's); not given: as the world was made under. */
+  sunHeat?: number | null;
   /** Its air's shell, a share of its radius (closeup.ts airOf; 0 none). */
   airHeight: number;
   /** How far its galaxy's age has come, 0 to 1 (none: grown up): how long there has been life on it, as far as anybody knows (`ozone.ts`). */
@@ -752,17 +760,24 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
   out[DETAIL_W * DETAIL_H] = 1;
 }
 
+/** WORLDS BY THEIR SUN (by-sun.ts): the heat of the sun that colours this world now; none with the switch off, or where colours are not light. */
+const heatHere = (w: World, v: GlobeView): number | undefined => (!BY_SUN.on || v.inks !== undefined || v.sunHeat === null ? undefined : heatBySun(v.sunHeat ?? w.sunHeat));
+
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}`;
+  const heat = heatHere(w, v);
+  // (Rock by cause, with that switch on, is a bare world's true colour: no plain rock in its place.)
+  const coming = heat === undefined ? inkStep(aliveOf(ts.alive, w.key)) : undefined;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}:${heat ?? ''}${coming === undefined ? '' : `:${coming}`}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
   const inks = { world: v.colour, sun: v.sun };
   const read = w.read;
-  const inkedOf = (near: boolean): Uint32Array => v.inks ?? (read ? fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255)) : huedPaletteOf(w, v.palette, inks, near));
-  const pal = inkedOf(false);
-  const palNear = inkedOf(true);
+  const inkedOf = (near: boolean): Uint32Array => v.inks ?? (read ? fourInks(w, huedPaletteOf(w, v.palette, inks, near, heat ?? null), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255)) : huedPaletteOf(w, v.palette, inks, near, heat ?? null));
+  const grownOf = (near: boolean): Uint32Array => (v.inks === undefined ? rockInks(inkedOf(near), coming, () => paletteOf(w, v.palette, inks, LAND_COLOURS.mode, near, null)) : inkedOf(near));
+  const pal = grownOf(false);
+  const palNear = grownOf(true);
   const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
@@ -789,7 +804,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
       soft.near[n] = palNear[SOFT_AT[n]];
     }
   }
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w));
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w), heat);
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
@@ -2328,6 +2343,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
   const baked = warming || lift !== null ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // LIFE SEEN FROM AFAR: this ground as far grown as life has come over it; a view held at rest is taken anew for it.
+  if (!warming && growLand(wt, aliveOf(ts.alive, w.key))) ts.rest = undefined;
   // FIRE AND TIME: the land's past, worked out in a helper for where the view stands (nothing of it is drawn yet).
   if (GROWN_FIRE.on && w.grown && !warming && ts.whole !== true && now.camera !== undefined) firePast.now?.look(w, wt.rivers, now.camera.px, now.camera.py, now.camera.pz, now.airClock ?? now.clock, (now.now ?? now0)() / 1000);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
@@ -2339,15 +2356,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   whose = ts;
   const manmade = v.manmade;
   const black = pixel(0, 0, 0);
-  const white = v.palette.white ?? pixel(255, 255, 255);
+  // (WORLDS BY THEIR SUN: cloud, haze and glint are white in that sun's light.)
+  const white = whiteBySun(v.palette.white ?? pixel(255, 255, 255), heatHere(w, v));
   let glint = mix(white, v.sun, 0.3);
   let glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
   let glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
   const rippleTime = ((now.airClock ?? now.clock) * RIPPLE_SLOW * 65536) | 0;
   const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
   const lightDim = mix(lightOn, black, 0.45);
-  const cloudLit = mix(v.colour, white, 0.8);
-  const cloudShade = mix(v.colour, white, 0.5);
+  // (WORLDS BY THEIR SUN: a cloud is white in its sun's own light; the haze low in the sky, `white`, is that light scattered.)
+  const sunWhite = litBySun(v.palette.white ?? pixel(255, 255, 255), heatHere(w, v));
+  const cloudLit = mix(v.colour, sunWhite, 0.8);
+  const cloudShade = mix(v.colour, sunWhite, 0.5);
   const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
   let cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
   const stormCol = mix(black, mix(v.colour, white, 0.45), 0.7);
@@ -2685,7 +2705,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const duskness = Math.max(0, 1 - Math.abs(muCam) / 0.2);
     for (let n = 0; n < DECK_TONES; n += 1) {
       const thickK = n / (DECK_TONES - 1);
-      let c = mix(mix(cloudLit, white, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
+      let c = mix(mix(cloudLit, sunWhite, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
       c = mix(mix(cloudNight, black, thickK * 0.45), c, dayK);
       c = mix(c, cloudDusk, duskness * (0.75 - 0.35 * thickK));
       if (two) c = skyInTwo(c, ofTwo * twoSky);
@@ -6097,10 +6117,15 @@ function asBright(hue: number, ink: number): number {
 const CLOUD_OUT = 0.15;
 /** CLIMATE FIRST: how far the map bends where the grid is read under the winds' law (cells; belts stay belts); from what cover on the sky shuts, and how fast. */
 const BENDS = 1.6;
-const SHUTS = 0.55;
-const SHUT_BY = 1.3;
+const SHUTS = 0.76;
+const SHUT_BY = 3;
 /** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
 const RAGGED = 0.3;
+/**
+ * ...and BROKEN CLOUD: where the air holds much water the great fronts don't run together (a sky keeps its gaps, `../climate.ts` `FILLS`), but between them stand small ones, in fields, torn, and thin veils: more of the sky is cloud, and it has as much edge for it
+ * as before. `from`, `full`: of the weather's cover; `level`, `more`: how high the map must stand for one, and how much less where there is much water; `small`: how many times smaller than the fronts; `thick`: how soon thin is thick.
+ */
+export const BROKEN = { from: 0.38, full: 0.7, level: 0.82, more: 0.34, small: 4, thick: 0.9 };
 /** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
 const LANES = 0.45;
 const LANE_WIDE = 0.06;
@@ -6187,7 +6212,15 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
     const lane = Math.abs(bend - 0.5) / LANE_WIDE;
     if (lane < 1 && cover > 0.35 && cover < 0.95 && more === 0) d -= LANES * (1 - lane) * Math.min(1, (cover - 0.35) * 5, (0.95 - cover) * 10);
   }
-  return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
+  d -= 0.72 - 0.42 * cover * 0.85;
+  // (Not in a great storm, whose air is all its own.)
+  if (winds && more === 0 && cover > BROKEN.from && d < BROKEN.thick) {
+    const t = Math.min(1, (cover - BROKEN.from) / (BROKEN.full - BROKEN.from));
+    const one = detailRead(detail, u * BROKEN.small + 61, mirror(vv * BROKEN.small));
+    const broken = ((one < 1 ? one : 1) - BROKEN.level + BROKEN.more * t * t * (3 - 2 * t)) * BROKEN.thick;
+    if (broken > d) d = broken;
+  }
+  return d - out * out * 1.4;
 }
 
 /**

@@ -135,12 +135,26 @@ void main() {
   colour = vec4((texture(picture, uv + d * vec2(-1, -1)).rgb + texture(picture, uv + d * vec2(1, -1)).rgb + texture(picture, uv + d * vec2(-1, 1)).rgb + texture(picture, uv + d).rgb) * 0.25 + texture(finer, uv).rgb, 1);
 }`;
 const LAST_FRAGMENT = `#version 300 es
-precision highp float; in vec2 uv; out vec4 colour; uniform sampler2D picture; uniform sampler2D glow; uniform float glows; uniform vec2 jolt;${GRADE}
-void main() { vec2 at = uv - jolt; vec3 c = graded(texture(picture, at).rgb + texture(glow, at).rgb * glows, uv); colour = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 1); }`;
+precision highp float; in vec2 uv; out vec4 colour; uniform sampler2D picture; uniform sampler2D glow; uniform float glows; uniform vec2 jolt; uniform float apart; uniform vec2 size;${GRADE}
+/** Post Processing's chromatic aberration: along the way outwards first the red of a place, then its green, then its blue. */
+vec3 split(vec2 at) {
+  vec2 out_ = 2.0 * at - 1.0, way = -out_ * dot(out_, out_) * apart;
+  int many = clamp(int(length(size * way / 2.0)), 3, 16);
+  vec3 sum = vec3(0), all = vec3(0);
+  for (int i = 0; i < many; i++) {
+    float t = clamp((float(i) + 0.5) / float(many) * 3.0 - 0.5, 0.0, 2.0);
+    vec3 part = t < 1.0 ? vec3(1.0 - t, t, 0) : vec3(0, 2.0 - t, t - 1.0);
+    sum += texture(picture, at + way * float(i) / float(many)).rgb * part; all += part;
+  }
+  return sum / all;
+}
+void main() { vec2 at = uv - jolt; vec3 c = graded(split(at) + texture(glow, at).rgb * glows, uv); colour = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 1); }`;
 /** The profile "Card": what is behind the one who chooses. */
 const CHOOSING = { name: 'Card', grade: { hue: -55, sat: -100, exposure: -3.5, contrast: -50, lift: [0.8242, 0.9854, 1], gamma: [1, 1, 1], gain: [1, 1, 1] } };
 /** Who chooses stands large at the foot of the picture: how large, and how high the top of the head. */
 const LARGE = { radius: 18.5, top: 1.2 };
+/** Chromatic aberration of the profile "Default", at rest. */
+const SPLIT = 0.02;
 /** Bloom of the profile "Default": 35, from 1.2 on, as far as 7. */
 const GLOW = { power: 2 ** 3.5 - 1, from: toLinear(1.2), far: 7 };
 
@@ -352,7 +366,9 @@ export async function makeLook(canvas) {
     if ((shadowMany + 6) * 6 > shadowList.length) { const more = new Float32Array(shadowList.length * 2); more.set(shadowList); shadowList = more; }
     for (const p of [a, b, d, a, d, c]) { shadowList.set([p[0], p[1], a[0], a[1], b[0], b[1]], shadowMany * 6); shadowMany += 1; }
   }
-  const from = (x, y) => [x - LIGHT.x, y - LIGHT.y];
+  /** Where the light is now: it swings with the jolts. */
+  let lamp = [LIGHT.x, LIGHT.y];
+  const from = (x, y) => [x - lamp[0], y - lamp[1]];
   function shadeBox(x, y, wide, high, turn) {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     shade([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [i * wide / 2, j * high / 2]).map(([i, j]) => from(x + i * c - j * s, y + i * s + j * c)));
@@ -488,7 +504,8 @@ export async function makeLook(canvas) {
 
   /** One picture of the game, `time` after the last one. `effects` adds what flies about, `jolt` is how far it is shaken;
    *  `choosing`: where the card is that is before who chooses. */
-  function draw(seen, time, { effects, jolt = [0, 0], choosing = null } = {}) {
+  function draw(seen, time, { effects, jolt = [0, 0], swung = [0, 0], split = 0, choosing = null } = {}) {
+    lamp = [LIGHT.x + swung[0], LIGHT.y + swung[1]];
     const [fullWide, fullHigh] = [canvas.width, canvas.height];
     const unit = Math.min(fullWide / VIEW.x, fullHigh / VIEW.y) / 2;
     const [wide, high] = [Math.max(Math.round(VIEW.x * 2 * unit), 2), Math.max(Math.round(VIEW.y * 2 * unit), 2)];
@@ -534,13 +551,13 @@ export async function makeLook(canvas) {
     gl.bindVertexArray(shadows);
     gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, shadowList.subarray(0, shadowMany * 6), gl.STREAM_DRAW);
-    instruct(programs.shadow, { view, from: [LIGHT.x, LIGHT.y], radius: LIGHT.radius });
+    instruct(programs.shadow, { view, from: lamp, radius: LIGHT.radius });
     gl.drawArrays(gl.TRIANGLES, 0, shadowMany);
 
     gl.disable(gl.BLEND);
     gl.bindVertexArray(blank);
     into(main);
-    instruct(programs.back, { shapes: behind.texture, shadow: shadow.texture, lamp: pictures.light, fog: FOG, scatter: SCATTER, ambient: AMBIENT, from: [LIGHT.x, LIGHT.y, LIGHT.size, 0], view, power: LIGHT.power, thick: [FOG_THICK, SOFT], ...tableOf(art) });
+    instruct(programs.back, { shapes: behind.texture, shadow: shadow.texture, lamp: pictures.light, fog: FOG, scatter: SCATTER, ambient: AMBIENT, from: [...lamp, LIGHT.size, 0], view, power: LIGHT.power, thick: [FOG_THICK, SOFT], ...tableOf(art) });
     whole();
 
     gl.enable(gl.BLEND);
@@ -549,7 +566,7 @@ export async function makeLook(canvas) {
     if (choosing) drawChooser(seen.picker, choosing, time);
     else drawPlay(seen, time, effects);
     send();
-    glowAndGrade(main, [fullWide, fullHigh], jolt);
+    glowAndGrade(main, [fullWide, fullHigh], jolt, SPLIT + split);
   }
 
   /** The map, what moves on it, and everybody on it. */
@@ -582,7 +599,7 @@ export async function makeLook(canvas) {
   }
 
   /** What is bright glows: smaller and smaller, and back up; then the colours of the main camera, and onto the page. */
-  function glowAndGrade(main, [fullWide, fullHigh], jolt) {
+  function glowAndGrade(main, [fullWide, fullHigh], jolt, apart) {
     const [wide, high] = [main.wide, main.high];
     const [halfWide, halfHigh] = [Math.max(wide >> 1, 1), Math.max(high >> 1, 1)];
     gl.disable(gl.BLEND);
@@ -611,7 +628,7 @@ export async function makeLook(canvas) {
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.viewport((fullWide - wide) >> 1, (fullHigh - high) >> 1, wide, high);
-    instruct(programs.last, { picture: main.texture, glow: source.texture, glows: GLOW.power, jolt: [jolt[0] / VIEW.x / 2, jolt[1] / VIEW.y / 2], ...mainTable });
+    instruct(programs.last, { picture: main.texture, glow: source.texture, glows: GLOW.power, jolt: [jolt[0] / VIEW.x / 2, jolt[1] / VIEW.y / 2], apart: apart * 0.05, size: [wide, high], ...mainTable });
     whole();
   }
   return { setMap, draw, skins: SKINS, dress: (number) => { asked = ARTS[number]; dress(asked); } };

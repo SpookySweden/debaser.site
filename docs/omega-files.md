@@ -127,7 +127,9 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | File | What it does |
 |---|---|
 | `starfieldplus/nebula/live.ts` | the page's side: which picture is shown of each cloud, how one takes another's place, what the helper is asked for |
+| `cyclical/clouds-switch.ts` | THE CLOUDS FROM NEAR: their four switches (`MET`: near, inside, dark, the wheel's aim at a cloud), all off; `?nebulae=1` all on for one tab, `?nebulae=0` all off |
 | `nebula/kept.ts` | a kept picture: painted by the helper, laid on the screen by the page |
+| `nebula/laying.ts` | the kernel that lays pictures kept in depths and looks through soft gas (text in `laying-kernel.ts`; from `Temp/nebula-near/laying.c`, by `build-laying.sh`) |
 | `nebula/helper.ts`, `nebula.worker.ts`, `boot.ts` | the helper thread, its messages, where it starts |
 | `nebula/volume.ts`, `makers.ts`, `march.ts` | a cloud: its gas, when its suns' front reaches each place, its light; the kinds; what a line of sight goes through |
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
@@ -367,6 +369,21 @@ The same universe again from its start, with one cause changed: the same web, an
 | `through-here.ts` | on a page: pins the tab to the universe's start, at the reader's own CYCLE |
 
 Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
+
+## Life seen from afar (`?life=1`)
+A world is bare until its life comes, greens, and goes bare again when its sun swells: by its own sun's book, never by a number given. Off without the address: no word, no mark, no cell changed.
+
+| File | What |
+|---|---|
+| `../../life/where.ts` | what life needs (light, air, water, enough of it mild, time) and its dates. Pure |
+| `../../life/worlds.ts` | THE ONE SHAPE of a living world (`LivingWorld`): when it stirs, greens, is over, or why it never lives; `stageOf`, `greenOf`, `seaOf`, `whyOf` at an age. Pure. Whoever lives there is hung on its `id` |
+| `life-switch.ts`, `../addresses/life.ts` | the switch, its words to the sky, the corner's line |
+| `life-live.ts` | the sky's half: a galaxy's worlds out of its book, the hover's words, the counts, the marks (a map's, put away by the corner's key) |
+| `../starfieldplus/terrain/alive.ts` | what the ground is told (`TerrainState.alive`: undefined where nobody asks), what lies bare under each living kind, a world's inks till its life comes |
+| `../starfieldplus/terrain/alive-land.ts` | each spot's turn, by height, kind and patches of chance; written into the tiles' own kinds, so an edge of green moves over the land |
+
+To be told how far a world has grown, ask `alive(system, planet)` on the drawing thread when one comes to it; it is set anew each step. The new land does not ask yet: with `?land=1` a bare world is still green there.
+Proof: `Temp/check-omega-life.cjs` (`--plants`); pictures `Temp/LIFE/stills.cjs`; the count of worlds `Temp/LIFE/census.cjs`; in a browser `scripts/drive-omega-life-key.cjs`.
 
 ## One system that outlives its universe (THE DEVICE, `?device=1`)
 

@@ -28,8 +28,9 @@ async function open(folder, { wide = 1920, tall = 1040, address = '/forum', serv
 /** Into a galaxy, and to a gas world there: one with a moon, the first. (`k`, `p`.) */
 async function toGas({ sky }) {
   for (let n = 0; n < 60; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 4 === 0) await sky((nth) => { const g = globalThis.__gas, lit = g.shines(); if (lit.length > 0) g.dive(lit[nth % lit.length]); }, n / 4); /* (Another each time, and only one that shines now and for a while yet: in a galaxy that never lit, all is rightly black.) */ await nap(500); }
-  const at = await sky(() => { const { state, gas } = globalThis.__gas, list = state.galaxy.systems; for (const moons of [1, 0]) for (let k = 0; k < list.length; k += 1) for (let p = 0; p < list[k].planets.length; p += 1) if (list[k].planets[p].moons.length >= moons && gas(k, p) !== null) { globalThis.__gas.go(k, p); return { k, p, moons: list[k].planets[p].moons.length, ring: !!list[k].planets[p].ring }; } return null; });
-  if (at === null) throw new Error('no gas world here');
+  // (Only one that is there: its sun shines now. Flown to before its sun is born, or after, all hands answer over an empty sky: 2 January 2027, cycle 689.)
+  const at = await sky(() => { const { state, gas, sun } = globalThis.__gas, list = state.galaxy.systems, seen = {}; for (const moons of [1, 0]) for (let k = 0; k < list.length; k += 1) for (let p = 0; p < list[k].planets.length; p += 1) { const one = list[k].planets[p]; if (one.moons.length < moons || gas(k, p) === null) continue; const how = one.gone || one.lost ? 'gone' : String(sun(k)); seen[how] = (seen[how] ?? 0) + 1; if (how !== 'shining') { seen.first ??= [k, p, how]; continue; } globalThis.__gas.go(k, p); return { k, p, moons: one.moons.length, ring: !!one.ring, seen }; } return { none: true, seen }; });
+  console.log('gas world', JSON.stringify(at)); if (at.none) throw new Error('no gas world under a shining sun here');
   for (let n = 0; n < 60 && !(await sky(() => (globalThis.__gas.state.galaxy.visit?.arrive ?? 0) >= 1)); n += 1) await nap(500);
   return at;
 }
