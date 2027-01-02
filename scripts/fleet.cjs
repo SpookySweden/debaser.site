@@ -65,7 +65,7 @@ const keep = opt('--keep', '');
 const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Boolean);
 
 /** Checks too long for one computer, that can run in parts (`--shard 1/4`): a computer to each part. */
-const PARTS = { 'check-omega-laws.cjs': 4, 'check-country.cjs': 4 };
+const PARTS = { 'check-omega-laws.cjs': 4, 'check-country.cjs': 4, 'check-crowns.cjs': 2 };
 /** Checks that were asked for but stay at home (scripts/fleet-home.json says why): named at the end, never counted as passed. */
 let atHome = [];
 /** The checks the runner really runs (its own plan): it leaves some out of every suite, whoever names them. */
