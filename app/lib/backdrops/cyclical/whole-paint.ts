@@ -32,7 +32,7 @@ const INKS: Inks = [[88, 65, 168], [136, 69, 169], [191, 76, 161], [232, 86, 136
 const GREY: Inks = [[70, 72, 84], [92, 94, 106], [114, 116, 127], [136, 138, 148], [160, 162, 170], [184, 186, 192], [208, 210, 214]];
 const BLUE: Inks = [[44, 62, 128], [62, 88, 166], [84, 116, 198], [112, 146, 224], [148, 178, 242], [192, 212, 252], [244, 248, 255]];
 const RED: Inks = [[74, 34, 84], [112, 38, 84], [156, 46, 78], [200, 62, 66], [232, 96, 62], [248, 150, 80], [255, 206, 148]];
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** The scales as tables: 256 steps of ink. */
@@ -48,12 +48,12 @@ const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
  */
 const HOUR = { ink: 0.64, light: 0.74, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72, /** And the young universe, grey and blue, has so much more light, to be seen. */ young: 1.5 };
 /** So many steps of both are told apart. */
-const LITS = 64;
+export const LITS = 64;
 /** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
-const NEARS = 8;
+export const NEARS = 8;
 const GOLD = [255, 196, 84];
 const GOES = [168, 26, 30];
-const inksAt = (lit: number, left: number): Uint32Array => {
+export const inksAt = (lit: number, left: number): Uint32Array => {
   const soft = (from: number, to: number): number => {
     const t = clamp((left - from) / (to - from));
     return t * t * (3 - 2 * t);
@@ -81,7 +81,7 @@ const inksAt = (lit: number, left: number): Uint32Array => {
 /** A logarithm to two good to a hundredth, read from how the number is kept. */
 const F = new Float32Array(1);
 const I = new Int32Array(F.buffer);
-const LOG = Float32Array.from({ length: 2048 }, (_, i) => Math.log2(1 + (i + 0.5) / 2048));
+export const LOG = Float32Array.from({ length: 2048 }, (_, i) => Math.log2(1 + (i + 0.5) / 2048));
 const log2 = (v: number): number => {
   F[0] = v;
   return (I[0] >> 23) - 127 + LOG[(I[0] >> 12) & 2047];

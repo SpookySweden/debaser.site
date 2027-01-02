@@ -13,10 +13,10 @@ import { PART } from './cloth-sight';
  */
 
 /** The little of WebGPU that is used here (the language's own list of a browser's parts has it not yet). */
-type GpuBuffer = { destroy(): void; mapAsync(mode: number): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void };
+export type GpuBuffer = { destroy(): void; mapAsync(mode: number): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void };
 type GpuTexture = { createView(): object; destroy(): void };
-type GpuPipeline = { getBindGroupLayout(n: number): object };
-type GpuPass = { setPipeline(p: GpuPipeline): void; setBindGroup(n: number, g: object): void; setVertexBuffer(n: number, b: GpuBuffer): void; dispatchWorkgroups(x: number, y?: number): void; draw(corners: number, many?: number, first?: number, from?: number): void; drawIndirect(b: GpuBuffer, at: number): void; end(): void };
+export type GpuPipeline = { getBindGroupLayout(n: number): object };
+export type GpuPass = { setPipeline(p: GpuPipeline): void; setBindGroup(n: number, g: object): void; setVertexBuffer(n: number, b: GpuBuffer): void; dispatchWorkgroups(x: number, y?: number): void; dispatchWorkgroupsIndirect(b: GpuBuffer, at: number): void; draw(corners: number, many?: number, first?: number, from?: number): void; drawIndirect(b: GpuBuffer, at: number): void; end(): void };
 type GpuEncoder = {
   clearBuffer(b: GpuBuffer): void;
   beginComputePass(how: object): GpuPass;
@@ -27,7 +27,7 @@ type GpuEncoder = {
   resolveQuerySet(q: object, first: number, many: number, into: GpuBuffer, at: number): void;
   finish(): object;
 };
-type GpuDevice = {
+export type GpuDevice = {
   queue: { writeBuffer(b: GpuBuffer, at: number, data: ArrayBufferView, from?: number, many?: number): void; submit(what: object[]): void; onSubmittedWorkDone(): Promise<void> };
   limits: { maxStorageBufferBindingSize: number; maxBufferSize: number };
   lost: Promise<{ reason: string; message: string }>;
@@ -43,9 +43,9 @@ type GpuDevice = {
   destroy(): void;
 };
 type GpuAdapter = { info?: { isFallbackAdapter?: boolean; vendor?: string; architecture?: string }; isFallbackAdapter?: boolean; features: { has(name: string): boolean }; limits: { maxStorageBufferBindingSize: number; maxBufferSize: number }; requestDevice(how: object): Promise<GpuDevice> };
-type GpuCanvas = { configure(how: object): void; getCurrentTexture(): GpuTexture };
-const BUFFER = { READ: 1, FROM: 4, TO: 8, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256, QUERY: 512 } as const;
-const TEXTURE = { FROM: 1, TO: 2, LOOK: 4, DRAW: 16 } as const;
+export type GpuCanvas = { configure(how: object): void; getCurrentTexture(): GpuTexture };
+export const BUFFER = { READ: 1, FROM: 4, TO: 8, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256, QUERY: 512 } as const;
+export const TEXTURE = { FROM: 1, TO: 2, LOOK: 4, DRAW: 16 } as const;
 
 /** Nothing stands nearer than `NEAREST`, so the cover's first steps of distance are always empty: they are left out. */
 const SKIP = 18;
@@ -231,7 +231,7 @@ type Sized = { cells: number; high: number; tw: number; th: number; gas: GpuBuff
 const PASSES = ['cover', 'through', 'lay', 'broad', 'cells', 'about', 'inks, galaxies'] as const;
 
 /** The card by WebGPU, or why there is none. `force`: also one that only reckons it in software (a check's). */
-async function device(force: boolean): Promise<{ on: GpuDevice; clock: boolean }> {
+export async function device(force: boolean): Promise<{ on: GpuDevice; clock: boolean }> {
   const gpu = (globalThis.navigator as unknown as { gpu?: { requestAdapter(how: object): Promise<GpuAdapter | null> } } | undefined)?.gpu;
   if (!gpu) throw new Error('no WebGPU');
   const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
