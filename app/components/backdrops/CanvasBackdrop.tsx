@@ -5,7 +5,8 @@ import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/b
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { CYCLE_EPOCH, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
-import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
+import { LAND_HOUR, isValley, landAsked } from '../../lib/backdrops/fly-the-land';
+import { valleyCorner } from '../../lib/backdrops/valley-corner';
 import { AUTO_DOTS, autoDots, MAP_DOTS } from '../../lib/backdrops/cyclical/auto-near';
 import { dotsKept, dotsTold, keepDots, sameSize } from '../../lib/backdrops/cyclical/dots-kept';
 import type { Values } from '../../lib/backdrops/knobs';
@@ -273,6 +274,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const tellHour = () => setPictureAt(CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - opened);
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
+    // (THE VALLEY says more than a line: what of it is worked out and what isn't.)
+    const corner = isValley(land) && element.parentElement !== null ? valleyCorner(element.parentElement, land) : null;
+    if (corner !== null) line = corner.line;
     const landLine = (words: string) => {
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
@@ -781,6 +785,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', resized);
       setBackdropMeters([]);
       line?.remove();
+      corner?.box.remove();
       if (trueTimer !== null) clearInterval(trueTimer);
       if (hourly !== null) {
         clearInterval(hourly);

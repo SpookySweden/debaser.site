@@ -242,16 +242,18 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let coming = false;
   const fetchLand = async (): Promise<void> => { coming = true; try { await bring(); } finally { coming = false; } };
   const bring = async (): Promise<void> => {
-    const [first, inks, onMap] = await Promise.all([file(named('ball.bin')), file(named('paper.bin')), file(named('map.bin'))]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string; shares: string };
+    const [first, inks, onMap] = await Promise.all([file(named('ball.bin')), file(named('paper.bin')), file(named('map.bin'))]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; /** What stands at the landing, packed... */ things?: string; /** ...or METRE's trees and great stones of every square of level 8 (THE VALLEY: some of them burnt), out of which the helpers make the near things wherever one stands. */ stands?: string; shares: string };
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
+    if (told.stands !== undefined) { const s = await file(named(told.stands)), { squares, ...its } = JSON.parse(s.head) as { life: number; dry: number; seed: number; squares: [name: string, stones: number, trees: number][] }, at = new Map<string, [number, number, number]>(); let o = 0; for (const [n, a, b] of squares) { at.set(n, [o, a, b]); o += (a + b) * 8; } all.map((n) => { const w = at.get(n); return w === undefined ? null : { stands: { stones: new Float64Array(s.body.slice(w[0], w[0] + w[1] * 8)), trees: new Float64Array(s.body.slice(w[0] + w[1] * 8, w[0] + (w[1] + w[2]) * 8)), ...its } }; }); }
     all.add(told.heads, first);
     void bootUp();
     for (const name of told.more) { const f = await file(named(name)); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
     const s = await file(named(told.shares)); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
+    const packed = told.things; if (packed === undefined) return;
     // (Made ready in a thread of its own; where there is none, here.)
-    const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(named(told.things)); });
-    waiting = things = new Near(near ?? (await thingsOf(named(told.things))));
+    const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(named(packed)); });
+    waiting = things = new Near(near ?? (await thingsOf(named(packed))));
   };
   let waiting: Near | null = null, things: Near | null = null;
   const clock = makeClock(say);
@@ -335,7 +337,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
     const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
-    if (w === prepared) waiting = things; else made.anywhere = true; // (THINGS ANYWHERE: another world has no packed list; what stands there its helpers make, square by square.)
+    if (w === prepared && !valley) waiting = things; else made.anywhere = true; // (THINGS ANYWHERE: another world has no packed list; what stands there its helpers make, square by square.)
     return made;
   };
 
