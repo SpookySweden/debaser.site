@@ -883,10 +883,12 @@ type Bend = { mx: number; my: number; ring: number; thins: boolean; a0: number; 
  * How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up). They stand from one picture to the next: `was` says whose they are, `now` whose are asked for, and `bendAll` works out anew only those of a hole that is
  * another, by a cell or by its size. So at rest nearly nothing is worked out. (`now` is one for all; what stands, each universe on show has of its own: `sumsFor`.)
  */
-export type Sums = { of: Int32Array; how: Uint8Array; w: number; h: number; was: Bend[]; pairs: Pairs | null };
+export type Sums = { of: Int32Array; how: Uint8Array; w: number; h: number; was: Bend[]; pairs: Pairs | null; /** For how many pictures they have stood. */ still: number };
 /** The same as a list, once the sums have stood for a picture: `n` cells that have their light from elsewhere, and from which each (-1: from nowhere; -2 and under: from cell -2 - that, if something with a shape stands there); `stands`: it is of these sums; `light`: what each gets, in the picture being drawn. */
 type Pairs = { stands: boolean; n: number; to: Int32Array; from: Int32Array; light: Uint32Array };
-export const sumsFor = (): Sums => ({ of: new Int32Array(0), how: new Uint8Array(0), w: 0, h: 0, was: [], pairs: null });
+export const sumsFor = (): Sums => ({ of: new Int32Array(0), how: new Uint8Array(0), w: 0, h: 0, was: [], pairs: null, still: 0 });
+/** So many pictures they have to stand before that list is made: it costs as much as a few pictures without it, and where the holes go slowly (the ending) they stand for one picture and go on in the next. */
+const LISTED = 4;
 const SUMS = { now: [] as Bend[], any: sumsFor() };
 /**
  * One more hole that bends: how far it moves each cell is added to what the others do (so light goes by several holes in one plane), and `bendAll` then looks
@@ -970,7 +972,7 @@ function addWays({ of, how }: Sums, w: number, h: number, { mx, my, ring, thins,
 /** Sums made ahead for one picture by a helper thread (`mass-rings-hand.ts`): `of` and `how` as `Sums` has them, and whose they are (`list`: eight numbers a bend, as they were asked for). */
 export type BendMade = { readonly of: Int32Array; readonly how: Uint8Array; readonly list: Float64Array };
 /** The switch of it; in how many pictures they were taken, and in how many the sums were worked out on the spot, for a hole had moved (the checks). */
-export const BEND_AHEAD = { on: true, taken: 0, here: 0 };
+export const BEND_AHEAD = { on: true, taken: 0, here: 0, /** How often the list of a map at rest was made. */ lists: 0 };
 /** Of all that is asked for (`bendOne`): its sums, into lists of their own, or those of `spare`. `own`: what stood for the picture before. */
 export function bendMade(w: number, h: number, own: Sums, spare: Pick<BendMade, 'of' | 'how'> | null): BendMade {
   const list = Float64Array.from(SUMS.now.flatMap(({ mx, my, ring, thins, a0, a1, b0, b1 }) => [mx, my, ring, thins ? 1 : 0, a0, a1, b0, b1]));
@@ -1009,10 +1011,12 @@ export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.an
   // (At rest: all that is moved is read first, and written then. No copy of the whole picture, and no box gone through.)
   const rests = own.w === w && own.h === h && alike(own.was, SUMS.now);
   const stands = rests && own.pairs?.stands === true;
+  own.still = rests ? own.still + 1 : 0;
   if (stands) SUMS.now = [];
   const taken = !rests && made !== null && takeMade(own, w, h, made);
   if (!rests && !taken) BEND_AHEAD.here += 1;
-  if (taken || (!stands && !sumsNow(own, w, h) && !rests)) {
+  const moved = !taken && !stands && !sumsNow(own, w, h) && !rests;
+  if (taken || moved || (!stands && own.still < LISTED)) {
     if (own.pairs !== null) own.pairs.stands = false;
   } else {
     if (own.pairs === null || !own.pairs.stands) own.pairs = pairsOf(own);
@@ -1049,6 +1053,7 @@ export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.an
 }
 /** That list, in the room of the last one if there is enough. */
 function pairsOf({ of: sums, how: hows, was: boxes, w, h, pairs }: Sums): Pairs {
+  BEND_AHEAD.lists += 1;
   let many = 0;
   for (const { a0, a1, b0, b1 } of boxes) for (let y = b0; y < b1; y += 1) for (let i = y * w + a0, end = y * w + a1; i < end; i += 1) if (sums[i] !== 0 || hows[i] !== 0) many += 1;
   const room = pairs !== null && pairs.to.length >= many ? pairs : { stands: true, n: 0, to: new Int32Array(many), from: new Int32Array(many), light: new Uint32Array(many) };

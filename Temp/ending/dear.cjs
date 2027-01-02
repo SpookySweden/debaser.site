@@ -7,6 +7,7 @@
  *           beat   the screen's even beat as the universe's clock: a page's clock, but each picture takes the moment of its beat (never more than half a beat from the clock, and it does not drift)
  *   --late 0.1     one answer in ten comes a picture later than it should (a computer with few cores)
  *   --prof         of the pictures in which the helpers did everything: what the dearest fifth does and the cheaper half does not, by function (milliseconds of its own a picture), and how far apart the dear ones come
+ *   --alloc        who takes fresh memory, by function (megabytes a picture; the helpers' own work is in it too: `*Hand`, `bendMade` and what they call); clearing that up falls on single pictures
  * Hold together only what one machine said.
  */
 'use strict';
@@ -37,8 +38,17 @@ if (typeof great.meetingsSoon === 'function') {
   great.meetingsSoon = (...a) => { const t = performance.now(), got = own(...a); did.meets = (did.meets ?? 0) + performance.now() - t; return got; };
 }
 const values = e.values({ minutes: 10 }), px = new Uint32Array(W * H), BEAT = 1000 / 60;
-const prof = process.argv.includes('--prof'), session = prof ? new (require('node:inspector').Session)() : null, post = (what, more = {}) => { let got; session.post(what, more, (error, result) => { if (error) throw error; got = result; }); return got; };
-if (prof) { session.connect(); post('Profiler.enable'); post('Profiler.setSamplingInterval', { interval: 200 }); }
+const prof = process.argv.includes('--prof'), alloc = process.argv.includes('--alloc'), session = prof || alloc ? new (require('node:inspector').Session)() : null, post = (what, more = {}) => { let got; session.post(what, more, (error, result) => { if (error) throw error; got = result; }); return got; };
+if (session !== null) session.connect();
+if (prof) { post('Profiler.enable'); post('Profiler.setSamplingInterval', { interval: 200 }); }
+if (alloc) post('HeapProfiler.enable');
+function taking({ head }, many) {
+  const own = new Map(), walk = (node) => { const c = node.callFrame, name = `${c.functionName || 'nameless'}:${c.lineNumber + 1}`; own.set(name, (own.get(name) ?? 0) + node.selfSize); node.children.forEach(walk); };
+  walk(head);
+  const all = [...own.values()].reduce((a, b) => a + b, 0) / many / 1e6;
+  console.log(`   ALLOC ${all.toFixed(2)} MB a picture in all`);
+  for (const [name, size] of [...own].sort((a, b) => b[1] - a[1]).slice(0, 18)) console.log(`   ALLOC ${name}: ${(size / many / 1e6).toFixed(3)}`);
+}
 /** (The profiler's clock and this one are the same: microseconds since the machine began.) */
 const micros = () => Number(process.hrtime.bigint() / 1000n);
 /** What the dear ones do and the cheap ones don't. */
@@ -71,6 +81,7 @@ for (const m of opt('at', '46,47.5').split(',').map(Number)) {
   const state = e.V.surveyEngine.init(env, values), all = [];
   let most = 0;
   if (prof) post('Profiler.start');
+  if (alloc) post('HeapProfiler.startSampling', { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   for (let k = 1; k <= pictures + 30; k += 1) {
     for (const one of line.splice(0)) if ((one.due -= 1) > 0) line.push(one); else one.job();
     const even = from + k * BEAT, page = Math.round(even + (chance() * 2 - 1) * 0.5);
@@ -86,6 +97,7 @@ for (const m of opt('at', '46,47.5').split(',').map(Number)) {
     if (k > 30) all.push({ ms, from: began, to: micros(), ...did, bend: HOLE.BEND_AHEAD !== undefined && HOLE.BEND_AHEAD.here > here });
   }
   if (prof) apart(post('Profiler.stop').profile, all);
+  if (alloc) taking(post('HeapProfiler.stopSampling').profile, pictures + 30);
   const ms = all.map((one) => one.ms), over = all.filter((one) => one.ms > limit);
   console.log(`DEAR ${name} ${N} minute ${m}, clock ${clock}${late ? `, ${late} late` : ''}: middle ${at(ms, 0.5)}, one in twenty ${at(ms, 0.95)}, over ${limit} ms ${((100 * over.length) / all.length).toFixed(1)} in 100; at most ${most.toFixed(2)} ms off the page's clock`);
   for (const [what, is] of [['nothing itself', (o) => !o.bend && !o.dust && !o.rings], ['only the bend itself', (o) => o.bend && !o.dust && !o.rings], ['the rings itself', (o) => o.rings && !o.dust], ['the dust itself', (o) => o.dust]]) {

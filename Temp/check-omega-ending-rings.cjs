@@ -8,11 +8,13 @@
  *   6 on THE TRUE MAP the helper makes the very same cycle: it is given its table, once and no more, its rings are taken and the picture is the same; and a cycle asked without a table is made without one, though one is there
  *   7 how what stands behind the holes is bent comes from the helper too: taken in nearly every picture in which a hole has moved a cell, and the picture is the same to the last cell as where the page adds it up itself; of bends that are not this picture's nothing is taken
  *   8 dots of one cell are laid the short way, to the last cell as the way for any size lays them: both sides of a hole, at every edge, moved, dim ones, over light and over black
+ *   9 the list of a map at rest (`pairsOf`) is not made while the holes go on, however slowly: none in the ending; and the picture is the same to the last cell as where it is made at once
  * Run: node Temp/check-omega-ending-rings.cjs [--plants [names]] (each planted fault must be caught)
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { spawnSync } = require('node:child_process'), { engine, random } = require('./THE-VIEW/load.cjs'), LIB = path.join(__dirname, '../app/lib/backdrops/cyclical'), SHARE = 1 / 3, LIGHT = 0.6, DRAW = 'mass-draw.ts', HELP = 'mass-rings-helper.ts', HAND = 'mass-rings-hand.ts', MAP = 'one-hole-map.ts';
 const PLANTS = {
+  listed: ['one-hole.ts', 'const LISTED = 4;', 'const LISTED = 0;'], listold: ['one-hole.ts', '(!stands && own.still < LISTED)', 'false'],
   bendnext: ['one-hole.ts', 'one.mx !== list[k] || one.my !== list[k + 1] || ', ''],
   cellside: ['one-hole.ts', 'zs[n] >= 0 !== front', 'zs[n] > 0 !== front'], celledge: ['one-hole.ts', 'x >= 0 && x < w && y >= 0', 'x > 0 && x < w && y >= 0'], cellblack: ['one-hole.ts', 'was === 0 || was === BLACK || luma(ink) > luma(was)', 'was === 0 || was !== BLACK && luma(ink) > luma(was)'], cellmoved: ['one-hole.ts', 'Math.floor(ys[n] + my)', 'Math.floor(ys[n])'],
   bendfar: [HAND, 'bendsAsked(ones.ask, ones.shown);', "bendsAsked(ones.ask, ones.shown.map((one) => ({ ...one, lenses: one.lenses.map((l) => ({ ...l, x: l.x + 3 })) })));"], bendnear: [HAND, 'bendsAsked(ones.ask, ones.shown);', "bendsAsked(ones.ask, ones.shown.map((one) => ({ ...one, lenses: one.lenses.map((l) => ({ ...l, x: l.x + 1 })) })));"], bendnever: [DRAW, 'rings === null ? null : ringsBend()', 'null'],
@@ -28,10 +30,11 @@ if (process.argv.includes('--plants')) { const only = process.argv[process.argv.
 /* (Four parts at a time, each in a process of its own: by itself it was twenty minutes. --only 2 --part 0/3: one of them.) */
 const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; }, [NTH, OF] = (arg('--part') ?? '0/1').split('/').map(Number), mine = (list) => list.filter((_, i) => i % OF === NTH);
 if (require.main === module && plant === null && arg('--only') === null && !process.argv.includes('--time')) {
-  const jobs = [['5', '0/5'], ['5', '1/5'], ['5', '2/5'], ['5', '3/5'], ['5', '4/5'], ['2', '0/4'], ['2', '1/4'], ['2', '2/4'], ['2', '3/4'], ['3', '0/1'], ['1', '0/1'], ['4', '0/1'], ['6', '0/1'], ['7', '0/1'], ['8', '0/1']], said = []; let bad = 0; const next = (job = jobs.shift()) => job && new Promise((done) => { let out = ''; const child = require('node:child_process').spawn(process.execPath, [__filename, '--only', job[0], '--part', job[1]]); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += d)); child.on('close', (code) => { if (code !== 0 || !/^ok /m.test(out)) bad += 1; said.push(`${out.trim().split('\n').slice(0, code === 0 ? 1 : 6).join('\n')}${job[1] === '0/1' ? '' : ` (part ${job[1]})`}`); done(next()); }); });
+  const jobs = [['5', '0/5'], ['5', '1/5'], ['5', '2/5'], ['5', '3/5'], ['5', '4/5'], ['2', '0/4'], ['2', '1/4'], ['2', '2/4'], ['2', '3/4'], ['3', '0/1'], ['1', '0/1'], ['4', '0/1'], ['6', '0/1'], ['7', '0/1'], ['8', '0/1'], ['9', '0/1']], said = []; let bad = 0; const next = (job = jobs.shift()) => job && new Promise((done) => { let out = ''; const child = require('node:child_process').spawn(process.execPath, [__filename, '--only', job[0], '--part', job[1]]); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += d)); child.on('close', (code) => { if (code !== 0 || !/^ok /m.test(out)) bad += 1; said.push(`${out.trim().split('\n').slice(0, code === 0 ? 1 : 6).join('\n')}${job[1] === '0/1' ? '' : ` (part ${job[1]})`}`); done(next()); }); });
   Promise.all([next(), next(), next(), next()]).then(() => { console.log(said.sort().join('\n')); process.exit(bad ? 1 : 0); }); return;
 }
-const PATIENT = ['const PATIENCE = 900;', 'const PATIENCE = 12;'], put = (text, [a, b]) => { if (text.split(a).length !== 2) throw new Error(`${text.split(a).length - 1} times: ${a}`); return text.replace(a, () => b); }, world = () => engine((file, text) => { if (path.basename(file) === HELP) text = put(text, PATIENT); return plant && path.basename(file) === plant[0] ? put(text, plant.slice(1)) : text; });
+let OLD_LISTS = false;
+const PATIENT = ['const PATIENCE = 900;', 'const PATIENCE = 12;'], put = (text, [a, b]) => { if (text.split(a).length !== 2) throw new Error(`${text.split(a).length - 1} times: ${a}`); return text.replace(a, () => b); }, world = () => engine((file, text) => { if (OLD_LISTS && path.basename(file) === 'one-hole.ts') return put(text, ['const LISTED = 4;', 'const LISTED = 0;']); if (path.basename(file) === HELP) text = put(text, PATIENT); return plant && path.basename(file) === plant[0] ? put(text, plant.slice(1)) : text; });
 /** A thread that answers when it is told to (`late`: so many pictures after), breaks (`breaks`), never does (`mute`), or makes another cycle (`other`). */
 const threadOf = (how) => { const t = { started: 0, asked: 0, line: [] }; t.start = () => { t.started += 1; if (how.breaks === 'start') throw new Error('no thread'); const hand = world().lib('cyclical/mass-rings-hand.ts').ringsHand(), it = { onmessage: null, onerror: null, terminate() { t.line.length = 0; }, postMessage(said, give = []) { t.asked += 1; how.hear?.(said); t.line.push({ it, said: structuredClone(how.other ? { ...said, n: said.n + 1 } : said, { transfer: give }), due: how.turns ? how.turns[t.asked % how.turns.length] : (how.late ?? 1), hand }); } }; return it; };
   t.between = () => { for (const job of [...t.line]) { job.due -= 1; if (job.due > 0 || how.mute) continue; t.line.splice(t.line.indexOf(job), 1); if (how.breaks) { job.it.onerror?.({ preventDefault() {} }); continue; } const data = job.hand(job.said); job.it.onmessage?.({ data: structuredClone(data) }); } }; return t; };
@@ -44,6 +47,8 @@ const sky = ({ w = 600, h = 323, m, universe = 456, minutes = 10, how = null, ta
   // (`lib` gives what was loaded LAST: this sky's own switches are kept here, before another sky or its thread's world is made. Asked for later, both of two skies answered with the second's.)
   return { ahead, px, e, thread, state, values, env, rings, act: (name) => e.V.surveyEngine.action(state, name, values, env), go(ms = 1000 / 60) { thread?.between(); e.clock.now += ms; e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); } };
 };
+/** The same sky as it was: the list made at the first picture the holes stand. */
+const skyOld = (v) => { OLD_LISTS = true; try { return sky(v); } finally { OLD_LISTS = false; } };
 const lum = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255), apart = (a, b) => { let [off, la, lb] = [0, 0, 0]; for (let i = 0; i < a.length; i += 1) { if (a[i] !== b[i]) off += 1; la += lum(a[i]); lb += lum(b[i]); } return { off, cells: (100 * off) / a.length, light: 100 * Math.abs(lb / Math.max(1, la) - 1) }; };
 /** The same picture, but for two cells (the last bit of a number). */
 const same = (a, b, said) => { const d = apart(a.px, b.px); assert.ok(d.off <= 2, `${said}: ${d.off} cells differ (${d.cells.toFixed(3)} in 100), ${d.light.toFixed(2)} in 100 of the light`); return d.off; };
@@ -104,6 +109,15 @@ const claims = {
       laid += apart(was, a).off; dots += n;
     }
     assert.ok(laid > 10000, 'hardly a dot was laid: nothing is proved'); return `${dots} dots in 400 lists, ${laid} cells lit: the short way and the way for any size are the same`;
+  },
+  9() {
+    let [lists, old, pics] = [0, 0, 0];
+    for (const m of plant ? [46] : [42, 46, 47.5]) {
+      const a = sky({ m, how: {} }), at = skyOld({ m, how: {} });
+      for (let k = 0; k < 40; k += 1) { a.go(); at.go(); assert.equal(apart(a.px, at.px).off, 0, `minute ${m}, picture ${k}: another picture than where the list is made at once`); pics += 1; }
+      lists += a.ahead.lists; old += at.ahead.lists;
+    }
+    assert.ok(old >= 3, `made at once there are ${old} lists: nothing is proved`); assert.equal(lists, 0, `${lists} lists were made while the holes went on`); return `${pics} pictures the same; no list, where there were ${old}`;
   },
 };
 if (require.main !== module) { module.exports = { sky, apart, PLANTS }; return; }
