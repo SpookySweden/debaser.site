@@ -34,6 +34,6 @@ async function ride(browser, name, address) {
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: has('--soft') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--hide-scrollbars'] : ['--hide-scrollbars'] }), all = [];
-  for (let r = 0; r < ROUNDS; r += 1) for (const [name, address] of r % 2 ? [['plain', '/forum'], ['suns', '/forum?suns=1']] : [['suns', '/forum?suns=1'], ['plain', '/forum']]) all.push(await ride(browser, name, address));
+  for (let r = 0; r < ROUNDS; r += 1) for (const [name, address] of r % 2 ? [['plain', '/forum?suns=0'], ['suns', '/forum?suns=1']] : [['suns', '/forum?suns=1'], ['plain', '/forum?suns=0']]) all.push(await ride(browser, name, address));
   await browser.close(); process.exit(0);
 })().catch((e) => { console.log(`NOT MEASURED: ${String(e).slice(0, 400)}`); process.exit(2); });
