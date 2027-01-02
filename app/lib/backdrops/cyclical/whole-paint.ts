@@ -46,7 +46,7 @@ const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
  * THE HOUR IN IT. `lit`: how strongly the universe burns now, against its best: with less, all of it is dimmer, and the thickest matter duller. `left`: how much of what it had to burn is left (POTENTIAL, as the corner says it), and by that its colour: grey
  * while nothing has burned yet, blue with its first suns, violet, rose and gold through the long middle, and red when only the small suns are left.
  */
-const HOUR = { ink: 0.5, light: 0.62, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72 };
+const HOUR = { ink: 0.5, light: 0.74, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72 };
 /** So many steps of both are told apart. */
 const LITS = 64;
 /** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
@@ -165,7 +165,7 @@ export function layPlain(cells: Float32Array, { at, thick, share, hot, count, gr
       }
       if (off < seen.band) {
         near = 1 - off / seen.band;
-        l *= Math.min(1, (1 - near) * 3);
+        l *= Math.min(1, (1 - near) * 3) * (1 + EATS.glows * near);
       }
     }
     const Z = z * ct - x * st;
@@ -203,7 +203,7 @@ function kernelOf(body: Points, n: number): Kernel | null {
     const its = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as { lay: Kernel['lay']; tone: Kernel['tone']; __heap_base: WebAssembly.Global };
     if (typeof its.tone !== 'function') return null;
     const ask = Math.ceil((its.__heap_base.value as number) / 16) * 16;
-    const lights = ask + 128;
+    const lights = ask + 144;
     const ink = lights + 1024;
     const points = ink + Math.ceil((257 * NEARS * 4) / 16) * 16;
     const moved: Points = { ...body, at: new Int16Array(memory.buffer, points, count * 3 * MOMENTS), thick: new Uint8Array(memory.buffer, points + at, count * MOMENTS), share: new Uint8Array(memory.buffer, points + at + count * MOMENTS, count), hot: new Uint8Array(memory.buffer, points + at + count * (MOMENTS + 1), count) };
@@ -214,7 +214,7 @@ function kernelOf(body: Points, n: number): Kernel | null {
     return null;
   }
 }
-const NONE = new Float32Array(9);
+const NONE = new Float32Array(10);
 function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null): void {
   const { kernel } = p;
   const from = into.laid;
@@ -229,7 +229,7 @@ function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number
   new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0], eye.at[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - PAINT.back) / 2]);
   // (The dark: a radius of 0 is none.)
   const seen = dark === null ? null : darkSeen(dark, eye);
-  new Float32Array(memory.buffer, ask + 92, 9).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull]);
+  new Float32Array(memory.buffer, ask + 92, 10).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull, EATS.glows]);
   new Float32Array(memory.buffer, kernel.lights, 256).set(LIGHT);
   // (In fours, and the few at the end by the page's own hand.)
   const fours = from + ((to - from) >> 2) * 4;

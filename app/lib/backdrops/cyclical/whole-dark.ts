@@ -9,8 +9,8 @@ export type Dark = { x: number; y: number; inside: number };
 /** What the painter is told: where, how large, and how wide the band before its edge is in which things are seen to go (map widths). */
 export type Ball = { x: number; y: number; r: number; band: number };
 
-/** The band: as the map's own ending has it, in proportion to how far the dark reaches; `falls`: how far before the edge places give way to it, and how much of their distance they lose right at it. */
-export const EATS = { band: 0.022, more: 0.36, most: 0.115, falls: 0.1, pull: 0.55 };
+/** The band: as the map's own ending has it, in proportion to how far the dark reaches; `falls`: how far before the edge places give way to it, and how much of their distance they lose right at it; `glows`: what falls in is pressed together and heated, and has so many times its light more, before it goes out. */
+export const EATS = { band: 0.022, more: 0.36, most: 0.115, falls: 0.1, pull: 0.55, glows: 7 };
 /** So many points tell where the matter is (their list's beginning is a fair picture of it all), in so many steps of distance. */
 const ASKED = 16_384;
 const STEPS = 400;

@@ -8,8 +8,8 @@ typedef struct {
   /** Places (x, y, z) and thicknesses at two moments; each point's share and heat; how much light a thickness gives (256). */
   const short *a, *b; const u8 *ta, *tb, *share, *hot; const float *lights; float *cells;
   int w, h, open; float f, by, x, y, ct, st, cp, sp, far, scale, layer, back;
-  /** The dark: its radius (0: none), the band before its edge, where it is beside what one looks at, and in the eye's own ways; how far off things fall towards it, and how much. */
-  float dr, band, dx, dy, cx, cy, cz, falls, pull;
+  /** The dark: its radius (0: none), the band before its edge, where it is beside what one looks at, and in the eye's own ways; how far off things fall towards it, and how much; how much more light they have then. */
+  float dr, band, dx, dy, cx, cy, cz, falls, pull, glows;
 } Ask;
 #define OUT __attribute__((visibility("default")))
 OUT int size_of(void) { return sizeof(Ask); }
@@ -35,7 +35,7 @@ OUT void lay(const Ask *q, int from, int to) {
       const v128_t u = SUB(x, S(q->dx)), v = SUB(y, S(q->dy)), from0 = wasm_f32x4_sqrt(ADD(ADD(MUL(u, u), MUL(v, v)), MUL(z, z))), gap = SUB(from0, S(q->dr)); out = wasm_f32x4_gt(gap, S(0));
       const v128_t t = wasm_f32x4_pmax(S(0), SUB(S(1), MUL(gap, S(1 / q->falls)))), keep = SUB(S(1), wasm_f32x4_div(MUL(MUL(gap, S(q->pull)), MUL(t, t)), from0));
       x = ADD(S(q->dx), MUL(u, keep)); y = ADD(S(q->dy), MUL(v, keep)); z = MUL(z, keep);
-      near = wasm_f32x4_pmax(S(0), SUB(S(1), MUL(gap, S(1 / q->band)))); light = wasm_f32x4_pmin(S(1), MUL(SUB(S(1), near), S(3)));
+      near = wasm_f32x4_pmax(S(0), SUB(S(1), MUL(gap, S(1 / q->band)))); light = MUL(wasm_f32x4_pmin(S(1), MUL(SUB(S(1), near), S(3))), ADD(S(1), MUL(S(q->glows), near)));
     }
     const v128_t Z = SUB(MUL(z, ct), MUL(x, st)), d = ADD(MUL(Z, cp), MUL(y, sp)), off = ADD(far, d), g = wasm_f32x4_div(scale, off);
     const v128_t ex = ADD(MUL(x, ct), MUL(z, st)), ey = SUB(MUL(y, cp), MUL(Z, sp)), px = ADD(W, MUL(ex, g)), py = ADD(H, MUL(ey, g));
