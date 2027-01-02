@@ -24,6 +24,8 @@ const PLANTS = {
   'what was held is forgotten': ['edit-model.ts', '    for (const [id, one] of was.held) held.set(id, one);', '', /RAILS|DRAG|PASTE/],
   'heavy before big': ['edit-model.ts', "  for (let n = 0; n < 4 && (differs(", "  for (let n = 4; n < 4 && (differs(", /PASTE/],
   'all of them free': ['edit-live.ts', '  keepOrbits(live);\n  live.taken = true;', '  live.taken = true;', /ONE FREE/],
+  'kept worlds meet': ['powers.ts', '      if (onRailsWith(a, b) || onRailsWith(b, a)) continue;\n', '', /ONE FREE/],
+  'a grown sun loses them': ['keep-rails.ts', '      if (orbit === null) {', '      if (orbit !== undefined) {', /ONE FREE/],
   'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
   'the path forgets the others': ['edit-ahead.ts', '      if (d2 < o.r * o.r) hit = o.b;', '', /AHEAD/],
@@ -252,6 +254,7 @@ function run(plant) {
     const from = gap();
     step(600);
     const drift = off();
+    assert.equal(kept(), rails.length - 1, 'ten seconds on, all of the others are still there and kept');
     assert.ok(drift < 1e-3, `ten seconds on, the others are where their orbits have them (${drift.toExponential(1)} of their orbit off)`);
     assert.ok(gap() > from * 1.2 || !live.bound.get(id).alive, 'and the one goes its own way');
     const line = (q) => { live.id = `s${k}p${q}`; return sent(live).card.loose; };
@@ -261,6 +264,30 @@ function run(plant) {
     live.id = id;
     const near = [...live.bound.entries()].filter(([name, f]) => name.startsWith(`${id}m`) && f.alive).length;
     assert.ok(near >= Math.min(1, moons), `its moons go with it (${near} of ${moons})`);
+    // The sun grows by a fifth: each goes on from where it is, as fast as it is.
+    const sun = live.bound.get(`s${k}`);
+    const places = () => rails.map((_, q) => live.bound.get(`s${k}p${q}`)).map((f, q) => (q === p ? null : [f.x - sun.x, f.y - sun.y, f.z - sun.z, f.vx - sun.vx, f.vy - sun.vy, f.vz - sun.vz]));
+    const [was, weighed] = [places(), sun.m];
+    sun.m *= 1.2;
+    step(1);
+    places().forEach((now, q) => { if (now !== null) assert.ok(Math.hypot(now[0] - was[q][0], now[1] - was[q][1], now[2] - was[q][2]) < 3 * Math.hypot(...was[q].slice(3)) / 60 + 1e-9, `world ${q} does not leap`); });
+    assert.equal(kept(), rails.length - 1, 'a sun that grows keeps its worlds');
+    sun.m = weighed;
+    step(1);
+    // In other systems too, where orbits lie close: a world thrown out of each, and ten seconds on every other one is there.
+    let counted = 0;
+    for (const one of airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && a.k !== k && sky.systems[a.k].planets.length >= 3).slice(0, 8)) {
+      const l = openOn(one.k, `s${one.k}p${one.p}`);
+      set(l, 'speed', 400);
+      if (!l.taken) continue;
+      step(600);
+      const there = sky.systems[one.k].planets.filter((_, q) => q !== one.p && l.bound.get(`s${one.k}p${q}`)?.alive && l.bound.get(`s${one.k}p${q}`).rail !== undefined).length;
+      assert.equal(there, sky.systems[one.k].planets.length - 1, `system ${one.k}: ${there} of ${sky.systems[one.k].planets.length - 1} others left`);
+      counted += there;
+      EL.resetLive(l, sky);
+      step(1);
+    }
+    assert.ok(counted >= 12, `${counted} worlds counted`);
     // A sun's worth of hole beside another world.
     const f = live.bound.get(`s${k}p${other}`);
     P.addFree(sky.sb, P.HOLE, { x: f.x + rails[other].a * 0.6, y: f.y + rails[other].a * 0.6, z: f.z }, { x: f.vx, y: f.vy, z: f.vz }, 20, 0.2, 0, 0);
@@ -271,7 +298,7 @@ function run(plant) {
     assert.ok(!live.taken && sky.sb.how[k] === P.WHOLE, 'RESET');
     for (const g of sky.sb.free) g.alive = false;
     step(1);
-    return `${id} thrown out; ${rails.length - 1} others on their orbits ten seconds on, ${drift.toExponential(1)} off; one lets go beside a hole`;
+    return `${id} thrown out; ${rails.length - 1} others on their orbits ten seconds on, ${drift.toExponential(1)} off, and all ${counted} in other systems; one lets go beside a hole`;
   });
   named('AHEAD', () => {
     const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && sky.systems[a.k].planets.length >= 3)[1];

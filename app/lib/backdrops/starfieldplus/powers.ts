@@ -529,6 +529,7 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
       if (dx > reach || dx < -reach || dy > reach || dy < -reach || dz > reach || dz < -reach) continue;
       const d = Math.hypot(dx, dy, dz);
       if (d > reach) continue;
+      if (onRailsWith(a, b) || onRailsWith(b, a)) continue;
       if (a.kind === HOLE || b.kind === HOLE) {
         const [hole, food] = a.kind === HOLE && (b.kind !== HOLE || a.m >= b.m) ? [a, b] : [b, a];
         const [wh, wf] = [whoFree(sb, hole), whoFree(sb, food)];
@@ -567,6 +568,10 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
     }
   }
 }
+
+/** Whether `a`, kept on its orbit (`cyclical/keep-rails.ts`), never meets `b`: another of its system kept so, or what it goes round. On the system's own rails nothing meets either; whatever flies free, and a hole, still does. */
+const onRailsWith = (a: Free, b: Free): boolean =>
+  a.rail !== undefined && a.part !== undefined && b.part !== undefined && a.part.k === b.part.k && b.kind !== HOLE && (b.rail !== undefined || (a.part.m >= 0 ? b.part.m < 0 && b.part.p === a.part.p : b.part.p < 0));
 
 /** Where every sun is now, worked out once a step for the test of system against system. */
 const centres = new Float64Array(MOST_SYSTEMS * 3);

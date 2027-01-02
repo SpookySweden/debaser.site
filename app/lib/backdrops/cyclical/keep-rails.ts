@@ -1,13 +1,14 @@
 import { HOLE, PLANET, SUN, type Free, type Sandbox } from '../starfieldplus/powers';
 import type { Orbit } from '../starfieldplus/universe';
 import { holdingMass } from '../starfieldplus/loose';
-import { railMotion } from './edit-model';
+import { railMotion, refit, type EditBody } from './edit-model';
 
 /**
  * EDITING ONE BODY FREES ONLY THAT BODY. An edit that no rail fits takes its system into the live sandbox (`edit-live.ts`'s `take`): every body of it a free body there. Only the one the edit set loose
  * flies as gravity has it; the others are kept on their own orbits (`Free.rail`) round what they go round, wherever that is now, at the system's own time, which goes on by every step of the sandbox.
  * They pull, and can be run into, as any other. One lets go for good, and flies on as it was moving, once something real has changed for it: it was taken in the hand, something hit it, what it
- * goes round is gone, or grew or shrank by swallowing, or something heavy (a sun, a hole, the well) has come near enough to matter. The moons of one that let go stay with it.
+ * goes round is gone, or something heavy (a sun, a hole, the well) has come near enough to matter. The moons of one that let go stay with it. Where what it goes round has grown (a sun swallows what
+ * falls in), it goes on from where it is, as fast as it is, on the orbit that makes round the new mass; none, and it lets go.
  */
 /** Let go where another's pull is more than this share of the pull of what it goes round. */
 export const LETS_GO = 0.03;
@@ -50,9 +51,20 @@ export function keepRails(sb: Sandbox, h: number): void {
   for (const moons of [false, true]) for (const f of sb.free) {
     if (f.rail === undefined || f.part === undefined || (f.part.m >= 0) !== moons) continue;
     const round = parents.get(keyOf(f.part.k, moons ? f.part.p : -1, -1));
-    if (!f.alive || round === undefined || (moons && round.kind !== PLANET) || f.kind !== PLANET || differs(f.m, f.railM as number) || differs(round.m, f.railBy as number) || sb.grab?.body === f || torn(sb, f, round)) {
+    if (!f.alive || round === undefined || (moons && round.kind !== PLANET) || f.kind !== PLANET || differs(f.m, f.railM as number) || sb.grab?.body === f || torn(sb, f, round)) {
       letGo(f);
       continue;
+    }
+    if (differs(round.m, f.railBy as number)) {
+      // (Where its orbit had it before this step, for the sandbox's own step has moved it since.)
+      railMotion(f.rail as Orbit, f.railAt as number, at);
+      const now = { ...f, x: round.x + at.x, y: round.y + at.y, z: round.z + at.z, vx: round.vx + at.vx, vy: round.vy + at.vy, vz: round.vz + at.vz };
+      const orbit = refit(now as unknown as EditBody, round as unknown as EditBody, moons ? holdingMass(round) : round.m, f.railAt as number);
+      if (orbit === null) {
+        letGo(f);
+        continue;
+      }
+      keepOn(f, orbit, f.railAt as number, round.m);
     }
     f.railAt = (f.railAt as number) + h;
     railMotion(f.rail as Orbit, f.railAt, at);
