@@ -7,6 +7,7 @@ import { makeEffects, PER_MARK } from './effects.js';
 import { call, messenger } from './far.js';
 import { makeLook } from './look.js';
 import { meet } from './meet.js';
+import { makeSound } from './sound.js';
 
 /** The game counts 180 frames a second, whatever this screen does. */
 const FRAMES = 180;
@@ -39,6 +40,7 @@ let canvas = document.getElementById('game');
 let scene;
 let pen;
 const effects = makeEffects();
+const sound = makeSound();
 const says = document.getElementById('says');
 const score = document.getElementById('score');
 const help = document.getElementById('help');
@@ -133,12 +135,16 @@ function byLink(name) {
 }
 
 function press(code, key) { held.add(code); tapped.add(key); }
+addEventListener('pointerdown', sound.wake);
 addEventListener('keydown', (event) => {
+  sound.wake();
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = KEYS[event.code];
   if (key) {
     event.preventDefault();
     if (!event.repeat) press(event.code, key);
+  } else if (event.code === 'KeyM' && !event.repeat) {
+    sound.toggle();
   } else if (game && !event.repeat && far && event.code !== 'KeyH') {
     // The map and the score are both sides' own.
   } else if (game && !event.repeat) {
@@ -326,6 +332,7 @@ function draw(now) {
   effects.step(time);
   if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, jolt: STILL ? [0, 0] : [effects.jolt.x, effects.jolt.y], choosing: seen.picker < 0 ? null : chosenPlace(seen) });
   else drawPlain(seen, wide, high);
+  sound.hear(seen);
   drawScore(seen);
   drawHand(seen);
   drawNames(seen);
@@ -507,7 +514,11 @@ function frame(now) {
     input();
     if (!game.advance()) { owed = 0; break; }
     const many = game.noted();
-    if (many) effects.note(numbersAt(game.marks(), many * PER_MARK), many, scene?.skins ?? []);
+    if (many) {
+      const marks = numbersAt(game.marks(), many * PER_MARK).slice();
+      effects.note(marks, many, scene?.skins ?? []);
+      sound.note(marks, many);
+    }
     tapped.clear();
     if (far) far.moved = now;
   }
@@ -542,7 +553,7 @@ async function beginFar(side, passes) {
   myName.blur();
   game.start_far(line.terms.map, line.terms.seed, players, side, DELAY);
   far = { side, channel: line.channel, lead: 0, sent: 0, named: 0, moved: performance.now(), says: '', over: false };
-  globalThis.ROUNDS = { game, look, far, drawn: scene ? 'look' : 'plain' };
+  globalThis.ROUNDS = { game, look, far, sound, drawn: scene ? 'look' : 'plain' };
   says.textContent = '';
   who.hidden = false;
   nameMe();
@@ -583,7 +594,7 @@ try {
   last = performance.now();
   requestAnimationFrame(frame);
   // For the drive (scripts/drive-rounds.cjs): the game as it is running.
-  globalThis.ROUNDS ??= { game, look, far, drawn: scene ? 'look' : 'plain' };
+  globalThis.ROUNDS ??= { game, look, far, sound, drawn: scene ? 'look' : 'plain' };
 } catch (error) {
   says.textContent = `The game did not load (${error.message}). Reload the page to try again.`;
 }
