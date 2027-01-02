@@ -210,6 +210,8 @@ const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
 /** GALAXY ARMS: so many times as bright the march is laid as it is worked out: low in the disc it had a third of the light of the flat disc it stands for (tried: 1, 1.5, 1.7 and 2). */
 export const MARCH = { lift: 1.7 };
+/** GALAXY ARMS: the cold gas's own glow, lit by the young suns round it, is left out near by (`from`, radii along the line: only so much of it, `floor`) and is all there farther off (`full`): near by it was an even sheet with no fold in it, and there that light is suns. */
+export const COLD_NEAR = { from: 0.08, full: 0.42, floor: 0.12 };
 /** What stands before the march (the arms' clouds): how much each square of four dots by four lets through at the most, and from how little on nothing is laid behind it. */
 export type Before = { readonly through: Float32Array; readonly hides: number };
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
@@ -244,6 +246,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   const inIt = Math.max(0, Math.min(1, (LOOKS.low[0] - Math.abs(camera.y / unit)) / (LOOKS.low[0] - LOOKS.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
   P.set([at(LOOKS.dust), at(LOOKS.lumps), by, LOOKS.grow, at(LOOKS.cold) * inside.cold, LOOKS.thin, LOOKS.rise, at(LOOKS.toe), at(LOOKS.young), at(LOOKS.births), at(LOOKS.old), at(LOOKS.blue), LOOKS.sure[0] + (LOOKS.sure[1] - LOOKS.sure[0]) * inIt, inIt, LOOKS.until, LOOKS.often, ARMS.on ? 1 : 0], 34);
+  P.set([COLD_NEAR.from, 1 / (COLD_NEAR.full - COLD_NEAR.from), COLD_NEAR.floor], 51);
   if (heart !== null && (inside.heart !== heart.a || inside.glows !== LOOKS.heart)) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
     for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c] * LOOKS.heart;

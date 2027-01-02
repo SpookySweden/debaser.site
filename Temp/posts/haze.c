@@ -156,7 +156,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       // (No gas right at the eye: one stands in a small clear place.)
       const V clear = clamp01(MUL(SUB(mid, F(0.02)), F(14)));
       const V gas = MUL(MUL(MUL(mG, cG), lump), clear), far_ = clamp01(MUL(SUB(mid, F(FROM_)), F(1 / (FULL_ - FROM_)))) /* (P[50]: with GALAXY ARMS. Near by, the light of births and young suns is in the lit clouds, which have folds: here it would be a field without any.) */, young = MUL(MUL(mY, cY), MUL(lit, SEL(MUL(clear, ADD(F(0.12f), MUL(F(0.88f), far_))), clear, arms_))), fire = MUL(MUL(mF, cY), MUL(MUL(lit, lit), SEL(MUL(clear, ({ const V ff_ = clamp01(MUL(SUB(mid, F(0.2f)), F(1 / (0.9f - 0.2f)))); MUL(ff_, ff_); })), clear, arms_))), d = MUL(gas, thickness), T1 = expOf(wasm_f32x4_neg(ADD(tau, d))), Tm = MUL(ADD(T, T1), half);
-      sO = ADD(sO, MUL(MUL(mO, cO), Tm)); sM = ADD(sM, MUL(MUL(mM, cY), Tm)); sY = ADD(sY, MUL(young, Tm)); sF = ADD(sF, MUL(fire, Tm)); sG = ADD(sG, MUL(MUL(gas, mC), Tm)); sD = ADD(sD, MUL(gas, Tm));
+      sO = ADD(sO, MUL(MUL(mO, cO), Tm)); sM = ADD(sM, MUL(MUL(mM, cY), Tm)); sY = ADD(sY, MUL(young, Tm)); sF = ADD(sF, MUL(fire, Tm)); sG = ADD(sG, MUL(MUL(MUL(gas, mC), SEL(ADD(F(P[53]), MUL(SUB(one, F(P[53])), clamp01(MUL(SUB(mid, F(P[51])), F(P[52]))))), one, arms_)), Tm)); sD = ADD(sD, MUL(gas, Tm));
       { const V step_ = DIV(d, MAX(long_, F(1e-6)));
 #define UPTO_(u, at) u = ADD(u, MUL(step_, MAX(zero, MIN(long_, SUB(F(at), t)))))
         UPTO_(up0, 0.07f); UPTO_(up1, 0.2f); UPTO_(up2, 0.5f); UPTO_(up3, 1.2f); }

@@ -55,12 +55,14 @@ const RISES = [
   ['starfieldplus/draw-last.ts', 'const banded = stepSkyBand(f);', 'const own = stepSkyBand(f), banded = globalThis.__band !== undefined && f.state.visit && !f.state.visit.heart && f.state.portrait?.skyField && f.state.age !== undefined ? globalThis.__band : own;\n  globalThis.__banded = own; globalThis.__airy = f.airy;'],
   [HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, keeps: look.keeps };\n'],
 ];
+const COLD = [['starfieldplus/posts-haze.ts', 'P.set([COLD_NEAR.from, 1 / (COLD_NEAR.full - COLD_NEAR.from), COLD_NEAR.floor], 51);', 'const c = globalThis.__cold ?? [COLD_NEAR.from, COLD_NEAR.full, COLD_NEAR.floor];\n  P.set([c[0], 1 / (c[1] - c[0]), c[2]], 51);']];
 const NOSTAYS = ['starfieldplus/draw-behind.ts', 'if (ask !== null) drawAmong(', 'if (w < 0) drawAmong('];
 let TREE = ROOT;
+const MARCHES = argv.includes('--march');
 function ride(which, sunAt, tried = null) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(TREE, { f, hour: 900, w, h, hearth: true, plants: RISE ? (which === 'nostays' ? [...RISES, NOSTAYS] : RISES) : REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
+  const me = side(TREE, { f, hour: 900, w, h, hearth: true, plants: MARCHES ? (which === 'nomarch' ? [...RISES, ...COLD, PARTS['arms-march'].plant] : [...RISES, ...COLD]) : RISE ? (which === 'nostays' ? [...RISES, NOSTAYS] : RISES) : REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
   let hour = null;
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
@@ -150,6 +152,22 @@ function sheet(file, rolls) {
 
 let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
+if (MARCHES) {
+  // (The cold glow as it was, faded near by in three ways, and no march at all; and the band held at more than all of itself.)
+  const VARIANTS = [['as-it-was', [0.08, 0.42, 1], null], ['cold-04-20', [0.04, 0.2, 0.12], null], ['cold-08-42', [0.08, 0.42, 0.12], null], ['cold-08-42-none', [0.08, 0.42, 0], null], ['band-1.5', [0.08, 0.42, 0.12], 1.5], ['band-2.5', [0.08, 0.42, 0.12], 2.5], ['band-4', [0.08, 0.42, 0.12], 4], ['no-march', [0.08, 0.42, 0.12], null]];
+  let sunOf = null;
+  for (const [name, cold, band] of VARIANTS) {
+    globalThis.__cold = cold;
+    if (band === null) delete globalThis.__band; else globalThis.__band = band;
+    const got = ride(name === 'no-march' ? 'nomarch' : 'told', sunOf);
+    sunOf = got.sun;
+    const rolls = got.rolls.filter((r) => r.roll >= 19);
+    console.log(`f${Math.round(f * 100)} ${name}: light from roll 19: ${rolls.map((r) => r.light.toFixed(2)).join(' ')}`);
+    console.log(`f${Math.round(f * 100)} ${name}: colour from roll 19: ${rolls.map((r) => r.colour.toFixed(2)).join(' ')}`);
+    for (const n of [21, 25, 28, 31]) if (got.rolls[n]) png(path.join(out, `f${Math.round(f * 100)}-march-${name}-roll-${n}.png`), got.rolls[n].px, w, h, by);
+  }
+  process.exit(0);
+}
 if (opt('--speed', '')) {
   // (Two trees by turns in one process on one computer: each roll's quicker of two rides. The pictures of the two set beside one another dot for dot.)
   const after = opt('--tree', ROOT), got = [], trees = [opt('--speed'), after, opt('--speed'), after];
