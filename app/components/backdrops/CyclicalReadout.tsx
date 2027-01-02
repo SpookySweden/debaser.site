@@ -82,6 +82,20 @@ const pressWorlds = (event: MouseEvent<HTMLButtonElement>): void => {
 };
 
 /** SHOW VIEW's way out, said for the first six seconds: up only as long as SHOW is, so each showing says it again. */
+/** The chart's words for a galaxy (`?chart=1`) on a row of their own: put after the rest they ran the corner off a 1366 pixel page. With no chart the line is as it was. */
+function whereRows(where: string) {
+  const cut = where.search(/ · [\d,]+ CHARTED SUNS? /);
+  return cut < 0 ? (
+    where
+  ) : (
+    <>
+      {where.slice(0, cut)}
+      <br />
+      {where.slice(cut + 3)}
+    </>
+  );
+}
+
 const LEAVE_MS = 6_000;
 function LeaveLine() {
   const [said, setSaid] = useState(true);
@@ -258,7 +272,7 @@ export default function CyclicalReadout() {
           )}
         </div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
-        {where === null || across !== undefined ? null : <div data-cyclical-where="">{where}</div>}
+        {where === null || across !== undefined ? null : <div data-cyclical-where="">{whereRows(where)}</div>}
         {width === null || across !== undefined ? null : <div data-cyclical-width="">{width}</div>}
         <div data-cyclical-sky="">{skyLine(f)}</div>
         {oldest === null ? null : <div data-cyclical-oldest="">{oldest}</div>}
