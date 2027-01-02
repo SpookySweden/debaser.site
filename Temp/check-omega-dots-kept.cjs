@@ -76,7 +76,8 @@ const claims = {
     E.action(state, dotsTold(true), values, env);
     assert.equal(says(), N.MAP_DOTS, 'told that they are grown, it does not say so');
     assert.equal(JSON.stringify(state.cosmos.root.camTo), to, 'the word moved the camera');
-    assert.equal(E.meters(state, { ...values, detail: 'high' }, env).find((one) => one.id === N.AUTO_DOTS), undefined, 'a DETAIL picked, and it says so still');
+    assert.equal(E.meters(state, { ...values, detail: 'high' }, env).find((one) => one.id === N.AUTO_DOTS)?.value, N.MAP_DOTS, 'HIGH picked, where they grow too (Luke, 2 January 2027): it does not say so');
+    for (const own of [{ detail: 'medium' }, { detail: 'low' }, { cell: 3 }, { detail: 'high', cell: 3 }]) assert.equal(E.meters(state, { ...values, ...own }, env).find((one) => one.id === N.AUTO_DOTS), undefined, `${JSON.stringify(own)} picked, and it says so still`);
     E.action(state, dotsTold(false), values, env);
     assert.equal(says(), undefined, 'told to ask anew, it says so still');
     return 'the sky takes the page\'s word, and goes on with what it did';

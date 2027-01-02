@@ -21,7 +21,7 @@ import type { Body, BodyKind } from './bodies';
 import { airOf } from './closeup';
 import { ownAir } from './terrain/climate-first';
 import { bodiesOf } from './layers';
-import { resetTurning, setTurning } from './turns';
+import { resetTurning, setTurning, turningNow } from './turns';
 import type { Orbit, Planet, StarSystem } from './universe';
 
 /**
@@ -71,21 +71,55 @@ function setRail(systems: readonly StarSystem[], k: number, target: Orbit, rail:
   for (const f of RAIL_FIELDS) target[f] = rail[f];
 }
 
-/** Everything of system `k` an edit can touch kept as made now, before `loose.ts` writes it from bodies off their rails (a thing kept already is not kept again). */
-export function keepMade(systems: readonly StarSystem[], k: number): void {
+/** Everything of system `k` an edit can touch, and which fields of it. */
+function touched(systems: readonly StarSystem[], k: number): [target: object, fields: readonly string[]][] {
   const list = bodiesOf(systems)[k];
-  keep(systems, k, systems[k], ['radius', 'heat', 'mass']);
-  if (list?.suns[0] !== undefined) keep(systems, k, list.suns[0], ['radius', 'heat', 'mass']);
+  const out: [object, readonly string[]][] = [[systems[k], ['radius', 'heat', 'mass']]];
+  if (list?.suns[0] !== undefined) out.push([list.suns[0], ['radius', 'heat', 'mass']]);
   for (const planet of systems[k].planets) {
-    keep(systems, k, planet, [...RAIL_FIELDS, 'radius', 'ring']);
-    if (!bands.has(planet)) bands.set(planet, planet.radius > 0.36);
-    for (const moon of planet.moons) keep(systems, k, moon, [...RAIL_FIELDS, 'radius']);
+    out.push([planet, [...RAIL_FIELDS, 'radius', 'ring']]);
+    for (const moon of planet.moons) out.push([moon, [...RAIL_FIELDS, 'radius']]);
   }
   for (const body of list?.bodies ?? []) {
-    keep(systems, k, body, [...BODY_FIELDS, 'starDistance']);
-    if (body.orbit !== undefined) keep(systems, k, body.orbit, RAIL_FIELDS);
+    out.push([body, [...BODY_FIELDS, 'starDistance']]);
+    if (body.orbit !== undefined) out.push([body.orbit, RAIL_FIELDS]);
   }
+  return out;
 }
+
+/** Everything of system `k` an edit can touch kept as made now, before `loose.ts` writes it from bodies off their rails (a thing kept already is not kept again). */
+export function keepMade(systems: readonly StarSystem[], k: number): void {
+  for (const [target, fields] of touched(systems, k)) keep(systems, k, target, fields);
+  for (const planet of systems[k].planets) if (!bands.has(planet)) bands.set(planet, planet.radius > 0.36);
+}
+
+/**
+ * EDIT's `[ UNDO ]` (BODY EDITOR B8): system `k` as it is on its rails now, every number, rail and look an edit can touch, and the way to put that back.
+ * What the universe made of it stays kept: `[ RESET ]` after an undo still goes all the way.
+ */
+export function railsNow(systems: readonly StarSystem[], k: number): () => void {
+  const fields = touched(systems, k).map(([target, names]) => ({ target, was: Object.fromEntries(names.map((f) => [f, (target as Record<string, unknown>)[f]])) }));
+  const worlds = systems[k].planets.map((planet) => ({ planet, air: airs.get(planet), band: bands.get(planet) }));
+  const all = (bodiesOf(systems)[k]?.bodies ?? []).map((body) => ({ body, type: typed.get(body), mass: masses.get(body), spin: body.spin, axis: body.axis }));
+  const turning = turningNow(systems, k);
+  return () => {
+    keepMade(systems, k);
+    for (const { target, was } of fields) Object.assign(target, was);
+    for (const w of worlds) {
+      putIn(airs, w.planet, w.air);
+      putIn(bands, w.planet, w.band);
+    }
+    for (const b of all) {
+      Object.assign(b.body, { spin: b.spin, axis: b.axis });
+      putIn(typed, b.body, b.type);
+      putIn(masses, b.body, b.mass);
+    }
+    turning();
+    LOOK.version += 1;
+  };
+}
+/** `value` kept for `at`, or nothing. */
+const putIn = <K extends object, V>(map: WeakMap<K, V>, at: K, value: V | undefined): void => void (value === undefined ? map.delete(at) : map.set(at, value));
 
 const ID = /^s(\d+)(?:p(\d+)(?:m(\d+))?)?$/;
 
@@ -170,16 +204,15 @@ export function setLook(systems: readonly StarSystem[], k: number, id: string, l
 export function looksNow(systems: readonly StarSystem[], k: number): () => void {
   const worlds = systems[k].planets.map((planet) => ({ planet, ring: planet.ring, air: airs.get(planet), band: bands.get(planet) }));
   const all = (bodiesOf(systems)[k]?.bodies ?? []).map((body) => ({ body, typed: typed.get(body), was: { kind: body.kind, air: body.air, rings: body.rings, spin: body.spin, axis: body.axis, locked: body.locked } }));
-  const put = <K extends object, V>(map: WeakMap<K, V>, at: K, value: V | undefined): void => void (value === undefined ? map.delete(at) : map.set(at, value));
   return () => {
     for (const w of worlds) {
       w.planet.ring = w.ring;
-      put(airs, w.planet, w.air);
-      put(bands, w.planet, w.band);
+      putIn(airs, w.planet, w.air);
+      putIn(bands, w.planet, w.band);
     }
     for (const b of all) {
       Object.assign(b.body, b.was);
-      put(typed, b.body, b.typed);
+      putIn(typed, b.body, b.typed);
     }
     LOOK.version += 1;
   };

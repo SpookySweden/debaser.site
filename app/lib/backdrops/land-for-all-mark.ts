@@ -16,7 +16,7 @@ import { dotAt, dotZoom, panesShown, UNIVERSE_LY, type CyclicalState } from './c
 import { distanceShare } from './cyclical/width-words';
 import { dye, mix, pixel, type EngineEnv, type Palette } from './engine';
 import { LAND_MARK, LAND_NOW, type HourWorld } from './land-for-all';
-import { galaxyCameraOf, inFrameDrawn, simTime, type StarState } from './starfieldplus/sim';
+import { galaxyCameraOf, inFrameDrawn, orbitTime, type StarState } from './starfieldplus/sim';
 import { NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from './starfieldplus/universe';
 
 /** The word; the ring's least radius (cells), so that a point too wears one. */
@@ -38,7 +38,7 @@ const at = { x: 0, y: 0, z: 0 }, on: Projected = { sx: 0, sy: 0, depth: 0 }, eye
 /** Where the world is in the galaxy's picture (cells; `depth` under NEAR_PLANE: behind one), which way it lies, and how far (light years). */
 function inGalaxy(galaxy: StarState, one: HourWorld, env: EngineEnv): { sx: number; sy: number; r: number; seen: boolean; dx: number; dy: number; ly: number } | null {
   const system = galaxy.systems[one.system], planet = system?.planets[one.planet]; if (system === undefined || planet === undefined || planet.gone === true) return null;
-  placeOnOrbit(planet, simTime(galaxy), at); const k = one.system, { off } = galaxy.sb;
+  const k = one.system; placeOnOrbit(planet, orbitTime(galaxy, k), at); const { off } = galaxy.sb;
   inFrameDrawn(galaxy, system.x + off[k * 3] + at.x, system.y + off[k * 3 + 1] + at.y, system.z + off[k * 3 + 2] + at.z, k, at);
   const c = galaxy.camera, p = project(c, at.x, at.y, at.z, env.w, env.h, on), d = [at.x - c.x, at.y - c.y, at.z - c.z], g = galaxyCameraOf(galaxy, eye);
   return { sx: p.sx, sy: p.sy, r: Math.max(1, (planet.radius * c.focal) / Math.max(NEAR_PLANE, p.depth)), seen: p.depth >= NEAR_PLANE, dx: d[0] * c.rx + d[1] * c.ry + d[2] * c.rz, dy: -(d[0] * c.ux + d[1] * c.uy + d[2] * c.uz), ly: Math.hypot(system.x - g.x, system.y - g.y, system.z - g.z) * LY_PER_UNIT };

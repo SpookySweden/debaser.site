@@ -145,6 +145,8 @@ db-backup.cjs
 
 db.cjs
 ------
+    Nothing it prints or throws holds the database's address, a password or the command line, whatever fails
+    (scripts/db-quiet.cjs, shared by the other database scripts; proved by Temp/check-db-quiet.cjs).
     npm run db -- "select count(*) from public.profiles;"
     npm run db -- --file supabase/cleanup/verify-live-schema.sql
     npm run db -- --json "select ..."
@@ -172,6 +174,10 @@ show. Not in `npm run checks`: it needs a running site and a network. It writes 
 drive-contained.cjs
 -------------------
     node Temp/run-mock-drive.cjs scripts/drive-contained.cjs [--built] [--only a,b]   one piece of the page made to break: the rest stays up, and it is written down
+
+drive-rounds.cjs
+----------------
+    node Temp/run-mock-drive.cjs scripts/drive-rounds.cjs     ROUNDS with real keys: it stands, runs, jumps, shoots, blocks (`rounds/README.md`)
 
 drive-watch-in-room.cjs
 -----------------------

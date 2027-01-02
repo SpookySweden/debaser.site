@@ -18,8 +18,8 @@ export type Person = {
   real?: boolean;
 };
 
-/** Made-up songs: on the made-up people, and offered while no search answers, so that nobody is stuck on a step. */
-export const SONGS: readonly Song[] = [
+/** Made-up songs, on the made-up people. */
+const SONGS: readonly Song[] = [
   { title: 'Trams at Four in the Morning', credit: 'The Night Staff', cover: null, hear: null },
   { title: 'Salt on the Window', credit: 'Ferry Weather', cover: null, hear: null },
   { title: 'Eleven Lamps', credit: 'Odd Harbour', cover: null, hear: null },

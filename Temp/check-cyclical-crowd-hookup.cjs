@@ -16,6 +16,8 @@ const K = load('knobs.ts');
 const ST = load('starfieldplus/sim.ts');
 const PW = load('starfieldplus/powers.ts');
 const HOOK = load('cyclical/crowd/hookup.ts');
+// (The comets' tails are dots of their own, held by check-omega-comet-tails.cjs: here each grain is one dot.)
+load('cyclical/crowd/tail.ts').COMET_TAILS.on = false;
 const HEARTS = load('cyclical/hearts.ts');
 const AP = load('cyclical/aim-path.ts');
 const LC = load('cyclical/live-cap.ts');

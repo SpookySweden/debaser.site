@@ -14,7 +14,7 @@
  *   PACE    no picture longer than 200 ms by this work, with the card's own time counted; told: the thread's ms a picture
  *   WORDS   the programs nobody sees until a rock rises or a switch is on are made with the new words too
  * Faults: the shade left in its skins till a whole new one comes, no night, the last two degrees left out, all skins at once. */
-const fs = require('node:fs'), path = require('node:path'), { spawnSync, execSync } = require('node:child_process'), ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'land-for-all/out'), OLD = path.join(OUT, 'before'), WAS = '550d468d0'; /* (the land's own line, without this light) */
+const fs = require('node:fs'), path = require('node:path'), { spawnSync, execSync } = require('node:child_process'), ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'land-for-all/out'), OLD = path.join(OUT, 'before'), WAS = 'b6b34da54'; /* (main as it was before this light came to it: the same drawer, without the light) */
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; }, PLANTS = process.argv.includes('--plants'), ONLY = arg('--only')?.split(',') ?? null; let reds = 0; const claim = (ok, t) => { if (!ok) reds += 1; console.log(`${ok ? '  holds ' : '  RED   '} ${t}`); };
 const planted = (bad, t) => claim(bad, `planted, ${t}`);
 /** The tree as it was, beside: an archive, once. */
