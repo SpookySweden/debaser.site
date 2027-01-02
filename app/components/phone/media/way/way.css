@@ -2,7 +2,7 @@
 
 /* The parts stand in the view itself: the head needs no row for them. */
 .disc-root[data-row]:not([data-keyboard]):has(.disc-page[data-up] > .way) {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
 }
 
 .disc-root:has(.disc-page[data-up] > .way) .disc-parts {

@@ -525,7 +525,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   return (
     <AppRouterContext.Provider value={router}>
-      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-alive={alive || undefined} data-explain={alive ? 'Swipe the words for the next record. A hand on the record scratches what plays, and a flick goes to the next or the one before.' : 'The record: turn it with a finger, or press its left or right side to turn it one place.'}>
+      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-apple={(song !== null && isAppleSound(song.src)) || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-alive={alive || undefined} data-explain={alive ? 'Swipe the words for the next record. A hand on the record scratches what plays, and a flick goes to the next or the one before.' : 'The record: turn it with a finger, or press its left or right side to turn it one place.'}>
         <canvas ref={canvas} className="disc-vinyl" aria-hidden="true" />
         <DiscSky engine={engine} place={place} theme={theme} still={still} open={open} />
 

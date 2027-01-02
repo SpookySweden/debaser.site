@@ -44,11 +44,6 @@ export default function DiscHead({
   return (
     <header ref={ref} className="disc-head" style={{ '--disc-dye': `var(${place.dark.name})`, '--disc-on-dye': `var(--dye-${place.dark.ink})` } as React.CSSProperties} inert={!open} data-disc-pull>
       <div className="disc-head-line">
-        {song !== null && isAppleSound(song.src) ? (
-          <p className="disc-head-song">
-            <SongName title={song.title} src={song.src} cut />
-          </p>
-        ) : null}
         {song !== null ? (
           <button type="button" className="disc-word disc-word-song" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
             {song.playing ? 'PAUSE' : 'PLAY'}
@@ -81,6 +76,12 @@ export default function DiscHead({
             </a>
           ))}
         </nav>
+      ) : null}
+      {song !== null && isAppleSound(song.src) ? (
+        // (A line of its own: beside the place's name there is no room for the song's.)
+        <p className="disc-head-song">
+          <SongName title={song.title} src={song.src} cut />
+        </p>
       ) : null}
     </header>
   );
