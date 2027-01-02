@@ -40,7 +40,7 @@ const SAYS = 'THE ENDING';
       pen.drawImage(image, 0, 0);
       const { data } = pen.getImageData(0, 0, image.width, image.height);
       let n = 0;
-      const [x0, x1, y0, y1] = [155, W - 41, 28, H - 76];
+      const [x0, x1, y0, y1] = [2, W - 41, 28, H - 76];
       for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const k = ((y * 4 + 2) * image.width + x * 4 + 2) * 4; if (data[k] + data[k + 1] + data[k + 2] > 90) { lit[y * W + x] = 1; n += 1; } }
       // (The dark has no light and no line, and on the page the empty sky is as black: so what is counted is squares of 10 by 10 cells with nothing lit in them. Among the web hardly any is.)
       let [black, squares] = [0, 0];
