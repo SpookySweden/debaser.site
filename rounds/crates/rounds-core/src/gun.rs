@@ -4,6 +4,7 @@ use crate::{
     blast::{Field, On},
     checksum::Checksum,
     land::{Land, Mask, Thing},
+    marks::{angle, What},
     math::{v2, V2},
     player::Player,
     rng::Pcg32,
@@ -442,9 +443,28 @@ impl Bullet {
                 if self.drilling.is_none() {
                     self.hits(land, on, hit, if hurts { Some(left) } else { None });
                 }
-                self.drill(hit, time) || self.bounce(hit.point, hit.normal)
+                let (met, was) = (self.drilling.is_none(), self.bounces);
+                let goes_on = self.drill(hit, time) || self.bounce(hit.point, hit.normal);
+                let (who, damage) = (self.owner as i32, self.damage);
+                if !goes_on || (met && self.bounces == was) {
+                    let faces = angle(hit.normal);
+                    land.marks.note(What::Ends, who, hit.point, faces, damage);
+                } else if self.bounces < was {
+                    land.marks
+                        .note(What::Bounces, who, hit.point, angle(hit.normal), damage);
+                }
+                goes_on
             }
-            Some((Met::Player(i), hit)) => self.meet(players, i, hit, hurts, left),
+            Some((Met::Player(i), hit)) => {
+                let (way, damage) = (angle(self.vel), self.damage);
+                let (free, blocks) = (self.met[i] <= 0.0, players[i].block.on());
+                let goes_on = self.meet(players, i, hit, hurts, left);
+                if free && (blocks || hurts) {
+                    let what = if blocks { What::Shielded } else { What::Hit };
+                    land.marks.note(what, i as i32, hit.point, way, damage);
+                }
+                goes_on
+            }
         };
         if stays {
             self.edge();

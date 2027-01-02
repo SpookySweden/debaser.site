@@ -11,6 +11,7 @@ import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import type { WebItem } from '../lib/web/types';
 import { useForum } from './ForumProvider';
 import BookEditions from './BookEditions';
+import MarkRead from './reader/MarkRead';
 import GetThisBook from './GetThisBook';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import { WebRow } from './WebStream';
@@ -99,6 +100,7 @@ export default function BookPage({ bookRef }: { bookRef: string }) {
         {item && item.platform === 'books' ? (
           <GetThisBook title={item.title} author={item.creator} work={/^books:(OL[1-9][0-9]{0,11}W)/.exec(item.id)?.[1]} />
         ) : null}
+        {item && item.platform === 'books' && workOf(item.id) ? <MarkRead key={workOf(item.id)} work={workOf(item.id) as string} title={item.title} /> : null}
         {/* The READ module (2026-11-13): your own PDF or EPUB of this book, opened in the reader and counted as this book. */}
         {item && item.platform === 'books' && workOf(item.id) ? (
           <p className="flex flex-wrap items-center gap-2 px-3 py-1 text-label text-ink" data-own-copy>

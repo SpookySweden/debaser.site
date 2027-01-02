@@ -12,6 +12,8 @@ import * as rows from './list';
 export type Address = {
   /** Its word in the address. */
   key: string;
+  /** How it is asked for where `key=1` is not the way (`truemap=674`): by this its check tries it. */
+  example?: string;
   /** Asked in this order, the least first (10 where it doesn't matter): who pins the tab's moment comes before who gives way to that. */
   rank?: number;
   /** ON THE PAGE, as a sky begins: reads the address and sets its switch. Once asked for it stays, whatever a window does to the address. (Here, or in its page's half.) */

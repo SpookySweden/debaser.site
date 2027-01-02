@@ -15,5 +15,9 @@ moving, gun, block, points and rounds, all 67 cards and playing far away, on all
 The proof, at GitHub: `node scripts/fleet.cjs rounds -- "node rounds/prove.mjs"`. It says PROVED, or where it stopped. After
 a change in the Rust the built game has to be committed too: see the top of `prove.mjs`.
 
+What it looks like is not decided here: `public/rounds/look.js` draws what `picture` gives, `effects.js` what `noted` and
+`marks` tell of each frame, both with the game's own numbers; `grade.js` are its colours and `art/` its pictures (the named
+exception in `.claude/rules/art.md`). `/arcade/rounds?plain` shows plain shapes instead.
+
 Not copied yet, and where it is a guess: no recording of the real game has been compared. Two players who touch in the same
 step, and what Unity answers for a circle that already touches a box, are as its manual says, not as measured.

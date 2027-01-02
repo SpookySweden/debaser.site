@@ -222,6 +222,15 @@ export function createSupabaseBooksRepository(client: SupabaseClient): BooksRepo
       const { error } = await client.from('book_places').upsert({ person, book_ref: bookRef, work_ref: work }, { onConflict: 'person,book_ref' });
       if (error) throw new Error('The match could not be saved.');
     },
+    async finish(person, bookRef, title) {
+      const now = new Date().toISOString();
+      const row: Record<string, unknown> = { person, book_ref: bookRef, finished_at: now, updated_at: now };
+      const clean = cleanPlace({ cfi: null, page: 0, title, progress: 0, finishedAt: null }).title;
+      if (clean) row.title = clean;
+      // Only these columns: a place already saved keeps its page.
+      const { error } = await client.from('book_places').upsert(row, { onConflict: 'person,book_ref' });
+      if (error) throw new Error('That could not be saved.');
+    },
     async unfinish(person, bookRef) {
       const { error } = await client.from('book_places').update({ finished_at: null, updated_at: new Date().toISOString() }).eq('person', person).eq('book_ref', bookRef);
       if (error) throw new Error('That could not be saved.');

@@ -62,6 +62,8 @@ export default function FindRead({ part, today, had, onTyped }: { part: ReadPart
   const first = found[part];
   const others = ORDER.filter((each) => each !== part && found[each].things.length > 0);
   const more = part === 'books' ? books.more : part === 'papers' ? papers.more : null;
+  // (Nothing here: whether there is anything at all is known when the others have answered too.)
+  const waits = coming || first.busy || (first.failed === null && others.length === 0 && ORDER.some((each) => found[each].busy));
   const count = ORDER.reduce((sum, each) => sum + found[each].things.length, 0);
 
   return (
@@ -69,7 +71,7 @@ export default function FindRead({ part, today, had, onTyped }: { part: ReadPart
       <FindLine asked={ASKED[part]} typed={typed} onTyped={(now) => (setTyped(now), onTyped(now))} />
       <div className="way-find-found">
         <p role="status" className="sr-only">
-          {words === '' ? '' : coming || first.busy ? 'Looking' : `${count} found`}
+          {words === '' ? '' : waits ? 'Looking' : `${count} found`}
         </p>
         {words === '' && !coming ? null : (
           <>
@@ -78,7 +80,7 @@ export default function FindRead({ part, today, had, onTyped }: { part: ReadPart
             ) : others.length > 0 && !coming && !first.busy && first.failed === null ? (
               <p className="way-find-not">Nothing in {NAMES[part].toLowerCase()}, but here:</p>
             ) : (
-              <Waiting busy={coming || first.busy} failed={first.failed ?? `Nothing in ${NAMES[part].toLowerCase()} by “${words}”.`} again={part === 'papers' ? papers.again : books.again} />
+              <Waiting busy={waits} failed={first.failed ?? `Nothing in ${NAMES[part].toLowerCase()} by “${words}”.`} again={part === 'papers' ? papers.again : books.again} />
             )}
             {more !== null ? (
               <button type="button" className="way-key" onClick={more} data-explain="Brings more of what was found.">

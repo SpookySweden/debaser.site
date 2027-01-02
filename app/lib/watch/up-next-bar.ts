@@ -1,3 +1,4 @@
+import { nextIndex, previousIndex } from '../audio/format';
 import { screenIsBlank } from './blank-screen';
 import { playedSinceCleared } from './music-rooms';
 import { upcoming } from './rules';
@@ -40,6 +41,18 @@ export function barEnd(state: {
   }
   if (state.radio && state.shelf.length > 1) return { do: 'walk', to: (state.at + 1) % state.shelf.length };
   return { do: 'stop' };
+}
+
+/**
+ * The place on the shelf beside the one that is on, for NEXT (1) and back (-1). `held`: the list that was put on to be kept to
+ * (MEDIA on the phone), in its order; null for anything else, and then, as ever, the shelf's own next, round and round. In a list kept
+ * to it is the list's own, the very one its end goes on to (`barEnd`), and at either end of it the place one is at. Pure.
+ */
+export function besideOnShelf(shelf: readonly string[], at: number, held: readonly string[] | null, way: 1 | -1): number {
+  const here = held === null || shelf[at] === undefined ? -1 : held.indexOf(shelf[at]);
+  if (held === null || here < 0) return way === 1 ? nextIndex(at, shelf.length) : previousIndex(at, shelf.length);
+  const to = held[here + way] === undefined ? -1 : shelf.indexOf(held[here + way]);
+  return to < 0 ? at : to;
 }
 
 /**
