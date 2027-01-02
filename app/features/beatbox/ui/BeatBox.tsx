@@ -1,5 +1,6 @@
 'use client';
 
+import { siteIsLifted } from "../../../lib/ui/site-lifted";
 import {
   useCallback,
   useEffect,
@@ -523,7 +524,7 @@ export function BeatBox({
   useEffect(() => {
     function pageKeyDown(event: globalThis.KeyboardEvent) {
       const keys = pageKeys.current;
-      if (event.metaKey || event.altKey) return;
+      if (event.metaKey || event.altKey || siteIsLifted()) return;
       // The help panel has its own keys. Esc closes it, by itself.
       if (document.querySelector("dialog[open]")) return;
       // On a page shared with other windows, a key pressed in one of them is for that window.

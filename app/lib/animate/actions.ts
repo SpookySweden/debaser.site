@@ -2,6 +2,7 @@
  * Everything the studio can do from a key, in one list: the keyboard handler, the remap screen and the cheat sheet all read it, so a
  * new action is on all three by being written here.
  */
+import { siteIsLifted } from '../ui/site-lifted';
 import { togglePagePanel } from '../ui/side-panel-page';
 import { serverKeeper } from './server-keeper';
 import { MAX_BRUSH_SIZE } from './brushes';
@@ -306,6 +307,7 @@ function hold(held: 'pick' | 'hand' | null): void {
 /** The studio's keyboard, for as long as the page is open. */
 export function attachKeys(): () => void {
   const onDown = (event: KeyboardEvent) => {
+    if (siteIsLifted()) return;
     if (isTyping(event.target) || capturingKey) return;
     const name = keyName(event);
     if (event.key === 'Alt') {

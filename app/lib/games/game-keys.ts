@@ -9,7 +9,7 @@
  * screen unheard, so leaving it unasked opens the settings: one press, both things. F11 leaves it unheard as well, but its key is heard
  * coming up: then they shut again.
  */
-import { fullscreenBox, siteIsFullscreen, toggleSiteFullscreen } from '../ui/whole-site-fullscreen';
+import { fullscreenBox, screenIsTheBrowsers, siteIsFullscreen, toggleSiteFullscreen } from '../ui/whole-site-fullscreen';
 import { smallThingOpen, smallThingsNow, watchHeldPointer, writingIn } from '../ui/small-things';
 import {
   closeGameSettings,
@@ -78,7 +78,8 @@ export function gameKey(event: { key: string; repeat: boolean; held: boolean; ta
     picture: fullscreenBox() !== null,
     settings: gameSettingsOpen(),
   });
-  if (means === null) return false;
+  // (Full by the browser's own F11: that press is the browser's, and the page must not take it.)
+  if (means === null || (event.key === 'F11' && screenIsTheBrowsers())) return false;
   if (means === 'pass') return 'pass';
   if (means === 'site') liftSite(!gameNow().away);
   if (means === 'settings') openGameSettings();
@@ -122,6 +123,34 @@ export function siteOpened(): void {
   if (siteLifted() && performance.now() - footAt < OPENED_BY_FOOT_MS) showSite();
 }
 
+/** What the universe hears on the bare page (CanvasBackdrop, CyclicalReadout, ShowView, SystemList), with nothing held. */
+const SKY_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', 'w', 'v', 'i', 's', 'l']);
+/** What would scroll a page, though it is out of sight. */
+const SCROLLS: ReadonlySet<string> = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End']);
+/** Where the keys belong to what is in sight: the game's own windows, the bar, the universe's own cards. */
+const IN_SIGHT = '[data-game-keep], [data-sandbox-keep], [data-dock], [data-bars-foot], [data-foot-strip]';
+
+/**
+ * Any other key while the site is away is the game's or nobody's: the site, unseen, must not open, fold or play anything by it. (What is
+ * left to the universe a few pages use too: those ask `../ui/site-lifted.ts`.)
+ */
+function keepFromSite(event: KeyboardEvent): void {
+  if (event.target instanceof Element && event.target.closest(IN_SIGHT) !== null) return;
+  if (framed !== null) {
+    // (The game is a page of its own and hears its keys there: it gets the keyboard back with this press.)
+    if (!gameSettingsOpen()) framed.focus();
+    event.stopImmediatePropagation();
+    return;
+  }
+  const root = document.documentElement;
+  if (root.hasAttribute('data-sandbox') || root.hasAttribute('data-omega-show')) return;
+  const held = event.ctrlKey || event.metaKey || event.altKey;
+  // (CTRL + Z takes back the last change to a body, while its card is open.)
+  if (held ? event.key.toLowerCase() === 'z' && document.querySelector('[data-omega-inspect]') !== null : SKY_KEYS.has(event.key.length === 1 ? event.key.toLowerCase() : event.key)) return;
+  if (!held && SCROLLS.has(event.key)) event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
 /** Starts listening. Returns the way to stop. */
 export function startGameKeys(): () => void {
   const stopPointer = watchHeldPointer();
@@ -129,7 +158,10 @@ export function startGameKeys(): () => void {
   const key = (event: KeyboardEvent) => {
     if (!gameRunning() || event.isComposing) return;
     const took = gameKey({ key: event.key, repeat: event.repeat, held: event.shiftKey || event.ctrlKey || event.altKey || event.metaKey, target: event.target });
-    if (took === false) return;
+    if (took === false) {
+      if (siteLifted() && fullscreenBox() === null) keepFromSite(event);
+      return;
+    }
     if (took === 'pass') {
       if (event.repeat) return;
       // Something small is open and has this ESC. Should it turn out to do nothing with it, it is the settings' after all.

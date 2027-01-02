@@ -1,5 +1,6 @@
 'use client';
 
+import { siteIsLifted } from '../../lib/ui/site-lifted';
 import { useEffect, type RefObject } from 'react';
 import { fullscreenBox } from '../../lib/ui/whole-site-fullscreen';
 import { linesByTop, scrollToShow, TV_ARROWS, tvMove, tvReturn, type TvPlace, type TvRow, type TvSpot } from './tv-moves';
@@ -257,7 +258,7 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
 
     /** One key, wherever on MEDIA (or on nothing at all) it was pressed. */
     const press = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || siteIsLifted()) return;
       const target = event.target as HTMLElement;
       if (isBackKey(event)) {
         take(event);

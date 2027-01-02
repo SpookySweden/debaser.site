@@ -12,6 +12,7 @@
  *                                                  --part rounds    ROUNDS in its frame
  *                                                  --part rounds-not   ROUNDS can't start: the site is back by itself, and says so
  *                                                  --part no-lock   a browser that keeps ESC for itself in full screen (Firefox)
+ *                                                  --part deaf      the site's own keys do nothing while it is out of sight
  *                                                  --part nobody    without the address nothing of it is there
  * ESC in a browser's own full screen can't be pressed by a script: that is Temp/games/esc-proof.cjs, in a real Edge.
  * `Temp/games/plants.cjs` plants a fault for each claim and wants it caught here.
@@ -111,6 +112,7 @@ const look = (page) =>
       scene: [...document.querySelectorAll('[data-backdrop-scene]')].map((el) => el.dataset.backdropScene).join(),
       sameSky: document.querySelector('[data-backdrop-scene] canvas')?.__mine === 1,
       dock: { opacity: getComputedStyle(document.querySelector('[data-dock]')).opacity, up: root.hasAttribute('data-foot-up'), hides: root.hasAttribute('data-foot-hide') },
+      lists: document.querySelectorAll('[role="listbox"], [aria-expanded="true"]').length,
       address: location.pathname,
     };
   }, BACKDROP);
@@ -400,6 +402,8 @@ const parts = {
     say(now.game === 'rounds' && now.away && now.windowsSeen.length === 0 && now.full, 'it is the background, the site out of the way, the screen full', now);
     say(now.chosen === 'mystify' && now.scene === 'mystify', 'the background under it is the chosen one', now.scene);
     const says = () => game().evaluate(() => document.getElementById('says').textContent);
+    /** (Software drawing takes its time over a picture: it is asked until it says so.) */
+    const goesOn = () => game().waitForFunction(() => document.getElementById('says').textContent !== 'PAUSED', null, { timeout: 10_000 }).then(() => true, () => false);
     const where = () => game().evaluate(() => globalThis.ROUNDS.look().player(0)[1]);
     const inFrame = () => page.evaluate(() => document.activeElement?.hasAttribute('data-game-frame') ?? false);
     say(await inFrame(), 'the game has the keyboard without a click');
@@ -423,8 +427,8 @@ const parts = {
     await page.locator('[data-dock-window="game"] [data-game-offer="sound"] button').click();
     await page.keyboard.press('Escape');
     await until(page, 'settings', false);
-    await sleep(400);
-    say((await says()) !== 'PAUSED' && (await inFrame()), 'ESC again: it goes on, with the keyboard');
+    say(await goesOn(), 'ESC again: it goes on', await says());
+    say(await inFrame(), 'with the keyboard');
     await page.keyboard.press('Tab');
     say(await until(page, 'away', false), 'TAB from inside the frame: the site');
     await sleep(400);
@@ -436,8 +440,7 @@ const parts = {
     say((await where()) === stood, 'nobody runs there meanwhile');
     await page.keyboard.press('Tab');
     await until(page, 'away');
-    await sleep(300);
-    say((await says()) !== 'PAUSED', 'TAB again: it goes on');
+    say(await goesOn(), 'TAB again: it goes on', await says());
     await page.keyboard.press('F11');
     say(await until(page, 'full', false), 'F11 from inside the frame leaves the full screen');
     say((await look(page)).game === 'rounds', 'the game stays');
@@ -524,6 +527,42 @@ const parts = {
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 
+  async deaf(browser) {
+    const { page, errors } = await open(browser, { path: '/media?games=1' });
+    console.log('OUT OF SIGHT THE SITE HEARS NOTHING');
+    await page.waitForSelector('#web-search', { timeout: 60_000 });
+    const windows = async () => Object.keys((await look(page)).windows).sort().join();
+    const bare = () => page.evaluate(() => document.activeElement?.blur?.());
+    await begin(page, 'cyclical');
+    const before = await windows();
+    await page.keyboard.press('Control+j');
+    await sleep(500);
+    say((await windows()) === before, 'CTRL + J opens no DOWNLOADS unseen', await windows());
+    await page.keyboard.press('/');
+    await sleep(200);
+    say(await page.evaluate(() => document.activeElement?.id !== 'web-search'), '/ does not go to the search box');
+    for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', ' ']) await page.keyboard.press(key);
+    await sleep(300);
+    await page.keyboard.press('Tab');
+    await until(page, 'away', false);
+    await bare();
+    await page.keyboard.press('/');
+    await sleep(200);
+    say(await page.evaluate(() => document.activeElement?.id === 'web-search'), 'with the site back, / does as ever');
+    await bare();
+    await page.keyboard.press('Control+j');
+    await page.waitForFunction((before) => document.querySelectorAll('[data-dock-window]').length > before, before.split(',').length, { timeout: 8000 }).catch(() => undefined);
+    say((await windows()) !== before, 'and CTRL + J opens DOWNLOADS');
+    // The universe has its keys all the while: W shows the whole of it.
+    await page.keyboard.press('Tab');
+    if (!(await until(page, 'away'))) { await bare(); await page.keyboard.press('Tab'); await until(page, 'away'); }
+    await page.evaluate(() => { window.__heard = []; window.addEventListener('keydown', (event) => window.__heard.push(event.key)); });
+    for (const key of ['w', 'ArrowLeft', '+', 'm', 'q', 'Enter']) await page.keyboard.press(key);
+    const got = await page.evaluate(() => window.__heard.join());
+    say(got === 'w,ArrowLeft,+', 'the universe\'s keys go through, and no others', got);
+    say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
+  },
+
   async nobody(browser) {
     const { page, errors } = await open(browser, { path: '/forum' });
     console.log('WITHOUT THE ADDRESS');
@@ -591,6 +630,15 @@ async function states(browser, busy) {
           if (was.game !== 'cyclical' || was.away !== away || was.settings !== settings || was.full !== full) { wrong.push(`${state}: could not be reached (${JSON.stringify({ away: was.away, settings: was.settings, full: was.full, game: was.game })})`); continue; }
           // The way out.
           if (way === 'ESC') await page.keyboard.press('Escape');
+          // (A box with words in it has the first ESC, for its words or its list: each press does something, and the third at the latest is the game's.)
+          for (let n = 0, held = was; writing && way === 'ESC' && n < 2; n += 1) {
+            await sleep(260);
+            const mid = await look(page);
+            if (mid.settings !== settings) break;
+            if (mid.words === held.words && mid.lists === held.lists && mid.focus === held.focus) wrong.push(`${state}, ESC in the box did nothing`);
+            held = mid;
+            await page.keyboard.press('Escape');
+          }
           if (way === 'TAB') await page.keyboard.press('Tab');
           if (way === 'F11') await page.keyboard.press('F11');
           if (way === 'CLOSE') { if (!settings) continue; await page.locator('[data-game-key="close"]').click(); }

@@ -39,6 +39,9 @@ const PLANTS = {
   'never-asks': ['rounds', 'closing asks once', [GAME, `  if (!now.online || now.asks) {`, `  if (now.id !== null) {`]],
   'frame-keys': ['rounds', 'ESC from inside the frame', [FRAME, `if (said.rounds === 'key' && typeof said.key === 'string') {`, `if (said.rounds === 'never') {`]],
   'says-nothing': ['rounds-not', 'the site is back by itself', [FRAME, `if (said.rounds === 'cannot')`, `if (said.rounds === 'never')`]],
+  'site-hears': ['deaf', 'opens no DOWNLOADS unseen', [KEYS, `      if (siteLifted() && fullscreenBox() === null) keepFromSite(event);`, ``]],
+  'no-lock-stuck': ['no-lock', 'opens the settings, in one press', [KEYS, `    if (left && !kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {`, `    if (left && kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {`]],
+  'f11-opens': ['no-lock', 'the settings do not stay open', [KEYS, `if (event.key === 'F11' && performance.now() - openedAt < LEFT_BY_F11_MS) closeGameSettings();`, ``]],
   'for-all': ['nobody', 'no key in the side panel', ['app/lib/games/games-on.ts', `const FOR_ALL = false;`, `const FOR_ALL: boolean = true;`]],
 };
 

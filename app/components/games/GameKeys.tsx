@@ -5,7 +5,7 @@ import { askToCloseGame, gameNow, gameOnServer, resumeGame, showSite, siteLifted
 import { PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { toggleGameScreen } from '../../lib/games/game-keys';
-import { siteCanFullscreen, siteIsFullscreen, subscribeToSiteFullscreen } from '../../lib/ui/whole-site-fullscreen';
+import { screenIsFull, screenIsTheBrowsers, siteCanFullscreen, subscribeToScreen } from '../../lib/ui/whole-site-fullscreen';
 
 import KeyWords from './KeyWords';
 
@@ -18,7 +18,8 @@ const never = () => () => undefined;
  */
 export default function GameKeys() {
   const game = useSyncExternalStore(subscribeToGame, gameNow, gameOnServer);
-  const full = useSyncExternalStore(subscribeToSiteFullscreen, siteIsFullscreen, () => false);
+  const full = useSyncExternalStore(subscribeToScreen, screenIsFull, () => false);
+  const browsers = useSyncExternalStore(subscribeToScreen, screenIsTheBrowsers, () => false);
   const can = useSyncExternalStore(never, siteCanFullscreen, () => true);
   // Opened from inside the game, the keyboard stands on RESUME: ENTER goes straight back. (Over the site it stays where it was.)
   const resume = useRef<HTMLButtonElement>(null);
@@ -35,7 +36,7 @@ export default function GameKeys() {
         {game.away ? '[ SHOW THE SITE ]' : '[ THE SITE ]'}
       </button>
       {can ? (
-        <button type="button" className={full ? PLATE_PRESSED : PLATE} aria-pressed={full} onClick={toggleGameScreen} data-game-key="screen" data-site-fullscreen-key={full ? 'leave' : 'enter'} {...explain(full ? 'Leaves full screen; the game stays.' : 'Goes full screen again.', 'F11 does the same.')}>
+        <button type="button" className={full ? PLATE_PRESSED : PLATE} aria-pressed={full} disabled={browsers} title={browsers ? 'F11 LEAVES IT' : undefined} onClick={toggleGameScreen} data-game-key="screen" data-site-fullscreen-key={full ? 'leave' : 'enter'} {...explain(full ? 'Leaves full screen; the game stays.' : 'Goes full screen again.', 'F11 does the same.')}>
           [ FULL SCREEN ]
         </button>
       ) : null}

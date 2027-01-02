@@ -1,5 +1,6 @@
 'use client';
 
+import { siteIsLifted } from '../../lib/ui/site-lifted';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -782,7 +783,7 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
   }, [keys]);
 
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => keysRef.current(event);
+    const listener = (event: KeyboardEvent) => (siteIsLifted() ? undefined : keysRef.current(event));
     document.addEventListener('keydown', listener);
     return () => document.removeEventListener('keydown', listener);
   }, []);

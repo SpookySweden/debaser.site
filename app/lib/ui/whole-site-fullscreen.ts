@@ -34,9 +34,28 @@ export function screenIsFull(): boolean {
   return siteIsFullscreen() || window.matchMedia('(display-mode: fullscreen)').matches;
 }
 
-/** For a game (`../games/background-game.ts`), which is a wish of its own: in, or out, whatever was before. */
+/** Full by the browser's own F11 and not by the site: only F11 leaves that, which no page can press. */
+export function screenIsTheBrowsers(): boolean {
+  return document.fullscreenElement === null && window.matchMedia('(display-mode: fullscreen)').matches;
+}
+
+/** Hears the screen going full or not, by either of the two. */
+export function subscribeToScreen(changed: () => void): () => void {
+  const mode = window.matchMedia('(display-mode: fullscreen)');
+  document.addEventListener('fullscreenchange', changed);
+  mode.addEventListener('change', changed);
+  return () => {
+    document.removeEventListener('fullscreenchange', changed);
+    mode.removeEventListener('change', changed);
+  };
+}
+
+/**
+ * For a game (`../games/background-game.ts`), which is a wish of its own: in, or out, whatever was before. Full by the browser's own F11 it is
+ * full already: the site's laid over that would leave F11 taking off only one of the two (an installed app hands F11 to the page).
+ */
 export function enterSiteFullscreen(): void {
-  if (!siteCanFullscreen() || document.fullscreenElement !== null) return;
+  if (!siteCanFullscreen() || screenIsFull()) return;
   document.documentElement.requestFullscreen().catch(() => {
     /* refused by the browser: the game runs in the window */
   });

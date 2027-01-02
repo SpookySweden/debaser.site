@@ -46,7 +46,8 @@ function Running() {
   useEffect(() => {
     if (game.id !== 'cyclical') return;
     const timer = window.setTimeout(() => {
-      if (document.querySelector('[data-backdrop-scene="cyclical"]') === null) closeGame(`${playTitle('cyclical')} DID NOT START: THIS BROWSER COULD NOT DRAW IT.`);
+      // (Its canvas wears `data-ground` once something draws on it, here or on a thread: CanvasBackdrop.tsx.)
+      if (document.querySelector('[data-backdrop-scene="cyclical"] canvas[data-ground]') === null) closeGame(`${playTitle('cyclical')} DID NOT START: THIS BROWSER COULD NOT DRAW IT.`);
     }, SKY_MS);
     return () => window.clearTimeout(timer);
   }, [game.id, game.entered]);
