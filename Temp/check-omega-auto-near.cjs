@@ -194,6 +194,7 @@ const mayHigh = A.ON_HIGH.on;
   for (let n = 0; n < 700; n += 1) p.frame();
   assert.deepEqual([[...drawnAt], p.st.galaxy.gov.night ?? 1, said(p)], [[0], 1, false], "DETAIL HIGH picked: none of AUTO's steps");
 }
+A.ON_HIGH.on = mayHigh;
 { // 7b
   const p = sky('auto'); p.cost(30); for (let n = 0; n < 700; n += 1) p.frame();
   assert.ok(p.st.galaxy.gov.level > 0 && p.st.galaxy.gov.night < 1, "AUTO's steps are on");
@@ -222,7 +223,6 @@ const mayHigh = A.ON_HIGH.on;
   assert.deepEqual(down, [M('starfieldplus/skydial.ts').GOVERN.most, 2], 'DETAIL HIGH, a slow machine: the ground steps down to its last step and the sky sheds, as ever');
   drawMs = 4; assert.deepEqual(run(1400), [0, 0], 'and all of it comes back when it is quick again');
 }
-A.ON_HIGH.on = mayHigh;
 {
   const run = (on) => { const p = sky('auto', on); const out = []; for (let n = 0; n < 400; n += 1) { p.frame(); if (n % 40 === 0) out.push(p.px.slice()); } return out; };
   const [a, b] = [run(true), run(false)];
