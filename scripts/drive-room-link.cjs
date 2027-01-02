@@ -46,7 +46,7 @@ async function visit(browser, { name, signedIn, desk = false, older = false, lin
     page.on('pageerror', (error) => errors.push(error.message));
   }
   await context.addInitScript(room, [ROOM, SECRET]);
-  if (older) await context.addCookies([{ name: 'debaser_layout', value: 'phone-always', url: BASE }]);
+  if (older) await context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
   const told = [];
   page.on('request', (request) => { if (!request.url().startsWith(BASE) && `${request.url()} ${request.headers().referer ?? ''} ${request.postData() ?? ''}`.includes(SECRET)) told.push(request.url()); });
   await page.goto(`${BASE}/forum?join=${link}`, { waitUntil: 'domcontentloaded' });
