@@ -186,8 +186,9 @@ export function* seaSteps(body: Body, sun: { heat: number }): Generator<undefine
       const h = world.hasSea ? sample(world, x, y, z, SEA_FOOTPRINT, false) : 1;
       const shows = h < 0 ? biomeAt(world, x, y, z, h, 0, 0.5, null, SEA_FOOTPRINT) : BIOME.ROCK;
       ground[j * LON + i] = isSea(shows) && (world.first !== undefined || !isSeaIce(shows)) ? 1 : LAND_WET;
+      // (What the ball shows is dearer to ask than its height: a quarter of a row a piece.)
+      if ((i & 7) === 7) yield;
     }
-    if ((j & 1) === 1) yield;
   }
   const { first } = world;
   if (first === undefined) return CLIMATE_FIRST.winds ? { ground, belted: true } : { ground };
