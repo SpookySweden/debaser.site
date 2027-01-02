@@ -131,11 +131,6 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
 
   // With accounts behind it the door goes when the key has worked and everything is kept.
   const { which, arrived } = useSketch();
-  useEffect(() => {
-    if (which !== 'real' || arrived !== true || gone.current !== null) return;
-    const timer = window.setTimeout(() => goIn(), 0);
-    return () => window.clearTimeout(timer);
-  });
 
   const goIn = () => {
     hush();
@@ -148,6 +143,12 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
       onIn();
     }, stillAsked() ? 200 : IN_MS);
   };
+
+  useEffect(() => {
+    if (which !== 'real' || arrived !== true || gone.current !== null) return;
+    const timer = window.setTimeout(() => goIn(), 0);
+    return () => window.clearTimeout(timer);
+  });
 
   return (
     <div ref={box} className="door door-a" role="dialog" aria-modal="true" aria-label="Come in" style={{ ...dyeOf(dye), height: seen ?? undefined }} data-step={step} data-going={going || undefined} data-low={(seen !== null && seen < 560) || undefined}>
