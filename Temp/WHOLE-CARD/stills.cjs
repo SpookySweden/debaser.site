@@ -7,7 +7,7 @@ if (os.hostname().toUpperCase() === 'SERVER') throw Error('no pictures on SERVER
 const [W, H] = opt('size', '600x323').split('x').map(Number), out = opt('out', path.join(__dirname, 'out')), by = opt('by', 'both'), plant = opt('plant', ''), MINUTE = +opt('minute', 24), LIMIT = +opt('limit', 1), BY = Math.max(1, Math.round(1200 / W));
 const { bundle: made_, CHROME } = require('./bundle.cjs');
 /** A fault put into the card's drawing, which has to be seen. */
-const PLANTS = { round: ['whole-card', 'let t = clamp01(x); return t * t', 'let t = clamp01(x); return t'], apart: ['whole-card', '* alone) * sqrt(come)', '* 1.0) * sqrt(come)'], late: ['whole-card', 'min(1.0, p.many - f32(n)) / p.many', '1.0 / p.many'] };
+const PLANTS = { round: ['whole-card', 'let t = clamp01(x); return t * t', 'let t = clamp01(x); return t'], apart: ['whole-card', '* alone) * sqrt(come)', '* 1.0) * sqrt(come)'], late: ['whole-card', 'select(min(1.0, h.many - f32(i))', 'select(1.0'], straight: ['whole-card', '* 0.5, h.told);\n  let goes', '* 0.5, 0.0);\n  let goes'], rows: ['whole-card', 'if (tight < 1.0) {', 'if (tight < 0.0) {'] };
 
 function png(file, px, w, h, k = BY) {
   const rows = Buffer.alloc((w * k * 3 + 1) * h * k);
@@ -34,6 +34,7 @@ window.turning = async (ask, L, many) => { card.timed = true; const all = [], pa
   // The heaviest knot near the body's middle, off its very middle: a place as any other.
   const far = (L.eyeAt([0, 0, 0], 1, 0, 0, W, H)), dots = G.eyeDots(matter, grown, { ...far, far: 0 }); let best = -1, place = [0, 0, 0];
   for (let i = 0; i < matter.count; i++) { const p = [0, 1, 2].map((c) => dots[i * 5 + c]), off = Math.hypot(...p); if (off > 0.12 && off < 0.4 && dots[i * 5 + 3] > best) [best, place] = [dots[i * 5 + 3], p]; } say('the knot', place.map((v) => v.toFixed(3)).join(', '), 'thick', best);
+  const aside = opt('place', 'knot') === 'rope' ? [0.045, -0.02, 0.01] : [0, 0, 0]; place = place.map((v, k) => v + aside[k]); console.log(`EVERY STILL HERE: cycle ${table.n}, minute ${MINUTE}:00, turned 0.50, tipped 0.25, the eye 1.29 windows' widths off; the name says how much of a map lies across`);
   const num = (t) => (t.includes('/') ? +t.split('/')[0] / +t.split('/')[1] : +t), VIEWS = opt('views', '3,2,1,1/2,1/4,1/8').split(',').map((t) => [t.replace('/', '-'), num(t)]);
   // (From outside one looks at the body's middle, from within at the knot: one glides into the other.)
   const eye = (wide, turn = 0.5, tip = 0.25) => L.eyeAt(place.map((v) => v * (1 - L.ease((wide - 0.5) / 2))), wide, turn, tip, W, H), askOf = (wide) => ({ grown, eye: eye(wide), w: W, h: H, lit: 1, left: 0.6, ground: [3, 7, 5], fine: +opt('fine', 1), noDots: opt('dots', '1') === '0', layer: +opt('layer', 9), light: +opt('light', 1), maps: +opt('maps', 0) });

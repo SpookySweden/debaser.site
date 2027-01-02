@@ -6,14 +6,24 @@ import type { Eye } from './whole-view';
  * THE WHOLE ROAD, its laws: where a grain of the web lies, how much light it gives, and when it is a dot of its own. ONE file, with no page and no card in it, read by both who draw: the graphics card (`whole-card.ts`, whose code is written out
  * of these very numbers) and the processor (`whole-grains.ts`). Everything goes by a grain's OWN distance from the eye, never by the zoom: near ones are dots while far ones are still glow, in one picture.
  *
- * Matter is a cloth of pieces, each hung between eight dots that gravity has moved (`whole-matter.ts`). A piece deals its points itself, as many as it is wide on the screen: a fixed row of them, of which one only sees more as one comes
- * nearer, the last one coming in by a fraction, so that nothing pops. The first few things of a piece are its galaxies.
+ * Matter is a cloth of pieces, each hung between eight dots that gravity has moved (`whole-matter.ts`), and all of it lies on THREADS: lines that began straight through the cloth, along each of its three ways, and run on from piece to piece where gravity
+ * has taken them. Every thread has a number of its own and keeps it. From far they can't be told apart, and add up to a glow. Nearer, only so many of them show as can stand side by side ON THE PICTURE, by their numbers; where a rope opens the others come in,
+ * and so it frays. Where nothing has folded yet there is no thread: there each point lies somewhere of its own in its piece, and they draw together as matter does. A thread's points are a fixed row, of which one sees more as one comes nearer, the last
+ * one coming in by a fraction, so that nothing pops. The galaxies are the cloth's too, so many to a piece.
  */
 export const LAW = {
   /** Galaxies to a cubic map width, everywhere as many as the map has on its sheet: 18,050 on a cut as thick as the map's own block (a twelfth of half a map). A sum. */
   many: 18050 / (0.5 * (0.5 / 12)),
-  /** A piece's points: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. `fine` is for a small card: about a million of them in a picture of 480 x 258, which it lays at an even sixty (measured). */
+  /** A piece's points while its threads can't be told apart: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. `fine` is for a small card: about a million of them in a picture of 480 x 258 (measured). */
   fine: 2.6, bend: 1.7, least: 1, most: 2500,
+  /** Threads begin to be told apart where a piece is 2 ** `told` cells wide, and are wholly so over so many doublings more. */
+  told: 3, telling: 2.5,
+  /** So many cells they stand from one another then; at most so many of a column's, each of its three ways; a point every so many cells. */
+  stand: 3, threads: 40, step: 0.8, row: 4000,
+  /** One that is told apart is never brighter than this, whatever matter it stands for; more so where matter is thick (to this power), and by its own greatness. */
+  bright: 5, steep: 0.65, ranks: 0.5,
+  /** Doublings of even matter from which on threads show from near, and over how many; and from which on a point lies on its thread, and over how many. */
+  folds: 0, folding: 2, loose: 0, drawing: 1.5,
   /** A piece drawn out wider than this has come round the box: none of it is laid. */
   torn: 0.5,
   /** Light is counted against so many cells to a map width, so it is the same in every window. */
@@ -21,11 +31,10 @@ export const LAW = {
   /** By distance, against how far off what one looks at is: nearer than `passed` nothing; coming in from `near` over `soft`; behind it, fainter by a fall of `fades`. */
   passed: 0.2, near: 0.3, soft: 0.35, fades: 0.9,
   /** So far apart on the screen (cells) galaxies begin to be told apart, and over so much more they are wholly so; and so much of a thread's glow is its galaxies', and goes over to the dots. */
-  apart: 1.6, over: 2.6, theirs: 0.6,
+  apart: 1.2, over: 2.2, theirs: 0.5,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
-  dot: 0.16, great: 0.13, /** So much older they look for each doubling of how thick matter lies: gold on the threads, pale blue in the hollows. */ aged: 0.11,
-  /** ON TRIAL, all off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light; and 1: each point of a row by its own number, not by an even step (the even ones show as fringes where matter lies thin). */
-  own: 0, hollow: 0, loose: 0,
+  dot: 0.36, great: 0.2, /** So much older they look for each doubling of how thick matter lies: gold on the threads, pale blue in the hollows. */ aged: 0.11,
+  /** So thick matter has to lie for a galaxy to have half its light: they stand out on the threads, and are faint in the hollows. */ hollow: 6,
   /** Light is added up in whole numbers (`whole-ink.ts`), so many to one: the same whatever order it comes in, on the card and off it. */
   whole: SCALE.unit, wholeDots: 256, /** How much of a cell the map's own dots cover: so many are all of it. */ covers: 4096,
   /** The map's own dots as one leaves it: so much more of them than of the map, as they run together; and so far in from its edge (map widths) they have their full light. */
@@ -44,10 +53,13 @@ export function mixed(a: number, b: number): number {
 }
 /** A piece's own number: its place in the lattice, and its universe's. */
 export const keyOf = (x: number, y: number, z: number, n: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(n, 0x5bd1e995)) >>> 0;
-/** How far each next point of a piece's row steps along its three ways, of 2 ** 32: the three that fill a room most evenly. */
-export const STRIDE = [0xd1b54a33, 0xabc98388, 0x8cb92ba7] as const;
-/** What is asked of `mixed` for a piece: 0 to 2 where its row begins; 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old. */
-export const ASKS = { row: 0, part: 3, galaxies: 16, each: 8 } as const;
+/** How far each next point of a thread's row steps along it, of 2 ** 32: the one that fills a line most evenly. */
+export const STRIDE = 0x9e3779b9;
+/** What is asked of `mixed`. For a piece: 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old, and three more (`whole-lives.ts`). For a column of them and a thread of it: its number, its two places in the column,
+ * its greatness. For a piece and a way and a thread: where its row begins; and from `own` on, two to a point: where that lies while there is no thread. */
+export const ASKS = { part: 3, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, own: 20000, points: 8192 } as const;
+/** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (255: no piece is there.) */
+export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 255 : x, way === 1 ? 255 : y, way === 2 ? 255 : z, n + way);
 /** Of 2 ** 32, a share that both can count with exactly. */
 export const shareOf = (v: number): number => (v >>> 8) / 16777216;
 
@@ -77,11 +89,25 @@ export const inLayer = (z: number, layer: number): number => (layer >= ALL ? 1 :
 /** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card. */
 export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1): number => Math.max(LAW.least, Math.min(LAW.most, LAW.fine * fine * (long * per) ** LAW.bend * (gap / away)));
 
+/** How far threads can be told apart where a map width is `g` cells: 0 to 1. */
+export const toldAt = (g: number, gap: number): number => ease((Math.log2(g * gap) - LAW.told) / LAW.telling);
+/** How many of a column's threads have room on the picture, a broken number: by who lies beside, before and behind them. `root`: TABLES.root of how thick matter lies; `drawn`: how far the thread is drawn out there, against its first length. */
+export const roomFor = (root: number, g: number, away: number, drawn: number, gap: number): number => (g * gap * gap * Math.min(3, Math.max(0.3, drawn))) / (3 * LAW.stand * away * root);
+/** How many points a thread has in one piece. `few`: of the piece's points its share, while nothing is told apart; `run`: its length there in cells. */
+export const rowOf = (few: number, run: number, told: number): number => Math.max(0.02, Math.min(LAW.row, few + (Math.max(1, run / LAW.step) - few) * told));
+/** Where between the four dots along it a thread lies at `x`, and which way it goes: straight while nobody can tell, and a smooth bend as one comes nearer. */
+export function bendOf(x: number, told: number): readonly [number, number, number, number, number, number, number, number] {
+  const [x2, x3] = [x * x, x * x * x];
+  const to = (flat: number, bent: number): number => flat + (bent - flat) * told;
+  return [to(0, (-x3 + 2 * x2 - x) / 2), to(1 - x, (3 * x3 - 5 * x2 + 2) / 2), to(x, (-3 * x3 + 4 * x2 + x) / 2), to(0, (x3 - x2) / 2), to(0, (-3 * x2 + 4 * x - 1) / 2), to(-1, (9 * x2 - 10 * x) / 2), to(1, (-9 * x2 + 8 * x + 1) / 2), to(0, (3 * x2 - 2 * x) / 2)];
+}
+
 /**
  * The laws that go by a byte, as tables, so that no card's own rounding of a power comes in. By how thick matter lies: `LIGHT`, what it gives; `GAP`, how near its galaxies stand on the screen: as many as lie in the line of sight, and what is
  * thick is small, so that line goes through less of it (TAMED: by the root). `OLD`: how much older they look where it is thick. By a galaxy's own number: `GREAT`. By its age: `STAR`, its ink.
  */
-export const TABLES = { light: 0, gap: 256, old: 512, great: 768, star: 1024, size: 1280 } as const;
+/** And for the threads, by how thick matter lies: `ROOT`, its root; `GLOW`, how bright one may be; `FOLD`, how much they show from near; `TIGHT`, how far a point lies on its thread; `DIM`, a galaxy's light. By a thread's own number: `LIKE`, how unlike the others it is. */
+export const TABLES = { light: 0, gap: 256, old: 512, great: 768, star: 1024, root: 1280, glow: 1536, fold: 1792, tight: 2048, dim: 2304, like: 2560, size: 2816 } as const;
 /** Young, middling, old: the map's own inks. */
 const STARS = [[126, 166, 255], [250, 248, 242], [255, 147, 104]] as const;
 export function tablesOf(): Float32Array {
@@ -91,6 +117,13 @@ export function tablesOf(): Float32Array {
     out[TABLES.light + b] = Math.min(SCALE.cap, thick) ** SCALE.power;
     out[TABLES.gap + b] = 1 / Math.sqrt(LAW.many * Math.sqrt(thick));
     out[TABLES.old + b] = LAW.aged * Math.log2(1 + thick);
+    const doublings = Math.log2(thick);
+    out[TABLES.root + b] = Math.sqrt(thick);
+    out[TABLES.glow + b] = thick ** LAW.steep;
+    out[TABLES.fold + b] = ease((doublings - LAW.folds) / LAW.folding);
+    out[TABLES.tight + b] = ease((doublings - LAW.loose) / LAW.drawing);
+    out[TABLES.dim + b] = thick / (thick + LAW.hollow);
+    out[TABLES.like + b] = ((b + 0.5) / 256) ** -0.5 - 2;
     out[TABLES.great + b] = ((b + 0.5) / 256) ** -0.8;
     const old = b / 255;
     const [from, to, t] = old < 0.35 ? [STARS[0], STARS[1], old / 0.35] : [STARS[1], STARS[2], (old - 0.35) / 0.65];
