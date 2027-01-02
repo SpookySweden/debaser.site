@@ -16,7 +16,7 @@ import { SKY, skyAt } from './rough';
 
 /** Metres to one height of the world's own land; and to a radian. */
 export const METRES = 6100;
-export const RADIUS = 6_371_000;
+export const RADIUS = 6_371_000; /* REAL E9 */
 /** What kind of ground a sample is. */
 export const GROUND = { SLOPE: 0, SEA: 1, LAKE: 2, BED: 3, FLOOR: 4, BROOK: 5, ICE: 6 } as const;
 /** Ice so thick (heights) is a body of ice, and not snow on the ground (`ground.ts`). */
