@@ -4,6 +4,7 @@ export { ending } from './ending';
 export { faces } from './faces';
 export { galaxies } from './galaxies';
 export { holes } from './holes';
+export { living } from './living';
 export { lookback } from './lookback';
 export { nebulae } from './nebulae';
 export { onetime } from './onetime';
