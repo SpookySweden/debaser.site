@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * THE WHOLE on the real page (`?whole=1`): rolled out past the whole map, held, turned by the hand, rolled in again, and home by W; and without the address, where the same rolls must do nothing and no file of it may be fetched. Nothing live.
+ * Its files come from a shelf: OMEGA_WHOLE_DIR (`Temp/WHOLE-UNIVERSE/all.cjs --public 1` makes one).
  * Through Temp/run-mock-drive.cjs. Pictures into --shots (Temp/WHOLE-UNIVERSE/page). --size 2400x1292 (the window; his own cells are 4 pixels).
  */
 const fs = require('node:fs');
@@ -26,7 +27,7 @@ async function main() {
     });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const asked = [], errors = [];
-    context.on('request', (request) => void (/\/whole\/|whole-journey/.test(request.url()) && asked.push(request.url())));
+    context.on('request', (request) => void (/omega\/whole\/|whole-journey/.test(request.url()) && asked.push(request.url())));
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto(`${BASE}/forum${search}`, { waitUntil: 'load', timeout: 120_000 });

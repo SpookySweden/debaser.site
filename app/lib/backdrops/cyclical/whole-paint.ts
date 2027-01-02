@@ -64,17 +64,17 @@ export type Picture = { w: number; h: number; /** What is shown; what is being l
 const gathered = (n: number): Gathered => ({ cells: new Float32Array(n * 4), laid: 0, at: 0 });
 export const newPicture = (): Picture => ({ w: 0, h: 0, front: gathered(0), next: null, web: new Uint32Array(0), toned: '', of: '', stood: 0, body: null, kernel: null, other: null });
 
-/** The map's own picture as dots on its sheet: where each lit cell is (map widths from the map's middle), and its colour. `beside`: it is the map shown again beside itself. */
-export type Sheet = { w: number; h: number; pixels: Uint32Array; count: number; x: Float32Array; y: Float32Array; ink: Uint32Array; beside: Uint8Array };
+/** The map's own picture as dots on its sheet: where each lit cell is (map widths from the map's middle), and its colour. `inside`: how far it is from the map's nearest edge (0 and under: it is the map shown again beside itself). */
+export type Sheet = { w: number; h: number; pixels: Uint32Array; count: number; x: Float32Array; y: Float32Array; ink: Uint32Array; inside: Float32Array };
 export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number, ground: number): Sheet {
   let count = 0;
   for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== 0 && pixels[i] !== ground) count += 1;
-  const out: Sheet = { w, h, pixels, count, x: new Float32Array(count), y: new Float32Array(count), ink: new Uint32Array(count), beside: new Uint8Array(count) };
+  const out: Sheet = { w, h, pixels, count, x: new Float32Array(count), y: new Float32Array(count), ink: new Uint32Array(count), inside: new Float32Array(count) };
   for (let y = 0, i = 0, o = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
     if (pixels[i] === 0 || pixels[i] === ground) continue;
     out.x[o] = chart.x + (x + 0.5 - w / 2) / chart.per;
     out.y[o] = chart.y + (y + 0.5 - h / 2) / chart.per;
-    out.beside[o] = Math.abs(out.x[o]) > 0.5 || Math.abs(out.y[o]) > 0.25 ? 1 : 0;
+    out.inside[o] = Math.min(0.5 - Math.abs(out.x[o]), 0.25 - Math.abs(out.y[o]));
     out.ink[o++] = pixels[i];
   }
   return out;
@@ -296,15 +296,19 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
   }
 }
 
+/** So far in from the map's edge (map widths) its dots have their full light again. */
+const RIM = 0.15;
 /** The map's dots from there: smaller and closer as one leaves, each a share of the cell it has come to. */
-function spread({ count, x, y, ink, beside }: Sheet, eye: Eye, maps: number, w: number, h: number): void {
+function spread({ count, x, y, ink, inside }: Sheet, eye: Eye, maps: number, w: number, h: number): void {
   const { cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far } = eye;
   const scale = eye.per * far;
   // (At the map a dot is its cell.)
   const alone = maps * Math.min(1, maps * PAINT.dots);
-  const again = Math.max(0, 1 - (1 - maps) * 5);
+  // (Left, the map has no edge to be seen: its dots fade towards it, over `RIM`, and what was shown of it beside itself is gone.)
+  const rim = Math.min(1, (1 - maps) * 5);
   for (let i = 0; i < count; i += 1) {
-    const l = beside[i] === 1 ? alone * again : alone;
+    const near = Math.max(0, Math.min(1, inside[i] / RIM));
+    const l = alone * (1 - rim * (1 - near * near * (3 - 2 * near)));
     if (l <= 0) continue;
     const [X0, Y0] = [x[i] - eye.at[0], y[i] - eye.at[1]];
     const Z = -X0 * st;

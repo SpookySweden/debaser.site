@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { WHOLE, wholeAsked } from '../../lib/backdrops/cyclical/whole-words';
-import { fireBackdropAction } from '../../lib/backdrops/runtime';
+import { WHOLE, WHOLE_ACROSS, wholeAsked } from '../../lib/backdrops/cyclical/whole-words';
+import { backdropMeters, fireBackdropAction, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 
 /**
@@ -30,5 +30,12 @@ export default function OmegaWhole() {
     const timer = window.setInterval(tell, AGAIN_MS);
     return () => window.clearInterval(timer);
   }, [on]);
+  // While one is past the map the line about the map, along the top, steps aside (`globals.css`).
+  const away = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters).some((meter) => meter.id === WHOLE_ACROSS);
+  useEffect(() => {
+    if (!on || !away) return;
+    document.documentElement.setAttribute('data-omega-whole', 'on');
+    return () => document.documentElement.removeAttribute('data-omega-whole');
+  }, [on, away]);
   return null;
 }

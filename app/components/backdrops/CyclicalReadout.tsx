@@ -18,7 +18,7 @@ import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { HEARTH } from '../../lib/backdrops/starfieldplus/hearth';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { pickerWanted, putWorldsAway, subscribeToWorldsAway, worldsAway } from '../../lib/backdrops/system-away';
-import { ON_LINE, WHOLE_ACROSS, WHOLE_ON, WHOLE_WAITS, wholeLine } from '../../lib/backdrops/cyclical/whole-words';
+import { ON_LINE, WHOLE_ACROSS, WHOLE_ON, WHOLE_STEP, WHOLE_WAITS, wholeLine } from '../../lib/backdrops/cyclical/whole-words';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -205,7 +205,7 @@ export default function CyclicalReadout() {
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
-  const mark = measured.size ? rulerMark(meters) : null;
+  const ruled = measured.size ? rulerMark(meters) : null;
   // Inside a galaxy its worlds' pace and the universe's, each named.
   const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), slowed?.speed ?? NO_EASE(Infinity)), slowed?.years);
   // WHOLE (`survey.ts`): the words say so, and how to get back.
@@ -213,6 +213,10 @@ export default function CyclicalReadout() {
   // THE WHOLE (`whole-journey.ts`): past the map, how much of everything is in the window (its readings come only out there). What the map says of itself is not so there.
   const across = meters.find((meter) => meter.id === WHOLE_ACROSS);
   const waits = meters.some((meter) => meter.id === WHOLE_WAITS && meter.value === 1);
+  const wayOn = meters.some((meter) => meter.id === WHOLE_ON);
+  // (Its own step stands at the ruler's top, over the widest there was.)
+  const mark = ruled !== null && across !== undefined ? { ...ruled, at: 0, band: WHOLE_STEP.name } : ruled;
+  const steps = across !== undefined || wayOn ? [WHOLE_STEP, ...RULER_NAMES] : RULER_NAMES;
   return (
     <>
       {extras}
@@ -234,7 +238,7 @@ export default function CyclicalReadout() {
         {across !== undefined ? (
           <div className="font-strong" data-cyclical-whole="">{wholeLine(across.value / 100, waits)}</div>
         ) : survey ? (
-          <div className="font-strong" data-cyclical-survey="">{meters.some((meter) => meter.id === WHOLE_ON) ? ON_LINE : 'THE WHOLE UNIVERSE. W TAKES YOU BACK'}</div>
+          <div className="font-strong" data-cyclical-survey="">{wayOn ? ON_LINE : 'THE WHOLE UNIVERSE. W TAKES YOU BACK'}</div>
         ) : null}
         {said === undefined ? null : (
           <div key={said.at} className="cyclical-line" data-cyclical-line="">
@@ -291,7 +295,7 @@ export default function CyclicalReadout() {
           {RULER_TICKS.map((at, k) => (
             <span key={k} className="cyclical-ruler-tick" style={{ '--at': at } as CSSProperties} />
           ))}
-          {RULER_NAMES.map((name) => (
+          {steps.map((name) => (
             <span key={name.name} className={`cyclical-ruler-name text-label ${name.name === mark.band ? 'cyclical-ruler-here' : ''}`} style={{ '--at': name.at } as CSSProperties}>
               {name.name}
             </span>

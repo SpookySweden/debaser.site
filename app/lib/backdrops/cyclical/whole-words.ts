@@ -12,6 +12,8 @@ export const WHOLE_WAITS = 'whole-waits';
 export const WHOLE_ON = 'whole-on-from-here';
 export const ON_LINE = 'THE WHOLE MAP. ROLL OUT ONCE MORE FOR THE ENTIRE UNIVERSE. W TAKES YOU BACK';
 
+/** Its step on the ruler down the right edge. */
+export const WHOLE_STEP = { name: 'THE WHOLE', at: 0 } as const;
 /** So many maps high the view is where all of it stands in the window. */
 const ALL = 2;
 /** The corner's line while one is past the map. `across`: how many maps high the view is. */
