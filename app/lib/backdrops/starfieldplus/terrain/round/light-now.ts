@@ -118,7 +118,7 @@ export function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat:
   const { suns, near } = lights.eclipse, left = leftAt(suns, q[0], q[1], q[2]), at = standingIn(left, thick), shown = 1 + (at.shown - 1) * near, less = (v: Three, k: number): Three => [v[0] * k, v[1] * k, v[2] * k];
   // (Each sun's own light by what stands before that one, of all that is left: with the greater hidden the eye opens to the lesser.)
   const own = (way: Three): number => 1 + (at.direct * Math.min(2, faceOf(suns, way, q) / Math.max(1e-6, left)) - 1) * near;
-  look.sunInk = less(look.sunInk, shown * own(sun)); look.skyInk = less(look.skyInk, shown); look.there = less(look.there, shown); look.round = less(look.round, shown); if (look.night !== undefined) look.night.two = less(look.night.two, shown * own(lights.two?.way ?? sun));
+  look.sunInk = less(look.sunInk, shown * own(sun)); /* (`shown` is how bright the land is altogether: what the sun gave of that, somewhat over half by day, comes from the sky all round once its face is gone.) */ look.skyInk = less(look.skyInk, shown * (1 + 1.1 * (1 - at.direct) * near)); look.there = less(look.there, shown); look.round = less(look.round, shown); if (look.night !== undefined) look.night.two = less(look.night.two, shown * own(lights.two?.way ?? sun));
   return look;
 }
 /** What is left of the face of the sun that stands that way. */
