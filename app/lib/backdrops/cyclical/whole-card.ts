@@ -208,7 +208,7 @@ const SHEET = `${HEAD}
 @group(0) @binding(1) var<storage, read> its: array<vec4f>; @group(0) @binding(2) var<storage, read_write> cells: array<atomic<u32>>;
 @compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u.sheets) { return; } let d = its[id.x]; let rim = min(1.0, (1.0 - u.maps) * 5.0); let l = u.maps * min(1.0, u.maps * ${f(LAW.together)}) * (1.0 - rim * (1.0 - ease(d.z / ${f(LAW.rim)}))); if (l <= 0.0) { return; }
-  let flat = u.faces > 0.0; let Z = -u.at.z * u.turn.x - d.x * u.turn.y; let away = select(u.far + Z * u.turn.z + d.y * u.turn.w, u.far, flat); if (away < ${f(SCALE.passed)}) { return; } let g = u.scale / away;
+  let flat = u.faces > 0.0; let Z = -u.at.z * u.turn.x - d.x * u.turn.y; let away = select(u.far + Z * u.turn.z + d.y * u.turn.w, u.far, flat); if (away < ${f(LAW.passed)} * u.far) { return; } let g = u.scale / away;
   let at = u.size * 0.5 + select(vec2f(d.x * u.turn.x - u.at.z * u.turn.y, d.y * u.turn.z - Z * u.turn.w), d.xy, flat) * g; if (at.x < 0.0 || at.y < 0.0 || at.x >= u.size.x || at.y >= u.size.y) { return; }
   let o = (u32(at.y) * u32(u.size.x) + u32(at.x)) * ${CELL}u + 8u; let ink = u32(d.w);
   for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[o + c], u32(f32((ink >> (c * 8u)) & 255u) * l * ${f(LAW.wholeDots)} + 0.5)); } atomicAdd(&cells[o + 3u], u32(l * ${f(LAW.covers)} + 0.5));

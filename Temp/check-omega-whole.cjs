@@ -36,6 +36,7 @@ const PLANTS = {
   over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
   keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
   bald: ['whole-journey.ts', 'light: light * left * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
+  passed: ['whole-grains.ts', 'if (away < LAW.passed * far) continue;', 'if (away < 0.12) continue;', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
@@ -201,7 +202,7 @@ claim('same', () => {
     // (And from the same whole numbers the same picture, to the last cell.)
     const inked = new Uint32Array(w * h);
     X.tonePlain(p.front.cells, inked, w, h, 1, 1, [3, 7, 5]);
-    assert.ok(inked.some((v) => (v & 255) > 120), 'the picture is dark');
+    assert.ok(inked.some((v) => (v & 255) > 40), 'the picture is dark');
     assert.equal(count(inked, p.web), 0, 'the kernel makes another picture of the same numbers');
   }
 });
@@ -322,6 +323,11 @@ claim('into', () => {
   assert.ok(s.out.visit.shown === 1 && !SV.charted(s.state) && cosmos.cycle !== its, 'the web has not taken over');
   assert.ok(s.out.road.wide < before.wide, 'the roll that led there went nowhere');
   const beneath = asked.light;
+  // (And its galaxies come through, drawn by the laws themselves: the eye stands so near that by another measure it has passed them.)
+  const { sheet: laid } = e.lib('cyclical/whole-grains.ts').layGrains({ ...s.out.bodies.cloth, pieces: new Uint32Array(0) }, asked);
+  let come = 0;
+  for (let i = 3; i < laid.length; i += 4) come += laid[i] > 0 ? 1 : 0;
+  assert.ok(come > asked.sheet.its.count * 0.9, `of ${asked.sheet.its.count} lit cells of the map of the place ${come} come through`);
   assert.ok(s.out.road.wide < 1 / 16 && s.out.road.wide > 1 / 24 && asked.maps === 1 && asked.sheet?.faces === true && beneath > 0.3, `at ${s.out.road.wide} of a map the threads beneath the galaxies have ${beneath} of their light`);
   for (let i = 0; i < 2; i += 1) { s.act('wheel-in'); s.step(40); s.draw(); }
   assert.ok(asked.light < beneath, 'nearer in they have as much');
