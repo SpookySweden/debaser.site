@@ -24,10 +24,11 @@ const PLANTS = {
 };
 if (argv.includes('--plants')) {
   // (Side by side, each with only the claim that must catch it.)
-  const tries = Object.entries(PLANTS).map(([name, [, , , claim]]) => new Promise((done) => {
-    const run = spawn(process.execPath, [...process.execArgv, __filename, '--plant', name]); let said = '';
+  // (And first the code as it is: where that is red already, a planted fault would be 'caught' for nothing.)
+  const tries = [['as it is', [, , , 'none']], ...Object.entries(PLANTS)].map(([name, [, , , claim]]) => new Promise((done) => {
+    const run = spawn(process.execPath, [...process.execArgv, __filename, ...(claim === 'none' ? [] : ['--plant', name])]); let said = '';
     for (const s of [run.stdout, run.stderr]) s.on('data', (d) => { said += d; });
-    run.on('close', (code) => { const caught = code === 1 && said.includes(`RED ${claim}`); console.log(`${caught ? 'caught' : 'MISSED'}  ${name} (claim ${claim})${caught ? '' : `\n${said}`}`); done(caught); });
+    run.on('close', (code) => { if (claim === 'none') { console.log(code === 0 ? 'green   as it is' : `RED     as it is: nothing below is proved\n${said}`); return done(code === 0); } const caught = code === 1 && said.includes(`RED ${claim}`); console.log(`${caught ? 'caught' : 'MISSED'}  ${name} (claim ${claim})${caught ? '' : `\n${said}`}`); done(caught); });
   }));
   Promise.all(tries).then((all) => process.exit(all.every(Boolean) ? 0 : 1));
 } else {
@@ -45,7 +46,7 @@ const test = {
   2() {
     for (const kind of ['spiral', 'giant', 'dwarf']) {
       let was = at(life(kind), 0.3);
-      assert.ok(was.size < 0.35 && was.rag > 0.99, `${kind} begins ${JSON.stringify(was)}`);
+      assert.ok(was.size < 0.5 && Math.abs(was.size - F.FORM.least) < 1e-9 && was.rag > 0.99, `${kind} begins ${JSON.stringify(was)}`);
       for (let f = 0.301; f < 0.845; f += 0.001) {
         const now = at(life(kind), f);
         assert.ok(now.size >= was.size - LOW && now.rag <= was.rag + LOW && now.arms <= was.arms + LOW && now.round === 0, `${kind} at ${f.toFixed(3)} goes back`);
