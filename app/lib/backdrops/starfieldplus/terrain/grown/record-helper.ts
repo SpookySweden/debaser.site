@@ -47,8 +47,11 @@ const SLICE = 6;
 const BEATS = 1000;
 /** Squares begun at once: while one waits for a piece the other helper has in hand, the next goes on. */
 const OPEN = 3;
-/** Pieces of land kept, 0.4 MB each; the longest unread go first, and none a square in hand still reads. */
-const PIECES = 140;
+/**
+ * Pieces of land kept, 0.4 MB each; the longest unread go first, and none a square in hand still reads. With 140 a view grew 160 of its 435 pieces a second time; with 200 it grows some 50 twice and is there an eighth sooner, with 240 no
+ * sooner (`Temp/record-alive/keeps.cjs`). It costs 24 MB more a helper at the most.
+ */
+const PIECES = 200;
 /** ...and of METRE's, 0.5 MB each. */
 const METRES = 30;
 

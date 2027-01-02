@@ -1,0 +1,7 @@
+/* eslint-disable */
+// HOW MUCH LAND A HELPER KEEPS (`record-helper.ts` PIECES): a view's squares made with each number by turns on one computer, three rounds: how many pieces are grown twice, and how long the view takes.   node Temp/record-alive/keeps.cjs 140,170,200
+'use strict';
+const { execFileSync } = require('node:child_process'), path = require('node:path'), fs = require('node:fs'), list = (process.argv[2] ?? '140,170,200').split(','), now = /const PIECES = (\d+);/.exec(fs.readFileSync(path.join(__dirname, '../../app/lib/backdrops/starfieldplus/terrain/grown/record-helper.ts'), 'utf8'))[1], got = new Map(list.map((n) => [n, []]));
+if (!fs.existsSync(path.join(__dirname, 'out/needs.json'))) execFileSync(process.execPath, [path.join(__dirname, 'picture.cjs'), '--bench'], { stdio: 'ignore' });
+for (let round = 0; round < 3; round += 1) for (const n of round % 2 ? [...list].reverse() : list) { const t = execFileSync(process.execPath, [path.join(__dirname, 'view.cjs'), '4567', ...(n === now ? [] : ['--plant', `record-helper.ts|||const PIECES = ${now};|||const PIECES = ${n};`])]).toString(), m = /in ([\d.]+) s.* (\d+) pieces grown, (\d+) of them/.exec(t); got.get(n).push([+m[1], +m[2] - +m[3], +m[3]]); }
+for (const [n, r] of got) console.log(`KEPT ${n}: grown twice ${r.map((x) => x[1]).join(', ')} of ${r[0][2]}; the view in ${r.map((x) => x[0]).join(', ')} s, middle ${r.map((x) => x[0]).sort((a, b) => a - b)[1]}`);
