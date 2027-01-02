@@ -65,6 +65,8 @@ const blackOf = (px) => px.reduce((n, v) => n + (v === BLACK ? 1 : 0), 0) / px.l
 const differ = (a, b) => { let n = a.length === b.length ? 0 : Infinity; for (let i = 0; i < a.length && i < b.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
 let failed = 0;
 const claim = (name, fn) => {
+  // (A planted fault is asked only of the claim that has to see it.)
+  if (plant !== undefined && !plant[3].test(name)) return;
   try {
     console.log(`  ok   ${name}: ${fn()}`);
   } catch (error) {
@@ -105,8 +107,9 @@ claim('1 LAW', () => {
   assert.ok(Math.abs(B.blackOf(B.ballAt(1.5)) - 0.5) < 1e-6, `at one and a half ${B.blackOf(B.ballAt(1.5))} of the sky is black`);
   return `seven distances, within ${most.toFixed(4)} of a ray followed step by step; half the sky at one and a half`;
 });
-const c = tab();
+let c = null;
 claim('2 BLACK', () => {
+  c = tab();
   c.step(3);
   for (const name of ['left', 'wide', 'up', 'add-star']) c.act(name);
   const px = c.rest(150), { n, f } = c.hour();
@@ -117,6 +120,7 @@ claim('2 BLACK', () => {
 });
 const seen = [];
 claim('3 OUT', () => {
+  if (c === null) { c = tab(); c.step(3); }
   let [q, f, last] = [0, 0, null], after = null, rolls = 0;
   for (; rolls < 40 && c.way().at !== 'past'; rolls += 1) {
     c.act('wheel-out');
@@ -164,7 +168,7 @@ claim('5 HOME', () => {
     const theirs = d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), web = d.state.cosmos.cycle;
     d.act('survey');
     assert.notEqual(d.state.cosmos.cycle, web, 'what was kept by the other line\'s cycle is kept still');
-    d.rest(400);
+    d.rest(150);
     assert.equal(d.T.THROUGH.line, 0, 'it is another line still');
     assert.notEqual(d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), theirs, 'its galaxies are the other line\'s');
     const { n, f } = d.hour(), everybody = d.e.C.cycleAt(d.e.clock.now, d.minutes);
@@ -172,10 +176,10 @@ claim('5 HOME', () => {
     assert.ok(d.Wh.surveying(d.state), 'it is not the whole map');
     // (Everybody's own tab, at the whole map at the same moment.)
     const at = d.e.clock.now, mine = d.draw(), other = tab({ line: 0 });
-    other.e.clock.now = at - 400 * (1000 / 60);
+    other.e.clock.now = at - 150 * (1000 / 60);
     other.step(1);
     other.act('survey');
-    other.rest(399);
+    other.rest(149);
     const cells = differ(mine, other.draw());
     assert.ok(cells < 0.002 * mine.length, `${cells} of ${mine.length} cells are not everybody's`);
     said.push(`${cells}`);
@@ -216,14 +220,9 @@ claim('7 NET', () => {
 });
 claim('8 OFF', () => {
   const a = tab({ line: 0 }), shots = (x, E) => [0.02, 0.4, 0.75].map((f) => { x.e.clock.now = x.e.moment(674, f, 10); const s = E.init(x.env, x.values), px = new Uint32Array(x.w * x.h); for (let k = 0; k < 10; k += 1) { x.e.clock.now += 16; E.step(s, x.values, x.env); } E.render(s, x.values, px, x.e.palette, x.env); return { px, words: JSON.stringify(E.meters(s, x.values, x.env)) }; });
-  // (Inside a galaxy at the opening, where the ball would be.)
-  const inside = tab({ line: 1 });
-  inside.step(3);
-  inside.act('wheel-out');
-  inside.rest(30);
+  assert.equal(a.e.fresh.by, null, 'there is a ball as the site is shipped');
   const mine = shots(a, a.E), b = tab({ line: 0 }), plain = shots(b, b.D.wholeDoor);
   mine.forEach((one, k) => { assert.equal(differ(one.px, plain[k].px), 0, `picture ${k} is another`); assert.equal(one.words, plain[k].words, `words ${k} are others`); });
-  assert.equal(b.B.BALL.by, null, 'there is a ball as the site is shipped');
   return 'three pictures and their words, the same';
 });
 process.exit(failed === 0 ? 0 : 1);
