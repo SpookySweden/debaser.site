@@ -38,6 +38,7 @@ const PLANTS = {
   bald: ['whole-journey.ts', 'light: shines * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
   passed: ['whole-grains.ts', 'if (away < LAW.passed * far) continue;', 'if (away < 0.12) continue;', 'into'],
   undark: ['whole-journey.ts', 'usedTo(road.wide), dark: swallowed, light: shines', 'usedTo(road.wide), light: shines', 'into'],
+  stares: ['whole-journey.ts', 'out.iris = Math.min(PACE.closed,', 'out.iris = 0 * Math.min(PACE.closed,', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
@@ -310,7 +311,7 @@ claim('into', () => {
   const s = atMap(), { cosmos } = s.state, M = e.lib('cyclical/whole-matter.ts'), R = e.lib('cyclical/whole-road.ts'), SV = e.lib('cyclical/survey.ts'), its = cosmos.cycle;
   // (A card that draws nothing, and keeps what it was asked for last.)
   let asked = null;
-  const card = { lost: false, ms: () => 0, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
+  const card = { lost: false, ms: () => 0, took: [], points: 0, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
   Object.assign(s.out, { drawer: { state: 'card', why: '', card, matter: null, at: 0, of: '', sheet: null } });
   Object.assign(s.out.bodies, { here: null, cloth: M.matterOf(boxOf(128, 0, cosmos.n)), wants: 'cloth', asked: cosmos.n });
   roll(s, 'wheel-out', 9);
@@ -318,6 +319,18 @@ claim('into', () => {
   s.env.pointer = { x: 150, y: 70, down: false };
   for (let i = 0; i < 22 && s.out.visit === null; i += 1) { s.act('wheel-in'); s.step(25); }
   assert.ok(s.out.visit !== null, `at ${s.out.road?.wide} of a map one goes no farther in`);
+  // THE IRIS: before something that burns out it closes until it does not, and opens again.
+  const { HAND } = e.lib('cyclical/whole-hand.ts');
+  s.draw();
+  const bright = asked.gain;
+  HAND.glare = 0.5;
+  s.step(40);
+  s.draw();
+  assert.ok(asked.gain < bright / 4, `half of it is white, and the light goes from ${bright} to ${asked.gain}`);
+  HAND.glare = 0;
+  s.step(120);
+  s.draw();
+  assert.ok(s.out.iris === 0, `and it stays ${s.out.iris} doublings closed`);
   const before = s.out.visit.base;
   assert.ok(Math.abs(before.wide - R.ROAD.least) < 0.005, `the map of the place begins at ${before.wide} of a map`);
   for (let i = 0; i < 10; i += 1) { s.step(6); s.draw(); }

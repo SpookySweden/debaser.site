@@ -50,6 +50,8 @@ const PACE = {
   near: 17_500, over: 36, back: 0.85,
   /** What the pointer is on is looked for anew once it has moved so many cells, or one has come so much nearer. */
   aside: 3, nearer: 0.6,
+  /** THE IRIS: as one comes nearer the eye gets used to the dark (`usedTo`), whatever it looks at; before something so bright that more than `glare` of the picture is burnt out it closes, and opens again under half of that: so many doublings a step, at most so many. */
+  glare: 0.025, closes: 0.06, closed: 7,
   /** Steps the body takes to come up once it is here. */
   comes: 40,
   /** Steps at the map after which what was made is let go of. */
@@ -68,6 +70,8 @@ type Visit = { cut: CutMap; first: Pick<OmegaState['cosmos'], 'cycle' | 'rails'>
 type Out = {
   bodies: Bodies;
   drawer: Drawer | null;
+  /** How far the iris is closed: doublings less of light. */
+  iris: number;
   /** Where one is on the road, in the map's own places (from its middle); null: at the map. */
   road: Road | null;
   /** The place one set out from. */
@@ -95,7 +99,7 @@ type Out = {
   of: string;
 };
 const OUTS = new WeakMap<OmegaState, Out>();
-const newOut = (): Out => ({ bodies: newBodies(), drawer: null, road: null, from: [0, 0, 0], open: 0, lean: 0, to: 0, goes: 0, goal: null, home: null, visit: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, skin: new Uint32Array(0), picture: newPicture(), of: '' });
+const newOut = (): Out => ({ bodies: newBodies(), drawer: null, iris: 0, road: null, from: [0, 0, 0], open: 0, lean: 0, to: 0, goes: 0, goal: null, home: null, visit: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, skin: new Uint32Array(0), picture: newPicture(), of: '' });
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
@@ -276,9 +280,16 @@ function leastOf(state: OmegaState, env: EngineEnv, out: Out): number {
   if (!inHour(minuteOf(state))) return allOf(state, env);
   return out.drawer?.state === 'card' ? ROAD.least : PACE.nearest;
 }
+/** One step of the iris (`PACE.glare`), by the picture that came last. */
+function look(out: Out): void {
+  if (out.drawer?.state !== 'card' || out.road === null) out.iris = 0;
+  else if (HAND.glare > PACE.glare) out.iris = Math.min(PACE.closed, out.iris + PACE.closes * Math.min(1, HAND.glare / PACE.glare - 1));
+  else if (HAND.glare < PACE.glare / 2) out.iris = Math.max(0, out.iris - PACE.closes / 2);
+}
 function step(state: OmegaState, values: Values, env: EngineEnv): void {
   let out = OUTS.get(state);
   if (out === undefined) OUTS.set(state, (out = newOut()));
+  look(out);
   if (out.visit !== null) return visiting(state, values, env, out, out.visit);
   const still = env.still === true;
   const past = out.road !== null;
@@ -453,11 +464,11 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     visit.sheet = sheetOf(drawn, { x: 0, y: 0, per: perOf(state, env, state.cosmos.root.cam.z) }, w, h, env.ground ?? 0);
     const facing = { its: visit.sheet, off: [0, 0], faces: true };
     const near = ease(visit.shown);
-    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, dark: swallowed, gain: usedTo(road.wide), light: shines * threads, sheet: facing, maps: near })) return;
+    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, dark: swallowed, gain: usedTo(road.wide) * 2 ** -out.iris, light: shines * threads, sheet: facing, maps: near })) return;
     // (The card was taken away this very moment.)
     return omegaDoor.render(state, values, pixels, palette, env);
   }
-  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), dark: swallowed, light: shines, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
+  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide) * 2 ** -out.iris, dark: swallowed, light: shines, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
   laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
   if (fog <= 0) return;
