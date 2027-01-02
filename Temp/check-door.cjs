@@ -192,7 +192,7 @@ for (const which of ['a', 'b']) {
     assert.ok(/data-door-me/.test(inside) && />MARA</.test(inside) && !/role="dialog"/.test(inside));
     assert.match(draw('/profile/me', Stage), /data-door-person="me"/);
     assert.match(draw('/profile/sol', Stage), /WRITE A LETTER[\s\S]*REPORT OR BLOCK/);
-    assert.match(draw('/profile/me', Stage), /SEE IT AS OTHERS DO/);
+    assert.match(draw('/profile/me', Stage), /SEEN BY OTHERS/);
     const real = draw('/profile/somebody-here', Stage);
     assert.ok(/DRIVE B/.test(real) && /out walking/.test(real) && !/data-door-say/.test(real), 'somebody really here is shown as themselves');
   });
