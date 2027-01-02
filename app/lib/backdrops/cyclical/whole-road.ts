@@ -1,3 +1,4 @@
+import { ONE } from './one-dark';
 import { SCALE } from './whole-ink';
 import { comesFrom, LAW, TABLES, tablesOf } from './whole-laws';
 import { betweenOf } from './whole-grains';
@@ -15,8 +16,6 @@ export type Road = { at: Place; wide: number; turn: number; tip: number };
 export const ROAD = {
   /** The nearest there is matter for, as yet: among the threads (maps across the window). */
   least: 1 / 16,
-  /** No place farther out than this is gone to: there the body thins out (map widths from its middle). */
-  reach: 0.62,
   /** A place is looked for so many cells about the pointer, then so many; by so many steps of depth; and at most so many dots are asked. */
   about: [6, 18], steps: 48, asked: 400_000,
   /** Tipped no farther than this. */
@@ -64,6 +63,8 @@ export function outward(road: Road, wide: number, full: number): Road {
 const LIGHT = tablesOf().slice(TABLES.light, TABLES.light + 256);
 const bins = new Float64Array(ROAD.steps);
 const low = (v: number): number => (v << 16) >> 16;
+/** The nearest way, round the box (`whole-grains.ts`, `eyeDots`). */
+const round = (d: number): number => d - ONE.box * Math.round(d / ONE.box);
 /**
  * WHAT THE POINTER IS ON, in depth: of all the matter that lies behind those few cells, near to far, the depth where the most light comes from. Null: there is nothing there, near it or beside it.
  * (The dots themselves are asked, and far fewer of them where the window holds them all: a few thousandths of a second, once for a roll.)
@@ -83,9 +84,9 @@ export function pickAt(matter: Matter, grown: number, x: number, y: number, eye:
       const a = (k * count + i) * 2;
       const b = a + count * 2;
       const begun = home[i];
-      const X = ((begun & 255) + 0.25) * gap - 1 - at[0] + (low(dots[a]) + (low(dots[b]) - low(dots[a])) * f) * step;
-      const Y = (((begun >>> 8) & 255) + 0.25) * gap - 1 - at[1] + ((dots[a] >> 16) + ((dots[b] >> 16) - (dots[a] >> 16)) * f) * step;
-      const Z0 = (((begun >>> 16) & 255) + 0.25) * gap - 1 - at[2] + (low(dots[a + 1]) + (low(dots[b + 1]) - low(dots[a + 1])) * f) * step;
+      const X = round(((begun & 255) + 0.25) * gap - 1 - at[0]) + (low(dots[a]) + (low(dots[b]) - low(dots[a])) * f) * step;
+      const Y = round((((begun >>> 8) & 255) + 0.25) * gap - 1 - at[1]) + ((dots[a] >> 16) + ((dots[b] >> 16) - (dots[a] >> 16)) * f) * step;
+      const Z0 = round((((begun >>> 16) & 255) + 0.25) * gap - 1 - at[2]) + (low(dots[a + 1]) + (low(dots[b + 1]) - low(dots[a + 1])) * f) * step;
       const Z = Z0 * ct - X * st;
       const away = far + Z * cp + Y * sp;
       if (away <= LAW.passed * far) continue;
@@ -104,9 +105,7 @@ export function pickAt(matter: Matter, grown: number, x: number, y: number, eye:
       if (sum > best) [best, at0] = [sum, n];
     }
     const away = (LAW.passed * far) / (1 - (at0 + 0.5) / ROAD.steps);
-    const place = placeAt(x, y, away, eye, w, h);
-    const out = Math.hypot(...place);
-    return out <= ROAD.reach ? place : (place.map((v) => (v * ROAD.reach) / out) as unknown as Place);
+    return placeAt(x, y, away, eye, w, h);
   }
   return null;
 }

@@ -1,4 +1,4 @@
-import { BODY, MOMENTS, thereOf, type Table } from './whole-points';
+import { BODY, MOMENTS, type Table } from './whole-points';
 
 /**
  * THE WHOLE ROAD, its matter as both drawers take it (`whole-laws.ts`): the dots of a universe's file (`readTable`) at their four moments, each with how thick matter lies about it then and how hot it is, and the pieces of cloth that hang
@@ -10,27 +10,28 @@ export type Matter = {
   count: number; home: Uint32Array; which: Int32Array;
   /** Two words a dot, one moment after another: how far it has gone, x and y; z, how thick (a byte), how hot (a byte). */
   dots: Uint32Array;
-  /** Every piece that is all there: x, y, z, and how much of it there is (the body thins out and is never cut). */
+  /** Every piece whose eight dots are there, x, y, z: round the box, where the file has all of it. (How much of it is shown is the drawers' own: the round cut lies about what one looks at.) */
   pieces: Uint32Array;
 };
 /** The squares matter is weighed in: so many each way, over so many map widths. */
 const MESH = 256;
-const WIDE = 2.56;
+const WIDE = BODY.box;
 /** Where in a piece it is weighed: four places that stand evenly in it. */
 const WEIGHED = [[0.25, 0.25, 0.25], [0.75, 0.75, 0.25], [0.75, 0.25, 0.75], [0.25, 0.75, 0.75]].map(([u, v, w]) => Float32Array.from({ length: 8 }, (_, c) => (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? w : 1 - w)));
 
+const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
+const eight = new Int32Array(8);
+const near = (d: number): number => d - BODY.box * Math.round(d / BODY.box);
 export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: Table): Matter {
   const gap = BODY.box / side;
   const begin = (v: number): number => (v + 0.25) * gap - 1;
   const home = new Uint32Array(count);
   const list: number[] = [];
-  const ways = Int32Array.from({ length: 8 }, (_, c) => (c & 1) + ((c >> 1) & 1) * side + (c >> 2) * side * side);
+  const corner = (x: number, y: number, z: number, c: number): number => which[(((z + (c >> 2)) % side) * side + ((y + ((c >> 1) & 1)) % side)) * side + ((x + (c & 1)) % side)];
   for (let z = 0, i = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1, i += 1) {
     if (which[i] < 0) continue;
     home[which[i]] = x | (y << 8) | (z << 16);
-    if (x === side - 1 || y === side - 1 || z === side - 1) continue;
-    const there = Math.round(255 * thereOf(begin(x + 0.5), begin(y + 0.5), begin(z + 0.5)));
-    if (there > 5 && ways.every((way) => which[i + way] >= 0)) list.push((x | (y << 8) | (z << 16) | (there << 24)) >>> 0);
+    if (EIGHT.every((c) => corner(x, y, z, c) >= 0)) list.push((x | (y << 8) | (z << 16) | (255 << 24)) >>> 0);
   }
   const pieces = Uint32Array.from(list);
   const dots = new Uint32Array(count * 2 * MOMENTS);
@@ -45,17 +46,18 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
     for (let i = 0; i < count; i += 1) for (let c = 0; c < 3; c += 1) at[i * 3 + c] = begin((home[i] >>> (c * 8)) & 255) + went[i * 3 + c] / unit;
     mesh.fill(0);
     for (const piece of pieces) {
-      const first = (((piece >>> 16) & 255) * side + ((piece >>> 8) & 255)) * side + (piece & 255);
+      for (const c of EIGHT) eight[c] = corner(piece & 255, (piece >>> 8) & 255, (piece >>> 16) & 255, c) * 3;
       for (const shares of WEIGHED) {
         let [x, y, z] = [0, 0, 0];
         for (let c = 0; c < 8; c += 1) {
-          const o = which[first + ways[c]] * 3;
-          x += at[o] * shares[c];
-          y += at[o + 1] * shares[c];
-          z += at[o + 2] * shares[c];
+          const o = eight[c];
+          // (Counted from the first of them, round the box: no piece is torn by its seam.)
+          x += near(at[o] - at[eight[0]]) * shares[c];
+          y += near(at[o + 1] - at[eight[0] + 1]) * shares[c];
+          z += near(at[o + 2] - at[eight[0] + 2]) * shares[c];
         }
-        const [X, Y, Z] = [(x * sq + MESH / 2) | 0, (y * sq + MESH / 2) | 0, (z * sq + MESH / 2) | 0];
-        if (X > 0 && Y > 0 && Z > 0 && X < MESH - 1 && Y < MESH - 1 && Z < MESH - 1) mesh[(Z * MESH + Y) * MESH + X] += piece >>> 24;
+        const [X, Y, Z] = [x + at[eight[0]], y + at[eight[0] + 1], z + at[eight[0] + 2]].map((v) => Math.floor(v * sq + MESH / 2) & (MESH - 1));
+        mesh[(Z * MESH + Y) * MESH + X] += 255;
       }
     }
     for (const s of rows) runTogether(mesh, s);
@@ -70,21 +72,20 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
   return { n, side, gap, step: 1 / unit, grow, off, count, home, which, dots, pieces };
 }
 
-/** Each square with a quarter of either neighbour along one way, in place. */
+/** Each square with a quarter of either neighbour along one way, in place, round the box. */
+const line = new Float32Array(MESH);
 function runTogether(mesh: Float32Array, s: number): void {
-  const before = new Float32Array(s);
-  for (let i = s, j = 0; i < mesh.length - s; i += 1, j = j === s - 1 ? 0 : j + 1) {
-    const own = mesh[i];
-    mesh[i] = 0.25 * before[j] + 0.5 * own + 0.25 * mesh[i + s];
-    before[j] = own;
+  for (let i = 0; i < mesh.length; i += 1) {
+    if (Math.floor(i / s) % MESH !== 0) continue;
+    for (let k = 0; k < MESH; k += 1) line[k] = mesh[i + k * s];
+    for (let k = 0; k < MESH; k += 1) mesh[i + k * s] = 0.25 * line[(k + MESH - 1) & (MESH - 1)] + 0.5 * line[k] + 0.25 * line[(k + 1) & (MESH - 1)];
   }
 }
 /** What lies at a place, between the eight squares about it. */
 function weighed(mesh: Float32Array, x: number, y: number, z: number): number {
   const [X, Y, Z] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  if (X < 0 || Y < 0 || Z < 0 || X > MESH - 2 || Y > MESH - 2 || Z > MESH - 2) return 0;
   const [u, v, w] = [x - X, y - Y, z - Z];
-  const o = (Z * MESH + Y) * MESH + X;
-  const flat = (p: number): number => (mesh[p] * (1 - u) + mesh[p + 1] * u) * (1 - v) + (mesh[p + MESH] * (1 - u) + mesh[p + MESH + 1] * u) * v;
-  return flat(o) * (1 - w) + flat(o + MESH * MESH) * w;
+  const has = (a: number, b: number, c: number): number => mesh[(((Z + c) & (MESH - 1)) * MESH + ((Y + b) & (MESH - 1))) * MESH + ((X + a) & (MESH - 1))];
+  const flat = (c: number): number => (has(0, 0, c) * (1 - u) + has(1, 0, c) * u) * (1 - v) + (has(0, 1, c) * (1 - u) + has(1, 1, c) * u) * v;
+  return flat(0) * (1 - w) + flat(1) * w;
 }

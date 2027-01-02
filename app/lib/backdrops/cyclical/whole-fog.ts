@@ -22,11 +22,11 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => 
  * The ball laid over the picture, `share` of it (in dots, as the fog itself clears). `sheet`: the map's own picture of this moment, standing as `chart` says; the map goes round, and so does what the ball wears: every place of the skin has the map's place at the
  * same height and the same way along, drawn aside a little with depth, so that no seam is there and its far sides are not the front's again.
  */
-export function layFog(pixels: Uint32Array, w: number, h: number, eye: Eye, middle: readonly [number, number], off: readonly number[], sheet: Uint32Array, chart: Chart, share: number, ground: number): void {
+export function layFog(pixels: Uint32Array, w: number, h: number, eye: Eye, middle: readonly number[], off: readonly number[], sheet: Uint32Array, chart: Chart, share: number, ground: number): void {
   if (share <= 0) return;
   const { cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far, per } = eye;
   // The ball's middle as the eye has it.
-  const [ox, oy, oz] = [middle[0] - eye.at[0], middle[1] - eye.at[1], -eye.at[2]];
+  const [ox, oy, oz] = [middle[0] - eye.at[0], middle[1] - eye.at[1], middle[2] - eye.at[2]];
   const away = oz * ct - ox * st;
   const [cx, cy, cz] = [ox * ct + oz * st, oy * cp - away * sp, far + away * cp + oy * sp];
   const cc = cx * cx + cy * cy + cz * cz;

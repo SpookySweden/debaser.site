@@ -45,7 +45,7 @@ export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number,
   return out;
 }
 
-export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, and how much it has left to burn, 0 to 1. */ lit: number; left: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean; /** The dark inside it, once it is born. */ dark?: Ball | null };
+export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, and how much it has left to burn, 0 to 1. */ lit: number; left: number; /** How much of the web there is, and of the map's own picture; so many times its own light the web is shown with (none said: once). */ light: number; maps: number; gain?: number; sheet: Sheet | null; ground: readonly number[]; still: boolean; /** The dark inside it, once it is born. */ dark?: Ball | null };
 
 const LIGHT = new Float32Array(256);
 
@@ -214,9 +214,9 @@ export function tonePlain(cells: Uint32Array, to: Uint32Array, w: number, h: num
   }
 }
 /** How the kernel is asked for it: the order of `Tone` in lay.c. */
-function tone(p: Picture, count: number, light: number, ground: readonly number[], lit: number, left: number): void {
+function tone(p: Picture, count: number, gain: number, light: number, ground: readonly number[], lit: number, left: number): void {
   const { front, kernel, w, h } = p;
-  const many = count / Math.max(1, front.laid);
+  const many = (gain * count) / Math.max(1, front.laid);
   if (kernel === null) return tonePlain(front.cells, p.web, w, h, many, light, ground, lit, left);
   const { memory, ask, ink, levels, shades, bayer, run, across, to } = kernel;
   new Uint32Array(memory.buffer, ink, 257 * NEARS).set(inksAt(lit, left));
@@ -266,8 +266,8 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
         p.toned = '';
       }
     }
-    const toned = `${of} ${light} ${lit} ${left} ${ground.join()} ${p.front.laid}`;
-    if (toned !== p.toned || still) tone(p, body.count, light, ground, lit, left);
+    const toned = `${of} ${ask.gain ?? 1} ${light} ${lit} ${left} ${ground.join()} ${p.front.laid}`;
+    if (toned !== p.toned || still) tone(p, body.count, ask.gain ?? 1, light, ground, lit, left);
     p.toned = toned;
     pixels.set(p.web);
   } else {

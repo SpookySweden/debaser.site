@@ -9,10 +9,11 @@
  *  same:   the kernel lays what the plain sums lay, in whole numbers, and from the same numbers it makes the same picture, cell for cell;
  *  laws:   the tables of `whole-ink.ts` are the scale they are made from, and light is the same in whatever order the points come;
  *  road:   the place one goes to stays under the pointer, out again is the way one came, and what the pointer is on is found at its depth;
+ *  box:    the whole closes on itself: looked at across the box's seam there is as much to see as if the seam lay elsewhere, and who has gone once round sees what one saw;
  *  one:    the law of the one dark (`one-dark.ts`): it only grows, what it says it has taken is what lies within its reach, its edge comes to a place at the minute it says, and nothing falls over the edge;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -31,6 +32,7 @@ const PLANTS = {
   flat: ['whole-journey.ts', 'const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;', 'const least = map;', 'way'],
   back: ['one-dark.ts', 'return d - ONE.box * Math.round(d / ONE.box);', 'return d;', 'one'],
   over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
+  seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
 const planted = opt('--plant');
@@ -43,6 +45,7 @@ const e = block(plant === null ? null : (file, source) => {
   return text.replace(plant[1], () => plant[2]);
 });
 const J = e.lib('cyclical/whole-journey.ts'), D = e.lib('cyclical/whole-door.ts'), B = e.lib('cyclical/block-door.ts'), P = e.lib('cyclical/whole-points.ts'), X = e.lib('cyclical/whole-paint.ts'), L = e.lib('cyclical/whole-ink.ts'), V = e.lib('cyclical/whole-view.ts');
+const count_ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += a[i] !== b[i] ? 1 : 0; return n; };
 const claims = {};
 const claim = (name, act) => { if (only === null || only === name) claims[name] = act; };
 const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += a[i] !== b[i] ? 1 : 0; return n; };
@@ -240,6 +243,16 @@ claim('road', () => {
   const from = R.eyeOn({ at: [0, 0, 0], wide: 1.5, turn: 0, tip: 0 }, w, h), knot = [0.11, 0.11, 0.31], [x, y] = R.seenAt(knot, from, w, h);
   near(R.pickAt(matter, 0.15, x, y, from, w, h) ?? [9, 9, 9], knot, 0.09, 'what the pointer is on');
   assert.equal(R.pickAt(matter, 0.15, 590, 310, from, w, h), null, 'there is something where nothing is');
+});
+claim('box', () => {
+  const M = e.lib('cyclical/whole-matter.ts'), G = e.lib('cyclical/whole-grains.ts'), R = e.lib('cyclical/whole-road.ts'), side = 32, count = side ** 3, [w, h] = [300, 162], TAU = 2 * Math.PI;
+  /** A box of cloth with waves that close on themselves, its first dot `by` dots on. */
+  const table = (by) => { const gone = Array.from({ length: P.MOMENTS }, (_, k) => { const g = new Int16Array(count * 3); for (let z = 0, i = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1, i += 1) { const [a, b, c] = [x + by, y, z].map((v) => (TAU * v) / side); g[i * 3] = 1024 * 0.02 * (k + 1) * Math.sin(3 * a + b); g[i * 3 + 1] = 1024 * 0.02 * (k + 1) * Math.sin(2 * b + c); g[i * 3 + 2] = 1024 * 0.02 * (k + 1) * Math.sin(4 * c + a); } return g; }); return { off: [0, 0], n: 500, side, unit: 1024, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), count, gone, hot: new Uint8Array(count), which: Int32Array.from({ length: count }, (_, i) => i) }; };
+  const still = (matter, x) => G.layGrains(matter, { grown: 0.15, eye: R.eyeOn({ at: [x, 0.1, -0.2], wide: 0.8, turn: 0.3, tip: 0.2 }, w, h), w, h, lit: 1, left: 0.6, ground: [0, 0, 0], noDots: true }).sums;
+  const [here, rolled] = [M.matterOf(table(0)), M.matterOf(table(side / 2))], half = (s, from) => { let sum = 0; for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) sum += s[(y * w + x + from) * 4]; return sum; };
+  const [seam, middle, round] = [still(here, 1), still(rolled, 0), still(here, 3)];
+  assert.equal(count_(seam, round), 0, 'gone once round, one sees something else');
+  for (const from of [0, w / 2]) assert.ok(Math.abs(half(seam, from) / half(middle, from) - 1) < 0.04, `across the seam one half of the window has ${(half(seam, from) / half(middle, from)).toFixed(3)} of its light`);
 });
 claim('one', () => {
   const O = e.lib('cyclical/one-dark.ts'), random = dice(3), centre = [0.7, 0.5, 0.8], places = Array.from({ length: 40_000 }, () => [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1]);

@@ -31,6 +31,8 @@ export const LAW = {
   /** The map's own dots as one leaves it: so much more of them than of the map, as they run together; and so far in from its edge (map widths) they have their full light. */
   together: 1.15, rim: 0.15,
 };
+/** So many times its own light a slice is shown with (`layer`: how far it reaches before and behind the sheet, map widths): a thin one holds little matter, and out of the map the first step would be a step into the dark. All of it has its own. */
+export const gainAt = (layer: number): number => Math.min(25, (1.4 / Math.min(1.4, Math.max(0.01, layer))) ** 0.85);
 /** How much matter a piece of the cloth stands for: one, where the dots stand a 64th of a map apart. */
 export const massOf = (gap: number): number => (gap * 64) ** 3;
 

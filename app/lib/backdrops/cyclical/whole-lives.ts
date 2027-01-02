@@ -34,8 +34,7 @@ const S = new Float64Array(9);
 /** How far each of the eight dots has gone, at every moment; false: one of them is not in the file. */
 function cornersOf({ side, which }: Table, x: number, y: number, z: number, to: Int32Array): boolean {
   for (let c = 0; c < 8; c += 1) {
-    const [X, Y, Z] = [x + (c & 1), y + ((c >> 1) & 1), z + (c >> 2)];
-    if (X < 0 || Y < 0 || Z < 0 || X >= side || Y >= side || Z >= side) return false;
+    const [X, Y, Z] = [(x + (c & 1)) % side, (y + ((c >> 1) & 1)) % side, (z + (c >> 2)) % side];
     to[c] = which[(Z * side + Y) * side + X];
     if (to[c] < 0) return false;
   }
