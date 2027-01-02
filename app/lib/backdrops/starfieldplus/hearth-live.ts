@@ -190,10 +190,13 @@ export function arriving(was: Dress, comes: Dress, since: number, out: Dress): v
   const [waited, had] = [n / SIDE, n / was.n];
   const late = (ARRIVES.all - ARRIVES.each) / Math.max(1e-6, ARRIVES.each);
   const now = since / Math.max(1e-6, ARRIVES.each);
-  for (let i = 0; i < c.length; i += 1) {
-    const t = now - wait[waited === 1 ? i : Math.floor(Math.floor(i / n) / waited) * SIDE + Math.floor((i % n) / waited)] * late;
+  const byWait = 1 / waited;
+  const byHad = 1 / had;
+  for (let y = 0, i = 0; y < n; y += 1) for (let x = 0, w = Math.floor(y * byWait) * SIDE, o = Math.floor(y * byHad) * was.n; x < n; x += 1, i += 1) {
+    const t = now - wait[w + ((x * byWait) | 0)] * late;
     const k = t <= 0 ? 0 : t >= 1 ? 256 : (t * 256) | 0;
-    const [p, q] = [a[had === 1 ? i : Math.floor(Math.floor(i / n) / had) * was.n + Math.floor((i % n) / had)], b[i]];
+    const p = a[o + ((x * byHad) | 0)];
+    const q = b[i];
     c[i] = ((((p & 0xff00ff) * (256 - k) + (q & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((p >>> 8) & 0xff00ff) * (256 - k) + ((q >>> 8) & 0xff00ff) * k) & 0xff00ff00);
   }
 }

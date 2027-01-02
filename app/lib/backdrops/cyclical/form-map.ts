@@ -23,11 +23,17 @@ function roughNow(): Float32Array {
 }
 /** The roughness at a place of the disc (shares of its maps' width), from a galaxy's own place in it, `fine` of its squares to the width; smooth between them. */
 function roughAt(rough: Float32Array, x: number, y: number, fine: number, sx: number, sy: number): number {
-  const [u, v] = [x * fine, y * fine];
-  const [U, V] = [Math.floor(u), Math.floor(v)];
-  const [p, q] = [u - U, v - V];
-  const at = (a: number, b: number): number => rough[((V + b + sy) & (WIDE - 1)) * WIDE + ((U + a + sx) & (WIDE - 1))];
-  return (at(0, 0) * (1 - p) + at(1, 0) * p) * (1 - q) + (at(0, 1) * (1 - p) + at(1, 1) * p) * q;
+  const u = x * fine;
+  const v = y * fine;
+  const U = Math.floor(u);
+  const V = Math.floor(v);
+  const p = u - U;
+  const q = v - V;
+  const a = ((V + sy) & (WIDE - 1)) * WIDE;
+  const b = ((V + 1 + sy) & (WIDE - 1)) * WIDE;
+  const c = (U + sx) & (WIDE - 1);
+  const d = (U + 1 + sx) & (WIDE - 1);
+  return (rough[a + c] * (1 - p) + rough[a + d] * p) * (1 - q) + (rough[b + c] * (1 - p) + rough[b + d] * p) * q;
 }
 /** (Made ahead.) */
 export const readyForms = (): void => void roughNow();
@@ -40,10 +46,12 @@ function ringsOf(map: Float32Array, n: number): Float32Array {
   if (known !== undefined) return known;
   const out = new Float32Array((RINGS + 1) * MAPS);
   const many = new Float32Array(RINGS + 1);
-  for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
-    const r = Math.min(RINGS - 1, Math.floor((Math.sqrt((x + 0.5 - n / 2) ** 2 + (y + 0.5 - n / 2) ** 2) / (n / 2)) * RINGS));
+  const by = (2 * RINGS) / n;
+  const half = n / 2 - 0.5;
+  for (let y = 0, q = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, q += MAPS) {
+    const r = Math.min(RINGS - 1, Math.floor(Math.sqrt((x - half) * (x - half) + (y - half) * (y - half)) * by));
     many[r] += 1;
-    for (let k = 0; k < MAPS; k += 1) out[r * MAPS + k] += map[(y * n + x) * MAPS + k];
+    for (let k = 0; k < MAPS; k += 1) out[r * MAPS + k] += map[q + k];
   }
   for (let r = 0; r < RINGS; r += 1) for (let k = 0; k < MAPS; k += 1) out[r * MAPS + k] /= Math.max(1, many[r]);
   RINGS_OF.set(map, out);
@@ -78,49 +86,71 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
   const between = along - first;
   const dealt = ran === null || early === null || late === null ? 1 : 1 - ran.share;
   const m = n / skip;
+  // (Sixteen thousand places a picture: plain sums, and nothing made for any of them.)
+  const own = rag <= 0 || dealt > 0;
+  const ran2 = rag > 0 && early !== null && late !== null;
+  const row1 = n * MAPS;
+  const half = n / 2;
+  const wide = BOX / n;
+  const many = lumps.length;
   for (let row = from; row < to; row += 1) for (let col = 0; col < m; col += 1) {
     const q = (row * m + col) * MAPS;
-    const [x, y] = [(col + 0.5) * skip - 0.5, (row + 0.5) * skip - 0.5];
+    const x = (col + 0.5) * skip - 0.5;
+    const y = (row + 0.5) * skip - 0.5;
     // (Where that is in the disc it grows to.)
-    const u = (x + 0.5 - n / 2) / size + n / 2 - 0.5;
-    const v = (y + 0.5 - n / 2) / size + n / 2 - 0.5;
-    const [U, V] = [Math.floor(u), Math.floor(v)];
+    const u = (x + 0.5 - half) / size + half - 0.5;
+    const v = (y + 0.5 - half) / size + half - 0.5;
+    const U = Math.floor(u);
+    const V = Math.floor(v);
     if (U < 0 || V < 0 || U >= n - 1 || V >= n - 1) {
       for (let k = 0; k < MAPS; k += 1) out[q + k] = 0;
       continue;
     }
-    const [a, b, c] = [u - U, v - V, (V * n + U) * MAPS];
-    const [X, Z] = [((u + 0.5) / n - 0.5) * BOX, ((v + 0.5) / n - 0.5) * BOX];
-    const r = (Math.sqrt(X * X + Z * Z) / (BOX / 2)) * RINGS;
-    const R = Math.min(RINGS - 1, Math.floor(r));
-    const s = Math.min(1, r - R);
-    // (Evened out, its light thins to nothing well before its maps end, or their edge would be seen round it.)
-    const rim = Math.max(0, Math.min(1, (1.2 - r * (BOX / 2 / RINGS)) / 0.45));
-    const thins = rim * rim * (3 - 2 * rim);
+    const a = u - U;
+    const b = v - V;
+    const c = (V * n + U) * MAPS;
+    const w00 = (1 - a) * (1 - b);
+    const w10 = a * (1 - b);
+    const w01 = (1 - a) * b;
+    const w11 = a * b;
+    const X = (u + 0.5 - half) * wide;
+    const Z = (v + 0.5 - half) * wide;
     // (Of what it grows to, nothing is asked while its own young gas is all there is.)
-    if (rag <= 0 || dealt > 0) for (let k = 0; k < MAPS; k += 1) {
-      const own = (map[c + k] * (1 - a) + map[c + MAPS + k] * a) * (1 - b) + (map[c + n * MAPS + k] * (1 - a) + map[c + (n + 1) * MAPS + k] * a) * b;
-      if (even <= 0) {
-        out[q + k] = own;
-        continue;
+    if (own) {
+      for (let k = 0; k < MAPS; k += 1) out[q + k] = map[c + k] * w00 + map[c + MAPS + k] * w10 + map[c + row1 + k] * w01 + map[c + row1 + MAPS + k] * w11;
+      if (even > 0) {
+        const r = (Math.sqrt(X * X + Z * Z) / (BOX / 2)) * RINGS;
+        const R = Math.min(RINGS - 1, Math.floor(r));
+        const s = Math.min(1, r - R);
+        // (Evened out, its light thins to nothing well before its maps end, or their edge would be seen round it.)
+        const rim = Math.max(0, Math.min(1, (1.2 - r * (BOX / 2 / RINGS)) / 0.45));
+        const thins = rim * rim * (3 - 2 * rim);
+        for (let k = 0; k < MAPS; k += 1) {
+          const all = (rings[R * MAPS + k] * (1 - s) + rings[(R + 1) * MAPS + k] * s) * thins;
+          out[q + k] += (all - out[q + k]) * even;
+        }
       }
-      const all = (rings[R * MAPS + k] * (1 - s) + rings[(R + 1) * MAPS + k] * s) * thins;
-      out[q + k] = own + (all - own) * even;
     }
     if (rag <= 0) continue;
-    // (Faded evenly, two ages of its gas were one dull one: so it goes over place by place, by lumps some ten places wide.)
-    const turns = Math.max(0, Math.min(1, (between * 1.25 - roughAt(clouds, u / n, v / n, WIDE, sx, sy)) / 0.25));
-    if (early !== null && late !== null) for (let k = 0; k < MAPS; k += 1) {
-      const read = (m: Float32Array): number => (m[c + k] * (1 - a) + m[c + MAPS + k] * a) * (1 - b) + (m[c + n * MAPS + k] * (1 - a) + m[c + (n + 1) * MAPS + k] * a) * b;
-      GAS[k] = turns <= 0 ? read(early) : turns >= 1 ? read(late) : read(early) * (1 - turns) + read(late) * turns;
-    }
-    if (dealt <= 0) {
-      for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k];
-      continue;
+    if (ran2) {
+      // (Faded evenly, two ages of its gas were one dull one: so it goes over place by place, by lumps some ten places wide.)
+      const turns = Math.max(0, Math.min(1, (between * 1.25 - roughAt(clouds, u / n, v / n, WIDE, sx, sy)) / 0.25));
+      const was = early as Float32Array;
+      const comes = late as Float32Array;
+      for (let k = 0; k < MAPS; k += 1) {
+        const p = turns >= 1 ? 0 : was[c + k] * w00 + was[c + MAPS + k] * w10 + was[c + row1 + k] * w01 + was[c + row1 + MAPS + k] * w11;
+        const o = turns <= 0 ? 0 : comes[c + k] * w00 + comes[c + MAPS + k] * w10 + comes[c + row1 + k] * w01 + comes[c + row1 + MAPS + k] * w11;
+        GAS[k] = p * (1 - turns) + o * turns;
+      }
+      if (dealt <= 0) {
+        for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k];
+        continue;
+      }
     }
     let thick = 0;
-    for (const lump of lumps) {
-      const d = (X - lump.x) ** 2 + (Z - lump.y) ** 2;
+    for (let k = 0; k < many; k += 1) {
+      const lump = lumps[k];
+      const d = (X - lump.x) * (X - lump.x) + (Z - lump.y) * (Z - lump.y);
       const w = 1.5 * lump.wide * lump.wide;
       if (d < 6 * w) thick += lump.much * Math.exp(-d / w);
     }
@@ -129,10 +159,11 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
     const torn = Math.max(0, (t - 0.3) / 0.35);
     const thin = Math.max(0, 1 - (X * X + Z * Z) / 0.9);
     const here = Math.min(1.5, thick * (0.25 + 1.1 * torn));
-    const lots = [LUMP.old * thick, LUMP.mid * here, LUMP.blue * here + 0.12 * thin * torn, LUMP.births * here * here * here * torn, LUMP.gas * here + 0.35 * thin * (0.4 + torn)];
-    for (let k = 0; k < MAPS; k += 1) {
-      out[q + k] += (lots[k] - out[q + k]) * rag;
-      if (early !== null && late !== null) out[q + k] = GAS[k] + (out[q + k] - GAS[k]) * dealt;
-    }
+    out[q] += (LUMP.old * thick - out[q]) * rag;
+    out[q + 1] += (LUMP.mid * here - out[q + 1]) * rag;
+    out[q + 2] += (LUMP.blue * here + 0.12 * thin * torn - out[q + 2]) * rag;
+    out[q + 3] += (LUMP.births * here * here * here * torn - out[q + 3]) * rag;
+    out[q + 4] += (LUMP.gas * here + 0.35 * thin * (0.4 + torn) - out[q + 4]) * rag;
+    if (ran2) for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k] + (out[q + k] - GAS[k]) * dealt;
   }
 }
