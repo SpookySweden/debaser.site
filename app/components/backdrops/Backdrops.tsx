@@ -15,6 +15,7 @@ import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
 import OmegaBlock from './OmegaBlock';
 import OmegaWhole from './OmegaWhole';
+import OmegaTorn from './OmegaTorn';
 import SkySound from './SkySound';
 import PostNames from './PostNames';
 import StormTags from './StormTags';
@@ -67,6 +68,7 @@ export default function Backdrops() {
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
       <Contained name="OMEGA's whole"><OmegaWhole /></Contained>
+      <Contained name="OMEGA's torn galaxy"><OmegaTorn /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );

@@ -118,7 +118,7 @@ const test = {
     say(`ok air    under the air, ${looks} looks from its edge down to the land: no cell of any orbit`);
   },
   off() {
-    const ride = (root, list) => { const me = open({ root, plants: list, w: 300, h: 160 }), seen = [], { k, p } = find(me, [4, 7], (q) => q.moons.length > 0), hold = () => seen.push(Uint32Array.from(me.draw())); me.sun(k); hold(); me.world(k, p); hold(); for (const z of [0.4, 2, 5]) { me.near(z, 20); hold(); } me.fly(k, 0); hold(); if (![0, 1, 2, 3].some((q) => Number.isFinite(me.g.pickX[q]))) throw new Error('no world in the picture'); return seen; };
+    const ride = (root, list) => { const me = open({ root, plants: list, w: 300, h: 160 }), seen = [], { k, p } = find(me, [4, 7], (q) => q.moons.length > 0), hold = () => seen.push(Uint32Array.from(me.draw())); try { me.L('cyclical/suns-switch.ts').SUNS.on = false; /* (Another switch.) */ } catch { /* code from before it */ } me.sun(k); hold(); me.world(k, p); hold(); for (const z of [0.4, 2, 5]) { me.near(z, 20); hold(); } me.fly(k, 0); hold(); if (![0, 1, 2, 3].some((q) => Number.isFinite(me.g.pickX[q]))) throw new Error('no world in the picture'); return seen; };
     const now = ride(ROOT, plants), was = ride(BASE, []); let n = 0; now.forEach((a, i) => a.forEach((x, j) => { if (x !== was[i][j]) n += 1; }));
     assert.equal(n, 0, `off: ${n} cells differ from ${BASE}`); say(`ok off    ${now.length} pictures between a sun and its worlds are ${BASE}'s, cell for cell`);
   },

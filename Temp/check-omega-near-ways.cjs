@@ -54,7 +54,7 @@ function one(c, planted) {
     // The same ride by the newest `main` in this branch, and by this one switched off.
     const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
     // (The way there is rolled as the commit it is held to rolled it: EVEN WHEEL off on both sides, for it moves the eye on every rolled way. What this claim asks is of ANOTHER switch.)
-    const first = (K) => { try { K.at('even-wheel').EVEN_WHEEL.on = false; } catch { /* code from before it */ } };
+    const first = (K) => { for (const [file, name] of [['even-wheel', 'EVEN_WHEEL'], ['cyclical/suns-switch', 'SUNS']]) try { K.at(file)[name].on = false; } catch { /* code from before it */ } };
     const ride = (opts) => { const T = stand('middle', { ...opts, first }), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
     const before = beforeTree();
     const a = ride({ w: 300, h: 162, near: false, fixed: true, root: before }), b = ride({ ...small, near: false, fixed: true });

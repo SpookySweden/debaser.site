@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
 const { open, side, dotOf, into } = require('./galaxy-map/kit.cjs'), { wheelOff, holesOff } = require('./no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
-const SWITCH = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', NAMES = 'post-names.ts', DIVE = 'cyclical/dive.ts', DEF = 'cyclical/def.ts', LOOKS = 'cyclical/looks.ts';
+const SWITCH = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', NAMES = 'post-names.ts', DIVE = 'cyclical/dive.ts', DEF = 'cyclical/def.ts', LOOKS = 'cyclical/looks.ts', CHARTS = 'cyclical/chart.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
   on: [SWITCH, 'export const GALAXY_MAP = { on: false as boolean };', 'export const GALAXY_MAP = { get on() { return true; }, set on(v: boolean) { void v; } };', '1'],
@@ -36,6 +36,8 @@ const PLANTS = {
   stuck: [MAP, 'if (AT.get(galaxy)?.held) galaxy.waits = false;', '', '7'],
   oldlook: [LOOKS, "galaxymap: 'off',", "galaxymap: 'on',", '7'],
   party: [DEF, "label: 'GALAXY MAP',", "label: 'GALAXY MAP', party: true,", '7'],
+  nolanes: [MAP, 'if (CHART.on) {', 'if (!CHART.on && CHART.on) {', '8'],
+  chartdeaf: [DIVE, 'CHART.on = true;\n    return;', 'return;', '8'],
   fight: [DIVE, "MAP_SET.on = values.galaxymap === 'on';", "MAP_SET.on = values.galaxymap === 'on'; GALAXY_MAP.on = MAP_SET.on;", '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
@@ -147,8 +149,37 @@ const test = {
     me.act(me.L(NAMES).MAP_ON); come(); there('asked in the address, the setting off'); set('on'); go(30); set('off'); go(30); there('asked in the address, then the setting turned on and off');
     return `off as it comes; on, ${page.names.length} words and the view still; off, gone at the next step and turning ${again.toFixed(1)} cells a second (${free.toFixed(1)} before); old looks and PARTY leave it off; the address still works`;
   },
+  8() {
+    // `?chart=1`: the chart's lanes under the map, and nothing else of it moved.
+    const look = (on) => {
+      const me = open({ nth: 3, w: 480, h: 258, plants, before: (L) => { L(CHARTS).CHART.on = on; } }), M = me.L(MAP);
+      wait(me, M, 200);
+      for (let k = 0; k < 30; k += 1) { me.step(); me.draw(); }
+      return { me, says: M.mapNow(me.g).says, px: me.px.slice() };
+    };
+    const [off, on] = [look(false), look(true)];
+    assert.ok(off.says !== null && on.says !== null, 'no map');
+    assert.deepEqual(on.says.names.map((n) => n.id), off.says.names.map((n) => n.id), 'the names are not the ones without the chart');
+    const { me } = on, { w, h } = me, c = me.cam(), chart = me.L('cyclical/structure.ts').STRUCTURE_OF.get(me.g).chart, { LINE } = me.L(CHARTS);
+    const changed = (x, y) => { const i = Math.floor(y) * w + Math.floor(x); return x >= 0 && y >= 0 && x < w && y < h && on.px[i] !== off.px[i]; };
+    let ways = 0, drawn = 0;
+    for (let i = 0; i < chart.count; i += 1) {
+      if (chart.kind[i] !== LINE.lane) continue;
+      const [ax, ay, ad] = cellOf(c, me.g.systems[chart.a[i]], w, h), [bx, by, bd] = cellOf(c, me.g.systems[chart.b[i]], w, h);
+      const long = Math.hypot(bx - ax, by - ay);
+      if (ad <= 0 || bd <= 0 || long < 9 || Math.min(ax, bx) < 1 || Math.max(ax, bx) > w - 2 || Math.min(ay, by) < 1 || Math.max(ay, by) > h - 2) continue;
+      ways += 1;
+      for (let d = 2; d < long - 2; d += 1) if (changed(ax + ((bx - ax) * d) / long, ay + ((by - ay) * d) / long)) { drawn += 1; break; }
+    }
+    assert.ok(ways > 20 && drawn > ways * 0.8, `${drawn} of ${ways} lanes in the picture are drawn`);
+    const plain = open({ nth: 3, plants }), C = plain.L(CHARTS).CHART;
+    assert.equal(C.on, false, 'the chart is on unasked');
+    plain.act(plain.L(NAMES).CHART_ON);
+    assert.equal(C.on, true, 'asked for in the address, the chart is not on');
+    return `${drawn} of ${ways} lanes drawn under the same ${on.says.names.length} words; off as it comes, on by the address`;
+  },
 };
-const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['3', '--part', '2'], ['4'], ['5', '--part', '0'], ['5', '--part', '1'], ['6'], ['7']];
+const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['3', '--part', '2'], ['4'], ['5', '--part', '0'], ['5', '--part', '1'], ['6'], ['7'], ['8']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {

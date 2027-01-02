@@ -1,8 +1,18 @@
 //! Explosion: everything a card does to whoever is near a place. One set of sums, and the game's numbers for each card.
 //! And `Field`: a blast that comes later, or again and again, from a place or from somebody it sticks to.
 
-use crate::{checksum::Checksum, math::V2, player::Player, shapes};
-use rounds_data::{cards::Does, maps::Map, numbers::*};
+use crate::{
+    checksum::Checksum,
+    land::{Land, Thing},
+    marks::What,
+    math::V2,
+    player::Player,
+    solid::Place,
+};
+use rounds_data::{cards::Does, numbers::*};
+
+/// What something sticks to, and where that is now.
+pub(crate) type On = Option<(Thing, Place)>;
 
 /// Explosion's own fields.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,6 +43,8 @@ pub(crate) struct Blast {
     flying: f32,
     /// And is pulled to the middle for a while (Implosion).
     pulls: bool,
+    /// How much more it pushes the things of a map (objectForceMultiplier).
+    things: f32,
 }
 
 const NOTHING: Blast = Blast {
@@ -52,6 +64,7 @@ const NOTHING: Blast = Blast {
     part_of_health: 0.0,
     flying: 0.0,
     pulls: false,
+    things: 1.0,
 };
 
 /// A_Explosion, A_Explosion_Timed_Detonation
@@ -59,6 +72,7 @@ pub(crate) const EXPLOSION: Blast = Blast {
     range: 4.0,
     damage: 30.0,
     force: 9000.0,
+    things: 3.0,
     spares_own: false,
     ..NOTHING
 };
@@ -172,16 +186,19 @@ const NOVA_THROWS: Blast = Blast {
     ..NOTHING
 };
 
-/// Whether nothing of the ground is between the two (PlayerManager.CanSeePlayer).
-pub(crate) fn sees(map: &Map, from: V2, to: V2) -> bool {
-    let (way, far) = ((to - from).unit(), (to - from).length());
-    let mut ground = map.ground.iter();
-    !ground.any(|b| shapes::ray_box(b, from, way, far).is_some())
-}
-
 impl Blast {
     /// Explosion.Explode
-    pub fn go(&self, place: V2, size: f32, by: usize, map: &Map, players: &mut [Player]) {
+    pub fn go(&self, place: V2, size: f32, by: usize, land: &mut Land, players: &mut [Player]) {
+        let strong = |far: f32| {
+            let strength = if self.even {
+                1.0
+            } else {
+                (1.0 - far / (self.range * size)).clamp(0.0, 1.0)
+            };
+            let force = self.force * if self.fixed_force { 1.0 } else { size };
+            (force * strength, self.damage * size * strength)
+        };
+        land.blast(place, self.range * size, self.things, strong);
         let most = players[by].most;
         for i in 0..players.len() {
             let player = &mut players[i];
@@ -202,7 +219,7 @@ impl Blast {
             } else {
                 (1.0 - (near - place).length() / range).clamp(0.0, 1.0)
             };
-            if !self.through_walls && !sees(map, place, player.pos) {
+            if !self.through_walls && !land.sees(place, player.pos) {
                 continue;
             }
             // A block keeps all of it off.
@@ -252,8 +269,8 @@ pub(crate) struct Field {
     by: usize,
     place: V2,
     size: f32,
-    /// Who it sticks to, `place` then being from the middle of them.
-    on: Option<usize>,
+    /// What it sticks to, `place` then being its own place there.
+    on: Option<Thing>,
     /// Real time since it is there, and when it does something next.
     age: f32,
     next: f32,
@@ -268,7 +285,7 @@ pub(crate) fn saw(
     damage: f32,
     time: f32,
     by: usize,
-    map: &Map,
+    land: &Land,
     players: &mut [Player],
 ) {
     let reach = SAW[0] * size;
@@ -280,7 +297,7 @@ pub(crate) fn saw(
         return;
     };
     let player = &mut players[i];
-    if !sees(map, place, player.pos) {
+    if !land.sees(place, player.pos) {
         return;
     }
     let to = player.pos - place;
@@ -329,38 +346,42 @@ fn own_size(what: Does) -> f32 {
 }
 
 impl Field {
-    pub fn new(what: Does, by: usize, place: V2, size: f32, on: Option<(usize, V2)>) -> Field {
+    pub fn new(what: Does, by: usize, place: V2, size: f32, on: On) -> Field {
         Field {
             what,
             by,
-            place: on.map_or(place, |(_, middle)| place - middle),
+            place: on.map_or(place, |(_, at)| at.own(place)),
             size: size * own_size(what),
-            on: on.map(|(who, _)| who),
+            on: on.map(|(what, _)| what),
             age: 0.0,
             next: plan(what).0,
             lived: 0.0,
         }
     }
 
-    fn at(&self, players: &[Player]) -> V2 {
+    fn at(&self, players: &[Player], land: &Land) -> V2 {
         match self.on {
-            Some(who) => players[who].pos + self.place,
-            None => self.place,
+            Some(Thing::Player(who)) => players[who as usize].pos + self.place,
+            Some(Thing::Body(i)) => land.place_of(i).out(self.place),
+            _ => self.place,
         }
     }
 
     /// One frame. False: it is done.
     /// `time`: the game's.
-    pub fn frame_step(&mut self, time: f32, map: &Map, players: &mut [Player]) -> bool {
+    pub fn frame_step(&mut self, time: f32, land: &mut Land, players: &mut [Player]) -> bool {
+        if matches!(self.on, Some(Thing::Body(i)) if land.is_gone(i)) {
+            return false;
+        }
         self.lived += time;
         let (_, every, until, blast) = plan(self.what);
-        let place = self.at(players);
+        let place = self.at(players, land);
         match self.what {
             Does::Saw => {
                 let size = self.size * players[self.by].scale;
-                saw(place, size, SAW[1], time, self.by, map, players);
+                saw(place, size, SAW[1], time, self.by, land, players);
             }
-            Does::Radiance => return self.shines(place, map, players),
+            Does::Radiance => return self.shines(place, land, players),
             Does::HealingField if self.lived >= HEALING[0] => {
                 for player in players.iter_mut().filter(|p| p.up()) {
                     let gap = (player.pos - place).length() - player.radius();
@@ -374,8 +395,11 @@ impl Field {
         }
         if until > 0.0 && self.age >= until {
             if self.what == Does::Supernova {
-                NOVA_STUNS.go(place, self.size, self.by, map, players);
-                NOVA_THROWS.go(place, self.size, self.by, map, players);
+                let (what, reach) = (self.what.number() as i32, NOVA_THROWS.range * self.size);
+                land.marks
+                    .note(What::Blast, what, place, reach, self.by as f32);
+                NOVA_STUNS.go(place, self.size, self.by, land, players);
+                NOVA_THROWS.go(place, self.size, self.by, land, players);
             }
             return false;
         }
@@ -387,7 +411,12 @@ impl Field {
             } else {
                 self.size
             };
-            blast.go(place, size, self.by, map, players);
+            blast.go(place, size, self.by, land, players);
+            if every == 0.0 {
+                let (what, reach) = (self.what.number() as i32, blast.range * size);
+                land.marks
+                    .note(What::Blast, what, place, reach, self.by as f32);
+            }
             if every == 0.0 {
                 return false;
             }
@@ -398,11 +427,11 @@ impl Field {
     }
 
     /// LineRangeEffect: a ring that grows, and hits the nearest other one it passes, once.
-    fn shines(&mut self, place: V2, map: &Map, players: &mut [Player]) -> bool {
+    fn shines(&mut self, place: V2, land: &Land, players: &mut [Player]) -> bool {
         let ring = RADIANCE[0] * RADIANCE_RING.at(self.lived);
         let near = |p: &Player| (p.pos - place).length();
         let others = (0..players.len()).filter(|i| *i != self.by && players[*i].up());
-        let seen = others.filter(|i| sees(map, place, players[*i].pos));
+        let seen = others.filter(|i| land.sees(place, players[*i].pos));
         let first = seen.min_by(|a, b| near(&players[*a]).total_cmp(&near(&players[*b])));
         if let Some(i) = first {
             let player = &mut players[i];
@@ -425,7 +454,7 @@ impl Field {
     }
 
     /// For the picture: what it is, where, and how far it reaches.
-    pub fn seen(&self, players: &[Player]) -> (Does, V2, f32) {
+    pub fn seen(&self, players: &[Player], land: &Land) -> (Does, V2, f32) {
         let reach = match self.what {
             Does::TimedBomb => BOMB_SEEN,
             Does::Saw => SAW[0] * self.size * players[self.by].scale,
@@ -433,7 +462,7 @@ impl Field {
             Does::HealingField => HEALING[1] * self.size,
             _ => plan(self.what).3.range * self.size,
         };
-        (self.what, self.at(players), reach)
+        (self.what, self.at(players, land), reach)
     }
 
     pub fn checksum(&self, sum: &mut Checksum) {
@@ -450,7 +479,11 @@ impl Field {
         sum.u32(what.number() as u32);
         sum.u32(*by as u32);
         sum.vec2(&(*place).into());
-        sum.u32(on.map_or(0, |on| on as u32 + 1));
+        sum.u32(match on {
+            None | Some(Thing::Ground) => 0,
+            Some(Thing::Player(i)) => i + 1,
+            Some(Thing::Body(i)) => i + 10,
+        });
         for n in [size, age, next, lived] {
             sum.f32(*n);
         }
