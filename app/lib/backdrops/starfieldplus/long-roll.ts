@@ -3,7 +3,8 @@
  * is where a roll out from there begins: so each undoes the other to the last digit (`rolled`), and there is no place where the one is long and the other short. Pure.
  */
 const SHORT = 1.25;
-const LONG = 1.6;
+/** A dial: `long`, how much farther a long roll carries; `stretch`, how many times as far out the gulf before a sun ends. At these, every number is as it was. */
+export const LONG_ROLL = { long: 1.6, stretch: 1 };
 /** On the way to a world, told in its arrival distances: short up to `near`, long from `far`. */
 const WORLD = { near: 5, far: 12 };
 /** Before a sun, told by its zoom: long between its whole system in view and the first suns of its crowd. */
@@ -13,16 +14,16 @@ const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, Math.log(x / a) / Math.log(b / a)));
   return t * t * (3 - 2 * t);
 };
-const between = (share: number): number => SHORT * (LONG / SHORT) ** share;
+const between = (share: number): number => SHORT * (LONG_ROLL.long / SHORT) ** share;
 /** How far a roll out carries from so far off a world, or a sun. */
 export const worldRoll = (off: number): number => between(smooth(WORLD.near, WORLD.far, off));
-const gulfRoll = (zoom: number): number => between(smooth(GULF.near, GULF.far, zoom) * (1 - smooth(GULF.ends, GULF.over, zoom)));
+const gulfRoll = (zoom: number): number => between(smooth(GULF.near, GULF.far, zoom) * (1 - smooth(GULF.ends * LONG_ROLL.stretch, GULF.over * LONG_ROLL.stretch, zoom)));
 /** Whether a sun's zoom is where its rolls are long at all, or a roll from there. */
-export const inGulf = (zoom: number): boolean => zoom > GULF.near && zoom < GULF.over;
+export const inGulf = (zoom: number): boolean => zoom > GULF.near && zoom < GULF.over * LONG_ROLL.stretch;
 /** One roll from `zoom`: out, or in to the place a roll out would come back here from. */
 export function rolled(zoom: number, inward: boolean, by: (zoom: number) => number): number {
   if (!inward) return zoom * by(zoom);
-  let [lo, hi] = [zoom / LONG, zoom / SHORT];
+  let [lo, hi] = [zoom / LONG_ROLL.long, zoom / SHORT];
   for (let n = 0; n < 60; n += 1) {
     const mid = (lo + hi) / 2;
     if (mid * by(mid) > zoom) hi = mid;
