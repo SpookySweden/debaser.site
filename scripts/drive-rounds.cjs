@@ -21,6 +21,8 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   const browser = await chromium.launch({ executablePath: findChrome() });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (error) => wrong.push(`page error: ${error}`));
+  const asked = [];
+  page.on('request', (request) => { if (/\/rounds\/.*\.(js|css|wasm)/.test(request.url())) asked.push(request.url().replace(/^.*\/rounds\//, '')); });
   page.on('response', (answer) => { if (answer.status() >= 400) wrong.push(`${answer.status()} ${answer.url()}`); });
   const loaded = await page.goto(`${BASE}/arcade/rounds`, { timeout: 120_000 });
   ask('search engines are told to stay out', /noindex/.test(loaded.headers()['x-robots-tag'] ?? ''));
@@ -125,6 +127,8 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   await page.waitForTimeout(2500);
   ask(`a bridge hangs: ${JSON.stringify(bridge)}`, bridge.things > 40 && bridge.ropes > 40);
   await page.screenshot({ path: `${OUT}/7-bridge.png` });
+  // An old script with a new game reads it wrongly (2 January 2027): each is asked for by its version.
+  ask(`every file is asked for by its version: ${[...new Set(asked)].join(' ')}`, asked.length >= 5 && asked.every((name) => /\?v=\w+$/.test(name)));
   // The game's memory grows while the page is asking for something: what the page held of it is gone then. (It stood still
   // so on 2 January 2027, in a game between two browsers.) Grown here forty times, each time an answer is being read.
   const growing = await browser.newPage({ viewport: { width: 1280, height: 720 } });
