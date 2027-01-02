@@ -16,7 +16,9 @@ let worker: Worker | null = null;
 let fetching = false;
 let failed = 0;
 let idle: ReturnType<typeof setTimeout> | null = null;
-const out = new Map<number, (map: Float32Array) => void>();
+const out = new Map<number, (made: GasMade) => void>();
+/** What a young one's maps wait under, beside the grown one's of the same seed. */
+const YOUNG = 2 ** 33;
 
 function stop(): void {
   if (worker !== null) {
@@ -40,9 +42,13 @@ function lost(): void {
 }
 /** Whether spiral `seed`'s gas is on its way. */
 export const gasAsked = (seed: number): boolean => out.has(seed);
+/** GALAXIES THAT LIVE: whether its young maps are; and asks for them. */
+export const youngAsked = (seed: number): boolean => out.has(seed + YOUNG);
+export const askYoung = (seed: number, then: (maps: readonly Float32Array[]) => void): void => ask(seed + YOUNG, { seed, young: true }, ({ young }) => young !== undefined && then(young));
 /** Asks for spiral `seed`'s maps; `then` hears of it once. (Twice failed, it is not asked again: the smooth ones stay.) */
-export function askGas(seed: number, then: (map: Float32Array) => void): void {
-  if (failed >= 2 || out.has(seed)) return;
+export const askGas = (seed: number, then: (map: Float32Array) => void): void => ask(seed, { seed }, ({ map }) => map !== null && then(map));
+function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
+  if (failed >= 2 || out.has(key)) return;
   if (hearthThread.start === null) {
     if (typeof Worker === 'undefined' || fetching) return;
     fetching = true;
@@ -53,11 +59,12 @@ export function askGas(seed: number, then: (map: Float32Array) => void): void {
     if (worker === null) {
       worker = hearthThread.start();
       worker.onmessage = (e: MessageEvent<GasMade>) => {
-        const heard = out.get(e.data.seed);
-        out.delete(e.data.seed);
+        const key = e.data.seed + (e.data.young === undefined ? 0 : YOUNG);
+        const heard = out.get(key);
+        out.delete(key);
         rest();
         if (e.data.map === null) return lost();
-        heard?.(e.data.map);
+        heard?.(e.data);
       };
       worker.onerror = (e: ErrorEvent) => {
         e.preventDefault?.();
@@ -65,8 +72,8 @@ export function askGas(seed: number, then: (map: Float32Array) => void): void {
       };
     }
     if (out.size >= MOST) out.delete(out.keys().next().value as number);
-    out.set(seed, then);
-    worker.postMessage({ seed } satisfies GasAsked);
+    out.set(key, then);
+    worker.postMessage(what);
     rest();
   } catch {
     lost();

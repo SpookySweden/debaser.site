@@ -31,13 +31,16 @@ const lot = (seed: number, n: number): number => {
   a = Math.imul(a ^ (a >>> 13), 0xc2b2ae35);
   return ((a ^ (a >>> 16)) >>> 0) / 4294967296;
 };
-export function lumpsOf(seed: number, rag: number): Lump[] {
+/** ...as they begin: how far out (by `sqrt` alone) and how far round (in turns), for whoever works out their places by sums of his own (`hearth-gas.ts`: the same in every browser). */
+export function lumpsBegin(seed: number): { readonly out: number; readonly turns: number; readonly wide: number; readonly much: number }[] {
   const many = 4 + Math.floor(lot(seed, 0) * 4);
-  const first = lot(seed, 1) * 2 * Math.PI;
-  return Array.from({ length: many }, (_, k) => {
-    // (Uneven round the middle, or they would stand as a flower.)
-    const out = (0.16 + 0.56 * Math.sqrt(lot(seed, 3 * k + 2))) * (0.35 + 0.65 * rag);
-    const turn = first + ((k + 0.9 * (lot(seed, 3 * k + 3) - 0.5)) / many) * 2 * Math.PI + (1 - rag) * (1.2 / (0.3 + out));
-    return { x: out * Math.cos(turn), y: out * Math.sin(turn), wide: 0.13 + 0.15 * lot(seed, 3 * k + 4), much: 0.55 + 0.45 * lot(seed, 3 * k + 40) };
+  // (Uneven round the middle, or they would stand as a flower.)
+  return Array.from({ length: many }, (_, k) => ({ out: 0.16 + 0.56 * Math.sqrt(lot(seed, 3 * k + 2)), turns: lot(seed, 1) + (k + 0.9 * (lot(seed, 3 * k + 3) - 0.5)) / many, wide: 0.13 + 0.15 * lot(seed, 3 * k + 4), much: 0.55 + 0.45 * lot(seed, 3 * k + 40) }));
+}
+export function lumpsOf(seed: number, rag: number): Lump[] {
+  return lumpsBegin(seed).map(({ out: far, turns, wide, much }) => {
+    const out = far * (0.35 + 0.65 * rag);
+    const turn = turns * 2 * Math.PI + (1 - rag) * (1.2 / (0.3 + out));
+    return { x: out * Math.cos(turn), y: out * Math.sin(turn), wide, much };
   });
 }

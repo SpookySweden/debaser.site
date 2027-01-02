@@ -10,6 +10,7 @@
 import { BOX, MAPS, SIDE } from '../starfieldplus/hearth';
 import { seeded } from '../starfieldplus/universe';
 import { fieldFor } from './field';
+import { lumpsBegin } from './form-look';
 import { evened } from './hearth-map';
 import { KERNEL } from './hearth-kernel';
 import { atan2Of, cosOf, expOf, logOf, quickSin, sinOf, tanhOf, TAU } from './hearth-sums';
@@ -20,6 +21,13 @@ const CELLS = M * M;
 const CELL = BOX / M;
 /** So many dots of gas, so many steps, and the laws they go by (the bench that found them: THINK GALAXY and THINK FAST, 2026-12-24). */
 const RUN = { dots: 40_000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05, most: 260_000 } as const;
+/**
+ * GALAXIES THAT LIVE: the same gas begun as it is when a galaxy is young (the bench's own numbers, THINK GALAXY's SETTLING). Most of it comes as `loose` lumps, each with a drift of its own, which fall together as they go round;
+ * the arms pull only `from` one moment `by` another; there is more of it then (`gasy`), its newborn suns blow harder (`blow`) and it is braked harder. `at`: the steps it is looked at, as its lumps burn, as it begins to turn, as its arms come;
+ * `old`, `births`: how much of a grown one's old suns, and how many births to a grown one's, each of those has.
+ */
+const YOUNG = { loose: 0.7, drift: 0.2, from: 0.6, by: 2.4, gasy: 0.045, blow: 0.28, brake: 14, at: [80, 150, 240], old: [0.4, 0.6, 0.8], births: [1.2, 1.2, 1.1] } as const;
+export const YOUNG_MAPS = YOUNG.at.length;
 /** Steps between two pauses. */
 const PIECE = 10;
 
@@ -129,6 +137,12 @@ function beginnings(seed: number, lump: (arm: number, r: number) => number): { p
 
 /** Spiral `seed`'s five maps when its gas has run (`hearth.ts`'s; what `coarseMap` has smooth). A pause every few milliseconds. */
 export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
+  return (yield* runSteps(seed, false))[0];
+}
+/** GALAXIES THAT LIVE: the maps it has while it is young, one for each of `YOUNG.at`, out of one run. */
+export const youngSteps = (seed: number): Generator<void, Float32Array[], void> => runSteps(seed, true);
+
+function* runSteps(seed: number, young: boolean): Generator<void, Float32Array[], void> {
   const { dots: N, dt } = RUN;
   const random = seeded((seed ^ 0x51f3) >>> 0);
   const field = fieldFor('spiral', seed, RADIUS.spiral, 'young');
@@ -147,6 +161,8 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
   };
   const x = kernel();
   x.begin(M, N, RUN.most);
+  // (Looked at more than once, it has its room before anything is read: its memory may move as it grows.)
+  const kept = young ? ([x.room(RUN.most * 4), x.room(RUN.most * 4)] as const) : null;
   const at = x.state();
   const floats = (k: number, n: number): Float32Array => new Float32Array(x.memory.buffer, new Uint32Array(x.memory.buffer, at + 76, 32)[k], n);
   // (In the kernel's own order: px pz vx vz lies pull still limit luck re im tr ti kr ki tw smooth tmp sx sz svx svz born bub.)
@@ -156,7 +172,24 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
   const speed = (r: number): number => r / Math.sqrt(r * r + RUN.core * RUN.core);
   const normal = (): number => Math.sqrt(-2 * logOf(1 - random())) * quickSin(random() * TAU);
   // The gas as it comes: a thin sheet, uneven as clouds are, none in the very middle.
+  const lumps = young ? lumpsBegin(seed).map(({ out, turns, wide, much }) => ({ x: out * quickSin(turns * TAU + TAU / 4), z: out * quickSin(turns * TAU), wide: 0.6 * wide, much, vx: normal() * YOUNG.drift, vz: normal() * YOUNG.drift, turns: 0.35 + 0.5 * random() })) : [];
+  const heavy = lumps.reduce((s, l) => s + l.much, 0);
   for (let i = 0; i < N;) {
+    if (young && random() < YOUNG.loose) {
+      let [v, k] = [random() * heavy, 0];
+      while (k < lumps.length - 1 && (v -= lumps[k].much) > 0) k += 1;
+      const l = lumps[k];
+      const [X, Z] = [l.x + normal() * l.wide, l.z + normal() * l.wide * 0.8];
+      const r = Math.sqrt(X * X + Z * Z) || 1e-6;
+      const turn = -speed(r) * l.turns - W * r;
+      px[i] = X;
+      pz[i] = Z;
+      vx[i] = (-Z / r) * turn + l.vx;
+      vz[i] = (X / r) * turn + l.vz;
+      i += 1;
+      if (i % 4000 === 0) yield;
+      continue;
+    }
     const [out, a] = [Math.sqrt(random()) * 1.16, random() * TAU];
     const [X, Z] = [out * quickSin(a + TAU / 4), out * quickSin(a)];
     if (random() > expOf((-out * out) / (0.72 * 0.72)) * ease(0.05, 0.2, out) + 0.1 * ease(0.1, 0.3, out) * (1 - ease(1, 1.16, out))) continue;
@@ -197,7 +230,7 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
   yield;
   const each = RUN.gasy / N;
   new Uint32Array(x.memory.buffer, at + 24, 1)[0] = (seed ^ 0x2f6e2b1) >>> 0 || 1;
-  new Float32Array(x.memory.buffer, at + 28, 12).set([BOX, dt, W, RUN.core * RUN.core, 1 - expOf(-RUN.brake * dt), cosOf(-2 * W * dt), sinOf(-2 * W * dt), each / (CELL * CELL), RUN.cold * RUN.cold, RUN.blow, 0, 0]);
+  new Float32Array(x.memory.buffer, at + 28, 12).set([BOX, dt, W, RUN.core * RUN.core, 1 - expOf(-(young ? YOUNG.brake : RUN.brake) * dt), cosOf(-2 * W * dt), sinOf(-2 * W * dt), each / (CELL * CELL), RUN.cold * RUN.cold, RUN.blow, 0, 0]);
   x.lay();
   x.forces();
   // How thick the gas is on the way round at each distance, as it came: what is thick enough for suns is thick against this.
@@ -217,12 +250,11 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
     luck[i] = RUN.births * dt * 0.35 * (0.05 + 2.1 * expOf(1.8 * logOf(Math.max(1e-6, rich[i]))));
   }
   yield;
-  for (let step = 0; step < RUN.steps; step += PIECE) {
-    x.go(PIECE);
-    yield;
-  }
+  const whole = young ? Float32Array.from(still) : still;
+  /** How the run stands now, as maps. */
+  function* looked(nth: number): Generator<void, Float32Array, void> {
   const born = Math.min(RUN.most, new Int32Array(x.memory.buffer, at, 7)[3]);
-  const [ax, az] = [x.room(born * 4), x.room(born * 4)];
+  const [ax, az] = kept ?? [x.room(born * 4), x.room(born * 4)];
   x.suns(ax, az, RUN.longest);
   yield;
   const [X, Z] = [new Float32Array(x.memory.buffer, ax, born), new Float32Array(x.memory.buffer, az, born)];
@@ -253,7 +285,32 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
     map[q + 4] = gas[i] * strands[i];
   }
   yield;
-  return evened(onTheirArms(map, seed), 'spiral');
+  if (!young) return evened(onTheirArms(map, seed), 'spiral');
+  evened(map, 'spiral');
+  for (let q = 0; q < map.length; q += MAPS) {
+    map[q] *= YOUNG.old[nth];
+    map[q + 3] *= YOUNG.births[nth];
+  }
+  return map;
+  }
+  const out: Float32Array[] = [];
+  const last = young ? YOUNG.at[YOUNG.at.length - 1] : RUN.steps;
+  for (let step = 0; step < last; step += PIECE) {
+    if (young) {
+      // (Its arms come gently, as its gas is used up and its suns quieten.)
+      const now = step * dt;
+      const [arms, settled] = [ease(YOUNG.from, YOUNG.by, now), ease(YOUNG.from * 0.5, YOUNG.by * 0.8, now)];
+      const own = floats(6, 2 * CELLS);
+      for (let i = 0; i < own.length; i += 1) own[i] = whole[i] * arms;
+      const numbers = new Float32Array(x.memory.buffer, at + 28, 12);
+      numbers[7] = (YOUNG.gasy + (RUN.gasy - YOUNG.gasy) * settled) / N / (CELL * CELL);
+      numbers[9] = YOUNG.blow + (RUN.blow - YOUNG.blow) * settled;
+    }
+    x.go(PIECE);
+    yield;
+    if (young && (YOUNG.at as readonly number[]).includes(step + PIECE)) out.push(yield* looked(out.length));
+  }
+  return young ? out : [yield* looked(0)];
 }
 
 /** How far to either side of an arm its light is looked for (squares), how far from where most of the arm has it one place's may lie, and how far apart the places along it are (radii). */

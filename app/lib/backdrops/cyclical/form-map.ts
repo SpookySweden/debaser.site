@@ -44,11 +44,14 @@ function ringsOf(map: Float32Array, n: number): Float32Array {
 
 /** How thick a lump is in young suns a while old, young suns, births and gas, against the mean of a grown disc's (the maps' own one). */
 const LUMP = { old: 0.1, mid: 0.5, blue: 2.6, births: 5, gas: 1.9 };
+const GAS = new Float32Array(MAPS);
 /** The lumps of the galaxy asked for last (one's rows are asked for one after another). */
 const LAST = { seed: -1, rag: -1, lumps: [] as Lump[] };
 
-/** Rows `from` to `to` of `map` (`n` places a side) as galaxy `seed` has them in the shape `form`, written into `out`. */
-export function formRows(map: Float32Array, n: number, seed: number, form: Form, out: Float32Array, from: number, to: number): void {
+/** The maps of its own young gas (`hearth-gas.ts` youngSteps, `n` places a side), and how much of them has come (0 to 1). */
+export type Ran = { readonly maps: readonly Float32Array[]; readonly share: number };
+/** Rows `from` to `to` of `map` (`n` places a side) as galaxy `seed` has them in the shape `form`, written into `out`. Its lumps are those its own gas ran into (`ran`), and till that has run, dealt ones of the same beginning. */
+export function formRows(map: Float32Array, n: number, seed: number, form: Form, out: Float32Array, from: number, to: number, ran: Ran | null = null): void {
   const { size, rag, arms, round } = form;
   const clouds = roughNow();
   const rings = ringsOf(map, n);
@@ -57,6 +60,12 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
   const even = Math.max(1 - arms, round);
   const [sx, sy] = [(seed >>> 3) & (WIDE - 1), (seed >>> 11) & (WIDE - 1)];
   const fine = SIDE / n;
+  // (Which two of its young maps it stands between, the grown one the last of them: whole lumps at 1, a whole disc at 0.)
+  const along = (1 - rag) * (ran?.maps.length ?? 0);
+  const first = Math.min((ran?.maps.length ?? 1) - 1, Math.floor(along));
+  const [early, late] = ran === null ? [null, null] : [ran.maps[first], ran.maps[first + 1] ?? null];
+  const between = along - first;
+  const dealt = ran === null ? 1 : 1 - ran.share;
   for (let y = from; y < to; y += 1) for (let x = 0; x < n; x += 1) {
     const q = (y * n + x) * MAPS;
     // (Where that is in the disc it grows to.)
@@ -78,6 +87,14 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
       out[q + k] = own + (all - own) * even;
     }
     if (rag <= 0) continue;
+    if (early !== null) for (let k = 0; k < MAPS; k += 1) {
+      const read = (m: Float32Array): number => (m[c + k] * (1 - a) + m[c + MAPS + k] * a) * (1 - b) + (m[c + n * MAPS + k] * (1 - a) + m[c + (n + 1) * MAPS + k] * a) * b;
+      GAS[k] = read(early) * (1 - between) + (late === null ? out[q + k] : read(late)) * between;
+    }
+    if (dealt <= 0) {
+      for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k];
+      continue;
+    }
     let thick = 0;
     for (const lump of lumps) {
       const d = (X - lump.x) ** 2 + (Z - lump.y) ** 2;
@@ -90,6 +107,9 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
     const thin = Math.max(0, 1 - (X * X + Z * Z) / 0.9);
     const here = Math.min(1.5, thick * (0.25 + 1.1 * torn));
     const lots = [LUMP.old * thick, LUMP.mid * here, LUMP.blue * here + 0.12 * thin * torn, LUMP.births * here * here * here * torn, LUMP.gas * here + 0.35 * thin * (0.4 + torn)];
-    for (let k = 0; k < MAPS; k += 1) out[q + k] += (lots[k] - out[q + k]) * rag;
+    for (let k = 0; k < MAPS; k += 1) {
+      out[q + k] += (lots[k] - out[q + k]) * rag;
+      if (early !== null) out[q + k] = GAS[k] + (out[q + k] - GAS[k]) * dealt;
+    }
   }
 }

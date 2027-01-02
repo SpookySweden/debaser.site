@@ -9,11 +9,11 @@
  */
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
-import { askGas, gasAsked } from './hearth-helper';
+import { askGas, askYoung, gasAsked, youngAsked } from './hearth-helper';
 import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
-import { formRows, readyForms } from '../cyclical/form-map';
+import { formRows, readyForms, type Ran } from '../cyclical/form-map';
 import { type Form } from '../cyclical/form-look';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
 import { GLOW, type Glow } from '../cyclical/glow';
@@ -57,7 +57,9 @@ type Kind = 'dwarf' | 'spiral' | 'giant';
 type Way = Seeing | 'natural';
 type Point = { readonly x: number; readonly y: number; readonly z: number; readonly heat: number; readonly much: number };
 /** What a dress is made for. */
-type Fit = { readonly name: string; readonly map: Float32Array; readonly slant: number; readonly inks: Inks; readonly left: Left; /** In another way of seeing than NATURAL. */ readonly in: { readonly way: Seeing; readonly inks: WayInks; readonly middle: Float32Array | null } | null; /** GALAXIES THAT LIVE: whose maps they are, and the shape its life has given it (none: what it grows to). */ readonly formed?: { readonly seed: number; readonly form: Form } | null };
+type Fit = { readonly name: string; readonly map: Float32Array; readonly slant: number; readonly inks: Inks; readonly left: Left; /** In another way of seeing than NATURAL. */ readonly in: { readonly way: Seeing; readonly inks: WayInks; readonly middle: Float32Array | null } | null; /** GALAXIES THAT LIVE: whose maps they are, and the shape its life has given it (none: what it grows to). */ readonly formed?: Formed | null };
+/** `ran`: its own young gas, once that has run; `few`: the same by every fourth place. */
+type Formed = { readonly seed: number; readonly form: Form; readonly ran: Ran | null; readonly few: Ran | null };
 type Look = {
   kind: Kind; seed: number;
   /** What is drawn now, the smooth maps or the gas's; the gas's as they came, and with the suns' light in them; and when the gas began to arrive (the sky's clock; NaN: it hasn't, or is there). */
@@ -72,6 +74,8 @@ type Look = {
   points: Point[] | null; tints: Uint32Array | null;
   /** DOTS AND GLOW: its suns as dots, their inks, what they wear with each of its dresses (null: they are not looked at so); and its gas, dust and glow as they are drawn, on their way to what they are. */
   few: { readonly of: Float32Array; readonly map: Float32Array } | null;
+  /** GALAXIES THAT LIVE: the maps of its own young gas, and for how many pictures they have been coming. */
+  own: { readonly maps: readonly Float32Array[]; readonly few: readonly Float32Array[]; come: number } | null;
   dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; /** From one dress's to the next's they go over some pictures (`TURNS`): what they wore, how many have gone by, and between the two. */ turn: { readonly from: Sown; gone: number } | null; mid: Sown | null; mist: { gas: number; dust: number; glow: number } | null;
   /** How much of it the last picture had. */
   last: number;
@@ -88,7 +92,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -180,19 +184,30 @@ let formedSheet: Float32Array | null = null;
 function mapFor({ map, formed }: Pick<Fit, 'map' | 'formed'>, n: number, from: number, to: number): Float32Array {
   if (formed === undefined || formed === null) return map;
   const sheet = n === SIDE ? (formedSheet ??= new Float32Array(SIDE * SIDE * MAPS)) : new Float32Array(n * n * MAPS);
-  formRows(map, n, formed.seed, formed.form, sheet, from, to);
+  formRows(map, n, formed.seed, formed.form, sheet, from, to, n === SIDE ? formed.ran : formed.few);
   return sheet;
 }
 /** A shape in the steps a dress is made anew at: a fortieth. */
 const fortieth = (v: number): number => Math.round(v * 40) / 40;
-function formStep(look: Look, ask: HearthAsk): { seed: number; form: Form } | null {
+function formStep(look: Look, ask: HearthAsk): Formed | null {
   const { form } = ask;
   // (A giant has no disc; a dwarf's maps are lumps as they are: it only grows.)
   if (!GALAXIES_LIVE.on || form === undefined || form === null || look.kind === 'giant') return null;
   const of: Form = look.kind === 'dwarf' ? { size: fortieth(form.size), rag: 0, arms: 1, round: 0 } : { size: fortieth(form.size), rag: fortieth(form.rag), arms: fortieth(form.arms), round: fortieth(form.round) };
-  return of.size === 1 && of.rag === 0 && of.arms === 1 && of.round === 0 ? null : { seed: look.seed, form: of };
+  if (of.size === 1 && of.rag === 0 && of.arms === 1 && of.round === 0) return null;
+  // (Its own young gas runs while it is lumps; it comes over the dealt ones in some steps, and once it is a disc it is let go: some four megabytes.)
+  const { own } = look;
+  if (of.rag === 0) look.own = null;
+  else if (own === null) {
+    if (!youngAsked(look.seed)) askYoung(look.seed, (maps) => void (look.own = { maps, few: maps.map(fewer), come: look.last === 0 ? OWN_COMES : 0 }));
+  } else if (own.come < OWN_COMES) own.come = ask.still || look.last === 0 ? OWN_COMES : own.come + 1;
+  const share = of.rag === 0 || look.own === null ? 0 : Math.floor((look.own.come / OWN_COMES) * 12) / 12;
+  const kept = share === 0 ? null : look.own;
+  return { seed: look.seed, form: of, ran: kept === null ? null : { maps: kept.maps, share }, few: kept === null ? null : { maps: kept.few, share } };
 }
-const formName = (formed: { readonly form: Form } | null): string => (formed === null ? '' : `|${formed.form.size}/${formed.form.rag}/${formed.form.arms}/${formed.form.round}`);
+/** In so many pictures its own young gas comes over the dealt lumps (two seconds). */
+const OWN_COMES = 120;
+const formName = (formed: Formed | null): string => (formed === null ? '' : `|${formed.form.size}/${formed.form.rag}/${formed.form.arms}/${formed.form.round}/${(formed.ran?.share ?? 0).toFixed(2)}`);
 /** Goes on with a dress; whether it is done. */
 function sewn(job: { dress: Dress; readonly of: Fit; rows: number }, rows: number): boolean {
   const { slant, inks, left } = job.of;
@@ -273,8 +288,8 @@ function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait
 
 /** DOTS AND GLOW: a spiral's heart keeps so much of its light whatever it has lost: it is a crowd of suns. */
 const HEART_KEEPS = 0.35;
-/** GALAXIES THAT LIVE: its heart is what has sunk to its middle: none while it is lumps, and more with every meeting. */
-const heartBy = (formed: { readonly form: Form } | null): number => (formed === null ? 1 : (0.04 + 0.96 * (1 - formed.form.rag) ** 2) * formed.form.size ** 2 * (1 + 0.8 * formed.form.round));
+/** GALAXIES THAT LIVE: its heart is what has sunk to its middle: three parts in ten while it is lumps (the bench's own), and more with every meeting. */
+const heartBy = (formed: { readonly form: Form } | null): number => (formed === null ? 1 : (1 - 0.7 * formed.form.rag) * formed.form.size ** 2 * (1 + 0.8 * formed.form.round));
 /** Its inks and the light in its middle, for its age and the way it is seen in. */
 function inked(look: Look, wants: string, age: number, gas: number, much: number, ask: HearthAsk, glow = 1, heart = 1): void {
   if (look.inks !== null && look.inked === wants) return;
