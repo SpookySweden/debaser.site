@@ -714,12 +714,27 @@ function straight(sim, v = low) {
     run(LATE, 3, values, g);
     assert.equal(S.AUTO.level, 1, 'late even with larger dots: now fewer galaxies, the last way out');
     S.resetAuto();
-    run(20, 60, { ...values, detail: 'high' });
-    assert.ok(!S.AUTO.dots && S.AUTO.level === 0, 'HIGH picked: nothing grows and nothing goes');
-    N.ON_HIGH.on = true;
-    run(20, 120, { ...values, detail: 'high' });
-    assert.ok(S.AUTO.dots && S.AUTO.level === 0, 'unless it is let grow for HIGH too: then the dots alone');
+    // 6d. HIGH picked (Luke, 2 January 2027: yes): the dots go first there too, by the same rule; and they alone, for ever.
+    const HIGH = { ...values, detail: 'high' };
+    g = run(12, 120, HIGH);
+    assert.ok(!S.AUTO.dots && S.AUTO.level === 0, 'HIGH picked, and the computer keeps up: its fine dots stay');
+    run((k) => (k % 12 === 0 ? 20 : 12), 120, HIGH, g);
+    assert.ok(!S.AUTO.dots, 'HIGH, one picture in twelve late: under a tenth of the beats, its fine dots stay');
+    S.resetAuto();
+    g = run(LATE, 34, HIGH);
+    assert.ok(!S.AUTO.dots, 'HIGH, a sky still getting ready: the dots stay');
+    g = run(LATE, 3, HIGH, g);
+    assert.ok(grown(HIGH) && S.AUTO.level === 0, 'HIGH and late: the dots one size larger, and every galaxy kept');
+    run(20, 400, HIGH, g);
+    assert.ok(S.AUTO.dots && S.AUTO.level === 0, 'HIGH and late even so, for minutes: no galaxy goes');
+    S.resetAuto();
+    run(20, 120, { ...HIGH, cell: 3 });
+    assert.ok(!S.AUTO.dots && S.AUTO.level === 0, 'HIGH with a dot size picked: it is kept');
     N.ON_HIGH.on = false;
+    S.resetAuto();
+    run(20, 120, HIGH);
+    assert.ok(!S.AUTO.dots && S.AUTO.level === 0, 'the switch off: on HIGH nothing grows');
+    N.ON_HIGH.on = true;
     // Plain at once: over a third of the beats missed for five seconds, once the sky's first five are over.
     S.resetAuto();
     g = run(20, 9, values);

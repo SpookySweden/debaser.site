@@ -52,6 +52,9 @@ const PLANTS = [
   { name: 'the label is asked over and over', file: PROBE, from: /if \(asked \|\| time - at\.from < [\w.]*PROBE_REST_MS\)/, to: 'if (time - at.from < 500)' },
   // 6. AUTO's ladder.
   { name: 'galaxies go before the dots grow', file: SIM, from: /if \(moved > ([\w.]*AUTO)\.level && /, to: 'if (false && ' },
+  { name: 'on HIGH galaxies go when larger dots are not enough', file: SIM, from: /\(values\.detail !== 'auto' && \((\w+\.)?AUTO\.dots \|\| !/, to: "(values.detail !== 'auto' && (false || !" },
+  { name: 'on HIGH the dots never grow', file: 'cyclical/auto-near.js', from: /ON_HIGH = \{ on: true \}/, to: 'ON_HIGH = { on: false }' },
+  { name: 'a dot size that was picked grows on HIGH', file: 'cyclical/auto-near.js', from: /own\.cell === exports\.COMES && \(own\.detail === 'auto'/, to: "(own.cell === exports.COMES || own.detail === 'high') && (own.detail === 'auto'" },
   { name: 'the new grid is judged while it gets ready', file: SIM, from: 'root.watched = undefined;', to: '' },
   { name: 'a picture in time counts as late', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 10, missed: 0.1 }' },
   { name: 'hardly ever late is too often', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 16, missed: 0.03 }' },
