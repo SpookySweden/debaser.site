@@ -6,12 +6,14 @@ import { railMotion, refit, type EditBody } from './edit-model';
 /**
  * EDITING ONE BODY FREES ONLY THAT BODY. An edit that no rail fits takes its system into the live sandbox (`edit-live.ts`'s `take`): every body of it a free body there. Only the one the edit set loose
  * flies as gravity has it; the others are kept on their own orbits (`Free.rail`) round what they go round, wherever that is now, at the system's own time, which goes on by every step of the sandbox.
- * They pull, and can be run into, as any other. One lets go for good, and flies on as it was moving, once something real has changed for it: it was taken in the hand, something hit it, what it
+ * They pull, and can be run into, as any other. One lets go for good, and flies on as it was moving, once something real has changed for it: it was taken in the hand, something of weight hit it (a grain caught is none: `HIT`), what it
  * goes round is gone, or something heavy (a sun, a hole, the well) has come near enough to matter. The moons of one that let go stay with it. Where what it goes round has grown (a sun swallows what
  * falls in), it goes on from where it is, as fast as it is, on the orbit that makes round the new mass; so near that none clears it, on the one it has (its own rails ran there too); going too fast for any, and it lets go.
  */
 /** Let go where another's pull is more than this share of the pull of what it goes round. */
 export const LETS_GO = 0.03;
+/** ...and where it has grown by more than this share of itself at once. */
+export const HIT = 0.1;
 
 const at = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 const parents = new Map<number, Free>();
@@ -54,10 +56,11 @@ export function keepRails(sb: Sandbox, h: number): void {
     const round = parents.get(f.railOf as number);
     // (Round a world: a moon, and after the worlds.)
     if ((round?.kind === PLANET) !== moons) continue;
-    if (!f.alive || round === undefined || !round.alive || f.kind !== PLANET || differs(f.m, f.railM as number) || sb.grab?.body === f || torn(sb, f, round)) {
+    if (!f.alive || round === undefined || !round.alive || f.kind !== PLANET || Math.abs(f.m - (f.railM as number)) > HIT * (f.railM as number) || sb.grab?.body === f || torn(sb, f, round)) {
       letGo(f);
       continue;
     }
+    f.railM = f.m;
     if (differs(round.m, f.railBy as number)) {
       // (Where its orbit had it before this step, for the sandbox's own step has moved it since.)
       railMotion(f.rail as Orbit, f.railAt as number, at);

@@ -401,6 +401,11 @@ async function main() {
         await until(async () => /GONE · YOU (TOOK IT AWAY|BLEW IT UP)/.test((await card())?.text ?? ''), `${what}: its card says GONE`);
         await sleep(5000);
         await shot(`b9-${what}`);
+        // (Its sun and the worlds that are left: none of them may go with it. `[ LIVE ]` counts them.)
+        const left = async () => Number(/\[ LIVE \] (\d+) BOD/.exec((await page.locator('[data-cyclical-title]').locator('xpath=ancestor-or-self::*[contains(., "LIVE")][1]').innerText().catch(() => page.evaluate(() => document.body.innerText))).replace(/\s+/g, ' '))?.[1] ?? NaN);
+        const bodies = await left();
+        console.log(`      ${what}: ${bodies} bodies live five seconds on`);
+        assert.ok(bodies >= 5, `${what}: its sun and its four other worlds are still there (${bodies})`);
         assert.match(await title(), / · SYSTEM$/, `${what}: back at its sun (${await title()})`);
         await undo.click();
         await until(async () => /ON RAILS/.test((await card())?.line ?? ''), `${what} taken back: on its rails`);

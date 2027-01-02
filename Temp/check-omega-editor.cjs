@@ -25,6 +25,7 @@ const PLANTS = {
   'heavy before big': ['edit-model.ts', "  for (let n = 0; n < 4 && (differs(", "  for (let n = 4; n < 4 && (differs(", /PASTE/],
   'all of them free': ['edit-live.ts', '  keepOrbits(live);\n  live.taken = true;', '  live.taken = true;', /ONE FREE/],
   'kept worlds meet': ['powers.ts', '      if (onRailsWith(a, b) || onRailsWith(b, a)) continue;\n', '', /ONE FREE/],
+  'a grain is a blow': ['keep-rails.ts', 'export const HIT = 0.1;', 'export const HIT = 0;', /ONE FREE/],
   'a grown sun loses them': ['keep-rails.ts', '      if (orbit === null && (at', '      if (orbit === null || (at', /ONE FREE/],
   'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
@@ -289,12 +290,13 @@ function run(plant) {
       sky.sb.onCrash = (e) => { crashes.push(e); heard?.(e); };
       step(200);
       l.bound.get(`s${one.k}`).m *= 1.003;
-      step(400);
+      // (And each world catches grains, one after another.)
+      for (let n = 0; n < 40; n += 1) { for (const [name, f] of l.bound) if (/p\d+$/.test(name)) f.m *= 1.002; step(10); }
       sky.sb.onCrash = heard;
       const thrown = l.bound.get(`s${one.k}p${one.p}`);
       const struck = crashes.filter((e) => [e.a.body, e.b.body].includes(thrown) && [e.a.body, e.b.body].some((x) => x?.rail !== undefined || x?.part?.p >= 0 && x !== thrown)).length;
       const there = struck + sky.systems[one.k].planets.filter((_, q) => q !== one.p && l.bound.get(`s${one.k}p${q}`)?.alive && l.bound.get(`s${one.k}p${q}`).rail !== undefined).length;
-      assert.equal(there, sky.systems[one.k].planets.length - 1, `system ${one.k}: ${there} of ${sky.systems[one.k].planets.length - 1} others left; ${crashes.map((e) => `${e.outcome} ${[e.a, e.b].map((x) => `${x.kind}/${x.body?.part?.p ?? 'none'}`).join('+')}`).join(', ')}`);
+      assert.ok(there >= sky.systems[one.k].planets.length - 1, `system ${one.k}: ${there} of ${sky.systems[one.k].planets.length - 1} others left; ${crashes.map((e) => `${e.outcome} ${[e.a, e.b].map((x) => `${x.kind}/${x.body?.part?.p ?? 'none'}`).join('+')}`).join(', ')}`);
       counted += there;
       EL.resetLive(l, sky);
       step(1);

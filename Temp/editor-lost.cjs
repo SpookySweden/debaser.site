@@ -32,6 +32,7 @@ for (let k = 0; k < sky.systems.length && done < 45; k += 1) {
   events = [];
   step(600, (i) => {
     if (i === 200) { const sun = live.bound.get(`s${k}`); if (sun) sun.m *= 1.003; }
+    if (i % 10 === 0) for (const q of names) { const f = live.bound.get(`s${k}p${q}`); if (f) f.m *= 1.002; }
     for (const q of names) {
       const f = live.bound.get(`s${k}p${q}`);
       if (f === undefined || last.get(q)?.gone) continue;
