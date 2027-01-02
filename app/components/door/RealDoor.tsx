@@ -6,12 +6,10 @@ import { NEUTRAL_NAME } from '../../lib/auth/neutral-name';
 import { DROPPED_WORDS, leftWords, pageOf, UNREAD_WORDS, type Part } from '../../lib/door/bring';
 import { colourOfDye, isNew, keepPicture, keepSong, meOf } from '../../lib/door/keep';
 import { tidyName } from '../../lib/door/try-people';
-import { arrive, dyeFor, JOINING_MS, LOADED_AT, setReal, setWritten, stick, useSketch, walk, type Me } from '../../lib/door/try-store';
+import { arrive, dyeFor, JOINING_MS, LOADED_AT, setReal, stick, useSketch, walk, type Me } from '../../lib/door/try-store';
 import { emptyProfile } from '../../lib/profile/mock-profile-repository';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
-import { authorLabel } from '../../lib/auth/author';
 import { useAuth } from '../AuthProvider';
-import { useForum } from '../ForumProvider';
 
 const wordsOf = (failure: unknown) => (failure instanceof Error ? failure.message : 'That was not kept. Try again.');
 
@@ -65,18 +63,6 @@ export default function RealDoor() {
   );
 
   useLayoutEffect(() => setReal(me, status !== 'loading', keep), [me, status, keep]);
-
-  const { threads } = useForum();
-  useEffect(
-    () =>
-      setWritten(
-        [...threads]
-          .sort((one, two) => two.createdAt.localeCompare(one.createdAt))
-          .slice(0, 5)
-          .map((each) => ({ who: authorLabel(each.author), words: `wrote: ${each.title}` })),
-      ),
-    [threads],
-  );
 
   // Back with a key: what was chosen goes on the account, once. What does not is said, and can be tried again.
   const joining = draft.joining ?? null;

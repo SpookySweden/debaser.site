@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/door/try-people';
-import { SongName } from '../AppleSong';
+import SongName from '../SongName';
 import { SongCover } from './LookUp';
 import { goDeck } from '../../lib/disc/route';
 import { change, startAgain, useSketch, type Song } from '../../lib/door/try-store';
@@ -187,6 +187,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
             return (
               <li key={index}>
                 {who === undefined ? <strong>{each.who}</strong> : <Link href={address(who.id)}>{each.who}</Link>}
+                {who === undefined ? null : <em className="door-example">EXAMPLE</em>}
                 <span>{each.words}</span>
               </li>
             );

@@ -1,4 +1,4 @@
-/* The tiny box after the name of a song heard from Apple (app/components/AppleSong.tsx): the way to that song there. */
+/* The tiny box after the name of a song heard from Apple (app/components/AppleBox.tsx, SongName.tsx): the way to that song there. */
 .apple-box {
   position: relative;
   display: inline-flex;

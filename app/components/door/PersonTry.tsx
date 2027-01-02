@@ -9,10 +9,10 @@ import { DEFAULT_AVATAR_SRC } from '../../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { currentAvatarVersion, currentSongVersion } from '../../lib/profile/visibility';
 import { useOptionalAuth } from '../AuthProvider';
-import PersonPage from './Person';
+import PersonPage from './PersonPage';
 import './door.css';
 
-const MINE: Pick<Person, 'id' | 'lately' | 'about' | 'posts' | 'said'> = { id: 'me', lately: '', about: '', posts: [], said: [{ who: 'SOL', words: 'Hello! Good to have you here.' }] };
+const MINE: Pick<Person, 'id' | 'about' | 'posts' | 'said'> = { id: 'me', about: '', posts: [], said: [{ who: 'SOL', words: 'Hello! Good to have you here.' }] };
 
 /** A person's page in the door's sketches: somebody's (`userId`), or one's own (`null`). */
 export default function PersonTry({ userId }: { userId: string | null }) {
@@ -70,7 +70,6 @@ function RealPerson({ userId }: { userId: string }) {
     picture: face === undefined || face === DEFAULT_AVATAR_SRC ? null : { src: face, small: face, moves: /\.gif$/i.test(face), title: '', by: '' },
     words: profile.status,
     song: song === undefined ? null : { title: song.title || 'A song', credit: song.credit, cover: null, hear: song.src },
-    lately: '',
     about: profile.bio,
     posts: [],
     said: [],

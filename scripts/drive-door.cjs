@@ -92,6 +92,8 @@ const press = (page, what) => page.locator(what).last().click();
 
 /** The walk in, every step of it. `shot` looks at each; `wait` is how long a person looks. */
 async function walkIn(page, shot, wait = 350, typing = 40) {
+  const first = await page.locator('.door').innerText();
+  ok('nobody made up is said to be inside', !/NOVA|PIM|ODA MARIE|SOL /.test(first), (/[^\n]* wrote: [^\n]*/.exec(first) ?? ['nothing is said'])[0]);
   await shot('1-name');
   await press(page, '[data-door-go]');
   await found(page);
@@ -643,6 +645,7 @@ const PARTS = {
     await page.waitForSelector('[data-door-folded]', { timeout: 60000 });
     await sleep(1500);
     ok('a page somebody was sent can be read', !(await standing(page)));
+    ok('somebody made up says EXAMPLE', /EXAMPLE/.test(await page.locator('[data-door-person="sol"]').innerText()));
     await look(page, 'sent');
     const scroll = (to) => page.evaluate((y) => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, y === 'end' ? on.scrollHeight : y); }, to);
     await scroll(200);

@@ -8,7 +8,7 @@ import { uploaderIdFromSrc } from '../lib/audio/track-context';
 import { DEFAULT_AVATAR_SRC } from '../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { currentAvatarVersion } from '../lib/profile/visibility';
-import AppleBox from './AppleSong';
+import AppleBox from './AppleBox';
 import MarqueeText from './MarqueeText';
 import ProfileAvatar from './ProfileAvatar';
 import { displayCrop } from '../lib/profile/avatar-crop';
@@ -68,7 +68,7 @@ export default function TrackDetails({
         <p className={`truncate text-label leading-readout font-bold ${ink.context}`}>{context.length === 0 ? <>&nbsp;</> : context}</p>
 
         {isAppleSound(src ?? '') ? (
-          // The way to the song at Apple stands right after its name (AppleSong.tsx).
+          // The way to the song at Apple stands right after its name (AppleBox.tsx).
           <div className={`flex min-w-0 items-center text-key font-bold ${ink.title}`}>
             {marquee ? <MarqueeText className="min-w-0" text={title} /> : <span className="min-w-0 truncate">{title}</span>}
             <AppleBox src={src} title={title} />

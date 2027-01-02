@@ -16,7 +16,7 @@ import { phoneHref } from '../../lib/phone/phone-href';
 import '../../lib/phone/sign-in-landing';
 import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
 import { isAppleSound } from '../../lib/audio/apple-song';
-import { SongName } from '../AppleSong';
+import SongName from '../SongName';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import PhoneCommsBanner from '../phone/PhoneCommsBanner';
 import PhonePrivacyFirstLook from '../phone/PhonePrivacyFirstLook';

@@ -1,22 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getAuthRepository } from '../../lib/auth/auth-repository';
-import { PEOPLE } from '../../lib/door/try-people';
-import { useSketch } from '../../lib/door/try-store';
+import { authorLabel } from '../../lib/auth/author';
+import { useForum } from '../ForumProvider';
 
-/** One line at a time of what is going on inside, so that a stranger sees there is somebody in. */
+/** One line at a time of what was really written last on the site, and by whom. Nothing at all where nothing is. */
 export function useLately(every = 4200): { who: string; words: string } | null {
   const [at, setAt] = useState(0);
-  // With accounts behind the door nobody is made up: the last that was written, by whom. Nothing at all where nothing is.
-  const { which, written = [] } = useSketch();
+  const { threads } = useForum();
+  const written = useMemo(
+    () =>
+      [...threads]
+        .sort((one, two) => two.createdAt.localeCompare(one.createdAt))
+        .slice(0, 5)
+        .map((each) => ({ who: authorLabel(each.author), words: `wrote: ${each.title}` })),
+    [threads],
+  );
   useEffect(() => {
     const timer = window.setInterval(() => setAt((before) => before + 1), every);
     return () => window.clearInterval(timer);
   }, [every]);
-  if (which === 'real') return written.length === 0 ? null : written[at % written.length];
-  const made = PEOPLE[at % PEOPLE.length];
-  return { who: made.name, words: made.lately };
+  return written.length === 0 ? null : written[at % written.length];
 }
 
 /** The names people have here, asked once, while somebody chooses theirs. Without an answer no name counts as taken. */

@@ -10,7 +10,7 @@ import { Hand } from '../../lib/disc/hand';
 import { scratch } from '../../lib/disc/scratch';
 import { Vinyl, type Ink } from '../../lib/disc/vinyl';
 import type { MusicTab } from '../../lib/phone/music/tabs';
-import { SongName } from '../AppleSong';
+import SongName from '../SongName';
 import { useMusicLibrary } from '../MusicLibraryProvider';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { useSongCover } from './use-song-cover';

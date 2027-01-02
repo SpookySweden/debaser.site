@@ -10,6 +10,7 @@ export default function BackSheet({ who, onClose }: { /** In the sketch: who the
   return (
     <DoorSheet title="WELCOME BACK" onClose={onClose}>
       <p className="door-read">Come in with your key.</p>
+      {who === null ? null : <p className="door-example">EXAMPLE. HERE YOU COME BACK AS {who.name}.</p>}
       <Keys way="back" onDone={() => who !== null && comeIn({ name: who.name, dye: who.dye, picture: who.picture, words: who.words, song: who.song })} />
     </DoorSheet>
   );

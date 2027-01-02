@@ -663,6 +663,17 @@
   color: var(--dye-black);
 }
 
+/* Beside everybody made up. */
+.door-example {
+  justify-self: start;
+  width: fit-content;
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2);
+  font-style: normal;
+  font-weight: bold;
+  color: var(--dye-black);
+  background: var(--dye-daffodil);
+}
+
 .door-lately {
   min-height: 2.7em;
   font-size: var(--text-display);

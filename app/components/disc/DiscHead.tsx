@@ -4,7 +4,7 @@ import { useEffect, useRef, type Ref } from 'react';
 import { DISC_ROOT } from '../../lib/disc/address';
 import type { DiscPlace } from '../../lib/disc/places';
 import { isAppleSound } from '../../lib/audio/apple-song';
-import { SongName } from '../AppleSong';
+import SongName from '../SongName';
 
 /**
  * The head of an open place (docs/disc.md, "Inside a place"): the record's rim, seen from inside. The place's name lies on it (the

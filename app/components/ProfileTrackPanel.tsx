@@ -6,7 +6,7 @@ import type { ProfileElement } from '../lib/profile/elements';
 import type { PublicProfile } from '../lib/profile/types';
 import { PLATE, PLATE_MAIN, PLATE_MEDIUM, PLATE_PRESSED } from '../lib/ui/controls';
 import { setAutoplayChoice, type ProfileAutoplay } from '../lib/profile/use-profile-autoplay';
-import { SongName } from './AppleSong';
+import SongName from './SongName';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { explain } from '../lib/ui/explain';
 

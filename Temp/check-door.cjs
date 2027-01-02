@@ -23,6 +23,7 @@ Module._load = function (request, parent, isMain) {
   if (request.endsWith('.css')) return {};
   if (request === 'next/navigation') return { __esModule: true, usePathname: () => pathname, useRouter: () => ({ push: noop, back: noop }) };
   if (request === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => el('a', { href, ...rest }, children) };
+  if (request.endsWith('/ForumProvider')) return { __esModule: true, useForum: () => ({ threads: [] }) };
   if (request.endsWith('/use-room-guest')) return { __esModule: true, useRoomGuest: () => guest };
   if (request.endsWith('/use-public-profile')) return { __esModule: true, usePublicProfile: () => ({ ready: true, read: true, profile: { displayName: 'DRIVE B', status: 'out walking', bio: 'A line.', avatar: { versions: [], currentVersionId: null }, song: { versions: [], currentVersionId: null } } }) };
   if (request === 'next/dynamic') return { __esModule: true, default: () => () => el('div', { 'data-stage': '' }) };
