@@ -2,7 +2,7 @@
 /**
  * THE NEW LAND ON EVERY LIVING WORLD (docs/lanes/land-for-all/BRIEF.md, step 2), claim by claim, each with faults planted for it (--plants: every one must be seen red). No browser and no card: the switch and the watch are loaded as they are,
  * and everything heavy behind them (the card, the hand, the world) is a stand-in here, with a clock of its own. It reads app/lib/backdrops/land-living.ts and land-living-watch.ts.
- *   ADDRESS  what the address asks for: ?land=1, ?land=grown-soft, the others, and none with the switch off and on (how the switch is committed is said, not judged)
+ *   ADDRESS  what the address asks for: ?land=1, ?land=grown-soft, the others, and none with the switch off and on (how the switch is committed is said, not judged); and who asks by the address gets OMEGA worn, the switch alone wears nothing
  *   GOES     who flies to a world gets one hand for it, told to grow once, and no second while one stands there
  *   SYSTEM   in a system its living worlds one after another, never two hands, the dead never
  *   CHANGES  flown from one world to another: the first is dropped, the second stands
@@ -62,6 +62,7 @@ const CLAIMS = {
   async ADDRESS(plants) {
     const m = load('land-living', plants, () => { throw new Error('it loads something'); }, { t: 0 }), committed = m.LIVING.on, wrong = []; let n = 0;
     for (const on of [false, true]) { m.LIVING.on = on; for (const [search, want] of [['?land=1', 'card'], ['?land=grown-soft', 'soft'], ['?land=0', null], ['?land=show', null], ['?land=grown', null], ['', on ? 'card' : null], ['?x=1', on ? 'card' : null]]) { n += 1; const got = m.livingAsked(search); if (got !== want) wrong.push(`'${search}' with the switch ${on ? 'on' : 'off'} gives ${got}, not ${want}`); } }
+    for (const on of [false, true]) { m.LIVING.on = on; for (const [search, want] of [['?land=1', true], ['?land=show', true], ['?land=soft', true], ['?land=grown-soft', true], ['?land=0', false], ['', false], ['?x=1', false]]) { n += 1; if (m.landInAddress(search) !== want) wrong.push(`'${search}' with the switch ${on ? 'on' : 'off'}: OMEGA is ${want ? 'not ' : ''}worn for it`); } }
     must(wrong.length === 0, wrong.join('; '));
     return `${n} addresses answered as they should; LIVING.on as committed: ${committed}`;
   },
@@ -157,6 +158,7 @@ const L = 'land-living', W = 'land-living-watch';
 const PLANTS = [
   ['ADDRESS', 'one asks for the soft card', [[L, "said === '1' ? 'card'", "said === '1' ? 'soft'"]]],
   ['ADDRESS', 'the switch heeded over the address', [[L, 'said === null && LIVING.on', 'LIVING.on']]],
+  ['ADDRESS', 'OMEGA not worn for who asks for the land', [['land-living', "['1', 'grown-soft', 'show', 'soft'].includes", "['show', 'soft'].includes"]]],
   ['GOES', 'never told to grow as its code comes', [[W, 'LIVES.made += 1; hand.grows();', 'LIVES.made += 1;']]],
   ['SYSTEM', 'a dressed ball not heeded', [[W, '!isDressed({ galaxy: state.seed, system: f.system, planet: f.planet, hour: null })', 'true']]],
   ['CHANGES', 'the first world not let go', [[W, 'letGo(); const its: Goal', 'const its: Goal']]],

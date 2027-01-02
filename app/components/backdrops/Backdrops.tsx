@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { landAsked } from '../../lib/backdrops/fly-the-land';
+import { landInAddress } from '../../lib/backdrops/land-living';
 import { backdropState, subscribeToBackdrop, wearBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
@@ -51,9 +51,9 @@ export function StageBackdrop() {
 }
 
 export default function Backdrops() {
-  // FLY THE LAND: with its key in the address OMEGA is worn (never saved) for as long as this page is open.
+  // THE NEW LAND: asked for in the address, OMEGA is worn (never saved) for as long as this page is open.
   useEffect(() => {
-    if (landAsked(window.location.search) !== null) wearBackdrop('cyclical');
+    if (landInAddress(window.location.search)) wearBackdrop('cyclical');
   }, []);
   return (
     <>

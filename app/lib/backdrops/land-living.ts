@@ -13,6 +13,9 @@ export function livingAsked(search: string): LivingKey | null {
   return said === '1' ? 'card' : said === 'grown-soft' ? 'soft' : said === null && LIVING.on ? 'card' : null;
 }
 
+/** Whether the address itself asks for the new land, of whatever kind: then OMEGA is worn for as long as that page is open. (Not where it is only the switch that stands on.) */
+export const landInAddress = (search: string): boolean => ['1', 'grown-soft', 'show', 'soft'].includes(new URLSearchParams(search).get('land') ?? '');
+
 /** The rules, as numbers. (A check may set them.) */
 export const GROWS = {
   /** The new land comes over today's from so high up only (metres). Today's ground lets nobody lower than some 19 km, so nobody ever stands on it: whoever hovers over it may see the new one come. */
