@@ -21,11 +21,14 @@ const PLANTS = {
   second: [KEPT, "lines.told(b + 1, nth, its);", 'lines.told(0, nth, its);'],
   between: [KEPT, "    all();\n    yield;\n  }\n  for (let j = 1", "    yield;\n  }\n  for (let j = 1"],
   short_: [LOOKING, 'room.used <= ROOM', 'room.used < 0'],
-  'C depths': ['c', 'expo(-least(all4(40), x))', 'expo(-x)'],
-  'C corner': ['c', 'ix = pick(ix >= SIDE, ix - SIDE, pick(ix < 0, ix + SIDE, ix));', 'ix = pick(ix > SIDE / 2, ix - 1, ix);'],
-  'C skin': ['c', 'for (int c = 0; c < 6; c += 1) AT(here[c], l) = h[c];', ''],
-  'C stride': ['c', 'f->s = pick(sharp, s - was + ds, s + ds);\n    // ', 'f->s = s + ds;\n    // '],
-  'C face': ['c', 'max1(0, min1(end, (x + 1) * half - (R)0.5))', 'max1(0, min1(end, (x + 1) * half))'],
+  'C heart': ['c', '(over > 0 ? over : 0)', 'over'],
+  'C eaten': ['c', 'for (int k = 0; k < 3; k++) finger[k] = pick(cross, eaten[k], finger[k]);', ''],
+  'C skin': ['c', 'here[0] = pick(cross, before_[0], here[0]);', ''],
+  'C stride': ['c', 't - ds + brief * K(0.3)', 't + brief * K(0.3)'],
+  'C bumps': ['c', 'faces = (faces + round) / (all4(1) + round);', ''],
+  'C rim': ['c', 'min4(most, S(share) * pick(m, deepest, one))', 'most'],
+  'C shade': ['c', 'turned = walled - grainAt(x - finger[0] * b', 'turned = walled - grainAt(x + finger[0] * b'],
+  'C onward': ['c', 'falls *= ONWARD;', ''],
 };
 const DOUBLE = path.join(ROOT, 'Temp', 'nebula-near', 'looking-double.wasm.txt');
 if (process.argv.includes('--plants')) {
@@ -45,7 +48,7 @@ if (plant !== null && plant[0] === 'c') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'looking-')), text = fs.readFileSync(C, 'utf8'), clang = fs.readdirSync('/usr/bin').filter((f) => /^clang-\d+$/.test(f)).sort().pop();
   if (!text.includes(plant[1])) throw new Error(`"${plant[1]}" is not in the kernel's text`);
   fs.writeFileSync(path.join(dir, 'l.c'), text.replace(plant[1], () => plant[2]));
-  execFileSync(`/usr/bin/${clang}`, ['--target=wasm32', '-O2', '-msimd128', '-ffp-contract=off', '-fno-math-errno', '-nostdlib', '-ffreestanding', '-mbulk-memory', '-mnontrapping-fptoint', '-DREAL=double', '-DDOUBLES', '-Wno-psabi', '-c', path.join(dir, 'l.c'), '-o', path.join(dir, 'l.o')]);
+  execFileSync(`/usr/bin/${clang}`, ['--target=wasm32', '-O2', '-msimd128', '-ffp-contract=off', '-fno-math-errno', '-nostdlib', '-ffreestanding', '-mbulk-memory', '-mnontrapping-fptoint', '-DDOUBLES', '-Wno-psabi', '-c', path.join(dir, 'l.c'), '-o', path.join(dir, 'l.o')]);
   execFileSync(`/usr/bin/wasm-ld-${clang.split('-')[1]}`, ['--no-entry', '--export-memory', '--strip-all', path.join(dir, 'l.o'), '-o', path.join(dir, 'l.wasm')]);
   double = path.join(dir, 'l.txt');
   fs.writeFileSync(double, fs.readFileSync(path.join(dir, 'l.wasm')).toString('base64'));
