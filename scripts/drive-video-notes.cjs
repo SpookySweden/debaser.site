@@ -134,7 +134,7 @@ async function go(page, extra = '') {
 }
 
 /** A YouTube video put on the way anybody would. */
-async function watch(page) {
+async function watch(page, name = 'How to mend') {
   if (phone()) {
     const doors = page.locator('.way-doors > button');
     if ((await doors.count()) > 0) await doors.first().tap();
@@ -143,9 +143,10 @@ async function watch(page) {
   } else {
     await page.getByPlaceholder(/^Words, a link/).fill('in:youtube bicycle');
     await page.keyboard.press('Enter');
-    const row = page.locator('li', { hasText: 'How to mend' }).locator('[data-thumb-play]').first();
-    await row.scrollIntoViewIfNeeded({ timeout: 60000 });
-    await row.click();
+    const row = page.locator('li', { hasText: name }).locator('[data-thumb-play]').first();
+    await row.waitFor({ state: 'attached', timeout: 60000 });
+    // (The room's window may lie over it.)
+    await row.evaluate((each) => each.click());
     if (await until(async () => (await player(page)).runs, 30000)) await page.evaluate(() => window.__yt.at(-1).press.seek(95));
   }
   return plays(page);
@@ -307,12 +308,13 @@ async function run(browser) {
   await page.locator('[data-video-notes-find]').fill('WHEEL mend');
   ok('RELOAD: the note is there, found by a word of it and one of the title', none && (await until(() => row.count())) === 1 && (await row.innerText()).includes('Here he takes the wheel off'));
   await shot(page, '7-found');
-  // (Its window shut, so that the press has to open the room at that second, and not only to go there in it.)
   if (!phone()) {
-    await page.getByRole('button', { name: /^Close .*ROOM/i }).first().click({ timeout: 15000 });
-    await sleep(1500);
+    // (Another one on in the room, so that the press has to put this one on again, and not only to go to its second.)
+    await watch(page, 'part 105');
+    await sleep(2500);
   }
   await press(row.getByRole('button', { name: /^Play from / }));
+  await until(async () => phone() || (await page.evaluate(() => window.__yt.filter((each) => !each.state().gone).at(-1).videoId)) === 'mendbike100');
   await plays(page);
   const again = (await player(page)).at;
   ok('RELOAD: a press on it plays from its second', again >= Math.floor(note.seconds) && again < note.seconds + 4, `${again.toFixed(1)}, the note at ${note.seconds.toFixed(1)}`);

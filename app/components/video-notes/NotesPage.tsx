@@ -98,7 +98,7 @@ export default function NotesPage({
           [ × ]
         </button>
       </div>
-      <div data-scroll-pane="video-notes" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-3 text-title">
+      <div data-scroll-pane="video-notes" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 text-title">
         {keeps ? null : <p className="my-2 w-fit bg-bubble-pale px-1 text-ink-bar">THIS BROWSER KEEPS NOTHING: YOUR NOTES GO WHEN THIS PAGE DOES.</p>}
         {view === 'watched' ? (
           <WatchedList
