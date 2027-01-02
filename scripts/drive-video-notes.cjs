@@ -515,6 +515,8 @@ async function run(browser) {
     await press(page.locator('[data-video-notes-open]'));
     await press(page.locator('[data-video-draw]'));
     await until(async () => (await sheet(page))?.state === 'drawing');
+    // (No hand is down within a twentieth of a second, before the browser knows the sheet is not for swiping.)
+    await sleep(500);
     await stroke(page, [0.2, 0.5], [0.8, 0.5]);
     await press(page.locator('[data-video-drawing-done]'));
     const over2 = await until(async () => (await mine(page)).notes.find((each) => each.drawing !== undefined && each.video === filmNote.video));
