@@ -159,14 +159,14 @@ function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: bo
 
 /**
  * NOTHING GOES OVER IN SIGHT. By the wheel one is at a gas world in some two seconds, and its air takes five to grow: today's ball stood there large, and then the other came over it. So while the air isn't here the ball grows ever more
- * slowly the larger it stands (`from` to `full`, cells across its radius; `quick` to `creep`: by how much of itself a second, as a logarithm), and never stops: the one goes over into the other while it is a small thing far off. Then it
+ * slowly the larger it stands (its radius from a quarter of `full` to `full`, a share of the picture's width; `quick` to `creep`: by how much of itself a second, as a logarithm), and never stops: the one goes over into the other while it is a small thing far off. Then it
  * comes on, by `goes` at the most, reached in `on` seconds. The ball's growing is what is held and not the flight's share: nearly all of it lies in the last hundredths of the way. An air that doesn't come in `most` seconds isn't waited for,
  * nor one that can't. An air that is here as the ball gets so large changes nothing.
  */
-export const HOLDS = { from: 4, full: 16, quick: 6, creep: 0.05, goes: 3, on: 0.9, most: 9, /** The most the pace changes by from one picture to the next. */ step: 0.12 };
+export const HOLDS = { full: 0.025, quick: 6, creep: 0.05, goes: 3, on: 0.9, most: 9, /** The most the pace changes by from one picture to the next. */ step: 0.12 };
 const SLOWED = new WeakMap<object, { pace: number; grow: number; waited: number; r: number; arrive: number }>();
 /** How large the world one goes to stood in the last picture. */
-const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
+export const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
 /** While a flight is held so, or was: by how much of itself the ball may grow in this picture, as a logarithm, however the flight brings it nearer (null: it was not held). `waits`: the air isn't here yet. */
 export function gasGrows(state: StarState): { most: number; waits: boolean } | null {
   const has = state.visit === null ? undefined : SLOWED.get(state.visit);
@@ -180,7 +180,7 @@ export function gasPace(state: StarState): number {
   let has = SLOWED.get(visit);
   if (has === undefined) SLOWED.set(visit, (has = { pace: 1, grow: HOLDS.quick, waited: 0, r: 0, arrive: visit.arrive }));
   const done = (skin !== null && clock - (came.get(skin) ?? clock) >= COMES) || has.waited >= HOLDS.most || !canGrow();
-  const r = STOOD.of === one && Math.abs(clock - STOOD.at) < 0.5 ? STOOD.r : 0, near = r <= HOLDS.from ? 0 : Math.min(1, Math.log(r / HOLDS.from) / Math.log(HOLDS.full / HOLDS.from));
+  const r = STOOD.of === one && Math.abs(clock - STOOD.at) < 0.5 ? STOOD.r : 0, near = Math.min(1, Math.max(0, 1 + Math.log(Math.max(1e-9, r / (HOLDS.full * state.w))) / Math.log(4)));
   const way = visit.arrive - has.arrive, steep = r > 0 && has.r > 0 && way > 0 ? Math.max(0, Math.log(r / has.r)) / way : 0;
   Object.assign(has, { r, arrive: visit.arrive });
   if (done && has.waited === 0) return 1;
