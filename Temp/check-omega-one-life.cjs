@@ -226,8 +226,9 @@ if (homes.length > 0) {
   const { livedBy } = at('starfieldplus/sun-now');
   const { STEPS } = at('cyclical/book');
   let found = null;
+  // (Rare since second suns take some of the places: looked for until it is found.)
   let visits = 0;
-  for (let p = 0; p < high.matter.n && found === null && visits < 24; p += 1) {
+  for (let p = 0; p < high.matter.n && found === null && visits < 160; p += 1) {
     if (P.placesOf(high).kind[p] !== 1 || P.placesOf(high).home[p] === 1 || !(high.swallow[p] > high.ignite[p] + 0.3)) continue;
     visits += 1;
     const from = high.ignite[p] + 0.01;
