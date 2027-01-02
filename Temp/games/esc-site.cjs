@@ -11,9 +11,9 @@ const { existsSync, mkdirSync, rmSync } = require('node:fs');
 
 delete process.env.__COMPAT_LAYER;
 const arg = (name, otherwise = null) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : otherwise);
-const BASE = arg('--base'), GAME = arg('--game', 'cyclical');
+const BASE = arg('--base'), GAME = arg('--game', 'cyclical'), WINDOW = arg('--window', 'tab');
 if (BASE === null || process.env.FLEET !== '1') { console.error('esc-site: only at GitHub, through Temp/run-mock-drive.cjs: it types real keys'); process.exit(2); }
-const OUT = path.join(__dirname, 'out', `site-${GAME}`);
+const OUT = path.join(__dirname, 'out', `site-${GAME}-${WINDOW}`);
 const EDGE = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'].find(existsSync);
 const ESC = 27, TAB = 9, F11 = 122;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -32,7 +32,7 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
   const hand = (line) => { const said = heard(); hands.stdin.write(`${line}\n`); return said; };
   await heard();
   const profile = path.join(os.tmpdir(), `games-edge-${process.pid}`);
-  const edge = spawn(EDGE, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--start-maximized', '--mute-audio', '--remote-debugging-port=9378', `${BASE}/forum?games=1`], { stdio: 'ignore' });
+  const edge = spawn(EDGE, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--start-maximized', '--mute-audio', '--remote-debugging-port=9378', WINDOW === 'app' ? `--app=${BASE}/forum?games=1` : `${BASE}/forum?games=1`], { stdio: 'ignore' });
   let pictures = 0;
   const shot = (name) => hand(`shot ${path.join(OUT, `${String(++pictures).padStart(2, '0')}-${name}.png`)}`);
   try {
@@ -56,7 +56,7 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
     const now = () => run("(() => { const r = document.documentElement, s = document.querySelector('[data-game-keys]'); return { game: r.getAttribute('data-game'), away: r.hasAttribute('data-game-away'), settings: s !== null && getComputedStyle(s).visibility !== 'hidden', full: document.fullscreenElement === r, really: innerHeight === screen.height, high: innerHeight }; })()");
     const tap = async (key, wait = 700) => { await hand(`tap ${key}`); await sleep(wait); return now(); };
 
-    console.log(`${GAME} IN A REAL WINDOW: ${await run('navigator.userAgent')}, ${await run('innerWidth + " x " + innerHeight + " of " + screen.width + " x " + screen.height')}`);
+    console.log(`${GAME} IN A REAL WINDOW (${WINDOW}): ${await run('navigator.userAgent')}, ${await run('innerWidth + " x " + innerHeight + " of " + screen.width + " x " + screen.height')}`);
     await press("[...document.querySelectorAll('[data-side-panel] button')].find((b) => b.textContent.includes('GAMES'))");
     say(await until(`document.querySelector('[data-play-key="${GAME}"]') !== null`, 20_000), 'GAMES, pressed, opens the list');
     await sleep(700);
@@ -107,6 +107,24 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
     is = await tap(ESC, 1000);
     say(!is.full, 'with no game ESC leaves the full screen, as ever', is);
     await shot('last');
+
+    // THE BROWSER'S OWN F11 before the game: full already, and F11 must still leave it.
+    is = await tap(F11, 1500);
+    say(is.really && !is.full, '(F11 with no game: the browser makes the screen full itself)', is);
+    await press(`document.querySelector('[data-play-key="${GAME}"]')`);
+    await until("document.documentElement.hasAttribute('data-game')");
+    await sleep(GAME === 'rounds' ? 5000 : 1500);
+    is = await now();
+    say(is.really && is.game === GAME && !is.full, 'PLAY there: the game, full as it was, no second full screen laid over', is);
+    is = await tap(ESC);
+    say(is.really && is.settings, 'ESC there: the settings, still full', is);
+    is = await tap(F11, 1500);
+    say(!is.really && is.game === GAME, 'F11 there leaves it, and the game stays', is);
+    is = await tap(F11, 1500);
+    say(is.really && is.full, 'F11 again: full, by the site', is);
+    await tap(F11, 1300);
+    await press("document.querySelector('[data-game-key=\"close\"]')");
+    say(await until("!document.documentElement.hasAttribute('data-game')"), 'CLOSE GAME');
   } catch (error) { bad += 1; console.log('BROKE OFF:', error.stack ?? error); await shot('broke'); }
   hands.stdin.write('quit\n');
   spawn('taskkill', ['/f', '/t', '/pid', String(edge.pid)], { stdio: 'ignore', windowsHide: true }).on('exit', () => setTimeout(() => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* held still */ } console.log(bad === 0 ? 'esc-site: all as it should be' : `esc-site: ${bad} wrong`); process.exit(bad === 0 ? 0 : 1); }, 1000));

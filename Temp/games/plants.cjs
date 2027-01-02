@@ -43,6 +43,7 @@ const PLANTS = {
   'swap-keeps': ['swap', 'the frame is gone', [GAME, `    if (now.frame === frame && now.id !== 'rounds') set({ frame: null });`, ``]],
   'site-hears': ['deaf', 'opens no DOWNLOADS unseen', [KEYS, `      if (siteLifted() && fullscreenBox() === null) keepFromSite(event);`, ``]],
   'no-lock-stuck': ['no-lock', 'opens the settings, in one press', [KEYS, `    if (left && !kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {`, `    if (left && kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {`]],
+  'refusal-unheard': ['no-lock', 'the lock refused: the same by itself', [KEYS, `if (mine === asking) escapeIs('refused');`, `if (mine === asking) escapeIs('ours');`]],
   'f11-opens': ['no-lock', 'the settings do not stay open', [KEYS, `if (event.key === 'F11' && performance.now() - openedAt < LEFT_BY_F11_MS) closeGameSettings();`, ``]],
   'for-all': ['nobody', 'no key in the side panel', ['app/lib/games/games-on.ts', `const FOR_ALL = false;`, `const FOR_ALL: boolean = true;`]],
 };

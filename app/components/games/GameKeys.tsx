@@ -4,9 +4,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { askToCloseGame, gameNow, gameOnServer, resumeGame, showSite, siteLifted, subscribeToGame } from '../../lib/games/background-game';
 import { PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
-import { toggleGameScreen } from '../../lib/games/game-keys';
+import { escapeLeaves, subscribeToEscape, toggleGameScreen } from '../../lib/games/game-keys';
 import { screenIsFull, screenIsTheBrowsers, siteCanFullscreen, subscribeToScreen } from '../../lib/ui/whole-site-fullscreen';
-
 import KeyWords from './KeyWords';
 
 const never = () => () => undefined;
@@ -21,6 +20,7 @@ export default function GameKeys() {
   const full = useSyncExternalStore(subscribeToScreen, screenIsFull, () => false);
   const browsers = useSyncExternalStore(subscribeToScreen, screenIsTheBrowsers, () => false);
   const can = useSyncExternalStore(never, siteCanFullscreen, () => true);
+  const leaves = useSyncExternalStore(subscribeToEscape, escapeLeaves, () => false);
   // Opened from inside the game, the keyboard stands on RESUME: ENTER goes straight back. (Over the site it stays where it was.)
   const resume = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -46,6 +46,12 @@ export default function GameKeys() {
       <span className="text-label" data-game-line-kept="">
         <KeyWords />
       </span>
+      {/* Which of the two this browser is: one that gives ESC to the game, or one that leaves the full screen by it as well. */}
+      {can ? (
+        <span className="text-label" data-game-escape={leaves ? 'leaves' : 'ours'}>
+          {leaves ? 'IN THIS BROWSER ESC LEAVES FULL SCREEN TOO.' : 'HOLDING ESC LEAVES FULL SCREEN.'}
+        </span>
+      ) : null}
     </div>
   );
 }

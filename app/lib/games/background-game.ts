@@ -54,8 +54,8 @@ export const playTitle = (id: PlayId): string => PLAYS.find((play) => play.id ==
 /** The one line of keys: on entering for a few seconds, and for good in the settings and in the GAMES list. */
 export const GAME_KEYS = ['ESC SETTINGS', 'TAB THE SITE', 'F11 FULL SCREEN'] as const;
 
-/** One of a framed game's own settings, as it names them itself: the site draws it and hands back what was set. `locked`: not now. */
-export type FrameSetting = { id: string; label: string; locked: boolean } & (
+/** One of a framed game's own settings, as it names them itself: the site draws it and hands back what was set. `locked`: not now. `restarts`: the game begins anew with it. */
+export type FrameSetting = { id: string; label: string; locked: boolean; restarts: boolean } & (
   | { kind: 'press' }
   | { kind: 'switch'; on: boolean }
   | { kind: 'range'; value: number; from: number; to: number; step: number }

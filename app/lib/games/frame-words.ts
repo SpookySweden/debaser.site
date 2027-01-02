@@ -30,7 +30,7 @@ export function readSettings(list: unknown): FrameSetting[] {
     const id = words(each?.id, 40);
     const label = words(each?.label, 40);
     if (each === null || id === '' || label === '') return [];
-    const own = { id, label, locked: each.locked === true };
+    const own = { id, label, locked: each.locked === true, restarts: each.restarts === true };
     if (each.kind === 'press') return [{ ...own, kind: 'press' }];
     if (each.kind === 'switch') return [{ ...own, kind: 'switch', on: each.on === true }];
     if (each.kind === 'range') return [{ ...own, kind: 'range', value: figure(each.value, 0), from: figure(each.from, 0), to: figure(each.to, 100), step: figure(each.step, 1) }];

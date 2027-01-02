@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { closeGameSettings, gameNow, gameOnServer, playTitle, subscribeToGame, type FrameSetting } from '../../lib/games/background-game';
+import { closeGameSettings, gameNow, gameOnServer, playTitle, resumeGame, subscribeToGame, type FrameSetting } from '../../lib/games/background-game';
 import { setFrameSetting } from '../../lib/games/frame-words';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
@@ -24,7 +24,7 @@ export default function GameSettingsWindow() {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {game.offers.map((offer) =>
             offer.kind === 'press' ? (
-              <button key={offer.id} type="button" className={PLATE} disabled={offer.locked} onClick={() => setFrameSetting(offer.id)} data-game-offer={offer.id} {...explain(`${offer.label}: does it in the game, there and then.`, 'Not while somebody far away plays with you.')}>
+              <button key={offer.id} type="button" className={PLATE} disabled={offer.locked} onClick={() => press(offer.id)} data-game-offer={offer.id} {...explain(`${offer.label}: does it in the game and goes back into it.`, 'Not while somebody far away plays with you.')}>
                 [ {offer.label} ]
               </button>
             ) : null,
@@ -35,11 +35,20 @@ export default function GameSettingsWindow() {
   );
 }
 
+/** Done there and then, and seen there: a new map begins, or the link for a friend stands in the game's own picture. */
+function press(id: string) {
+  setFrameSetting(id);
+  resumeGame();
+}
+
 /** One setting with a value: its name, and what sets it. */
 function Row({ offer }: { offer: FrameSetting }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-game-offer={offer.id}>
-      <span className="w-44 shrink-0">{offer.label}</span>
+      <span className="w-44 shrink-0">
+        {offer.label}
+        {offer.restarts ? <span className="block text-label">STARTS THE GAME ANEW</span> : null}
+      </span>
       {offer.kind === 'switch' ? (
         <button type="button" className={offer.on ? PLATE_PRESSED : PLATE} aria-pressed={offer.on} aria-label={offer.label} disabled={offer.locked} onClick={() => setFrameSetting(offer.id)} {...explain(`Turns ${offer.label} on or off in the game.`)}>
           {offer.on ? '[ ON ]' : '[ OFF ]'}

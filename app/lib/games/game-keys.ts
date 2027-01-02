@@ -28,29 +28,47 @@ type KeyboardLock = { lock?: (keys?: string[]) => Promise<void>; unlock?: () => 
 const keyboard = (): KeyboardLock | undefined => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 const canKeepEscape = (): boolean => typeof keyboard()?.lock === 'function';
 
-/** ESC has been given to this page (it is asked for whenever the site goes full screen with a game in it). */
+/** ESC has been given to this page (it is asked for whenever the site goes full screen with a game in it), or it has been refused. */
 let kept = false;
+let refused = false;
+const whose = new Set<() => void>();
+function escapeIs(next: 'ours' | 'refused' | 'given back'): void {
+  kept = next === 'ours';
+  refused = next === 'refused' || (next === 'given back' && refused);
+  for (const listener of whose) listener();
+}
+/** Whether ESC leaves the full screen here as well as opening the settings: a browser without the lock, or one that refused it. The settings say so. */
+export const escapeLeaves = (): boolean => refused || !canKeepEscape();
+export function subscribeToEscape(listener: () => void): () => void {
+  whose.add(listener);
+  return () => {
+    whose.delete(listener);
+  };
+}
 /** The game asked the lock, so it is the game that gives it back. */
 let asked = false;
+/** Counts the asking: an older one is refused when a newer one comes, and that says nothing. */
+let asking = 0;
 
 function keepEscape(): void {
   // (REMOTE asks for the keyboard itself while its picture is full screen, and for more of it: that is left alone.)
   if (!gameRunning() || !siteIsFullscreen() || !canKeepEscape()) return;
   asked = true;
+  asking += 1;
+  const mine = asking;
   keyboard()
     ?.lock?.(['Escape'])
-    .then(() => {
-      kept = true;
-    })
+    .then(() => escapeIs('ours'))
     .catch(() => {
-      kept = false;
+      if (mine === asking) escapeIs('refused');
     });
 }
 
 function giveEscapeBack(): void {
   if (!asked) return;
   asked = false;
-  kept = false;
+  asking += 1;
+  escapeIs('given back');
   keyboard()?.unlock?.();
 }
 

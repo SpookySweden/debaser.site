@@ -211,6 +211,7 @@ const parts = {
     const words = await page.locator('[data-dock-window="aquarium"]').innerText();
     say(['RESUME', 'SHOW THE SITE', 'FULL SCREEN', 'CLOSE GAME', 'ESC SETTINGS · TAB THE SITE · F11 FULL SCREEN'].every((word) => words.includes(word)), 'they hold the four ways and the line of keys', words.slice(0, 200));
     say((await look(page)).windowsSeen.length === 0, 'nothing else of the site came with them');
+    say((await page.locator('[data-game-escape]').getAttribute('data-game-escape')) === (await page.evaluate(() => (typeof navigator.keyboard?.lock === 'function' ? 'ours' : 'leaves'))), 'and say whose ESC is in this browser');
     await page.screenshot({ path: join(SHOTS, '3-settings.png') });
     await page.keyboard.press('Escape');
     say(await until(page, 'settings', false), 'ESC again shuts them');
@@ -470,7 +471,7 @@ const parts = {
     await page.keyboard.press('Escape');
     await until(page, 'settings');
     await page.locator('[data-dock-window="game"] [data-game-offer="online"]').click();
-    await page.keyboard.press('Escape');
+    say((await until(page, 'settings', false)) && (await look(page)).away && (await goesOn()), 'ONLINE goes back into the picture, where its link stands');
     await game().waitForFunction(() => document.getElementById('link').value !== '', null, { timeout: 10_000 });
     const link = await game().evaluate(() => document.getElementById('link').value);
     const other = await page.context().newPage();
@@ -557,6 +558,7 @@ const parts = {
     // What the browser does on ESC there: it leaves, and tells no page of the key.
     await page.evaluate(() => document.exitFullscreen());
     say(await until(page, 'settings'), 'ESC leaves the full screen and opens the settings, in one press');
+    say((await page.locator('[data-game-escape]').getAttribute('data-game-escape')) === 'leaves', 'the settings say that ESC leaves the full screen here', await page.locator('[data-game-keys]').innerText());
     await page.keyboard.press('Escape');
     say(await until(page, 'settings', false), 'the next ESC shuts them');
     await page.keyboard.press('F11');
@@ -576,6 +578,16 @@ const parts = {
     await until(page, 'full', false);
     await page.locator('[data-game-key="close"]').click();
     say(await until(page, 'game', false), 'FULL SCREEN and CLOSE GAME by the mouse');
+    // A browser that has the lock and refuses it, as when its reader said no.
+    await context.addInitScript(() => Object.defineProperty(navigator, 'keyboard', { value: { lock: () => Promise.reject(new DOMException('no', 'NotAllowedError')), unlock: () => undefined } }));
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-dock][data-dock-settled]', { state: 'attached', timeout: 60_000 });
+    await sleep(1200);
+    await begin(page, 'cyclical');
+    await until(page, 'full');
+    await sleep(300);
+    await page.evaluate(() => document.exitFullscreen());
+    say((await until(page, 'settings')) && (await page.locator('[data-game-escape]').getAttribute('data-game-escape')) === 'leaves', 'the lock refused: the same by itself, and the settings say so');
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 
