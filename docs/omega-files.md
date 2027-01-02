@@ -50,6 +50,16 @@ births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL on
 | `cyclical/hearth-kernel.ts`, `hearth-sums.ts` | its moving part (from `Temp/hearth/gas.c`, by `build-gas.sh`), and sines and exponentials that are the same in every browser: no built-in ones in the gas's files |
 | `starfieldplus/hearth-helper.ts`, `hearth-boot.ts`; `hearth-hand.ts`, `hearth.worker.ts` | the helper thread the gas runs on: the page's side, and the thread's own; with none, the smooth maps stay |
 
+**From among it: the light stays** (`docs/lanes/light-stays/REPORT.md`): one switch, `STAYS.on` in `starfieldplus/light-stays.ts` (off: every picture as it was). As the disc goes, the same light is told sun by sun, each in its place, off the same maps.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/light-stays.ts` | the suns by place (`crowdsOf`), the dust round one (`dustRound`), dealing them in sizes and keeping them between pictures, the drawing (`drawStays`) |
+| `hearth-live.ts` `STAYS_HANDS`, `lent`, `amongShare`, `drawAmong` | from where to where the disc gives way, how much of its light it has lent, and what the suns need, made a piece a picture |
+| `draw-behind.ts` `BODY_LENT` | how much of today's body steps back for them |
+
+Proof: `Temp/check-omega-light-stays.cjs` (`--plants`); the ride `Temp/light-stays/ride.cjs`, its cost in Chromium `Temp/light-stays/browser.cjs`, strips and films `Temp/light-stays/show.cjs`.
+
 **Its nine ways of seeing** (`docs/lanes/hearth-ways/`): V goes round NATURAL, GASES, HEAT, WEIGHT; I round five more, what a galaxy IS. All off with `HEARTH.on`.
 
 | File | What it does |
