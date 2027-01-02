@@ -116,8 +116,7 @@ function rowsOf(now: Now, h: number): number {
 type Dust = { own: boolean; key: string; f: number; goes: number; shown: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
 const DUSTS = new WeakMap<Cycle, Dust>();
 /**
- * Which grains of the map's copies are gone into a hole by now, and who has them (all: a hole, so that these and no others are left out). By each grain's own date and not by whoever has it first ON the map: there the edge takes the near side early, before
- * its holes do, and the far side late. In a copy farther off the edge has come to neither, and where the near side of one stands beside the far side of the next, what was still full ended in a ruled line at what was long empty.
+ * Which grains of the haze are gone into a hole by now, and who has them (all: a hole, so that these and no others are left out): what a hole has on the map, and in its copies what goes beside that, so that no border is a ruled line (`gooOwn`, rails.ts).
  */
 let gone = { in: new Uint8Array(0), by: new Uint8Array(0) };
 function goneAt(cycle: Cycle, rails: RailState, f: number): { in: Uint8Array; by: Uint8Array } {

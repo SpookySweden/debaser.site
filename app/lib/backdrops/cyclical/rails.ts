@@ -4,7 +4,7 @@ import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
-import { BY_HOLE, byEdgeOrHole, holeDate, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
+import { BY_HOLE, byEdgeOrHole, holeDate, massFar, massSide, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
 import { fallMany, flowAt } from './ending';
 
 /**
@@ -895,6 +895,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     }
     const gooEnds = wentAt(table, n, STILL_FROM);
     const strays = seeded(hash(CYCLICAL_SEED, 66, u, n));
+    const side = massSide({ u, n });
     for (let i = 0; i < goo.n; i += 1) {
       webAt(goo, i, gooEnds);
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
@@ -910,17 +911,18 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
         const [date, how] = byEdgeOrHole(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
         gooSwallow[i] = date;
         if (gooOwn !== undefined) {
-          // (The map is drawn out long there, and where a hole has long emptied its own part beside one that is still full, the coarse map's steps and the straight border between the two would stand in the haze as a ruled line. So a grain near such
-          // a border goes by whoever's it would be a little off its own place, and the two parts run into each other. Only for when it is seen to go: who has it, and what its hole weighs, stays.)
-          let k = h;
-          if ([-1, 1].some((d) => map[r * OWN_W + ((c + d + OWN_W) % OWN_W)] !== h || map[((r + d + OWN_H) % OWN_H) * OWN_W + c] !== h)) {
-            const [far, turn] = [RAGGED * strays(), 2 * Math.PI * strays()];
-            pick(atX + far * Math.cos(turn), atY + far * Math.sin(turn));
-            k = picked;
+          // (ON the map the edge takes the near side early, before its holes do, and the far side late. So in the copies behind, where the edge has come to neither, the near side of one is still full and stands beside the far side of the next, long
+          // empty: a ruled line in the haze at the copy's border. There the near side goes by its own holes too, all of it at the border and ever less of it away from there, each grain by its own luck. And where two holes' parts of the map meet, a
+          // grain goes by whoever's it would be a little off its own place, so that they run into each other. All this only for when it is seen to go: who has it, and what its hole weighs, stays.)
+          const [luck, far, turn] = [strays(), RAGGED.by * strays(), 2 * Math.PI * strays()];
+          const inward = massFar(side, wrapX(atX)) - massFar(side, side === 1 ? 0 : W);
+          const border = [-1, 1].some((d) => map[r * OWN_W + ((c + d + OWN_W) % OWN_W)] !== h || map[((r + d + OWN_H) % OWN_H) * OWN_W + c] !== h);
+          if (border || luck < 1 - smooth(inward / RAGGED.strip)) {
+            if (border) pick(atX + far * Math.cos(turn), atY + far * Math.sin(turn));
+            const k = border ? picked : h;
+            const off = distanceTo(k, atX, atY);
+            gooOwn[i] = holeDate(drawn, k, wrapX(atX), wrapY(atY), off, startOf(k, 0.6), shareOf(off, fate));
           }
-          const off = distanceTo(k, atX, atY);
-          const from = startOf(k, 0.6);
-          gooOwn[i] = holeDate(drawn, k, wrapX(atX), wrapY(atY), off, from, shareOf(off, fate));
         }
         gooBy[i] = how;
       }
@@ -1006,8 +1008,8 @@ function listsOf(holes: number, kinds: [owner: Int16Array, swallow: Float32Array
 /** When what the edge takes at `date` comes to the weight of its hole, which joins at `joins` (the heaviest never does: the edge is its own). */
 const weighedAt = (date: number, joins: number): number => (joins < Infinity ? Math.max(date, joins) : date);
 
-/** THE DRAWING OUT: how far off its own place a grain of dust near the border between two holes' parts of the map asks whose it is, at most, in widths of the map. */
-const RAGGED = 0.016;
+/** THE DRAWING OUT, in widths of the map: how far off its own place a grain of dust near the border between two holes' parts of the map asks whose it is, at most; and how far in from the map's near border the dust of its copies goes by its own holes. */
+const RAGGED = { by: 0.016, strip: 0.3 };
 /** How many times through the cycle FRICTION's top is sampled (every 1% of it). */
 const METER_SAMPLES = 85;
 
