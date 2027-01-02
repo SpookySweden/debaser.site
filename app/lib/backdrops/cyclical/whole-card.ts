@@ -143,17 +143,20 @@ fn galaxy(key: u32, m: u32) {
   atomicAdd(&cells[o + 4], u32(f32(ink & 255u) * lit + 0.5)); atomicAdd(&cells[o + 5], u32(f32((ink >> 8u) & 255u) * lit + 0.5)); atomicAdd(&cells[o + 6], u32(f32((ink >> 16u) & 255u) * lit + 0.5));
 }
 /* the stretches of a thread that can be seen, of ${STRETCHES}: where it has room, and has folded, and is not beside the picture or too near. Asked at their ends, with something to spare. (The processor asks every point, and the pictures have to be the same.) */
-fn seenOf(h: Thread, long: f32) -> u32 {
-  var seen = 0u; var before = vec3f(0.0); var may0 = 0.0; var fold0 = 0.0; var stray0 = false; let a = vec2f(h.p, h.r);
+fn seenOf(h: Thread) -> u32 {
+  var seen = 0u; var before = vec3f(0.0); var may0 = 0.0; var fold0 = 0.0; var stray0 = 0.0; let a = vec2f(h.p, h.r);
   for (var k = 0u; k <= ${STRETCHES}u; k++) {
     let x = f32(k) / ${f(STRETCHES)}; let x2 = x * x; let x3 = x2 * x; let bends = vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5; let goes = vec4f(-3.0 * x2 + 4.0 * x - 1.0, 9.0 * x2 - 10.0 * x, -9.0 * x2 + 8.0 * x + 1.0, 3.0 * x2 - 2.0 * x) * 0.5;
-    let q = lies(bends, a); let own = holds(bends, a).x; let away = max(q.z, ${f(LAW.passed)} * u.far); let may = roomFor(u32(max(0.0, own - 2.0)), u.scale / away, away, 1.1 * length(lies(goes, a)) / u.gap); let fold = T[${TABLES.fold}u + u32(min(255.0, own + 2.0))]; let stray = T[${TABLES.tight}u + u32(own)] < 1.0;
+    let q = lies(bends, a); let own = holds(bends, a).x; let away = max(q.z, ${f(LAW.passed)} * u.far); let may = roomFor(u32(max(0.0, own - 2.0)), u.scale / away, away, 1.1 * length(lies(goes, a)) / u.gap); let fold = T[${TABLES.fold}u + u32(min(255.0, own + 2.0))]; var stray = 1.0 - T[${TABLES.tight}u + u32(max(0.0, own - 2.0))];
+    /* (how far to its sides what is not on its thread yet can lie: the piece there is so wide) */
+    if (stray > 0.0) { stray *= distance(lies(bends, vec2f(0.0, h.r)), lies(bends, vec2f(1.0, h.r))) + distance(lies(bends, vec2f(h.p, 0.0)), lies(bends, vec2f(h.p, 1.0))); }
     if (k > 0u) {
-      let spare = distance(q, before) * 0.25 + select(0.0, long, stray || stray0) + select(0.0, 0.03 + 0.1 * u.band, u.darks > 0u); let deep = max(q.z, before.z) + spare; let close = min(q.z, before.z) - spare;
+      let spare = distance(q, before) * 0.25 + max(stray, stray0) * 1.1 + select(0.0, 0.03 + 0.1 * u.band, u.darks > 0u); let deep = max(q.z, before.z) + spare; let close = min(q.z, before.z) - spare;
       /* (where its far end can't be told apart yet, the first of a column shows whatever room it has, and every one of them unfolded) */
       let apart = toldAt(u.scale / deep) >= 1.0; var is = (max(may, may0) > h.rank || (h.s == 0u && !apart)) && (max(fold, fold0) > 0.0 || !apart) && deep > ${f(LAW.near)} * u.far;
       /* (beside the picture: by where its two ends stand on it, if both are well before the eye) */
       if (is && close > 0.15 * u.far) { let a0 = before.xy * u.scale / before.z; let a1 = q.xy * u.scale / q.z; let wide = spare * u.scale / close + 2.0; let half = u.size * 0.5 + wide; is = !(min(a0.x, a1.x) > half.x || max(a0.x, a1.x) < -half.x || min(a0.y, a1.y) > half.y || max(a0.y, a1.y) < -half.y); }
+      if (is) { let mid = (q + before) * 0.5; let reach = distance(q, before) * 0.5 + spare; let half = u.size * 0.5 * deep / u.scale; is = abs(mid.x) - reach < half.x && abs(mid.y) - reach < half.y; }
       if (is) { seen |= 1u << (k - 1u); }
     }
     before = q; may0 = may; fold0 = fold; stray0 = stray;
@@ -180,7 +183,7 @@ fn listed_(id: u32, way: u32, s: u32, from0: u32, n: u32) {
       let level = levelOf(h); let more = h.many > f32(1u << level); let n = select(1u << level, select(1u << level, 2u << level, more), h.many >= 1.0); if (!fetched && h.told > 0.0) { fetched = true; for (var k = 0u; k < 4u; k++) { sixteen(piece, way, k); sixteen(piece, way, 12u + k); } }
       if (n <= ${ATONCE}u) { atomicAdd(&listed[1], n); for (var i = 0u; i < n; i++) { point(h, i); } continue; }
       if (!wholly || level < ${Math.log2(STRETCHES)}u) { listed_(id.x, way, s, 0u, n); continue; }
-      let seen = seenOf(h, long); let size = (1u << level) / ${STRETCHES}u; var k = 0u;
+      let seen = seenOf(h); let size = (1u << level) / ${STRETCHES}u; var k = 0u;
       while (k < ${STRETCHES}u) { if ((seen & (1u << k)) == 0u) { k++; continue; } var e = k; while (e < ${STRETCHES}u && (seen & (1u << e)) != 0u) { e++; } listed_(id.x, way, s, k * size, (e - k) * size); if (more) { listed_(id.x, way, s, (1u << level) + k * size, (e - k) * size); } k = e; }
     }
   }
