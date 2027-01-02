@@ -1,7 +1,7 @@
 /**
  * WITHOUT THE ADDRESS NOTHING CHANGES: the same pages, from the commit of main this branch stands on and from this branch, on practice
- * data, dot by dot. Main is photographed twice: what differs between those two says nothing about us. At GitHub (Linux), in half the
- * pages each:
+ * data, dot by dot. A page that stands in more than one way on main itself (MEDIA's practice list has a live stream in it or not, by chance)
+ * is photographed again on both sides, up to six times: one of ours must then be one of main's, to the dot. At GitHub (Linux), in half the pages each:
  *   node scripts/fleet.cjs GAMES-SAME --minutes 14 --single -- "node Temp/games/same.cjs 1/2" "node Temp/games/same.cjs 2/2"
  * `--plant`: this tree with one key drawn differently; it must be seen.
  */
@@ -100,11 +100,18 @@ async function serve(tree, port) {
   let changed = 0;
   mkdirSync(join(ROOT, 'Temp', 'shots', 'games'), { recursive: true });
   for (const [i, page] of PAGES.entries()) {
-    const [old, again, ours] = [await take(3511, page), await take(3511, page), await take(3512, page)];
-    const [noise, n] = [await differ(old, again), Math.min(await differ(old, ours), await differ(again, ours))];
-    const right = n <= noise;
+    const olds = [await take(3511, page)], own = [await take(3512, page)];
+    let n = await differ(olds[0], own[0]);
+    const least = n;
+    while (n > 0 && olds.length < 6) {
+      olds.push(await take(3511, page));
+      own.push(await take(3512, page));
+      for (const a of olds) for (const b of own) if (n > 0 && (a === olds.at(-1) || b === own.at(-1))) n = Math.min(n, await differ(a, b));
+    }
+    const right = n === 0;
+    const [old, ours] = [olds[0], own[0]];
     if (!right) changed += 1;
-    console.log(`  ${right ? 'ok  ' : 'BAD '} ${page[0]}${page[1] === null ? '' : ` with ${page[1]}`}: ${n} dots differ from main, main from itself ${noise}`);
+    console.log(`  ${right ? 'ok  ' : 'BAD '} ${page[0]}${page[1] === null ? '' : ` with ${page[1]}`}: ${n} dots differ from main${olds.length === 1 ? '' : ` (the first two pictures by ${least}; ${olds.length} of each taken)`}`);
     if (!right) for (const [name, shot] of Object.entries({ main: old, ours })) writeFileSync(join(ROOT, 'Temp', 'shots', 'games', `same-${nth}-${i}-${name}.png`), Buffer.from(shot, 'base64'));
   }
   await browser.close();
