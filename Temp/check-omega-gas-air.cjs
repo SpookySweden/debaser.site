@@ -76,11 +76,11 @@ if (LIVE.HOLDS && ['2', '6', '7', '8', '9', '10'].includes(only)) LIVE.HOLDS.mos
 const state = w.make(); for (let n = 0; n < 20; n += 1) pic(state);
 if (only === '11') {
   if (PLANT === 'in-sight') LIVE.HOLDS.most = 0;
-  // By the wheel, each from its own sun: to a world whose air grows, and to another (its thread says nothing any more) whose air never comes. `grew`: by how much of itself the ball, whichever it is, grew at the most in one picture once it was six cells large.
+  // By the wheel, each from its own sun: to a world whose air grows, and to another (its thread says nothing any more) whose air never comes. `grew`: by how much of itself the ball, whichever it is, grew at the most in one picture once it was as large as it waits at (till then it is a speck that comes on at the flight's own pace, a fifth a picture at the most, as ever).
   const fly = (k2, p2) => {
     ST.goTo(state, k2, w.values, -1); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic(state);
     ST.goTo(state, k2, w.values, p2, true); const one = LIVE.gasKnown(state.systems, k2, p2); let [old, grew, was, came, n, where] = [0, 1, 0, -1, 0, ''];
-    for (; n < 30 * SECOND && state.visit.arrive < 1; n += 1) { pic(state); if (came < 0 && HELP.hereOf(one.key) !== null) came = n; old = Math.max(old, did.size ?? 0); const r = LIVE.STOOD.r; if (was > 6 && r > 0 && r / was > grew) [grew, where] = [r / was, `from ${was.toFixed(0)} cells at ${(n / SECOND).toFixed(1)} s`]; was = r; }
+    for (; n < 30 * SECOND && state.visit.arrive < 1; n += 1) { pic(state); if (came < 0 && HELP.hereOf(one.key) !== null) came = n; old = Math.max(old, did.size ?? 0); const r = LIVE.STOOD.r; if (was > LIVE.HOLDS.full * W && r > 0 && r / was > grew) [grew, where] = [r / was, `from ${was.toFixed(0)} cells at ${(n / SECOND).toFixed(1)} s`]; was = r; }
     return { old, grew, where, took: n / SECOND, came: came < 0 ? null : came / SECOND };
   };
   const one = fly(k, p); threadsMute = true; const dumb = fly(0, 3);
