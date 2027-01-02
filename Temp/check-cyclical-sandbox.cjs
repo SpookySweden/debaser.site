@@ -726,7 +726,8 @@ function straight(sim, v = low) {
     run(1, 70, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 0, 'and another, back to HIGH');
     S.resetAuto();
-    s = run(20, 27);
+    // (Just past the window's end: nothing of the late ones is left in the next.)
+    s = run(20, 25.3);
     assert.equal(S.AUTO.level, 1, 'one step down again');
     run(10, 200, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 1, 'frames in the dead band (0.6 to 1 of the bound) never climb it back: no flapping');
