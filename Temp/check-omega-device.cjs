@@ -20,6 +20,7 @@ const PLANTS = {
   'its sun by the clock out there, while its galaxy stands': [7, SKY, 'd.alone ? d.book : readAt(d.book, own, f)', 'd.book'],
   'still on the map': [8, SKY, '    sb.how[held.k] = GONE;\n', ''],
   'the next universe without it': [9, DIVE, 'const systems = laidHere(seed, made);', 'const systems = made;'],
+  'its worlds hushed with a sun of another galaxy': [11, 'starfieldplus/body.ts', '  quiets.fill(0, n);\n', ''],
   'there before it was let in': [11, SKY, '    if (k !== held.k || state.seed !== held.seed || f >= held.sealed) [galaxy.sb.how[k], galaxy.agedDwarf[k]] = [GONE, 0];\n', ''],
   'its first self gone with it': [11, SKY, 'f < held.sealed - 1e-9 || ', ''],
   'let in, and its place still empty': [11, SKY, "(held.state === 'open' && held.into === held.n && held.to?.seed", "(false && held.to?.seed"],
@@ -223,6 +224,11 @@ if (asked(11)) {
   ok(over?.into === N + 1 && is !== undefined && is.planets.length === was.planets.length && is.planets.every((p, n) => p.a === was.planets[n].a && p.radius === was.planets[n].radius) && next.galaxy.visit?.system === over.to.slot, 'in the next universe it stands as it was, not as its pattern would grow: the shell brought it through, size and all');
   const before = at(s, over.to.seed, N + 1, 0.38, over);
   ok(before.galaxy.sb.how[over.to.slot] === 1, 'and not before it was let in');
+}
+if (asked(11)) {
+  const { quietSuns } = s.Body, far = Array.from({ length: 320 }, (_, k) => ({ x: k * 50, y: 0, z: 0, heat: k < 60 ? 1 : 0 })), off = new Float32Array(960), eye = { x: 0, y: 0, z: 0 };
+  const hushed = quietSuns(far, off, 320, eye, 0)[319], then = quietSuns(far, off, 100, eye, 319)[319];
+  ok(hushed === 1 && then === 0, `a sun past those on show is not as quiet as one of that number in another galaxy was (${hushed}, then ${then}): its worlds are drawn`);
 }
 if (asked(10)) {
   const plain = s.begin();
