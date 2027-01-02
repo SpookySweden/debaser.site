@@ -30,7 +30,7 @@ import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, s
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
-import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, gentleFrom, H, hash, LATTICES, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -2798,6 +2798,8 @@ export function cyclicalMeters(state: CyclicalState): Reading[] {
     { id: 'cycle', label: 'CYCLE', value: state.n, most: Math.max(1, state.n) },
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
+    // (Fewer galaxies than there are: WHAT IS REAL says so.)
+    ...(state.detail === 'high' ? [] : [{ id: 'one-in', label: 'ONE GALAXY IN', value: Math.round((LATTICES.high.matter[0] * LATTICES.high.matter[1]) / state.cycle.matter.n), most: 4, quiet: true }]),
     ...whereReadings(state),
   ];
 }
