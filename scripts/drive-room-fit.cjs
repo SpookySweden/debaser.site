@@ -149,7 +149,7 @@ function judge(where, kind, state, seen) {
   else {
     if (player.x < -1 || player.y < -1 || player.x + player.w > screen.w + 1 || player.y + player.h > screen.h + 1) wrong.push('player off the screen');
     if (player.x < picture.x - 1 || player.y < picture.y - 1 || player.x + player.w > picture.x + picture.w + 1 || player.y + player.h > picture.y + picture.h + 1) wrong.push('player spills out of its box');
-    if (bar && seen.tag === 'IFRAME') {
+    if (bar && seen.embed) {
       const over = Math.min(player.y + player.h, bar.y + bar.h) - Math.max(player.y, bar.y);
       if (over > 1 && bar.x < player.x + player.w && bar.x + bar.w > player.x) wrong.push(`our bar covers ${over}px of another site's player`);
     }
