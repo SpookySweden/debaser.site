@@ -141,11 +141,7 @@ export function pokeMass(age: number): number {
  * THE DOTS GO FIRST (Luke, 2026-12-22: up to 6 pixels on a slow computer; the coordinator, 2027-01-02): `dots`: one size larger, every galaxy kept: the same universe seen coarser. Once, never two, and never back while
  * the page is open; only what is late even so loses galaxies, and WHAT IS REAL says both.
  */
-<<<<<<< HEAD
-export const AUTO = { on: true, level: 0, dots: false, window: 5_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
-=======
-export const AUTO = { on: true, level: 0, window: 15_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
->>>>>>> claude/auto-beats
+export const AUTO = { on: true, level: 0, dots: false, window: 15_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
 const LADDER: readonly Detail[] = ['high', 'medium', 'low'];
 /** The ladder's watch, kept with its level (a sky started again at a new grid goes on watching where it was). */
 const GOVERNOR = newGovernor({ rungs: LADDER.length, ...(typeof document === 'undefined' ? { budgetMs: AUTO.over, beat: AUTO.beat } : { budgetMs: AUTO.page }), window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });

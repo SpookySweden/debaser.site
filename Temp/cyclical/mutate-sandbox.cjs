@@ -55,11 +55,8 @@ const PLANTS = [
   { name: 'the new grid is judged while it gets ready', file: SIM, from: 'root.watched = undefined;', to: '' },
   { name: 'a picture in time counts as late', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 10, missed: 0.1 }' },
   { name: 'hardly ever late is too often', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 16, missed: 0.03 }' },
-<<<<<<< HEAD
   { name: 'HIGH picked loses galaxies when its dots may grow', file: SIM, from: /else if \(values\.detail === 'auto'\)\s*([\w.]*AUTO)\.level = moved;/, to: 'else $1.level = moved;' },
-=======
   { name: 'a few bad seconds are enough', file: SIM, from: /window: 15_?000/, to: 'window: 5000' },
->>>>>>> claude/auto-beats
   { name: 'judged while a new sky gets ready', file: SIM, from: /settles: 20_?000/, to: 'settles: 0' },
   { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level = moved;/, to: '$1.level = 0;' },
   { name: 'the ladder never climbs back (push 2a\'s)', file: GOV, from: 'g.rung -= 1;', to: 'g.rung -= 0;' },
