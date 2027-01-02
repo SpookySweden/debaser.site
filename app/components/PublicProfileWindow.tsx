@@ -22,7 +22,6 @@ import { countryName } from '../lib/profile/countries';
 import { filePictureForFrame } from '../lib/profile/frame-picture';
 import { getProfileRepository } from '../lib/profile/repository';
 import type { ProfileCommentKind, ProfileVisibility } from '../lib/profile/types';
-import { canBeAccount } from '../lib/profile/account-id';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { PROFILE_COMMENTS_ANCHOR, PROFILE_PIN_LABEL } from '../lib/profile/feed';
 import { canCommentOnProfile, hiddenProfileCommentCount, profileComments, visibleFeedComments, visibleProfileComments } from '../lib/profile/visibility';
@@ -92,13 +91,7 @@ type PublicProfileWindowProps = {
  * window (./ProfileBlocks, ../lib/profile/layout.ts): the drawing and the track are the PICTURE and SONG blocks,
  * side by side in the default layout, each still carrying its own thread.
  */
-export default function PublicProfileWindow(props: PublicProfileWindowProps) {
-  // (An address that is no person's: nothing below may ask the database for one.)
-  if (!canBeAccount(props.userId)) return <p className="p-3 text-prose text-ink" data-profile-nobody>NOBODY HAS THIS ADDRESS.</p>;
-  return <Profile {...props} />;
-}
-
-function Profile({ userId, compact = false, firstLook = null }: PublicProfileWindowProps) {
+export default function PublicProfileWindow({ userId, compact = false, firstLook = null }: PublicProfileWindowProps) {
   const { user, status: authStatus } = useAuth();
   const forum = useForum();
   const player = useMusicPlayer();

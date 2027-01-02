@@ -1,6 +1,6 @@
 /*
  * Check that nobody is asked for under an address that is no person's (app/lib/profile/account-id.ts), run from the root:
- *   npx tsc app/components/PublicProfileWindow.tsx --outDir Temp/nobody-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/ProfileAt.tsx --outDir Temp/nobody-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-profile-nobody.cjs
  *
  * On the database, /profile/sol (made up) and /profile/me asked six things of it that it answered with 400. Here the older profile page is
@@ -23,7 +23,7 @@ const find = (dir, name) => { for (const each of readdirSync(dir, { withFileType
 const OUT = join(__dirname, 'nobody-render');
 const ids = require(find(OUT, 'account-id.js'));
 if (process.argv.includes('--plant')) Object.defineProperty(ids, 'canBeAccount', { value: () => true });
-const Window = require(find(OUT, 'PublicProfileWindow.js')).default;
+const Window = require(find(OUT, 'ProfileAt.js')).default;
 const { usePublicProfile } = require(find(OUT, 'use-public-profile.js'));
 
 let failures = 0;
