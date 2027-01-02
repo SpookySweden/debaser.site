@@ -334,7 +334,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(GALAXIES_LIVE.on && engine.id === 'cyclical' ? { galaxies: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
