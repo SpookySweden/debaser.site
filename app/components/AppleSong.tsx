@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { appleSongPage } from '../lib/audio/apple-song';
 import { explain } from '../lib/ui/explain';
-import './apple-song.css';
 
 const WORDS = 'AT APPLE MUSIC';
 /** The last word of a name and the box are kept on one line, unless the word is longer than this. */

@@ -849,7 +849,7 @@ async function tiny(page, name, which) {
     // What else can be pressed near it: none of it may be lost to the box.
     const near = [...document.querySelectorAll('button, input, select, textarea')].filter((each) => {
       const r = each.getBoundingClientRect();
-      return each.checkVisibility() && r.width > 0 && r.left < at.right + 60 && r.right > at.left - 60 && r.top < at.bottom + 60 && r.bottom > at.top - 60;
+      return each.checkVisibility() && each.closest('[inert]') === null && r.width > 0 && r.left < at.right + 60 && r.right > at.left - 60 && r.top < at.bottom + 60 && r.bottom > at.top - 60;
     });
     const robbed = near.filter((each) => {
       const r = each.getBoundingClientRect();
@@ -926,7 +926,7 @@ async function appleOnPages(page, go, before) {
     await tiny(page, 'record-apple', '.disc-apple [data-apple-song]');
     // The older phone pages, for who has chosen them: the bar at the foot.
     await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
-    await go(whole.replace('/m/disc/', '/m/'));
+    await page.goto(`${BASE}${whole.replace('/m/disc/', '/m/')}`, { waitUntil: 'domcontentloaded' });
     await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
     await sleep(1500);
     if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();

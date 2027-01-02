@@ -375,15 +375,25 @@
   content-visibility: hidden;
 }
 
-/* How high the row of parts is; a place of one part has none. */
+/* How high what stands under the head's first line is: the row of parts (a place of one part has none), and the name of a song from
+   Apple while it is on. */
 .disc-root {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
+  --disc-row: var(--disc-tabs);
   /* How high the line at a place's foot is, the phone's own bar with it: for whoever ends something there. */
   --disc-foot: calc(var(--spacing-tap) * 1.1 + var(--spacing) * 3 + var(--border-width-thick) + env(safe-area-inset-bottom));
 }
 
 .disc-root[data-row]:not([data-keyboard]) {
-  --disc-row: calc(var(--spacing-tap) + var(--spacing) * 2);
+  --disc-tabs: calc(var(--spacing-tap) + var(--spacing) * 2);
+}
+
+.disc-root[data-apple]:not([data-keyboard]) {
+  --disc-row: calc(var(--disc-tabs) + var(--spacing-tap));
+}
+
+.disc-root[data-keyboard] .disc-head-song {
+  display: none;
 }
 
 /* The place's head: the record's rim seen from inside, black as vinyl, the name flown onto it. It moves with the record. */
@@ -458,9 +468,11 @@
 
 /* The song's name, where half a minute of it from Apple is on. */
 .disc-head-song {
-  flex: 1;
-  min-width: 0;
-  padding-left: calc(var(--spacing) * 3);
+  position: relative;
+  height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 3.5);
+  line-height: var(--spacing-tap);
+  text-align: right;
   font-family: var(--font-strong);
   font-size: var(--text-title);
   color: var(--dye-white);
@@ -482,7 +494,7 @@
 .disc-parts {
   position: relative;
   display: flex;
-  height: var(--disc-row);
+  height: var(--disc-tabs);
   padding: 0 calc(var(--spacing) * 1.5);
   overflow-x: auto;
   overflow-y: hidden;

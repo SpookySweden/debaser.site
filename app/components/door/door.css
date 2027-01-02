@@ -1261,7 +1261,9 @@ button.door-person-face {
   visibility: hidden;
 }
 
+/* (Under the site's own questions to somebody new: those are answered over the page, not behind it.) */
 .door-desk {
+  z-index: var(--z-index-dock);
   background: none;
 }
 

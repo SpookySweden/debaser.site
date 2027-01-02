@@ -3,7 +3,7 @@
 
 /* A room has no parts to turn to: the head is its name, and LEAVE. */
 .disc-root[data-row]:not([data-keyboard]):has(.rt-room) {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
 }
 
 .disc-root:has(.rt-room) .disc-parts {
@@ -16,7 +16,7 @@
 }
 
 .disc-page:has(.rt-room) {
-  padding: var(--disc-head, 0px) 0 0;
+  padding: calc(var(--disc-head, 0px) + var(--disc-row, 0px)) 0 0;
 }
 
 .rt-room {

@@ -1,4 +1,4 @@
-/* The tiny box after the name of a song heard from Apple (AppleSong.tsx): the way to that song there. */
+/* The tiny box after the name of a song heard from Apple (app/components/AppleSong.tsx): the way to that song there. */
 .apple-box {
   position: relative;
   display: inline-flex;
@@ -17,7 +17,7 @@
 
 .apple-box > span {
   font-family: var(--font-body);
-  font-size: 0.65em;
+  transform: scale(0.65);
   line-height: 1;
 }
 
@@ -41,6 +41,11 @@
 .apple-box:focus-visible {
   outline: var(--border-width-thick) solid var(--color-focus-ring);
   outline-offset: var(--border-width-line);
+}
+
+/* (In a readout the edge above is near, and under the name stands only who made it.) */
+[data-apple-in] {
+  --apple-down: 0.75rem;
 }
 
 /* A name on one line, cut short where there is no room: the box stands after the cut. */
@@ -73,7 +78,7 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  padding: 0.1rem 0.35rem;
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
   font-family: var(--font-body);
   font-size: var(--text-label);
   font-weight: bold;
