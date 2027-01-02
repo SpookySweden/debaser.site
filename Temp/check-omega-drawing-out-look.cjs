@@ -135,6 +135,8 @@ if (PART > 0) {
       return changed.has(name) ? git('show', `${base}:${name}`) : source;
     });
     const [off, on] = [site(false), site(true)];
+    // (Nor is the web's grid asked here, one for everybody since 2 January 2027: `check-omega-one-grid.cjs`.)
+    for (const e of [old, off, on]) { const { LADDER } = e.lib('cyclical/darkmatter.ts'); if (LADDER !== undefined) LADDER.on = false; }
     const n = 456 + ((PART - 1) % 3);
     const same = (a, b, what) => {
       let k = 0;
