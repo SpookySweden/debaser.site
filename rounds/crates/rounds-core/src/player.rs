@@ -7,8 +7,10 @@ use crate::{
     legs::Leg,
     math::{snap, v2, V2},
     shapes::{self, Hit},
+    stats::Stats,
 };
-use rounds_data::{maps::Map, numbers::*, Input};
+use alloc::vec::Vec;
+use rounds_data::{cards::Does, maps::Map, numbers::*, Input};
 
 /// What the scripts read from GeneralInput. Bodies move on what was pressed in the frame before.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -20,6 +22,21 @@ pub(crate) struct Keys {
     pub shoot_now: bool,
     pub block: bool,
     pub block_now: bool,
+    /// What is really held down, also while a stun or a silence keeps it off: jump, shoot, block.
+    held: [bool; 3],
+}
+
+/// Damage that is done bit by bit (DamageOverTime).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Hurt {
+    /// All of it, and what is done so far: added up as the game does, rounding and all.
+    all: f32,
+    done: f32,
+    each: f32,
+    every: f32,
+    /// Game time till the next bit.
+    wait: f32,
+    by: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,8 +47,34 @@ pub(crate) struct Player {
     /// Where the body was before its last step, so that a picture between two steps can be drawn.
     pub was: V2,
     pub vel: V2,
+    pub stats: Stats,
+    /// The most health there can be now, and the size and mass that go with it: cards change them for a while.
+    pub most: f32,
     pub scale: f32,
+    pub mass: f32,
     pub health: f32,
+    hurts: Vec<Hurt>,
+    /// How much of moving and jumping is taken away now, and what wears off.
+    slow: f32,
+    slow_left: f32,
+    fast_left: f32,
+    pub silence: f32,
+    stun: f32,
+    /// Stunned again and again: for how long yet, and the real time till the next.
+    dazzle_left: f32,
+    dazzle_wait: f32,
+    /// Since damage was done to somebody else.
+    since_dealt: f32,
+    brawling: bool,
+    tasting: bool,
+    pristine: bool,
+    pub chasing: bool,
+    /// Damage done since the block last came back for it, and the real time till it can again.
+    refresh_damage: f32,
+    refresh_wait: f32,
+    /// Above 0: burnt, and up again from the ashes after that, real time.
+    pub ashes: f32,
+    pub lives_left: i32,
     pub fallen: bool,
 
     pub grounded: bool,
@@ -127,15 +170,34 @@ impl Around<'_> {
 }
 
 impl Player {
-    pub fn new(start: V2) -> Player {
+    pub fn new(start: V2, stats: Stats) -> Player {
         Player {
             start,
             keys: Keys::default(),
             pos: start,
             was: start,
             vel: V2::ZERO,
-            scale: SCALE,
-            health: HEALTH,
+            most: stats.health,
+            scale: stats.scale,
+            mass: stats.mass,
+            health: stats.health,
+            hurts: Vec::new(),
+            slow: 0.0,
+            slow_left: 0.0,
+            fast_left: 0.0,
+            silence: 0.0,
+            stun: 0.0,
+            dazzle_left: 0.0,
+            dazzle_wait: 0.0,
+            since_dealt: 100.0,
+            brawling: false,
+            tasting: false,
+            pristine: false,
+            chasing: false,
+            refresh_damage: 0.0,
+            refresh_wait: 0.0,
+            ashes: 0.0,
+            lives_left: stats.respawns,
             fallen: false,
             grounded: true,
             touched_ground: true,
@@ -152,16 +214,29 @@ impl Player {
             since_edge: 0.0,
             legs: [Leg::new(start, 1.0), Leg::new(start, -1.0)],
             aim: v2(1.0, 0.0),
-            gun: Gun::new(start),
+            gun: Gun::new(start, &stats),
             block: Block::new(),
+            stats,
         }
     }
 
     /// HealthHandler.Revive, at their start: as new, but for what is held down.
     pub fn stand_up(&mut self) {
         let (keys, aim) = (self.keys, self.aim);
-        *self = Player::new(self.start);
+        *self = Player::new(self.start, self.stats);
         (self.keys, self.aim) = (keys, aim);
+    }
+
+    /// HealthHandler.Revive out of the ashes: where one fell, one life less.
+    pub fn rise(&mut self) {
+        *self = Player {
+            start: self.start,
+            keys: self.keys,
+            aim: self.aim,
+            lives_left: self.lives_left,
+            through_walls: 5,
+            ..Player::new(self.pos, self.stats)
+        };
     }
 
     /// PlayerManager.Move: carried to a place, legs and gun and all.
@@ -171,12 +246,12 @@ impl Player {
             start,
             keys: self.keys,
             aim: self.aim,
-            ..Player::new(to)
+            ..Player::new(to, self.stats)
         };
     }
 
     pub fn up(&self) -> bool {
-        !self.fallen
+        !self.fallen && self.ashes <= 0.0
     }
 
     pub fn radius(&self) -> f32 {
@@ -185,18 +260,26 @@ impl Player {
 
     /// GeneralInput.Update
     pub fn read(&mut self, input: &Input) {
+        let held = [input.jump, input.shoot, input.block];
+        let now = |i: usize| held[i] && !self.keys.held[i];
+        let (free, loud) = (!self.is_stunned(), self.silence <= 0.0);
         self.keys = Keys {
-            direction: snap(v2(input.move_x, input.move_y)),
-            jump: input.jump,
-            jump_now: input.jump && !self.keys.jump,
-            shoot: input.shoot,
-            shoot_now: input.shoot && !self.keys.shoot,
-            block: input.block,
-            block_now: input.block && !self.keys.block,
+            direction: if free {
+                snap(v2(input.move_x, input.move_y))
+            } else {
+                V2::ZERO
+            },
+            jump: free && held[0],
+            jump_now: free && now(0),
+            shoot: free && loud && held[1],
+            shoot_now: free && loud && now(1),
+            block: free && loud && held[2],
+            block_now: free && loud && now(2),
+            held,
         };
         // (Its end is the last of Aim.Update and Holding, where only the direction is left.)
         let way = v2(libm::cosf(input.aim), libm::sinf(input.aim));
-        self.aim = (way + V2::UP * AIM_LIFT).unit();
+        self.aim = (way + V2::UP * (AIM_LIFT / self.stats.speed.clamp(1.0, 100.0))).unit();
     }
 
     /// Every FixedUpdate of a player, in the order they stand on it.
@@ -207,9 +290,13 @@ impl Player {
         self.ground(speed);
         self.growing_gravity(speed);
         self.walk(speed);
-        // PlayerVelocity
-        self.vel.y -= BODY * speed * GRAVITY;
-        self.pos += self.vel * (BODY * speed);
+        // PlayerVelocity: who is stunned hangs where they are.
+        if self.is_stunned() {
+            self.vel = V2::ZERO;
+        } else {
+            self.vel.y -= BODY * speed * GRAVITY;
+            self.pos += self.vel * (BODY * speed);
+        }
         self.collide(around);
         self.stand(around);
         for leg in &mut self.legs {
@@ -248,7 +335,11 @@ impl Player {
         let control = if self.grounded { 1.0 } else { AIR_CONTROL };
         let mut way = self.keys.direction;
         way.y = way.y.clamp(-1.0, 0.0) * MOVE_DOWN;
-        self.vel += way * (speed * MOVE * control * LASTING);
+        let quick = if self.chasing { CHASE_SPEED } else { 1.0 }
+            * if self.tasting { TASTE_SPEED } else { 1.0 };
+        if !self.is_stunned() {
+            self.vel += way * (speed * (1.0 - self.slow) * quick * MOVE * control * LASTING);
+        }
         self.vel -= self.vel * (speed * DRAG * control);
     }
 
@@ -330,9 +421,8 @@ impl Player {
         }
     }
 
-    /// Every Update of a player. True: the gun fires.
-    pub fn frame_step(&mut self, time: f32) -> bool {
-        self.gun.frame_step(time);
+    /// Every Update of a player. Whether the gun fires, and whether a block begins.
+    pub fn frame_step(&mut self, time: f32) -> (bool, bool) {
         // CharacterData.Update
         self.since_jump += time;
         if !self.on_wall {
@@ -342,16 +432,91 @@ impl Player {
             self.on_wall = false;
         }
         self.touched_wall = false;
-        self.block.frame_step(time, self.keys.block_now);
-        let fires = self.keys.shoot_now && self.gun.pull_trigger();
+        self.cards_step(time);
+        let blocks = self
+            .block
+            .frame_step(time, self.keys.block_now, &self.stats);
+        let keys = self.keys;
+        let fires = self
+            .gun
+            .frame_step(time, &self.stats, keys.shoot_now, keys.shoot);
+        // CharacterStatModifiers.Update
+        self.slow = self.slow_left.max(self.fast_left).clamp(0.0, SLOW_MOST);
+        self.slow_left = (self.slow_left - time * SLOW_WEARS_OFF).max(0.0);
+        self.fast_left = (self.fast_left - time * FAST_SLOW_WEARS_OFF).clamp(0.0, 1.0);
         // PlayerJump.Update
         if self.keys.jump_now {
             self.jump();
         }
         if self.keys.jump && self.since_jump < JUMP_HOLD {
-            self.vel.y += time * JUMP_HOLD_COUNTS * JUMP * LASTING;
+            self.vel.y += time * JUMP_HOLD_COUNTS * self.jumps_by() * JUMP * LASTING;
         }
-        fires
+        (fires, blocks)
+    }
+
+    /// What of a jump is left when slowed, and what a card adds.
+    fn jumps_by(&self) -> f32 {
+        (1.0 - self.slow) * if self.tasting { TASTE_JUMP } else { 1.0 }
+    }
+
+    /// What wears off, and the cards that change a player for a while.
+    fn cards_step(&mut self, time: f32) {
+        self.since_dealt += time;
+        self.refresh_wait -= FRAME;
+        self.silence = (self.silence - time).max(0.0);
+        if self.dazzle_left > 0.0 {
+            self.dazzle_left -= time;
+            self.dazzle_wait -= FRAME;
+            if self.dazzle_wait <= 0.0 {
+                self.dazzle_wait = FRAME + DAZZLE_EVERY;
+                if !self.block.on() {
+                    self.stunned(DAZZLE_STUN);
+                }
+            }
+        }
+        if self.stun > 0.0 {
+            self.stun -= time;
+            self.since_ground = 0.0;
+        }
+        let soon = self.since_dealt < AFTER_DAMAGE;
+        self.tasting = soon && self.stats.has(Does::TasteOfBlood);
+        let brawls = soon && self.stats.has(Does::Brawler);
+        if brawls != self.brawling {
+            self.brawling = brawls;
+            self.grow(brawls, BRAWLER_HEALTH);
+        }
+        let pristine = self.stats.has(Does::Pristine) && self.health / self.most >= PRISTINE_ABOVE;
+        if pristine != self.pristine {
+            self.pristine = pristine;
+            self.grow(pristine, PRISTINE_HEALTH);
+        }
+    }
+
+    /// Health and the most of it go up by that much, or down again; the body with it.
+    fn grow(&mut self, up: bool, by: f32) {
+        let by = if up { by } else { 1.0 / by };
+        self.health *= by;
+        self.most *= by;
+        let size = if self.pristine { PRISTINE_SIZE } else { 1.0 };
+        (self.scale, self.mass) = Stats::body(self.most, size);
+    }
+
+    pub fn is_stunned(&self) -> bool {
+        self.stun > 0.0
+    }
+
+    /// StunHandler.AddStun
+    pub fn stunned(&mut self, time: f32) {
+        if !self.is_stunned() {
+            self.vel = V2::ZERO;
+        }
+        self.stun = self.stun.max(time);
+    }
+
+    /// E_StunOverTime sticks to them.
+    pub fn dazzled(&mut self, size: f32) {
+        self.dazzle_left = DAZZLE_LASTS * size;
+        self.dazzle_wait = FRAME + DAZZLE_EVERY;
     }
 
     /// PlayerJump.Jump
@@ -371,9 +536,9 @@ impl Player {
         self.grounded = false;
         self.on_wall = false;
         self.jumps = JUMPS - 1;
-        self.vel += way * (JUMP * JUMP_PUSH);
+        self.vel += way * (self.jumps_by() * JUMP * JUMP_PUSH);
         if !off_wall {
-            self.vel.x += JUMP_ALONG * self.vel.x;
+            self.vel.x += self.jumps_by() * JUMP_ALONG * self.vel.x;
         }
     }
 
@@ -415,16 +580,108 @@ impl Player {
                 self.pos = inside;
             } else {
                 self.pushed(back * EDGE_PUSH);
-                self.health -= EDGE_DAMAGE;
+                self.take(EDGE_DAMAGE, None, true);
             }
+        }
+    }
+
+    /// CharacterStatModifiers.RPCA_AddSlow
+    pub fn slowed(&mut self, slow: f32, fast: bool) {
+        let more = (slow - self.slow).clamp(0.0, 1.0);
+        self.vel = self.vel * (1.0 - more);
+        self.since_ground *= 1.0 - more;
+        if fast {
+            self.fast_left = self.fast_left.max(slow).min(1.0);
+        } else {
+            self.slow_left = self.slow_left.max(slow).min(10.0);
+        }
+    }
+
+    /// HealthHandler.TakeDamage. Gives what it does at once. Not `lethal`: the last of the health stays.
+    pub fn take(&mut self, damage: f32, by: Option<usize>, lethal: bool) -> f32 {
+        if self.stats.hurt_over > 0.0 {
+            return self.take_over(damage, self.stats.hurt_over, SLOW_HURT_EVERY, by);
+        }
+        self.health -= damage;
+        if !lethal {
+            self.health = self.health.clamp(1.0, self.most);
+        }
+        damage
+    }
+
+    /// DamageOverTime: the first bit at once, whose size it gives.
+    pub fn take_over(&mut self, damage: f32, time: f32, every: f32, by: Option<usize>) -> f32 {
+        let each = damage / time * every;
+        self.hurts.push(Hurt {
+            all: damage,
+            done: each,
+            each,
+            every,
+            wait: every,
+            by,
+        });
+        self.health -= each;
+        each
+    }
+
+    /// The bits of damage that are due now: how much, and by whom. A block keeps them off, and they are lost.
+    pub fn hurt_step(&mut self, time: f32, mut done: impl FnMut(f32, usize)) {
+        let blocked = self.block.on();
+        let health = &mut self.health;
+        self.hurts.retain_mut(|hurt| {
+            hurt.wait -= time;
+            if hurt.wait > 0.0 {
+                return true;
+            }
+            if hurt.done >= hurt.all {
+                return false;
+            }
+            hurt.wait = hurt.every;
+            hurt.done += hurt.each;
+            if !blocked {
+                *health -= hurt.each;
+                if let Some(by) = hurt.by {
+                    done(hurt.each, by);
+                }
+            }
+            true
+        });
+    }
+
+    /// CharacterStatModifiers.DealtDamage: what doing damage gives back. `own`: it was done to oneself.
+    pub fn dealt(&mut self, damage: f32, own: bool) {
+        if !self.up() {
+            return;
+        }
+        if self.stats.has(Does::Scavenger) {
+            self.gun.refill(&self.stats);
+        }
+        if own {
+            return;
+        }
+        self.health = (self.health + damage * self.stats.life_steal).min(self.most);
+        self.since_dealt = 0.0;
+        self.refresh_damage += damage;
+        if self.stats.has(Does::Refresh)
+            && self.refresh_damage > REFRESH_DAMAGE
+            && self.refresh_wait <= 0.0
+        {
+            self.refresh_damage = 0.0;
+            self.refresh_wait = REFRESH_WAIT;
+            self.block.wait = 0.0;
         }
     }
 
     /// HealthHandler.TakeForce, in speed rather than force.
     pub fn pushed(&mut self, speed: V2) {
+        self.pushed_as(speed, LIFT_COUNTS);
+    }
+
+    /// `counts`: how much of it holds off the gravity.
+    pub fn pushed_as(&mut self, speed: V2, counts: f32) {
         self.vel += speed;
         if speed.y > 0.0 {
-            self.since_ground -= speed.y * MASS * PUSH_LIFTS;
+            self.since_ground -= speed.y * counts * PUSH_LIFTS;
         }
         self.since_ground = self.since_ground.clamp(PUSH_LIFTS_MOST, 100.0);
     }
@@ -442,12 +699,33 @@ impl Player {
                     shoot_now,
                     block: block_key,
                     block_now,
+                    held: [held_jump, held_shoot, held_block],
                 },
             pos,
             was,
             vel,
+            stats,
+            most,
             scale,
+            mass,
             health,
+            hurts,
+            slow,
+            slow_left,
+            fast_left,
+            silence,
+            stun,
+            dazzle_left,
+            dazzle_wait,
+            since_dealt,
+            brawling,
+            tasting,
+            pristine,
+            chasing,
+            refresh_damage,
+            refresh_wait,
+            ashes,
+            lives_left,
             fallen,
             grounded,
             touched_ground,
@@ -471,8 +749,21 @@ impl Player {
             sum.vec2(&(*v).into());
         }
         for n in [
+            most,
             scale,
+            mass,
             health,
+            slow,
+            slow_left,
+            fast_left,
+            silence,
+            stun,
+            dazzle_left,
+            dazzle_wait,
+            since_dealt,
+            refresh_damage,
+            refresh_wait,
+            ashes,
             since_ground,
             since_jump,
             since_wall,
@@ -482,6 +773,13 @@ impl Player {
             sum.f32(*n);
         }
         for yes in [
+            brawling,
+            tasting,
+            pristine,
+            chasing,
+            held_jump,
+            held_shoot,
+            held_block,
             fallen,
             jump,
             jump_now,
@@ -497,11 +795,27 @@ impl Player {
             sum.u32(u32::from(*yes));
         }
         sum.u32(*jumps as u32);
+        sum.u32(*lives_left as u32);
         sum.u32(*through_walls as u32);
         for leg in legs {
             leg.checksum(sum);
         }
         gun.checksum(sum);
+        stats.checksum(sum);
+        for Hurt {
+            all,
+            done,
+            each,
+            every,
+            wait,
+            by,
+        } in hurts
+        {
+            for n in [all, done, each, every, wait] {
+                sum.f32(*n);
+            }
+            sum.u32(by.map_or(0, |by| by as u32 + 1));
+        }
         block.checksum(sum);
     }
 }
