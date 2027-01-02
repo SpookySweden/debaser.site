@@ -186,8 +186,9 @@ function growing(s: State): void {
     if (f.know > keeps) {
       const was = f.know;
       f.know -= CENTURIES * KNOW.forgets * (f.know - keeps);
-      if (was >= KNOW.most && f.know < KNOW.most && f.within < 0) because(s, 'forgot', { who: f.id, sun: f.home, much: 1 - keeps, because: f.lostGoods?.cause ?? f.lostSuns?.cause ?? -1 });
-    }
+      // (Told once; again only if they had learnt it all anew in between.)
+      if (was >= KNOW.most && f.know < KNOW.most && f.within < 0 && !f.forgot) f.forgot = because(s, 'forgot', { who: f.id, sun: f.home, much: 1 - keeps, because: f.lostGoods?.cause ?? f.lostSuns?.cause ?? -1 }) >= 0;
+    } else if (f.know > 0.9) f.forgot = false;
     if (f.heart < 0.3) f.know = Math.max(KNOW.start, f.know * (1 - (1 - KNOW.lost) * CENTURIES));
   }
 }

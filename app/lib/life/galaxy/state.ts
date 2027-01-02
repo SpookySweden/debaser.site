@@ -76,6 +76,7 @@ export type Folk = {
   pressed: Map<number, number>;
   raid: { to: Year; takes: number }[];
   lostGoods: { cause: number; year: Year; much: number } | null;
+  forgot: boolean;
   /** The last sickness that took many of them. */
   blow: { cause: number; year: Year } | null;
   lostSuns: { cause: number; year: Year; much: number } | null;
@@ -209,7 +210,7 @@ export function begin(s: State, home: number, values: Values, know: number, pare
   const f: Folk = {
     id, row, alive: true, home, values, mind: new Memories(MIND, { min: -10, max: 10 }), know, heart: 0.8, numbers: 0, room: 0, food: 0, wont: 0, ahead: 1, weary: 0, one: ONE.start, danger: 0, remembered: -1e9,
     suns: [], been: new Set([home]), reach: null, reachKnow: 0, touch: new Map(), touchAt: -1, next: s.year, rolls: 0, last: { kind: '', on: -1 }, tried: new Map(), known: [], wars: [], bonds: [],
-    within: -1, seat: -1, young: 0, hunger: -1, strain: new Map(), pressed: new Map(), raid: [], lostGoods: null, blow: null, lostSuns: null, shut: new Map(), builds: null,
+    within: -1, seat: -1, young: 0, hunger: -1, strain: new Map(), pressed: new Map(), raid: [], lostGoods: null, blow: null, forgot: false, lostSuns: null, shut: new Map(), builds: null,
   };
   s.folk.push(f);
   s.live.push(f);
