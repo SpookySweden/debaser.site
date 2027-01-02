@@ -415,6 +415,23 @@ async function main() {
       await until(async () => /^IT FALLS INTO /.test(await ahead()), '[ STOP ]: it falls');
       await undo.click();
       await until(same('speed'), '[ UNDO ]');
+      // BODY EDITOR B9: GOES ROUND, where a heavier world can hold it.
+      const rounds = page.locator('[data-inspect-row="circles"] button');
+      if ((await rounds.count()) > 1) {
+        await oneLine('the motion tab with GOES ROUND');
+        const name = (await rounds.nth(1).innerText()).trim();
+        await picture('b9-card-goes-round');
+        await rounds.nth(1).click();
+        await until(async () => / · ROUND /.test((await card())?.line ?? ''), `GOES ROUND ${name}: its card says so`);
+        await sleep(4000);
+        assert.match((await card()).line, / · ON RAILS · ROUND /, 'four seconds on, still round it');
+        await shot('b9-goes-round');
+        const said = (await card()).line;
+        await undo.click();
+        await until(async () => !/ · ROUND /.test((await card())?.line ?? ' · ROUND ') && /ON RAILS/.test((await card()).line), 'taken back: round its sun');
+        await until(same('distance'), 'as far out as it was');
+        console.log(`  ok  GOES ROUND ${name}: "${said}", and taken back`);
+      } else console.log('      no heavier world here can hold this one: no GOES ROUND row');
       await page.locator('[data-inspect-tab="body"]').click();
       for (const what of ['remove', 'nova']) {
         await does(what).click();
@@ -684,7 +701,8 @@ async function main() {
       await tab('distance');
       await typeIn('distance', '*1.06');
       assert.doesNotMatch((await card()).line, /LOOSE/, 'still on its rails');
-      const keys = ['axis', 'distance', 'speed', 'mass'];
+      // (Not its SPEED: on a stretched orbit that is another at every moment.)
+      const keys = ['axis', 'distance', 'stretch', 'year', 'mass'];
       const was = await read(keys);
       assert.ok(was['axis marked'] === 1 && was['distance marked'] === 1, `both marked as set (${JSON.stringify(was)})`);
       await shot('b10-rails-saved');

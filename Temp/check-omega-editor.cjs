@@ -5,6 +5,7 @@
  *   NUMBERS  edits of a body that is loose already, taken back one by one: its own numbers, its look and its speed; a moon taken away comes back, held, one added goes
  *   DRAG     a slider dragged is one step; twenty steps are kept; RESET still goes all the way after an undo, and leaves nothing to undo
  *   PASTE    a body made another: its card reads the same, its orbit stays; one undo takes all of it back; a sun can't be made of rock
+ *   HOST     a world set going round a heavier one: it stays round that one, its moons with it and the others on their orbits; without its rail gravity alone keeps it; its line in the picture holds still; saved and loaded, taken back, sent home, its host removed
  *   SCENE    a galaxy with every kind of edit in it, saved and loaded: on a page opened afresh, over what was set since, and twice over, it is the one saved, to the last bit, goes on as it does, and RESET goes back to the universe's own
  *   GONE     a step on a body swallowed since is passed over
  *   ONE FREE an edit that sets one body loose: the rest of its system goes on round its sun on its own orbits, to a hair, and the card says so; its moons stay with it; a heavy body dropped among them, and they let go
@@ -39,6 +40,12 @@ const PLANTS = {
   'a try is done': ['edit-live.ts', '  live.trying = { key, value, es,', '  editLive(live, galaxy, key, value); live.trying = { key, value, es,', /AHEAD/],
   'the blown sun keeps its worlds': ['edit-model.ts', 'export const NOVA_KICK = 7;', 'export const NOVA_KICK = 0;', /KEYS/],
   'what is removed stays away': ['edit-live.ts', '        if (away.includes(one) && p !== undefined) {', '        if (false) {', /NUMBERS|KEYS/],
+  'its moons stay behind': ['edit-live.ts', "    if (key === 'circles' && b.parent === live.id &&", "    if (key === 'nothing' && b.parent === live.id &&", /HOST/],
+  'its host lets it fall': ['edit-live.ts', "  if (host?.kind === PLANET) linkMoon(", "  if (false) linkMoon(", /HOST/],
+  'its line goes wild': ['loose.ts', '    if (host !== undefined) writeRail(w.planet,', '    if (false) writeRail(w.planet,', /HOST/],
+  'set too near': ['edit-model.ts', '=> 1.2 * (reachesTo(state, host) + reachesTo(state, b));', '=> 0.3 * (reachesTo(state, host) + reachesTo(state, b));', /HOST/],
+  'a loaded one is its sun\'s': ['edit-live.ts', "    const parent = b.role === 'planet' ? roundOf(live, f, b) : b.parent;", '    const parent = b.parent;', /HOST/],
+  'it goes with its host': ['edit-model.ts', '        one.parent = sun.id;\n', '', /HOST/],
   'rails are not saved': ['scene-live.ts', '    edits,\n    books,\n  };', '    books,\n  };', /SCENE/],
   'the book is not saved': ['scene-live.ts', '    edits,\n    books,\n  };', '    edits,\n  };', /SCENE/],
   'loaded worlds all loose': ['scene-live.ts', '    if (round !== null) railIn(f, raw.rail, round);', '', /SCENE/],
@@ -496,6 +503,120 @@ function run(plant, want = plant?.[3]) {
     assert.equal(numbers(k), made, 'and all of it taken back');
     return `${id} stopped, let loose, removed and blown up, its sun blown up (worlds ${out.map((d) => d.toFixed(1)).join(', ')} times as far after 2 s), each taken back`;
   });
+  named('HOST', () => {
+    const SL = at('cyclical/scene-live');
+    const place = own.lib('starfieldplus/universe.ts').placeOnOrbit;
+    for (const g of sky.sb.free) g.alive = false;
+    step(1);
+    const gap = (f, g) => Math.hypot(f.x - g.x, f.y - g.y, f.z - g.z);
+    /** Each world that can go round another, with what its row offers. */
+    const able = [];
+    sky.systems.forEach((s, k) => {
+      if (!one(k) || sky.sb.how[k] !== P.WHOLE) return;
+      const es = E.makeEditState(sky.systems, bodies, k, ST.simTime(sky));
+      for (let p = 0; p < s.planets.length; p += 1) {
+        const r = E.cardOf(es, `s${k}p${p}`)?.rows.find((x) => x.key === 'circles');
+        if (r !== undefined) able.push({ k, p, hosts: r.options.slice(1).map((o) => o.value), moons: s.planets[p].moons.length });
+      }
+    });
+    const systems = new Set(able.map((a) => a.k));
+    assert.ok(systems.size >= 20, `${systems.size} systems have a world that can go round another`);
+    const withMoons = able.filter((a, n) => a.moons > 0 && able.findIndex((b) => b.k === a.k && b.moons > 0) === n);
+    const some = withMoons.slice(0, 2).concat(able.filter((a, n) => able.findIndex((b) => b.k === a.k) === n && !withMoons.slice(0, 2).some((w) => w.k === a.k)).slice(0, 4));
+    let [most, freely] = [0, 0];
+    for (const [n, { k, p, hosts }] of some.entries()) {
+      const id = `s${k}p${p}`;
+      const live = openOn(k, id);
+      const made = numbers(k);
+      const marked = marks(live);
+      const rail = { ...sky.systems[k].planets[p] };
+      set(live, 'circles', hosts[0]);
+      assert.ok(live.taken, 'its system is off its rails');
+      const [f, host] = [live.bound.get(id), live.bound.get(hosts[0])];
+      const mine = [...live.bound].filter(([name]) => name.startsWith(`${id}m`)).map(([, m]) => m);
+      const from = gap(f, host);
+      const moonsAt = mine.map((m) => gap(m, f));
+      assert.ok(f.rail !== undefined && f.railOf === host.id, 'on an orbit round that world');
+      mine.forEach((m) => assert.ok(gap(m, f) < from, 'its moons came with it'));
+      const others = [...live.bound].filter(([name, g]) => /p\d+$/.test(name) && g !== f).length;
+      const line = sky.systems[k].planets[p].a;
+      let wild = 0;
+      for (let i = 0; i < 20; i += 1) {
+        step(15);
+        assert.ok(f.alive && host.alive, `${id}: both there`);
+        most = Math.max(most, Math.abs(gap(f, host) / from - 1));
+        wild = Math.max(wild, Math.abs(sky.systems[k].planets[p].a / line - 1));
+      }
+      assert.ok(most < 1e-6, `${id} five seconds on, as far from it as it was set (${most.toExponential(1)} off)`);
+      assert.ok(wild < 0.02, `${id}: its line in the picture holds still (${wild.toFixed(3)})`);
+      assert.equal([...live.bound].filter(([name, g]) => /p\d+$/.test(name) && g !== f && g.alive && g.rail !== undefined).length, others, 'every other world on its orbit');
+      mine.forEach((m, i) => assert.ok(m.alive && gap(m, f) < 2.5 * moonsAt[i], 'its moons still with it'));
+      const card = sent(live).card;
+      assert.match(card.line, / · ON RAILS · ROUND /, `its card says so: ${card.line}`);
+      assert.equal(card.rows.find((r) => r.key === 'moons').value, mine.length, 'and counts its own moons');
+      live.id = hosts[0];
+      assert.equal(sent(live).card.rows.find((r) => r.key === 'circles'), undefined, 'its host goes round nobody but the sun');
+      live.id = id;
+      if (n < 2) {
+        // Saved, and loaded on a page opened afresh.
+        const kept = JSON.parse(JSON.stringify([SL.galaxyOut(sky, -1, null, null), SL.bodiesOut(sky.sb).bodies]));
+        const fresh = ST.newStars(env.w, env.h, { systems: JSON.parse(asMade), holes: sky.holesBorn, span: sky.span, features: sky.features, atlas: null });
+        Object.assign(fresh.sb, { stepper: sky.sb.stepper, mostFree: sky.sb.mostFree });
+        SL.putBack(fresh, kept[0], kept[1]);
+        ST.stepStars(fresh, v, env);
+        const mate = fresh.sb.free.find((x) => x.alive && x.part?.k === k && x.part.p === p && x.part.m < 0);
+        Object.assign(mate, { sx: 60, sy: 40, sr: 3 });
+        const loaded = EL.openEdit(fresh, 60, 40, null);
+        assert.equal(loaded.id, id);
+        assert.equal(EL.cardLive(loaded, fresh).card.line, card.line, 'loaded: round the same world');
+      }
+      // Its rail taken away: the world's own pull, and the sun's, and nothing else.
+      for (const x of [f, ...mine]) for (const key of ['rail', 'railAt', 'railM', 'railBy', 'railOf']) delete x[key];
+      step(300);
+      const held = f.alive && host.alive && gap(f, host) < 2 * from;
+      assert.ok(held, `${id}: five seconds more with no rail, gravity alone keeps it (${(gap(f, host) / from).toFixed(2)} times as far)`);
+      freely += 1;
+      EL.undoLive(live, sky);
+      step(1);
+      assert.ok(!live.taken, 'taken back');
+      assert.equal(numbers(k), made, 'as made');
+      // Sent home by its own key, off the rails by another first.
+      const other = sky.systems[k].planets.findIndex((_, q) => q !== p && `s${k}p${q}` !== hosts[0]);
+      if (other >= 0) {
+        live.id = `s${k}p${other}`;
+        set(live, 'rails', 'loose');
+        live.id = id;
+        const before = live.bound.get(id).railOf;
+        set(live, 'circles', hosts[0]);
+        step(5);
+        EL.undoLive(live, sky);
+        step(5);
+        const sun = live.bound.get(`s${k}`);
+        const at3 = () => { const w = place(rail, ST.orbitTime(sky, k), { x: 0, y: 0, z: 0 }); const g = live.bound.get(id); return Math.hypot(g.x - sun.x - w.x, g.y - sun.y - w.y, g.z - sun.z - w.z) / rail.a; };
+        assert.equal(live.bound.get(id).railOf, before, 'taken back among loose ones: round its sun');
+        assert.ok(at3() < 0.05, `and where it was (${at3().toFixed(3)})`);
+        set(live, 'circles', hosts[0]);
+        step(5);
+        set(live, 'circles', `s${k}`);
+        step(5);
+        assert.ok(at3() < 1e-3, `[ ITS SUN ]: on the orbit it was made with (${at3().toExponential(1)})`);
+        assert.equal(ML.moonLinkOf(live.bound.get(id)), undefined, 'and held by no world');
+        // Its host taken away: it is left.
+        set(live, 'circles', hosts[0]);
+        live.id = hosts[0];
+        set(live, 'end', 'remove');
+        step(5);
+        assert.ok(live.bound.get(id)?.alive, 'its host removed, it is still there');
+        live.id = id;
+        assert.match(sent(live).card.line, /LOOSE/, 'let go');
+      }
+      EL.resetLive(live, sky);
+      step(1);
+      assert.equal(numbers(k), made, 'RESET: as made');
+      assert.equal(marks(live), marked);
+    }
+    return `${able.length} worlds of ${systems.size} systems can; ${some.length} set round another, ${most.toExponential(1)} off after five seconds, ${freely} held by gravity alone for five more; loaded, taken back, sent home, its host removed`;
+  });
   named('SCENE', () => {
     const [SL, SC, T] = ['cyclical/scene-live', 'cyclical/scenes', 'starfieldplus/turns'].map(at);
     for (const g of sky.sb.free) g.alive = false;
@@ -524,6 +645,8 @@ function run(plant, want = plant?.[3]) {
     assert.ok(thrown.taken, 'one thrown out');
     thrown.id = `s${c.k}p${sky.systems[c.k].planets.findIndex((_, q) => q !== c.p)}`;
     set(thrown, 'air', 12);
+    set(thrown, 'axis', -37);
+    assert.ok(thrown.bound.get(thrown.id).look?.axis !== undefined, 'a look set on one that is off the rails');
     const undone = openOn(d.k, `s${d.k}p${d.p}`);
     set(undone, 'axis', 5);
     EL.undoLive(undone, sky);

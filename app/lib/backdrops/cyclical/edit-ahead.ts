@@ -52,7 +52,7 @@ const reachOf = (b: EditBody, r: number): number => (b.type === 'hole' ? b.r * H
 
 function fly(state: EditState, b: EditBody, round: EditBody, pull: (b: EditBody) => number): Ahead {
   // (A moon is held by its world alone, as in the sandbox: with all its moon-holding mass. `holdMoons`.)
-  const moon = b.role === 'moon';
+  const moon = round.role !== 'sun';
   // (Seen from its sun, which it pulls too, with all its moons: the two fall toward each other.)
   const own = moon ? 0 : [b, ...state.bodies.filter((one) => one.parent === b.id)].reduce((sum, one) => sum + pull(one), 0);
   const mu = G * ((moon ? Math.max(round.m, MASS_PER_RADIUS * round.r) : pull(round)) + own);
