@@ -31,12 +31,20 @@ async function waiting(ask) {
   return queued === undefined || running === undefined ? null : { queued, running };
 }
 
-/** How many JOBS run there now (many asks: for counting by hand, `fleet.cjs --count`). Null when it cannot be told. */
+/**
+ * How many JOBS run there now (many asks: for counting by hand, `fleet.cjs --count`). Null when it cannot be told.
+ * Runs GitHub calls "queued" are looked into as well: one may have jobs running while others wait (2027-01-02: counted
+ * without them, 23 running read as 12).
+ */
 async function jobsRunning(ask) {
-  const runs = (await ask('actions/runs?status=in_progress&per_page=100'))?.workflow_runs;
-  if (!runs) return null;
+  const runs = new Map();
+  for (const status of ['in_progress', 'queued']) {
+    const list = (await ask(`actions/runs?status=${status}&per_page=100`))?.workflow_runs;
+    if (!list) return null;
+    for (const run of list) runs.set(run.id, run);
+  }
   let n = 0;
-  for (const run of runs) {
+  for (const run of runs.values()) {
     const jobs = (await ask(`actions/runs/${run.id}/jobs?per_page=100`))?.jobs;
     if (!jobs) return null;
     n += jobs.filter((job) => job.status === 'in_progress').length;

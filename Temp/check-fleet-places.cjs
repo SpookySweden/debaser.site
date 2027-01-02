@@ -33,7 +33,8 @@ const here = 'https://github.com/owner/debaser.site.git';
   const api = (answers) => async (p) => { asks.push(p); return answers(p); };
   ok('a look is two asks: how many runs wait, how many run', JSON.stringify(await waiting(api((p) => ({ total_count: p.includes('queued') ? 3 : 7 })))) === '{"queued":3,"running":7}' && asks.length === 2);
   ok('an answer that did not come is "could not be asked", never "nothing waits"', (await waiting(api((p) => (p.includes('queued') ? { total_count: 0 } : null)))) === null);
-  ok('counting by hand counts the jobs that run, not the runs', (await jobsRunning(api((p) => (p.includes('/jobs') ? { jobs: [{ status: 'in_progress' }, { status: 'queued' }, { status: 'in_progress' }, { status: 'completed' }] } : { workflow_runs: [{ id: 1 }, { id: 2 }] })))) === 4);
+  const jobsApi = api((p) => (p.includes('/jobs') ? { jobs: [{ status: 'in_progress' }, { status: 'queued' }, { status: 'in_progress' }, { status: 'completed' }] } : { workflow_runs: p.includes('status=queued') ? [{ id: 3 }, { id: 2 }] : [{ id: 1 }, { id: 2 }] }));
+  ok('counting by hand counts the jobs that run, in runs called "queued" too, and each run once', (await jobsRunning(jobsApi)) === 6);
 
   const fleet = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'fleet.cjs'), 'utf8');
   // Only fleet/ branches are ever pushed, to either place: every push in the waiter names refs/heads/<a fleet branch>.
