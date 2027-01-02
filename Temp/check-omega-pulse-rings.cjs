@@ -36,8 +36,8 @@ function pulseFrom(N, f) {
   for (let slot = Math.floor((from - epoch) / own.S.REALM.slot); ; slot += 1) { const at = epoch + own.S.realmStart(slot); if (at > from + 500) return at; }
 }
 /** Two rides of one sky side by side, through the moments `times` (ms from the pulse's beginning): `see(ms, lit, dark, shown, ask)`, its pictures with the pulse and without. */
-function ride(N, f, zoom, times, see, still = false) {
-  const pulse = pulseFrom(N, f), E = own.V.surveyEngine, sides = [true, false].map((on) => {
+function ride(N, f, zoom, times, see, still = false, both = [true, false]) {
+  const pulse = pulseFrom(N, f), E = own.V.surveyEngine, sides = both.map((on) => {
     const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: 0, ...(still ? { still: true } : {}) }, values = own.values({ minutes: 10 }), px = new Uint32Array(w * h);
     own.clock.now = pulse + times[0] - 100;
     const state = E.init(env, values), { root, rails } = state.cosmos, rest = 1 / own.spreadAt(rails.f);
@@ -51,7 +51,7 @@ function ride(N, f, zoom, times, see, still = false) {
     own.clock.now = pulse + ms;
     for (const one of sides) { B.PULSED.on = one.on; E.step(one.state, one.values, one.env); one.px.fill(0); E.render(one.state, one.values, one.px, own.palette, one.env); }
     B.PULSED.on = true;
-    if (times.includes(ms)) see(ms, sides[0].px, sides[1].px, B.LAST.shown, B.LAST.ask, sides[0].state.cosmos.rails.f);
+    if (times.includes(ms)) see(ms, sides[0].px, sides[1].px, B.LAST.shown, B.LAST.ask, sides[1].state.cosmos.cycle);
   }
 }
 const { SETTLE } = own.lib('cyclical/momentum.ts'), { roomAt, RING } = O, RISE = Array.from({ length: 20 }, (_, n) => 1 + Math.round((n * 1000) / 60)), COOLS = [500, 1000, 2000, 3500, 5000];
@@ -61,6 +61,11 @@ const reach = (d) => d.r * roomAt(d.r) * (RING.ring + RING.uneven);
 function* copies(one, ask) { for (const kx of ask.ws > 0 ? [-1, 0, 1] : [0]) for (const ky of ask.hs > 0 ? [-1, 0, 1] : [0]) yield one.discs.map((d) => ({ ...d, x: d.x + kx * ask.ws, y: d.y + ky * ask.hs })); }
 const said = ([N, f, zoom], ms) => `universe ${N} at ${f}, ${zoom} times as near, ${ms} ms after it begins`;
 const claims = {
+  0() {
+    let [other, which] = [0, ''];
+    for (const s of SCENES) ride(...s, [...RISE, ...COOLS], (ms, a, b) => { for (let k = 0; k < a.length; k += 1) if (a[k] !== b[k]) { other += 1; which ||= `${said(s, ms)}, cell ${k % w},${Math.floor(k / w)}: ${(a[k] >>> 0).toString(16)} for ${(b[k] >>> 0).toString(16)}`; } }, false, [false, false]);
+    return `(the control: two rides without it differ in ${other} cells${which === '' ? '' : `, the first in ${which}`})`;
+  },
   1() {
     for (const s of SCENES) ride(...s, [-60, -1, SETTLE + 1, SETTLE + 200], (ms, a, b) => { let other = 0; for (let k = 0; k < a.length; k += 1) if (a[k] !== b[k]) other += 1; assert.equal(other, 0, `${said(s, ms)}: ${other} cells are another`); });
     return `${SCENES.length} skies: the same picture before it and from ${SETTLE} ms on`;
@@ -76,9 +81,11 @@ const claims = {
     return `${lit} cells brighter, none added, none darker`;
   },
   3() {
-    const seen = { tiny: 0, large: 0 };
-    for (const s of SCENES) ride(...s, [34, 167, 1000], (ms, a, b, shown, ask) => {
+    const seen = { tiny: 0, large: 0, bare: 0 };
+    for (const s of SCENES) ride(...s, [34, 167, 1000], (ms, a, b, shown, ask, cycle) => {
       for (const one of shown) for (const discs of copies(one, ask)) {
+        // (One that has eaten next to nothing has no ring, and nothing that could burn.)
+        const ring = B.tinyDots(cycle, one.id)?.n; if (ring !== undefined && ring < 8) { seen.bare += 1; continue; }
         let [there, brighter] = [0, 0];
         for (const d of discs) { const far = reach(d); for (let y = Math.max(0, Math.floor(d.y - far)); y <= Math.min(h - 1, d.y + far); y += 1) for (let x = Math.max(0, Math.floor(d.x - far)); x <= Math.min(w - 1, d.x + far); x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > far) continue; const k = y * w + x; if (luma(b[k]) > 0) there += 1; if (luma(a[k]) > luma(b[k])) brighter += 1; } }
         if (there < 6) continue;
@@ -88,7 +95,7 @@ const claims = {
       }
     });
     assert.ok(seen.tiny > 100 && seen.large > 3, `only ${seen.tiny} tiny rings and ${seen.large} large ones seen`);
-    return `${seen.tiny} tiny rings and ${seen.large} large ones, each brighter in the third picture of it, at its peak and a second after`;
+    return `${seen.tiny} tiny rings and ${seen.large} large ones, each brighter in the third picture of it, at its peak and a second after (${seen.bare} times a hole had no ring)`;
   },
   4() {
     let far = 0;
@@ -122,7 +129,7 @@ if (argv.includes('--plants')) {
   process.exit(missed ? 1 : 0);
 }
 let red = 0;
-for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '1,2,3,4,5').split(',')) {
+for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '0,1,2,3,4,5').split(',')) {
   try { console.log(`ok  ${n}: ${claims[n]()}`); } catch (e) { red += 1; console.log(`RED ${n}: ${e.code === 'ERR_ASSERTION' ? e.message.split('\n')[0] : `crashed: ${e.stack}`}`); }
 }
 console.log(red ? 'RED' : 'GREEN');
