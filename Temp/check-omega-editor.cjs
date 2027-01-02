@@ -9,6 +9,7 @@
  *   GONE     a step on a body swallowed since is passed over
  *   ONE FREE an edit that sets one body loose: the rest of its system goes on round its sun on its own orbits, to a hair, and the card says so; its moons stay with it; a heavy body dropped among them, and they let go
  *   AHEAD    the path shown before a number is kept: nothing of the sky changes for it; kept, the body goes where it said, falls into what it said, at the second it said
+ *   POINTER  the crash drawn as a red cross where it is in the picture; out of it, or behind the camera, red arrowheads at the edge, on its side, pointing there
  *   KEYS     [ STOP ], [ LET LOOSE ], [ REMOVE ], [ BLOW UP ], on rails and off them, each taken back
  * node Temp/check-omega-editor.cjs [--claims SCENE,GONE: these alone, without the plants; each claim stands by itself] [--part 1/3: that share of the plants]
  * (A planted fault is run against the claims that have to catch it, and no others.)
@@ -33,6 +34,8 @@ const PLANTS = {
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
   'the path forgets the others': ['edit-ahead.ts', '      if (d2 < o.r * o.r) hit = o.b;', '', /AHEAD/],
   'the path falls slower': ['edit-ahead.ts', '  const mu = G * ((moon', '  const mu = 0.8 * G * ((moon', /AHEAD/],
+  'no pointer to it': ['edit-ahead.ts', '  if (way !== null) {', '  if (way !== null && false) {', /POINTER/],
+  'it points away': ['edit-ahead.ts', '{ x: right / long, y: down / long }', '{ x: -right / long, y: -down / long }', /POINTER/],
   'a try is done': ['edit-live.ts', '  live.trying = { key, value, es,', '  editLive(live, galaxy, key, value); live.trying = { key, value, es,', /AHEAD/],
   'the blown sun keeps its worlds': ['edit-model.ts', 'export const NOVA_KICK = 7;', 'export const NOVA_KICK = 0;', /KEYS/],
   'what is removed stays away': ['edit-live.ts', '        if (away.includes(one) && p !== undefined) {', '        if (false) {', /NUMBERS|KEYS/],
@@ -42,6 +45,7 @@ const PLANTS = {
   'what was set since stays': ['scene-live.ts', '    resetLooks(systems);\n', '', /SCENE/],
   'the edit is taken for made': ['scene-live.ts', ' readMade(systems, all, k);', ' void all;', /SCENE/],
   'saved off its rails': ['loose.ts', "  for (const k of [...(state.sb.loose?.keys() ?? [])]) dropLoose(state, k);\n  for (const one of looked.get(state.sb)?.values() ?? []) {", "  for (const one of looked.get(state.sb)?.values() ?? []) {", /SCENE/],
+  'a moon keeps its spin': ['edits.ts', "    keep(systems, k, body, ['spin', 'axis']);\n", '', /SCENE/],
   'its turning is thrown': ['turns.ts', '  else turnedOn.set(body, turn.on);', '', /SCENE/],
   'a loose look is lost': ['scene-live.ts', '    if (raw.look !== undefined) f.look = readLook(raw.look);', '', /SCENE/],
   'a dead body is asked': ['edit-live.ts', '    there: (to) => to.taken && (to.bound.has(id) || away.includes(id)),', '    there: () => true,', /GONE/],
@@ -64,6 +68,7 @@ function run(plant, want = plant?.[3]) {
   const v = own.values({ time: 1 });
   const sky = O.galaxyOf(GX.HOME_SEED, env);
   const asMade = JSON.stringify(sky.systems);
+  const madeList = at('starfieldplus/layers').bodiesOf(sky.systems).map((one) => JSON.stringify(one));
   const bodies = LY.bodiesOf(sky.systems);
   const step = (n) => { for (let i = 0; i < n; i += 1) ST.stepStars(sky, v, env); };
   step(3);
@@ -396,6 +401,50 @@ function run(plant, want = plant?.[3]) {
     assert.equal(meets.who, a.name, 'and says into whom');
     return `${id}: ${said}; fell in after ${t.toFixed(2)} s where ${ahead.seconds.toFixed(2)} was said, ${(100 * most / start).toFixed(1)} in 100 off its way`;
   });
+  named('POINTER', () => {
+    const A = own.lib('cyclical/edit-ahead.ts');
+    const [w, h] = [160, 100];
+    const palette = Object.fromEntries(own.lib('engine.ts').DYES.map((name) => [name, name === 'rose' ? 0xff3060ff : 0xffffffff]));
+    const U = own.lib('starfieldplus/universe.ts');
+    const was = { ...sky.camera };
+    const { aim, visit } = sky;
+    sky.aim = { x: 70, y: 46, r: 40 };
+    const sun = { x: 0, y: 0, z: 0 };
+    /** The red cells of a fall that ends `right`, `up`, `on` from the camera (its own axes). */
+    const reds = (right, up, on) => {
+      const c = sky.camera;
+      const to = (f, r, u) => c[f] + right * c[r[0]] + up * c[u[0]] + on * c[r[1]];
+      const end = [to('x', ['rx', 'fx'], ['ux']), to('y', ['ry', 'fy'], ['uy']), to('z', ['rz', 'fz'], ['uz'])];
+      const pixels = new Uint32Array(w * h).fill(0xff000000);
+      A.drawAhead({ path: [...end, ...end], end: 'falls', who: null, seconds: 1, near: 1, far: 1 }, sun, sky, pixels, palette, w, h);
+      const out = [];
+      pixels.forEach((ink, n) => { if (ink === palette.rose) out.push([n % w, Math.floor(n / w)]); });
+      return out;
+    };
+    const mid = (cells) => cells.reduce((m, [x, y]) => [m[0] + x / cells.length, m[1] + y / cells.length], [0, 0]);
+    U.aimCamera(sky.camera);
+    const on = 50;
+    const wide = (w / 2 / sky.camera.focal) * on;
+    const seen = mid(reds(wide * 0.3, 0, on));
+    assert.ok(Math.abs(seen[0] - w / 2 * 1.3) < 3 && Math.abs(seen[1] - h / 2) < 3, `in the picture: the cross is where it is (${seen.map((n) => n.toFixed(0))})`);
+    const sides = [];
+    for (const [what, right, up, depth, dx, dy] of [['right', 3, 0, on, 1, 0], ['left', -3, 0, on, -1, 0], ['above', 0, 3, on, 0, -1], ['below', 0, -3, on, 0, 1], ['behind, to the right', 1, 0, -on, 1, 0], ['behind, to the left and up', -1, 1, -on, -1, -1]]) {
+      const cells = reds(wide * right, wide * up, depth);
+      assert.ok(cells.length > 20, `${what}: arrowheads (${cells.length} cells)`);
+      const [x, y] = mid(cells);
+      const long = Math.hypot(dx, dy);
+      const along = ((x - sky.aim.x) * dx + (y - sky.aim.y) * dy) / long;
+      const across = ((x - sky.aim.x) * dy - (y - sky.aim.y) * dx) / long;
+      assert.ok(along > sky.aim.r * 0.5 && along < sky.aim.r && Math.abs(across) < 3, `${what}: at the edge on that side (${along.toFixed(0)} out, ${across.toFixed(0)} beside)`);
+      // (Its tip is the farthest out, and there it is narrowest.)
+      const far = cells.map(([a, b]) => [((a - sky.aim.x) * dx + (b - sky.aim.y) * dy) / long, Math.abs((a - sky.aim.x) * dy - (b - sky.aim.y) * dx) / long]).sort((p, q) => q[0] - p[0]);
+      assert.ok(Math.max(...far.slice(0, 4).map((c) => c[1])) <= 3 && Math.max(...far.map((c) => c[1])) >= 5, `${what}: it points that way`);
+      sides.push(what);
+    }
+    Object.assign(sky.camera, was);
+    Object.assign(sky, { aim, visit });
+    return `a cross in the picture; arrowheads ${sides.join(', ')}`;
+  });
   named('KEYS', () => {
     const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && sky.systems[a.k].planets.length >= 3)[2];
     const id = `s${k}p${p}`;
@@ -461,6 +510,10 @@ function run(plant, want = plant?.[3]) {
     const one3 = openOn(a.k, `s${a.k}p${a.p}`);
     set(one3, 'hold', 'radius');
     for (const [key, value] of [['air', 7], ['spin', 9], ['axis', 33], ['type', 'metal'], ['distance', row(one3, 'distance').value * 1.04], ['mass', row(one3, 'mass').value * 1.1]]) { set(one3, key, value); step(3); }
+    one3.id = LY.bodiesOf(sky.systems)[a.k].bodies.find((x) => x.planet === a.p && x.moon >= 0 && !x.madeByLife).id;
+    set(one3, 'spin', 14);
+    set(one3, 'axis', -20);
+    one3.id = `s${a.k}p${a.p}`;
     assert.ok(!one3.taken, 'on its rails');
     const star = openOn(b.k, `s${b.k}`);
     set(star, 'mass', row(star, 'mass').value * 1.05);
@@ -511,6 +564,7 @@ function run(plant, want = plant?.[3]) {
       if (f !== undefined) { Object.assign(f, { sx: 60, sy: 40, sr: 3 }); live = EL.openEdit(fresh, 60, 40, null); assert.equal(live.k, k, 'its own card'); }
       EL.resetLive(live, fresh);
       assert.equal(JSON.stringify(fresh.systems[k]), JSON.stringify(JSON.parse(asMade)[k]), `s${k}: RESET, as the universe made it`);
+      assert.equal(JSON.stringify(LY.bodiesOf(fresh.systems)[k]), madeList[k], `s${k}: RESET, its list of bodies as made, moons and all`);
     }
     // Over the same galaxy, other things set since: gone, and what was saved back.
     EL.resetLive(one3, sky);

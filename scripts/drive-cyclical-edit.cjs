@@ -350,6 +350,21 @@ async function main() {
       console.log('  ok  a sun blown up, and taken back');
     };
 
+    /** How many pixels of the sky, clear of the card, are in the dye of a coming crash, and where their middle is. */
+    const reds = async () => {
+      const sharp = require('sharp');
+      const edge = Math.floor((await cardBox())?.x ?? W);
+      const { data, info } = await sharp(await page.screenshot({ clip: { x: 0, y: 60, width: Math.max(200, edge - 4), height: H - 160 } })).raw().toBuffer({ resolveWithObject: true });
+      const want = [230, 0, 76];
+      const out = { n: 0, x: 0, y: 0 };
+      for (let i = 0; i < info.width * info.height; i += 1) {
+        if (want.some((ink, c) => Math.abs(data[i * info.channels + c] - ink) > 12)) continue;
+        out.n += 1;
+        out.x += i % info.width;
+        out.y += 60 + Math.floor(i / info.width);
+      }
+      return { n: out.n, x: out.x / Math.max(1, out.n), y: out.y / Math.max(1, out.n) };
+    };
     /** BODY EDITOR B7 and B9 on a world's card: a speed and a distance tried with the slider held, where that would take it drawn and said; let go, taken back; then the keys that end it. */
     const theAhead = async (at) => {
       await page.locator('[data-inspect-tab="motion"]').click();
@@ -387,6 +402,9 @@ async function main() {
       const falls = await ahead();
       assert.match(falls, /^LET GO AND IT FALLS INTO .+ IN .+/, `SPEED held at nought: ${falls}`);
       await shot('b7-falls');
+      // (Its sun is not in the picture from here: arrowheads at the edge say which way.)
+      const edge = await reds();
+      assert.ok(edge.n >= 60, `the crash is out of the picture: red arrowheads point to it (${edge.n} red pixels)`);
       await picture('b7-card-falls');
       await page.mouse.up();
       await until(async () => /^IT FALLS INTO /.test(await ahead()), 'let go: it falls, and the card goes on saying so');
@@ -415,6 +433,22 @@ async function main() {
         await sleep(1500);
       }
       await shot('b9-back');
+      // Stood back till its sun is in the picture too: the red cross where it would fall in.
+      await page.locator('[data-inspect-tab="motion"]').click();
+      await page.mouse.move(at.x, at.y);
+      for (let n = 0; n < 24 && !/ · SYSTEM$/.test(await title()); n += 1) { await page.mouse.wheel(0, 120); await sleep(350); }
+      for (let n = 0; n < 4; n += 1) { await page.mouse.wheel(0, 120); await sleep(350); }
+      await sleep(4000);
+      if ((await card()) !== null) {
+        const before = await reds();
+        await hold('speed', (low) => low);
+        const cross = await reds();
+        await shot('b7-cross');
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        console.log(`      from its system: ${cross.n} red pixels with the speed at nought, ${before.n} before, their middle at ${cross.x.toFixed(0)}, ${cross.y.toFixed(0)}`);
+        assert.ok(cross.n > before.n + 20, 'the crash is marked in red');
+      }
       console.log('  ok  [ STOP ], [ REMOVE ] and [ BLOW UP ], each taken back');
     };
 

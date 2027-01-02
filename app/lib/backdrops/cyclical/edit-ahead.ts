@@ -156,7 +156,25 @@ export function aheadWords(a: Ahead, sun: string): string {
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
 const spot: Vec = { x: 0, y: 0, z: 0 };
-/** The path as dots two cells apart and, where it falls into something, a cross of dots in the dye of a coming crash. `sun`: where the system's first sun is. */
+/** How far out from the middle of the bare desk the pointer to a crash out of sight stands (a share of what is bare), how long its arms are (cells), and how far apart its two are. */
+const POINTER = { out: 0.9, arm: 9, gap: 8 };
+/**
+ * Which way a crash at `there` lies that the picture does not show: a unit direction on the screen (x right, y down) from its middle; null when its cell is in the picture.
+ * Behind the camera too: the way one would turn to face it.
+ */
+export function wayTo(galaxy: StarState, there: Vec, w: number, h: number): { x: number; y: number } | null {
+  const { camera } = galaxy;
+  project(camera, there.x, there.y, there.z, w, h, where);
+  if (where.depth >= NEAR_PLANE && where.sx >= 0 && where.sy >= 0 && where.sx < w && where.sy < h) return null;
+  const [dx, dy, dz] = [there.x - camera.x, there.y - camera.y, there.z - camera.z];
+  const right = dx * camera.rx + dy * camera.ry + dz * camera.rz;
+  const down = -(dx * camera.ux + dy * camera.uy + dz * camera.uz);
+  const long = Math.hypot(right, down);
+  // (Dead behind: either way round is as far.)
+  return long > 1e-9 ? { x: right / long, y: down / long } : { x: 1, y: 0 };
+}
+
+/** The path as dots two cells apart and, where it falls into something, a cross of dots in the dye of a coming crash; where that is out of the picture, two dotted arrowheads at its edge that point there. `sun`: where the system's first sun is. */
 export function drawAhead(a: Ahead, sun: Vec, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
   const [line, red] = [dye(palette, 'white'), dye(palette, 'rose')];
   const { path } = a;
@@ -189,6 +207,18 @@ export function drawAhead(a: Ahead, sun: Vec, galaxy: StarState, pixels: Uint32A
     for (let d = 1; d <= dots; d += 1) put(lastX + ((x - lastX) * d) / dots, lastY + ((y - lastY) * d) / dots, line, closed ? 0.85 : 0.95 - (0.5 * n) / many);
     [lastX, lastY] = [x, y];
   }
-  if (a.end !== 'falls' || !cell(many - 1)) return;
+  if (a.end !== 'falls' || many < 1) return;
+  const seen = cell(many - 1);
+  const way = wayTo(galaxy, spot, w, h);
+  if (way !== null) {
+    const bare = Number.isNaN(galaxy.aim.x) ? { x: w / 2, y: h / 2, r: Math.min(w, h) / 2 } : galaxy.aim;
+    for (const back of [0, POINTER.gap]) {
+      const [x, y] = [bare.x + way.x * (bare.r * POINTER.out - back), bare.y + way.y * (bare.r * POINTER.out - back)];
+      // (Each arm goes back from the tip at half a right angle to the way it points.)
+      for (const side of [1, -1]) for (let d = 0; d <= POINTER.arm; d += 1) for (const wide of [0, 1]) put(x - (way.x + side * way.y) * d * Math.SQRT1_2 + wide, y - (way.y - side * way.x) * d * Math.SQRT1_2, red, 1);
+    }
+    return;
+  }
+  if (!seen) return;
   for (let d = -4; d <= 4; d += 1) for (const s of [d, -d]) for (const wide of [0, 1]) put(where.sx + d + wide, where.sy + s, red, 1);
 }

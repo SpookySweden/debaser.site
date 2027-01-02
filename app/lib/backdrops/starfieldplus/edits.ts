@@ -193,7 +193,11 @@ export function setLook(systems: readonly StarSystem[], k: number, id: string, l
   if (look.mass !== undefined) masses.set(body, look.mass);
   // SPIN and AXIS through TURNS (T5 folds in here), which keeps its own made values.
   if (m < 0 && (look.spin !== undefined || look.axis !== undefined)) setTurning(systems, k, p, look.spin ?? body.spin, look.axis ?? body.axis);
-  else if (look.spin !== undefined || look.axis !== undefined) Object.assign(body, { spin: look.spin ?? body.spin, axis: look.axis ?? body.axis });
+  else if (look.spin !== undefined || look.axis !== undefined) {
+    // (A moon's has no made values of its own there: kept here, for `[ RESET ]` and a saved scene.)
+    keep(systems, k, body, ['spin', 'axis']);
+    Object.assign(body, { spin: look.spin ?? body.spin, axis: look.axis ?? body.axis });
+  }
   return true;
 }
 
@@ -312,7 +316,7 @@ export function looksOut(systems: readonly StarSystem[]): KeptLook[] {
         const band = bands.get(planet);
         if (band !== undefined && band !== (isNum(first) ? first : planet.radius) > 0.36) look.band = band;
         Object.assign(look, turnOut(systems, k, p) ?? {});
-      }
+      } else for (const f of ['spin', 'axis'] as const) if (differs(body, f)) look[f] = body[f];
       if (Object.keys(look).length > 0) out.push({ k, id, ...look });
     }
   }
@@ -331,8 +335,9 @@ export function lookIn(systems: readonly StarSystem[], raw: unknown): void {
   if (!isNum(k) || typeof id !== 'string' || !reaches(systems, k, id)) return;
   const { spin, axis, ...look } = readLook(raw);
   const at = ID.exec(id) as RegExpExecArray;
-  setLook(systems, k, id, look);
-  if (at[2] === undefined || at[3] !== undefined) return;
+  const moon = at[3] !== undefined;
+  setLook(systems, k, id, moon ? { ...look, ...(spin === undefined ? {} : { spin }), ...(axis === undefined ? {} : { axis }) } : look);
+  if (at[2] === undefined || moon) return;
   const p = Number(at[2]);
   if (typeof band === 'boolean') bands.set(systems[k].planets[p], band);
   if (spin !== undefined && axis !== undefined) turnIn(systems, k, p, { spin, axis, ...(isNum(on) ? { on } : {}) });
