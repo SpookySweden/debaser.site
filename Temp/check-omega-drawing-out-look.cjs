@@ -130,11 +130,13 @@ if (PART > 0) {
       return 'NOT LOOKED AT: there is no origin/main here';
     }
     const changed = new Set(git('diff', '--name-only', base, '--', 'app').split('\n').filter(Boolean));
-    const old = site(false, (file, source) => {
+    // (Nor is the web's grid asked here, one for everybody since 2 January 2027: `check-omega-one-grid.cjs`. Each engine is told as soon as it is made.)
+    const ownGrid = (e) => { const { LADDER } = e.lib('cyclical/darkmatter.ts'); if (LADDER !== undefined) LADDER.on = false; return e; };
+    const old = ownGrid(site(false, (file, source) => {
       const name = path.relative(REPO, file).replace(/\\/g, '/');
       return changed.has(name) ? git('show', `${base}:${name}`) : source;
-    });
-    const [off, on] = [site(false), site(true)];
+    }));
+    const [off, on] = [ownGrid(site(false)), ownGrid(site(true))];
     const n = 456 + ((PART - 1) % 3);
     const same = (a, b, what) => {
       let k = 0;

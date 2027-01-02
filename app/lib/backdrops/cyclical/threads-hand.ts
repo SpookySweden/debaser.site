@@ -408,5 +408,5 @@ export function threadsHand(): (asked: ThreadsAsked) => ThreadsMade {
 /** The lists of an answer that go over whole, uncopied. */
 export function threadsParcels({ laid }: ThreadsMade): Transferable[] {
   if (laid === null) return [];
-  return [laid.x, laid.y, laid.ink, laid.luck, laid.pair, laid.taken, ...Object.values(laid.ways ?? {})].filter((list) => list !== null).map((list) => list.buffer as ArrayBuffer);
+  return [laid.x, laid.y, laid.ink, laid.luck, laid.pair, laid.taken, ...Object.values(laid.ways ?? {})].filter((list) => ArrayBuffer.isView(list)).map((list) => list.buffer as ArrayBuffer);
 }
