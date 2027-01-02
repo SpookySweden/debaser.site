@@ -10,3 +10,4 @@ crate-type = ["cdylib"]
 [dependencies]
 rounds-data.workspace = true
 rounds-core.workspace = true
+rounds-net.workspace = true

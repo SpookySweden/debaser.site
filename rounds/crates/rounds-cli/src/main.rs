@@ -15,15 +15,15 @@ use std::{fs, process::ExitCode};
 const PLAYERS: usize = 4;
 /// Two and two start side by side on it, so that they meet.
 const MAP: u32 = 9;
-/// Ten seconds.
-const TICKS: u32 = 1800;
+/// Half a minute: the cards are chosen first.
+const TICKS: u32 = 5400;
 
 /// Plays the inputs through the core: each frame, and the checksum after it.
 fn play<'a>(map: u32, seed: u32, inputs: impl Iterator<Item = &'a [Input]>) -> Vec<(Frame, u64)> {
     let mut world: Option<World> = None;
     inputs
         .map(|inputs| {
-            let world = world.get_or_insert_with(|| World::new(map, seed, inputs.len()));
+            let world = world.get_or_insert_with(|| World::with_cards(map, seed, inputs.len()));
             world.advance(inputs);
             (world.frame(inputs), world.checksum())
         })
@@ -36,6 +36,7 @@ fn trace(source: &str, map: u32, seed: u32, played: Vec<(Frame, u64)>) -> Trace 
         source: source.into(),
         frame_time: numbers::FRAME,
         map,
+        cards: true,
         seed,
         frames: played.into_iter().map(|(frame, _)| frame).collect(),
     }
@@ -96,6 +97,11 @@ fn read(path: &str) -> Result<Trace, String> {
     }
     if trace.map as usize >= rounds_data::maps::MAPS.len() {
         return Err(format!("{path}: there is no map {}", trace.map));
+    }
+    if !trace.cards {
+        return Err(format!(
+            "{path}: a trace without cards, which this does not play"
+        ));
     }
     let players = trace.frames.first().map_or(0, |f| f.inputs.len());
     if players == 0 {
@@ -181,6 +187,10 @@ mod tests {
         assert!(some(|f| f.projectiles.len() > 1), "hardly a shot");
         assert!(some(|f| f.players.iter().any(|p| p.blocking)), "no block");
         assert!(some(|f| f.players.iter().any(|p| p.hp < 50.0)), "no hit");
+        assert!(
+            some(|f| f.players.iter().all(|p| !p.cards.is_empty())),
+            "no card"
+        );
     }
 
     #[test]

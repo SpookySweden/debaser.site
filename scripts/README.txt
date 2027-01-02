@@ -177,7 +177,7 @@ drive-contained.cjs
 
 drive-rounds.cjs
 ----------------
-    node Temp/run-mock-drive.cjs scripts/drive-rounds.cjs     ROUNDS with real keys: it stands, runs, jumps (`rounds/README.md`)
+    node Temp/run-mock-drive.cjs scripts/drive-rounds.cjs     ROUNDS with real keys: it stands, runs, jumps, shoots, blocks (`rounds/README.md`)
 
 drive-watch-in-room.cjs
 -----------------------

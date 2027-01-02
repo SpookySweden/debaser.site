@@ -136,6 +136,8 @@ pub const EDGE_AGAIN: f32 = 0.1;
 pub const HEALTH: f32 = 100.0;
 /// HealthHandler.TakeForce: a push upwards also holds off the growing gravity, by its speed x this.
 pub const PUSH_LIFTS: f32 = 0.003;
+/// (The mass falls out of it but for this.)
+pub const LIFT_COUNTS: f32 = 100.0;
 pub const PUSH_LIFTS_MOST: f32 = -0.5;
 
 // The gun. GeneralInput, Aim, Holding, WeaponHandler, Gun and GunAmmo on WeaponBase.
@@ -147,12 +149,17 @@ pub const HAND: f32 = 1.0;
 pub const GUN_SPRING: f32 = 500.0;
 pub const GUN_DAMPING: f32 = 25.0;
 pub const GUN_AHEAD: f32 = 0.04;
-/// Gun.recoil x the time between shots: a push on the gun alone, never on the player.
-pub const GUN_KICK: f32 = 150.0 * BETWEEN_SHOTS;
+/// Gun.recoil, x the time between shots but at most 1: a push on the gun alone, never on the player.
+pub const GUN_KICK: f32 = 150.0;
 /// Gun.attackSpeed
 pub const BETWEEN_SHOTS: f32 = 0.3;
+/// WeaponHandler.Attack: a held trigger goes on by itself when shots are closer than this.
+pub const BY_ITSELF: f32 = 0.3;
 /// GunAmmo.maxAmmo and .reloadTime. An emptied gun reloads; so does one that hasn't fired for as long.
-pub const BULLETS: u32 = 3;
+pub const BULLETS: i32 = 3;
+/// ApplyCardStats: never more, and never less damage than this part.
+pub const BULLETS_MOST: i32 = 90;
+pub const DAMAGE_LEAST: f32 = 0.25;
 pub const RELOAD: f32 = 2.0;
 
 // A bullet. MoveTransform, RayCastTrail, ProjectileHit and RemoveAfterSeconds on Bullet_Base.
@@ -161,8 +168,9 @@ pub const BULLET_LIFT: f32 = 5.0;
 pub const BULLET_GRAVITY: f32 = 100.0;
 pub const BULLET_LIVES: f32 = 15.0;
 pub const BULLET_DAMAGE: f32 = 55.0;
-/// ProjectileHit.force, as the speed it gives a body of mass 100.
-pub const BULLET_PUSH: f32 = 5000.0 / MASS;
+/// ProjectileHit.force, x (damage / 55) ^ 2. On a body lighter than 100 it counts for as much less.
+pub const BULLET_PUSH: f32 = 5000.0;
+pub const BULLET_PUSH_MASS: f32 = 100.0;
 /// RayCastTrail.Start: the radius that hits a player is damage ^ 0.85 / 400 + 0.3. The ground is met by its middle.
 pub const BULLET_RADIUS_POWER: f32 = 0.85;
 pub const BULLET_RADIUS_PART: f32 = 1.0 / 400.0;
@@ -170,12 +178,94 @@ pub const BULLET_RADIUS: f32 = 0.3;
 /// Real time: it passes its own shooter this long, and whoever it met this long.
 pub const PASSES_SHOOTER: f32 = 0.2;
 pub const PASSES_MET: f32 = 0.3;
+/// Gun.getShootRotation and ApplyProjectileStats: what the spread does to the way and the speed of a bullet.
+pub const SPREAD_HALVES: f32 = 0.5;
+pub const SPREAD_SPEED: f32 = 50.0;
+pub const DRAG_MOST: f32 = 45.0;
+/// RayHitReflect: where a bullet goes on after a bounce, and what is left of the gain of the next one.
+pub const BOUNCE_AWAY: f32 = 0.1;
+pub const BOUNCE_GAIN_LEFT: f32 = 0.6;
+/// RayHitPoison: how often it hurts; and DamageOverTime for a body that takes its own damage slowly.
+pub const POISON_EVERY: f32 = 0.3;
+pub const SLOW_HURT_EVERY: f32 = 0.25;
+/// What a bullet that hurts over time does at once.
+pub const POISON_AT_ONCE: f32 = 1.0;
 /// ProjectileHit.RPCA_DoHit: who is hit loses this part of their speed first.
 pub const HIT_SLOWS: f32 = 0.1;
 
 // Block
 pub const BLOCK: f32 = 0.3;
 pub const BLOCK_AGAIN: f32 = 4.0;
+
+/// Block.timeBetweenBlocks, real time: a second block from a card follows after this.
+pub const BLOCK_ECHO: f32 = 0.2;
+
+// What cards do. Levels are AttackLevel.levelScaleM: what each card after the first adds.
+/// ObjectsToSpawn: how far off the ground, how much of the size comes from the damage, and what each more adds.
+pub const LEFT_OFF: f32 = 0.1;
+pub const LEFT_FROM_DAMAGE: f32 = 0.5;
+pub const LEFT_EACH: f32 = 0.7;
+pub const BOMB_SEEN: f32 = 0.35;
+/// StunPlayer on E_StunOverTime: how long each time, how often, and until when (x its size).
+pub const DAZZLE_STUN: f32 = 0.1;
+pub const DAZZLE_EVERY: f32 = 0.35;
+pub const DAZZLE_LASTS: f32 = 2.0;
+/// DealDamageToPlayer on A_DemonicPact: what each press costs, but never the last of it.
+pub const PACT_COSTS: f32 = 5.0;
+/// Teleport.distance, in ten steps, each only where a circle of this radius has room.
+pub const TELEPORT: f32 = 6.0;
+pub const TELEPORT_ROOM: f32 = 0.5;
+/// TrickShot on A_Grow
+pub const GROW: f32 = 4.0;
+pub const GROW_UNTIL: f32 = 40.0;
+/// Homing
+pub const HOMING: f32 = 350.0 * 0.025;
+pub const HOMING_TURN_DRAG: f32 = 0.05;
+pub const HOMING_DRAG: f32 = 5.0;
+pub const HOMING_ANGLE: f32 = 70.0;
+/// DodgeGround on A_Sneak
+pub const SNEAK_RAY: f32 = 3.0;
+pub const SNEAK_ASIDE: f32 = 0.3;
+pub const SNEAK: f32 = 20.0;
+/// BounceEffectRetarget: how long it waits after a bounce, real time; and MoveTransform.GetUpwardsCompensation.
+pub const RETARGET_WAIT: f32 = 0.1;
+pub const AIM_UP_POWER: f32 = 2.06;
+pub const AIM_UP: f32 = 0.012;
+/// Chase and ToggleStats: faster towards who is seen, within 70 degrees (the cosine of it).
+pub const CHASE_SPEED: f32 = 1.6;
+pub const CHASE_ANGLE: f32 = 0.342_020_14;
+/// StatsAfterDealingDamage
+pub const AFTER_DAMAGE: f32 = 3.0;
+pub const BRAWLER_HEALTH: f32 = 3.0;
+pub const TASTE_SPEED: f32 = 1.5;
+pub const TASTE_JUMP: f32 = 1.25;
+/// StatsWhenFullHP
+pub const PRISTINE_HEALTH: f32 = 5.0;
+pub const PRISTINE_SIZE: f32 = 0.85;
+pub const PRISTINE_ABOVE: f32 = 0.9;
+/// SpawnObjectOnDealDamage on A_Refresh, the wait in real time.
+pub const REFRESH_DAMAGE: f32 = 10.0;
+pub const REFRESH_WAIT: f32 = 0.5;
+/// DeathEffect.RespawnPlayer: 26 waits of 0.1 s, real time.
+pub const ASHES: f32 = 2.6;
+/// Block.IDoBlock: what an implosion makes the rest of a block wait, real time.
+pub const IMPLODE_DELAYS: f32 = 0.2;
+/// CharacterStatModifiers.Update: how fast a fast slow wears off.
+pub const FAST_SLOW_WEARS_OFF: f32 = 2.0;
+/// RayHitPoison.time on A_Poison and A_Parasite
+pub const POISON_TIME: f32 = 3.0;
+pub const PARASITE_TIME: f32 = 5.0;
+
+// Slowed down by a bullet. CharacterStatModifiers.
+pub const SLOW_MOST: f32 = 0.9;
+pub const SLOW_WEARS_OFF: f32 = 0.3;
+
+// Choosing a card. CardChoice; real time.
+/// Until all five lie there and one can be taken; and how long the one taken is shown.
+pub const CARDS_DEALT: f32 = 0.7;
+pub const CARD_TAKEN: f32 = 0.9;
+/// How far a stick has to lean to go to the next one.
+pub const CARD_PRESS: f32 = 0.7;
 
 // A point and what follows it. GM_ArmsRace, TimeHandler, PlayerManager.Move.
 pub const POINTS_FOR_A_ROUND: u32 = 2;

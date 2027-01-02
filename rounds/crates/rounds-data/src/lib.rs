@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+pub mod cards;
 mod curve;
 pub mod maps;
 pub mod numbers;
@@ -13,7 +14,7 @@ use alloc::{collections::BTreeMap, string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 
 /// Goes up whenever the shape of a trace changes; a trace of another version is refused, not guessed at.
-pub const TRACE_SCHEMA: u32 = 2;
+pub const TRACE_SCHEMA: u32 = 3;
 
 /// One player's buttons for one drawn frame of the game.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -41,6 +42,8 @@ pub struct Trace {
     pub frame_time: f32,
     /// Which of the maps.
     pub map: u32,
+    /// Whether cards are dealt.
+    pub cards: bool,
     pub seed: u32,
     pub frames: Vec<Frame>,
 }
