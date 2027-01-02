@@ -11,7 +11,7 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-second-suns.cjs [--built]
  *
- * Needs them dealt in the build it drives (`fated.ts`'s BRIEF.pass and .caught on).
+ * They are off as the site comes (`fated.ts`'s BRIEF): the page is opened at `?passing=1`, which deals them, so this proves the address too.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,10 +39,8 @@ const mod = (file) => require(path.join(OUT, 'backdrops', 'cyclical', `${file}.j
 const [S, C, D, G, F, H, W] = ['sim', 'cycle', 'dive', 'galaxies', 'fated', 'fated-hookup', 'wander-play'].map(mod);
 const { CYCLICAL_DEF } = mod('def');
 const K = require(path.join(OUT, 'backdrops', 'knobs.js'));
-if (!F.BRIEF.pass || !F.BRIEF.caught) {
-  console.error("drive-omega-second-suns: the build has them off (fated.ts's BRIEF)");
-  process.exit(2);
-}
+// They are off as the site comes. The page is opened at `?passing=1` (`passing-key.ts`), and this copy, which picks the event to look at, is set the same way.
+F.BRIEF.pass = F.BRIEF.caught = true;
 const VALUES = { ...CYCLICAL_DEF.defaults, detail: 'high' };
 const [WIDE, TALL, CYCLE_MS] = [1920, 1080, 60 * 60_000];
 const CELL = D.omegaEngine.cell(VALUES);
@@ -135,7 +133,7 @@ async function drive(browser, kind) {
     await page.addInitScript(() => void (globalThis.__debaserFatedSeen = {}));
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).then(() => worker.evaluate(() => void (globalThis.__debaserFatedSeen = {}))).catch(() => {}));
-    await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`${BASE}/forum?passing=1`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));

@@ -11,7 +11,8 @@ import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, webWords, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
-import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
+import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
+import { passingAsked, PASSING_ON } from '../../lib/backdrops/cyclical/passing-key';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
 import { nextLens, nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
@@ -166,6 +167,18 @@ export default function CyclicalReadout() {
       setSaid(undefined);
     };
   }, [shown, fast, minutes]);
+  // `?passing=1` (`passing-key.ts`): told to the sky a few times over, for its thread may still be starting. Nothing without the address.
+  useEffect(() => {
+    if (!ours || !passingAsked(window.location.search)) return;
+    let left = 12;
+    const say = () => {
+      fireBackdropAction('cyclical', PASSING_ON);
+      if ((left -= 1) <= 0) window.clearInterval(timer);
+    };
+    const timer = window.setInterval(say, 700);
+    say();
+    return () => window.clearInterval(timer);
+  }, [ours]);
   // V (and I, for HEARTH's five), as the sky's other keys: on the bare page (or with the corner's own key, or the settings' SEEN IN, just pressed), with nothing held. Whoever else hears the key hears it
   // first (ANIMATE's V hides a drawing's layer), and one that took it keeps it.
   useEffect(() => {

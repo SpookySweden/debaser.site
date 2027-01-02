@@ -40,6 +40,8 @@ import { joinSuns } from './suns-hookup';
 import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
+import { BRIEF } from './fated';
+import { PASSING_ON } from './passing-key';
 import { drawPostMap, MAP_SET, mapOn, postAfter, postBefore, postPutAway, postRoll, postSays, type Asked } from './post-map';
 import { GALAXY_MAP } from '../starfieldplus/posts';
 import { PICKER, PICKER_SET, pickerHas } from '../starfieldplus/picker';
@@ -2042,6 +2044,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // THE CHART asked for in the address (`?chart=1`, `chart.ts`): on from here for this tab. The map it is drawn on is asked for just after.
   if (action === CHART_ON) {
     CHART.on = true;
+    return;
+  }
+  // A PASSING SUN asked for in the address (`?passing=1`, `passing-key.ts`): from here on this tab's galaxies are dealt with them.
+  if (action === PASSING_ON) {
+    BRIEF.pass = BRIEF.caught = true;
     return;
   }
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
