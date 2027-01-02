@@ -1,4 +1,4 @@
-/* THE DOOR, two sketches (`?try=a|b`): the way in and a person's page. Every rule is under a door- class; token names only. */
+/* THE DOOR, a sketch (`?try=a`): the way in and a person's page. Every rule is under a door- class; token names only. */
 
 /* While a sketch is up, the site's own asking steps aside. */
 :root[data-door-try] :is(.disc-waiting, [data-top-bar]) {
@@ -89,7 +89,6 @@
 
 /* (Words typed on a phone are 16px by the site's own rule, which these few go over.) */
 .door-label input,
-.door-sleeve input,
 .door-in-place {
   font-weight: normal;
 }
@@ -128,7 +127,7 @@
   text-align: center;
 }
 
-/* ------------------------------------------------------------------------------------------- A: the label of the record */
+/* ------------------------------------------------------------------------------------------- the label of the record */
 
 .door-vinyl {
   position: absolute;
@@ -198,8 +197,7 @@
   font-weight: bold;
 }
 
-.door-label input,
-.door-sleeve input {
+.door-label input {
   text-align: center;
   text-transform: uppercase;
   font-family: var(--font-strong);
@@ -220,8 +218,7 @@
   border-bottom: var(--border-width-thick) dotted var(--dye-black);
 }
 
-.door-label input:focus-visible,
-.door-sleeve input:focus-visible {
+.door-label input:focus-visible {
   outline: none !important;
   border-bottom-style: solid;
 }
@@ -238,7 +235,7 @@
   right: 0;
 }
 
-.door-a .door-title {
+.door .door-title {
   padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4) 0;
   text-align: center;
   pointer-events: none;
@@ -290,11 +287,55 @@
   border-top: var(--border-width-thick) solid var(--dye-black);
 }
 
-.door-a:is([data-step='face'], [data-step='song']) .door-panel {
-  top: calc(env(safe-area-inset-top) + 15.5rem);
+/* While one looks through something the record lies small at the left, and beside it what is asked; under it everything to choose from. */
+.door:is([data-step='face'], [data-step='song']) {
+  --door-beside: 9.25rem;
+  --door-first: 8.5rem;
 }
 
-.door-a[data-low]:is([data-step='face'], [data-step='song']) .door-panel {
+.door:is([data-step='face'], [data-step='song']) .door-panel {
+  top: calc(env(safe-area-inset-top) + 3.75rem + var(--door-first));
+}
+
+.door:is([data-step='face'], [data-step='song']) :is(.door-asks, .door-look-kinds, .door-chosen) {
+  position: absolute;
+  left: var(--door-beside);
+  right: calc(var(--spacing) * 2);
+  padding: 0;
+  text-align: left;
+}
+
+.door:is([data-step='face'], [data-step='song']) .door-asks {
+  top: calc(var(--door-first) * -0.86);
+}
+
+.door:is([data-step='face'], [data-step='song']) :is(.door-look-kinds, .door-chosen) {
+  top: calc(var(--door-first) * -0.5);
+  justify-content: flex-start;
+}
+
+.door-look-kinds .door-word {
+  padding-inline: calc(var(--spacing) * 1.25);
+}
+
+.door-chosen {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-display);
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.door[data-low] .door-chosen {
+  display: none;
+}
+
+.door[data-low] .door-look-kinds {
+  position: static;
+}
+
+.door[data-low]:is([data-step='face'], [data-step='song']) .door-panel {
   top: calc(env(safe-area-inset-top) + 3.75rem);
 }
 
@@ -424,7 +465,8 @@
   object-fit: cover;
 }
 
-.door-things button[aria-pressed='true']::after {
+.door-things button[aria-pressed='true']::after,
+.door-look-songs .door-things button[aria-pressed='true'] .door-look-cover::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -434,35 +476,85 @@
   pointer-events: none;
 }
 
-/* Many at once. */
-.door-look[data-how='grid'] .door-things {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: start;
-  gap: var(--spacing);
+/* (The record is small here: one's face takes most of it.) */
+@media (max-width: 63.99rem) {
+  .door:is([data-step='face'], [data-step='song']) .door-label {
+    left: calc(var(--door-R) * -0.76);
+    top: calc(var(--door-R) * -0.76);
+    width: calc(var(--door-R) * 1.52);
+    height: calc(var(--door-R) * 1.52);
+  }
 }
 
-.door-look-songs[data-how='grid'] .door-things {
+/* Large, and as many as the page holds. */
+.door-things {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: calc(var(--spacing) * 1.5);
+}
+
+.door-things > .door-read {
+  grid-column: 1 / -1;
+}
+
+.door-look-songs .door-things button {
   display: flex;
   flex-direction: column;
-}
-
-.door-look-songs[data-how='grid'] .door-things button {
-  flex: none;
-  min-height: calc(var(--spacing-tap) * 1.9);
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 3);
   text-align: left;
 }
 
-.door-look-songs[data-how='grid'] .door-things img {
+/* (A song taken: the frame lies on its cover, and its words stand on one's colour, so that it cuts into none of them.) */
+.door-look-songs .door-things button[aria-pressed='true'] {
+  color: var(--dye-black);
+  background: var(--who);
+}
+
+/* (On the cover itself: a frame that had to find its own square came out too small in the iPhone's browser.) */
+.door-look-songs .door-things button[aria-pressed='true']::after {
+  content: none;
+}
+
+.door-look-songs .door-things button[aria-pressed='true'] em {
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+/* A song's cover, over its name in large letters. */
+.door-cover {
+  position: relative;
+  display: block;
   flex: none;
-  width: calc(var(--spacing-tap) * 1.9);
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  container-type: inline-size;
+  color: var(--dye-black);
+  background: var(--who);
+}
+
+.door-cover > span {
+  position: absolute;
+  inset: 0;
+  padding: 9cqw;
+  font-family: var(--font-strong);
+  font-size: 13cqw;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.door-cover > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .door-look-song {
   min-width: 0;
+  padding: calc(var(--spacing) * 2);
 }
 
 .door-look-song > * {
@@ -474,41 +566,17 @@
   line-height: 1.2;
 }
 
-.door-look-song em {
+.door-look-cover {
+  position: relative;
+  display: block;
+}
+
+.door-look-cover em {
+  position: absolute;
+  left: calc(var(--spacing) * 4);
+  bottom: calc(var(--spacing) * 4);
   padding: 0 calc(var(--spacing) * 2);
   font-style: normal;
-  color: var(--dye-black);
-  background: var(--who);
-}
-
-/* One at a time: the one in the middle is taken. */
-.door-look[data-how='riffle'] .door-things {
-  flex: 0 1 auto;
-  display: flex;
-  align-items: flex-start;
-  gap: calc(var(--spacing) * 4);
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  --one: min(80vw, 46dvh, 24rem);
-  padding: calc(var(--spacing) * 2) calc(50% - var(--one) / 2);
-}
-
-.door-look[data-how='riffle'] .door-things button {
-  flex: none;
-  width: var(--one);
-  scroll-snap-align: center;
-  border: var(--border-width-thick) solid var(--dye-black);
-  outline: var(--border-width-line) solid var(--color-ink);
-}
-
-.door[data-low] .door-look[data-how='riffle'] .door-things {
-  --one: min(46vw, 34dvh);
-}
-
-.door-look[data-how='riffle'] .door-look-song {
-  display: block;
-  min-height: 5.6em;
-  padding: calc(var(--spacing) * 2);
 }
 
 .door[data-low] .door-look-words {
@@ -520,20 +588,16 @@
   margin: 0 calc(var(--spacing) * -4);
 }
 
-.door-sheet .door-look[data-how='riffle'] .door-things {
-  --one: min(62vw, 34dvh, 18rem);
-}
-
-.door-sheet .door-look[data-how='grid'] .door-things {
+.door-sheet .door-things {
   flex: none;
-  height: 38dvh;
+  height: 46dvh;
 }
 
 .door-sheet .door-look-field {
   border-color: var(--dye-white);
 }
 
-.door-a .door-foot {
+.door .door-foot {
   flex: none;
   padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4) calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
 }
@@ -542,7 +606,7 @@
   width: 100%;
 }
 
-:root[data-scheme='light'] .door-a .door-title {
+:root[data-scheme='light'] .door .door-title {
   color: var(--dye-black);
 }
 
@@ -552,150 +616,16 @@
 }
 
 /* With the keyboard up only what one is doing stays. */
-.door[data-low] :is(.door-title, .door-lately, .door-small, .door-dyes, .door-foot > .door-word, .door-sleeve > span) {
+.door[data-low] :is(.door-title, .door-lately, .door-small, .door-dyes, .door-foot > .door-word) {
   display: none;
 }
 
-.door-a[data-going] :is(.door-head, .door-panel) {
+.door[data-going] :is(.door-head, .door-panel) {
   visibility: hidden;
 }
 
-.door-a[data-going] {
+.door[data-going] {
   background: transparent;
-}
-
-/* ------------------------------------------------------------------------------------------- B: the crate */
-
-.door-b-form {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: calc(var(--spacing) * 2);
-  padding: env(safe-area-inset-top) 0 calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
-}
-
-.door-b :is(.door-title, .door-foot) {
-  padding: 0 calc(var(--spacing) * 4);
-  text-align: center;
-}
-
-.door-crate {
-  flex: none;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  scroll-snap-type: x mandatory;
-}
-
-.door-crate ul {
-  display: flex;
-  width: max-content;
-  gap: calc(var(--spacing) * 5);
-  padding: calc(var(--spacing) * 2) 50vw;
-}
-
-.door-sleeve {
-  flex: none;
-  width: min(68vw, 42dvh, 24rem);
-  scroll-snap-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing);
-  text-align: center;
-}
-
-.door-b[data-low] .door-sleeve {
-  width: min(56vw, 38dvh);
-}
-
-.door-sleeve-cover {
-  position: relative;
-  aspect-ratio: 1;
-  border: var(--border-width-thick) solid var(--dye-black);
-  outline: var(--border-width-line) solid var(--color-ink);
-}
-
-.door-sleeve[data-empty] .door-sleeve-cover {
-  border: var(--border-width-thick) dotted var(--color-ink);
-  outline: none;
-}
-
-.door-sleeve[data-empty] .door-face {
-  background: transparent;
-}
-
-.door-sleeve[data-empty] .door-face::before {
-  display: none;
-}
-
-.door-sleeve-yours {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-strong);
-  font-size: calc(var(--text-5xl) * 1.5);
-}
-
-.door-sleeve-made {
-  align-self: center;
-}
-
-/* (On a small phone both keys must still be on the screen under it.) */
-@media (max-height: 46rem) {
-  .door-sleeve-made {
-    width: 22dvh;
-  }
-}
-
-.door-sleeve strong {
-  font-family: var(--font-strong);
-  font-size: var(--text-4xl);
-  line-height: 1.1;
-}
-
-.door-sleeve > span {
-  min-height: 2.7em;
-  font-size: var(--text-heading);
-}
-
-.door-sleeve input {
-  width: 100%;
-  min-height: calc(var(--spacing-tap) * 1.3);
-  --text-field-phone: var(--text-4xl);
-  font-size: var(--text-field-phone);
-  color: var(--color-ink);
-  caret-color: var(--color-ink);
-  background: transparent;
-  border-bottom: var(--border-width-thick) dotted var(--color-ink);
-}
-
-.door-sleeve input[data-long] {
-  --text-field-phone: var(--text-headline);
-  font-size: var(--text-field-phone);
-}
-
-.door-sleeve input::placeholder {
-  color: var(--color-ink);
-}
-
-/* Coming in: the crate slides under, one's own sleeve rises out of it. */
-@media (prefers-reduced-motion: no-preference) {
-  .door-b[data-going] .door-sleeve:not([data-mine]),
-  .door-b[data-going] :is(.door-walk, .door-asks, .door-foot, strong, span:not(.door-sleeve-cover *)) {
-    opacity: 0;
-    transition: opacity 160ms steps(4, end);
-  }
-
-  .door-b[data-going] .door-sleeve[data-mine] .door-sleeve-cover {
-    transform: translateY(-40dvh) scale(0.18);
-    transition: transform 560ms cubic-bezier(0.5, 0, 0.2, 1) 60ms;
-  }
-
-  .door-b[data-going] .door-crate {
-    overflow: visible;
-  }
 }
 
 /* ------------------------------------------------------------------------------------------- a face, and colours */
@@ -1131,25 +1061,24 @@ button.door-person-face {
   text-align: left;
 }
 
-.door-song:has(img) {
+.door-song:has(.door-cover) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   justify-items: start;
   row-gap: calc(var(--spacing) * 2);
 }
 
-.door-song:has(img) p {
+.door-song:has(.door-cover) p {
   order: 1;
 }
 
-.door-song:has(img) .door-play {
+.door-song:has(.door-cover) .door-play {
   order: 2;
 }
 
-.door-song img {
+.door-song .door-cover {
   grid-row: span 2;
-  width: calc(var(--spacing-tap) * 2.6);
-  aspect-ratio: 1;
+  width: min(44vw, 14rem);
 }
 
 .door-song {
@@ -1255,105 +1184,6 @@ button.door-person-face {
   pointer-events: auto;
 }
 
-/* B's people: one sleeve a page, side by side. */
-.door-people-at {
-  position: relative;
-}
-
-.door-people {
-  display: flex;
-  align-items: flex-start;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.door-person-b {
-  flex: none;
-  width: 100%;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-}
-
-.door-front {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  background: var(--dye-black);
-}
-
-.door-front-face {
-  position: relative;
-  display: block;
-  cursor: pointer;
-}
-
-.door-front > .door-front-face {
-  flex: none;
-  height: max(36dvh, calc(100dvh - var(--spacing) * 116));
-}
-
-.door-front-face .door-face {
-  --door-side: min(100cqw, 100cqh);
-}
-
-.door-front > .door-face {
-  flex: none;
-  height: max(36dvh, calc(100dvh - var(--spacing) * 92));
-  --door-side: min(100cqw, 100cqh);
-}
-
-.door-plate {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--spacing) * 2);
-  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4) calc(var(--spacing) * 4);
-  color: var(--dye-white);
-  background: var(--dye-black);
-}
-
-.door-person-b > .door-lower {
-  padding: calc(var(--spacing) * 5) calc(var(--spacing) * 4) calc(var(--spacing) * 16);
-}
-
-.door-strip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 3);
-  margin: 0 calc(var(--spacing) * -4);
-  padding: calc(var(--spacing) * 2) 50%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.door-strip button {
-  flex: none;
-  scroll-snap-align: center;
-  min-height: calc(var(--spacing-tap) * 1.3);
-  border: var(--border-width-thick) solid var(--dye-black);
-  cursor: pointer;
-}
-
-.door-strip button[aria-pressed='true'] {
-  border-color: var(--dye-white);
-}
-
-.door-wear-dye {
-  display: block;
-  width: calc(var(--spacing-tap) * 1.2);
-  aspect-ratio: 1;
-  background: var(--who);
-}
-
-/* A mouse has no thumb: it gets two words. */
-.door-steps {
-  display: none;
-}
-
 /* ------------------------------------------------------------------------------------------- on a desktop */
 
 .door-desk {
@@ -1382,99 +1212,128 @@ button.door-person-face {
   background: none;
 }
 
+/* On the light theme the record lies on one's own colour: what is chosen there is white on black. */
+:root[data-scheme='light'] .door .door-look-kinds [aria-pressed='true'].door-word {
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
 @media (min-width: 64rem) {
   .door-me {
     top: auto;
     bottom: 15dvh;
   }
 
-  .door-person-a,
-  .door-people-at .door-person-b {
+  .door-person {
     margin-top: calc(var(--spacing) * 8);
     margin-bottom: calc(var(--spacing) * 24);
     border: var(--border-width-thick) solid var(--dye-black);
     outline: var(--border-width-line) solid var(--color-ink);
   }
 
-  .door-a .door-head {
+  .door .door-head {
     right: auto;
     top: 6dvh;
     left: 4vw;
     width: 37vw;
   }
 
-  .door-a .door-title {
+  .door .door-title {
     padding: 0 0 calc(var(--spacing) * 4);
     text-align: left;
   }
 
-  .door-a .door-walk {
+  .door .door-walk {
     justify-content: flex-start;
     padding-inline: 0;
   }
 
-  .door-a .door-panel {
+  .door .door-panel {
     left: 4vw;
     right: auto;
-    bottom: 6dvh;
+    bottom: 4dvh;
     width: 37vw;
     background: none;
     border: 0;
   }
 
-  .door-a:is([data-step='face'], [data-step='song']) .door-panel {
-    top: 14dvh;
+  .door:is([data-step='face'], [data-step='song']) {
+    --door-first: 3.5rem;
   }
 
-  .door-a[data-step='key'] .door-panel {
+  .door:is([data-step='face'], [data-step='song']) .door-head {
+    top: 3dvh;
+  }
+
+  .door:is([data-step='face'], [data-step='song']) .door-panel {
+    top: calc(3dvh + 4rem + var(--door-first));
+    width: 54vw;
+  }
+
+  /* (What is asked and its kinds are one line here.) */
+  .door:is([data-step='face'], [data-step='song']) :is(.door-asks, .door-look-kinds, .door-chosen) {
+    top: calc(var(--door-first) * -1);
+    line-height: var(--spacing-tap);
+  }
+
+  .door:is([data-step='face'], [data-step='song']) .door-asks {
+    left: 0;
+    right: auto;
+  }
+
+  .door:is([data-step='face'], [data-step='song']) :is(.door-look-kinds, .door-chosen) {
+    left: 20rem;
+    right: 0;
+    white-space: nowrap;
+  }
+
+  .door .door-asks {
+    font-size: calc(var(--text-headline) * 1.2);
+  }
+
+  .door :is(.door-word, .door-walk button, .door-look-from) {
+    font-size: var(--text-display);
+  }
+
+  .door .door-small {
+    font-size: var(--text-display);
+  }
+
+  .door .door-walk button {
+    max-width: 9rem;
+  }
+
+  .door[data-step='key'] .door-panel {
     top: 32dvh;
     bottom: auto;
   }
 
-  .door-a :is(.door-asks, .door-look-kinds, .door-look-words, .door-look-from) {
+  .door :is(.door-asks, .door-look-kinds, .door-look-words, .door-look-from) {
     padding-inline: 0;
     text-align: left;
     justify-content: flex-start;
   }
 
-  .door-a .door-look-field {
+  .door .door-look-field {
     margin-inline: 0;
   }
 
   /* On the light theme the whole field is one's colour: what is chosen is black or white on it. */
-  :root[data-scheme='light'] .door-a .door-look [aria-pressed='true'].door-word {
+  :root[data-scheme='light'] .door .door-look [aria-pressed='true'].door-word {
     color: var(--dye-white);
     background: var(--dye-black);
   }
 
-  :root[data-scheme='light'] .door-a :is(.door-go:not([aria-disabled='true']), .door-walk button[aria-current]) {
+  :root[data-scheme='light'] .door :is(.door-go:not([aria-disabled='true']), .door-walk button[aria-current]) {
     background: var(--dye-white);
   }
 
-  :root[data-scheme='light'] .door-a .door-things button[aria-pressed='true']::after {
+  :root[data-scheme='light'] .door .door-things button[aria-pressed='true']::after {
     border-color: var(--dye-white);
   }
 
-  .door-look:not(.door-look-songs)[data-how='grid'] .door-things {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .door-look-words {
-    flex-wrap: wrap;
-  }
-
-  .door-b :is(.door-look-kinds, .door-look-words) {
-    justify-content: center;
-    gap: calc(var(--spacing) * 6);
-  }
-
-  .door-b .door-look-field {
-    align-self: center;
-    width: 34rem;
-  }
-
-  .door-b .door-look-from {
-    text-align: center;
+  .door-things {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .door-title h1 {
@@ -1485,18 +1344,13 @@ button.door-person-face {
     font-size: var(--text-headline);
   }
 
-  .door-a .door-foot {
+  .door .door-foot {
     padding-inline: 0;
     align-items: flex-start;
     text-align: left;
   }
 
-  .door-b .door-foot {
-    align-self: center;
-    width: 34rem;
-  }
-
-  .door-person-a {
+  .door-person {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     align-items: start;
@@ -1504,56 +1358,27 @@ button.door-person-face {
     margin-inline: auto;
   }
 
-  .door-person-a .door-person-first {
+  .door-person .door-person-first {
     position: sticky;
     top: 0;
   }
 
-  .door-person-a .door-person-face {
+  .door-person .door-person-face {
     aspect-ratio: auto;
     height: 76dvh;
   }
 
-  .door-person-a .door-face {
+  .door-person .door-face {
     --door-side: min(100cqw, 100cqh);
   }
 
-  .door-person-a .door-person-then {
+  .door-person .door-person-then {
     padding: calc(var(--spacing) * 10);
   }
 
-  .door-person-a .door-name {
+  .door-person .door-name {
     --text-field-phone: calc(var(--text-5xl) * 1.7);
   font-size: var(--text-field-phone);
   }
 
-  .door-people {
-    gap: calc(var(--spacing) * 10);
-    padding: calc(var(--spacing) * 4) calc((100% - 38rem) / 2);
-  }
-
-  .door-person-b {
-    width: 38rem;
-  }
-
-  .door-front > :is(.door-face, .door-front-face) {
-    height: 46dvh;
-  }
-
-  .door-steps {
-    position: fixed;
-    left: 0;
-    right: 0;
-    top: 50%;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 calc(var(--spacing) * 6);
-    pointer-events: none;
-  }
-
-  .door-steps .door-word {
-    pointer-events: auto;
-    color: var(--dye-white);
-    background: var(--dye-black);
-  }
 }

@@ -13,7 +13,7 @@ import { stillAsked, useLately, useSeenHeight } from './use-door';
 import { ASKS, Keys, NotNow, useStepBack, useWalk, Waits, WalkHead, WalkKey } from './walk';
 
 /**
- * Sketch A, THE LABEL. The site's record lies there turning, the places going by on its rim, and its label is blank. One makes it
+ * THE LABEL. The site's record lies there turning, the places going by on its rim, and its label is blank. One makes it
  * one's own: a name on the label, a face on it, a song that makes it turn. Then it becomes the record one turns from then on.
  */
 const RIM = [...SIDE_A.filter((each) => !['alerts', 'search', 'profile'].includes(each.key)), ...SIDE_B.filter((each) => ['comic', 'arcade', 'lore'].includes(each.key))];
@@ -23,6 +23,8 @@ const PLAYING_MS = 1800;
 const IN_MS = 900;
 /** How quickly the record goes where a step wants it. */
 const SETTLE_MS = 90;
+/** The record while one looks through pictures or songs on a phone: small, at the left, what is asked beside it. */
+const SMALL = 62;
 /** What the head takes of a phone's screen, in pixels: the steps alone, and with the name of the site. */
 const HEAD = 60;
 const HEAD_FIRST = 150;
@@ -36,14 +38,15 @@ type Lies = { x: number; y: number; R: number };
 
 /** Where the record lies at a step. On a phone it makes room for what one looks through. */
 function restOf(step: Step, w: number, h: number, panel: number): Lies {
-  if (w > h) return { x: w * 0.78, y: h / 2, R: h * 0.56 };
+  // On a desktop it makes room as well: what one looks through is large.
+  if (w > h) return step === 'face' || step === 'song' ? { x: w * 0.83, y: h / 2, R: Math.min(h * 0.44, w * 0.25) } : { x: w * 0.78, y: h / 2, R: h * 0.56 };
   const low = h < 560;
   if (step === 'name') return low ? { x: w / 2, y: HEAD + (h - panel - HEAD) / 2, R: w * 0.7 } : { x: w / 2, y: HEAD_FIRST + w * 0.7, R: w * 0.7 };
   if (step === 'key') return { x: w / 2, y: HEAD + (h - panel - HEAD) / 2, R: Math.max(40, Math.min(w * 0.42, (h - panel - HEAD) / 2 - 8)) };
-  return low ? { x: w / 2, y: -90, R: 80 } : { x: w / 2, y: HEAD + 90, R: 80 };
+  return { x: SMALL + 12, y: low ? -90 : HEAD + SMALL + 4, R: SMALL };
 }
 
-export default function DoorA({ phone, onAway, onIn }: { phone: boolean; /** The last step is done. */ onIn: () => void; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
+export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The last step is done. */ onIn: () => void; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
   const { draft, step, name, taken, ready, at, on } = useWalk();
   const over = useStepBack(at, onAway !== undefined);
   const lately = useLately();
@@ -181,8 +184,9 @@ export default function DoorA({ phone, onAway, onIn }: { phone: boolean; /** The
       </div>
       <div ref={panel} className="door-panel">
         {step === 'name' ? null : <h2 className="door-asks">{ASKS[step].asks}</h2>}
-        {step === 'face' ? <FaceLookUp how="grid" taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
-        {step === 'song' ? <SongLookUp how="grid" taken={draft.song} onTake={(song) => walk({ song })} /> : null}
+        {step === 'song' ? <p className="door-chosen">{draft.song === null ? 'Touch one and you hear it.' : draft.song.title}</p> : null}
+        {step === 'face' ? <FaceLookUp taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
+        {step === 'song' ? <SongLookUp taken={draft.song} onTake={(song) => walk({ song })} /> : null}
         <div className="door-foot">
           <Waits />
           {step === 'name' && onAway === undefined ? (

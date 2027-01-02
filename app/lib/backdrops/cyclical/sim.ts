@@ -22,7 +22,7 @@ import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } fr
 import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
 import { nearerAt, slidAt } from './ending';
-import { drawGreatDark, inGreatDark } from './ending-draw';
+import { blown, drawGreatDark, inGreatDark } from './ending-draw';
 import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
@@ -389,8 +389,6 @@ export type CyclicalState = {
 
 /** See `CyclicalState.root`. */
 export type Root = {
-  /** THE ONE CENTRE: the whole map, moved by nobody yet: it goes along as the resting view does (`slideView`). */
-  slides?: boolean;
   /** WHOLE draws its chart through it now, the map drawn out (`survey.ts`). */
   charted?: boolean;
   sandbox: Sandbox;
@@ -2363,7 +2361,7 @@ export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) {
     const seen = seenHole(state, k);
     if (seen !== null && ONE_HOLE.on && rails.flat !== true) add(k, seen.x, seen.y, discOf(seen.mass, s / (spread / lensOf(state)), env.h) * grownOf(cycle, rails.f, k));
-    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || bubbleOf(cycle, k, rails.t, rails.f) !== null);
+    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || blown(cycle, bubbleOf(cycle, k, rails.t, rails.f), rails.f) !== null);
   }
   if (!dropsHidden) for (const poke of state.root.pokes) if (poke.kind === 'hole') add(-poke.at, poke.x, poke.y, discOf(pokeMass(CYCLICAL_CLOCK.now() - poke.at), s / (spread / lensOf(state)), env.h));
   return out;
@@ -2732,7 +2730,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) holeAt(cx, cy, r, come);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
-    const bubble = bubbleOf(cycle, k, rails.t, rails.f);
+    const bubble = blown(cycle, bubbleOf(cycle, k, rails.t, rails.f), rails.f);
     if (look !== undefined || bubble !== null) {
       const ink = holeInksOf(state, look ?? QUIET_LOOK, bright, floor);
       for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, r * (BUBBLE_LONGEST * 1.25 + 3), free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, r * (BUBBLE_LONGEST * 1.25 + 3), free)) {
@@ -2846,12 +2844,20 @@ function whereReadings(state: CyclicalState): Reading[] {
   return out;
 }
 
+/** How much of all matter nothing can be seen of any more, 0 to 1: inside a hole or behind the edge. (The rest of ENTROPY is only burned out.) */
+function hiddenShare(inside: Uint8Array): number {
+  let n = 0;
+  for (let i = 0; i < inside.length; i += 1) n += inside[i];
+  return inside.length === 0 ? 0 : n / inside.length;
+}
+
 export function cyclicalMeters(state: CyclicalState): Reading[] {
   const rails = state.rails;
   return [
     { id: 'entropy', label: 'ENTROPY', value: Math.round(rails.entropy * 100), most: 100 },
     { id: 'potential', label: 'POTENTIAL', value: Math.round(rails.potentialLeft * 100), most: 100 },
     { id: 'friction', label: 'FRICTION', value: Math.round(rails.frictionNow * 100), most: 100 },
+    { id: 'hidden', label: 'HIDDEN', value: Math.round(hiddenShare(rails.matterIn) * 100), most: 100, quiet: true },
     { id: 'cycle', label: 'CYCLE', value: state.n, most: Math.max(1, state.n) },
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
@@ -3032,41 +3038,44 @@ export function follow(state: CyclicalState, was: Followed): void {
   root.camTo = moved(root.camTo);
 }
 
-/** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
+/**
+ * THE ONE CENTRE: the resting view goes along (`slidAt`, `nearerAt`), slowly, for as long as nobody has touched it. A drag or a roll, in or out, and it is theirs until the ending is over: it is not taken back.
+ * Home again once all is dark. (Never the whole map, key W: that one never moves by itself, `survey.ts`, IT STAYS. Its camera counts as moved from the start.)
+ */
 const SLID = new WeakMap<Root, number>();
+const LET_GO = new WeakSet<Root>();
 /** A camera on its way to (`x`, `y`): there at once, or an eighth of the way. */
-function slidTo(cam: Cam, x: number, y: number, now: boolean): Cam {
+function slidTo(cam: Cam, x: number, y: number, z: number, now: boolean): Cam {
   const dx = nearOn(x - cam.x, W);
   const dy = nearOn(y - cam.y, H);
   const part = now || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
-  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
+  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H), z };
 }
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
-  if (centre === null && !SLID.has(root)) return;
-  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? openCam(mapSpread(cycle.n, rails.f)).z) * 1.004) return;
+  const last = SLID.get(root);
   if (centre === null) {
+    if (last !== undefined && !root.roamed && !LET_GO.has(root)) {
+      const home = openCam(mapSpread(cycle.n, rails.f));
+      root.cam = { ...root.cam, x: home.x, y: home.y, z: home.z };
+      root.camTo = { ...root.cam };
+    }
     SLID.delete(root);
-    // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
-    const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
-    const z = root.slides === true ? root.camTo.z : openCam(mapSpread(cycle.n, rails.f)).z;
-    root.cam = { ...root.cam, x, y: HOME_CAM.y, z };
-    root.camTo = { ...root.camTo, x, y: HOME_CAM.y, z };
+    LET_GO.delete(root);
     return;
   }
-  // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
-  const by = slidAt(rails.f, centre.x, centre.y, root.slides === true);
-  const fresh = !SLID.has(root);
+  if (LET_GO.has(root)) return;
   const open = openCam(mapSpread(cycle.n, rails.f)).z;
-  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? open) * 0.996;
-  const z = rests ? open * nearerAt(rails.f) : open;
-  SLID.set(root, z);
-  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
-  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
-  if (rests) {
-    root.cam.z = z;
-    root.camTo.z = z;
+  // (Where it was left, to half a hundredth: the floor the whole map has goes up by less than that in a step.)
+  if (root.roamed || Math.abs(root.camTo.z / (last ?? open) - 1) > 0.005) {
+    LET_GO.add(root);
+    return;
   }
+  const by = slidAt(rails.f, centre.x, centre.y);
+  const z = open * nearerAt(rails.f);
+  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, z, last === undefined);
+  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, z, last === undefined);
+  SLID.set(root, z);
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
@@ -3085,7 +3094,6 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
   root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
   root.roamed = true;
-  root.slides = false;
 }
 
 /**

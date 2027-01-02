@@ -8,6 +8,7 @@ import AccountForms from './AccountForms';
 import { useAuth } from './AuthProvider';
 import PrivacySwitches from './PrivacySwitches';
 import HistoryPanel from './HistoryPanel';
+import OwnHistoryRow from './OwnHistoryRow';
 import TabWatchesPanel from './TabWatchesPanel';
 import ThumbsPanel from './ThumbsPanel';
 import { explain } from '../lib/ui/explain';
@@ -86,6 +87,10 @@ export default function AccountConsole() {
             {/* UP NEXT step 8: media played in ordinary tabs, noted by the extension only while its own switch is on. */}
             <div className="mt-4">
               <TabWatchesPanel />
+            </div>
+            {/* SPEC-bring-your-history.md step 3: this browser's own history, read by the extension only while its own switch is on. */}
+            <div className="mt-4">
+              <OwnHistoryRow />
             </div>
             <p className="mt-4 text-label font-bold text-ink">
               <Link href="/privacy" className="underline">
