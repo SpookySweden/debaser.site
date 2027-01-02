@@ -68,8 +68,30 @@ const LAST = { seed: -1, rag: -1, lumps: [] as Lump[] };
 export type Ran = { readonly maps: readonly (Float32Array | null)[]; readonly share: number };
 /** Between which two of `many` young ages a galaxy stands, and how far from the one to the other (the grown one after the last of them): whole lumps at the first, a whole disc at the end. */
 export const alongOf = (rag: number, many: number): number => (1 - rag) * many;
+/** How wide a middle its heart's blaze blows clear at the most (radii), how much is left there, and how much thicker the gas stands in the rim it was pushed to. */
+const HOLLOW = { wide: 0.24, left: 0.06, rim: 1.1, births: 2.5 } as const;
+/** The rows just made with their middle blown clear. */
+function cleared(out: Float32Array, m: number, from: number, to: number, clear: number): void {
+  const reach = HOLLOW.wide * Math.sqrt(clear);
+  const wide = BOX / m;
+  for (let row = from; row < to; row += 1) {
+    const Z = (row + 0.5 - m / 2) * wide;
+    if (Math.abs(Z) > 1.6 * reach) continue;
+    for (let col = Math.max(0, Math.floor(m / 2 - (1.6 * reach) / wide)); col < Math.min(m, m / 2 + (1.6 * reach) / wide); col += 1) {
+      const X = (col + 0.5 - m / 2) * wide;
+      const r = Math.sqrt(X * X + Z * Z) / reach;
+      const t = Math.max(0, Math.min(1, (r - 0.75) / 0.3));
+      const in1 = 1 + ((HOLLOW.left - 1) * (1 - t * t * (3 - 2 * t))) * Math.min(1, 2 * clear);
+      const rim = clear * Math.max(0, 1 - Math.abs(r - 1.2) / 0.25);
+      const q = (row * m + col) * MAPS;
+      out[q + 2] *= in1 * (1 + HOLLOW.rim * rim);
+      out[q + 3] *= in1 * (1 + HOLLOW.births * rim);
+      out[q + 4] *= in1 * (1 + HOLLOW.rim * rim);
+    }
+  }
+}
 /** Rows `from` to `to` of `map` (`n` places a side; `skip`: only one of so many is asked for, each way, and the rows are counted so) as galaxy `seed` has them in the shape `form`, written into `out`. Its lumps are those its own gas ran into (`ran`), and till that has run, dealt ones of the same beginning. */
-export function formRows(map: Float32Array, n: number, seed: number, form: Form, out: Float32Array, from: number, to: number, ran: Ran | null = null, skip = 1): void {
+export function formRows(map: Float32Array, n: number, seed: number, form: Form, out: Float32Array, from: number, to: number, ran: Ran | null = null, skip = 1, clear = 0): void {
   const { size, rag, arms, round } = form;
   const clouds = roughNow();
   if (LAST.seed !== seed || LAST.rag !== rag) Object.assign(LAST, { seed, rag, lumps: rag > 0 ? lumpsOf(seed, rag) : [] });
@@ -166,4 +188,5 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
     out[q + 4] += (LUMP.gas * here + 0.35 * thin * (0.4 + torn) - out[q + 4]) * rag;
     if (ran2) for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k] + (out[q + k] - GAS[k]) * dealt;
   }
+  if (clear > 0) cleared(out, m, from, to, clear);
 }

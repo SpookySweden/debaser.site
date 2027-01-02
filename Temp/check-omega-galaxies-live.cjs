@@ -7,12 +7,13 @@
  *   5 a picture's step says its form back, and the whole self's step is the stamp every galaxy had before, cell for cell
  *   6 each spiral lies its own way, by its seed alone: the sines spread evenly from its least to open, none on its very edge; what the map, the way in and the meeting read is that one; off, they all lie as they did
  *   7 a young one's newborn suns stand on its gas, and its older ones all round; a grown one's stand where they always stood; none leaps on the way; and as its arms go their suns are spread round their circle
+ *   8 a spiral's heart is quiet at first, blazes once as its lumps sink, blows its middle clear and goes quiet while gas comes back; again at a meeting with gas left, not at one without; the same whichever way one came
  * Run: node Temp/check-omega-galaxies-live.cjs    node Temp/check-omega-galaxies-live.cjs --plants (each planted fault must be caught)
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn } = require('node:child_process'), { loader } = require('./no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2);
-const FORM = 'cyclical/form.ts', LOOK = 'cyclical/form-look.ts', STAMPS = 'cyclical/stamps.ts', SUNS = 'starfieldplus/hearth-suns.ts';
+const FORM = 'cyclical/form.ts', LOOK = 'cyclical/form-look.ts', STAMPS = 'cyclical/stamps.ts', SUNS = 'starfieldplus/hearth-suns.ts', HEART = 'cyclical/heart-life.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
   shipped: ['cyclical/galaxies-switch.ts', 'GALAXIES_LIVE = { on: false', 'GALAXIES_LIVE = { on: true', '1'],
@@ -27,6 +28,9 @@ const PLANTS = {
   strings: [SUNS, '[known(first), known(first + 1)]', '[grown, grown]', '7'],
   leaps: [SUNS, '[known(first), known(first + 1)]', '[first > 0 && !stands[first] ? grown : known(first), known(first + 1)]', '7'],
   armed: [SUNS, '(1 - arms) * (ends[i] - 0.5)', '0 * (ends[i] - 0.5)', '7'],
+  always: [HEART, '4 * rag * (1 - rag)', '0.9', '8'],
+  starved: [HEART, 'Math.min(1, 1.6 * Math.sqrt(gas))', '1', '8'],
+  hollow: [HEART, '* Math.exp(-long / fills)', '* 1', '8'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
 };
 if (argv.includes('--plants')) {
@@ -147,6 +151,21 @@ const test = {
     const [whole, gone] = [spread(1), spread(0)];
     assert.ok(whole > 2.5 && gone < 1.7, `its arms' suns crowd ${whole.toFixed(1)} times with arms, ${gone.toFixed(1)} without`);
     return `newborn on ${on.toFixed(1)} times the mean young light, older on ${off.toFixed(1)}; its gas ran ${ran} ms`;
+  },
+  8() {
+    const A = L(HEART), run = (l) => Array.from({ length: 1400 }, (_, k) => 0.3 + k * 0.00025).map((f) => ({ f, ...A.heartAt(l, f) })), blazes = (all) => all.filter((h, k) => k > 0 && h.blaze > 0.5 && all[k - 1].blaze <= 0.5).length;
+    const alone = run(life('spiral')), peak = alone.reduce((a, b) => (b.clear > a.clear ? b : a)), last = alone[alone.length - 1], lit = alone.filter((h) => h.blaze > 0.5);
+    assert.ok(alone[0].feeds === 0 && alone[0].blaze === 0 && alone[0].clear === 0, 'it begins blazing');
+    assert.equal(blazes(alone), 1, `alone it blazes ${blazes(alone)} times`);
+    assert.ok(peak.clear > 0.6 && peak.f > lit[0].f && peak.f < lit[lit.length - 1].f + 0.02, `its middle is clearest at ${peak.f.toFixed(3)}, it blazed from ${lit[0].f.toFixed(3)} to ${lit[lit.length - 1].f.toFixed(3)}`);
+    assert.ok(last.feeds === 0 && last.blaze === 0 && last.clear < 0.02, `it ends ${JSON.stringify(last)}`);
+    for (let k = 1; k < alone.length; k += 1) for (const what of ['feeds', 'blaze', 'clear']) assert.ok(Math.abs(alone[k][what] - alone[k - 1][what]) < 0.05, `${what} leaps at ${alone[k].f.toFixed(4)}`);
+    const meets = (start) => run(life('spiral', { meetings: [{ i: 1, j: 2, start, end: start + 0.07, len: 0.07 }] }));
+    assert.equal(blazes(meets(0.385)), 2, 'a meeting with gas left lights nothing');
+    assert.equal(blazes(meets(0.55)), 1, 'a meeting without gas lights it');
+    for (const kind of ['dwarf', 'giant']) assert.ok(run(life(kind)).every((h) => h.feeds + h.blaze + h.clear === 0), `a ${kind} lives by this too`);
+    const again = A.heartAt(life('spiral'), 0.35); A.heartAt(life('spiral'), 0.6); assert.deepEqual(A.heartAt(life('spiral'), 0.35), again);
+    return `it blazes ${((lit[lit.length - 1].f - lit[0].f) * 100).toFixed(1)} hundredths of a cycle, its middle at most ${(100 * peak.clear).toFixed(0)} in 100 clear`;
   },
 };
 let red = 0;

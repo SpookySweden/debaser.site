@@ -14,7 +14,7 @@ import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inks
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
 import { alongOf, formRows, readyForms, type Ran } from '../cyclical/form-map';
-import { LIVE_SIDE, WHOLE, YOUNG_MAPS, leansTo, thickOf, type Form } from '../cyclical/form-look';
+import { LIVE_SIDE, QUIET_HEART, WHOLE, YOUNG_MAPS, leansTo, thickOf, type Form, type HeartLife } from '../cyclical/form-look';
 import { flown, sharesOf, standOf, staysBy, stood, swarmOf, type Shares, type Stand, type Swarm } from './hearth-suns';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
 import { GLOW, type Glow } from '../cyclical/glow';
@@ -60,7 +60,7 @@ type Point = { readonly x: number; readonly y: number; readonly z: number; reado
 /** What a dress is made for. */
 type Fit = { readonly name: string; readonly map: Float32Array; readonly slant: number; readonly inks: Inks; readonly left: Left; /** In another way of seeing than NATURAL. */ readonly in: { readonly way: Seeing; readonly inks: WayInks; readonly middle: Float32Array | null } | null; /** GALAXIES THAT LIVE: whose maps they are, and the shape its life has given it (none: what it grows to). */ readonly formed?: Formed | null };
 /** `ran`: its own young gas, once that has run; `few`: the same by every fourth place. */
-type Formed = { readonly seed: number; readonly form: Form; readonly ran: Ran | null; readonly few: Ran | null };
+type Formed = { readonly seed: number; readonly form: Form; readonly heart: HeartLife; readonly ran: Ran | null; readonly few: Ran | null };
 type Look = {
   kind: Kind; seed: number; /** How many places a side its maps and dresses have. */ readonly side: number;
   /** What is drawn now, the smooth maps or the gas's; the gas's as they came, and with the suns' light in them; and when the gas began to arrive (the sky's clock; NaN: it hasn't, or is there). */
@@ -201,7 +201,7 @@ export function arriving(was: Dress, comes: Dress, since: number, out: Dress): v
   }
 }
 
-export type HearthAsk = { /** How far the view has risen out of the galaxy (`waveOf`). */ readonly wave: number; readonly palette: Palette; readonly still: boolean; readonly ground: number; /** 0 its first suns, 1 burnt out. */ readonly age: number; /** How much of its gas, and of its young suns, it has left. */ readonly gas: number; readonly young: number; /** The way it is seen in (none: NATURAL). */ readonly way?: Way; /** DOTS AND GLOW: its gas, dust and glow by the law (none: as galaxies were). */ readonly mist?: Glow | null; /** GALAXIES THAT LIVE: its shape by now (none: what it grows to). */ readonly form?: Form | null };
+export type HearthAsk = { /** How far the view has risen out of the galaxy (`waveOf`). */ readonly wave: number; readonly palette: Palette; readonly still: boolean; readonly ground: number; /** 0 its first suns, 1 burnt out. */ readonly age: number; /** How much of its gas, and of its young suns, it has left. */ readonly gas: number; readonly young: number; /** The way it is seen in (none: NATURAL). */ readonly way?: Way; /** DOTS AND GLOW: its gas, dust and glow by the law (none: as galaxies were). */ readonly mist?: Glow | null; /** GALAXIES THAT LIVE: its shape by now (none: what it grows to), and how its heart lives. */ readonly form?: Form | null; readonly heart?: HeartLife };
 /** What the last picture had of a galaxy seen whole: how much, and whether the way asked for is still being made (then the picture before it stands: `../seeing/passage.ts`). */
 export const hearthSeen = { by: 0, waits: false };
 /** So many rows of a new dress a picture: a quarter of it, a millisecond (and of one with more places a side as many places). */
@@ -220,7 +220,7 @@ function mapFor({ map, formed }: Pick<Fit, 'map' | 'formed'>, n: number, from: n
     return sheet;
   }
   // (At its full size, all of the maps: it is drawn as small as it is, `sizeOf`. Made small in them, it had a quarter of their places and was soft.)
-  formRows(map, own, formed.seed, { ...formed.form, size: 1 }, sheet, from, to, own === FEW ? formed.few : formed.ran, own / n);
+  formRows(map, own, formed.seed, { ...formed.form, size: 1 }, sheet, from, to, own === FEW ? formed.few : formed.ran, own / n, formed.heart.clear);
   return sheet;
 }
 /** GALAXIES THAT LIVE: how large it is by now, against its full size, as it is drawn (a giant, which is only its heart, and one that doesn't live: whole). */
@@ -233,10 +233,12 @@ function formStep(look: Look, ask: HearthAsk, goesOn = true): Formed | null {
   // (A giant has no disc; a dwarf's maps are lumps as they are: it only grows.)
   if (!GALAXIES_LIVE.on || form === undefined || form === null || look.kind === 'giant') return null;
   const of: Form = look.kind === 'dwarf' ? { size: fortieth(form.size), rag: 0, arms: 1, round: 0 } : { size: fortieth(form.size), rag: fortieth(form.rag), arms: fortieth(form.arms), round: fortieth(form.round) };
-  if (of.size === 1 && of.rag === 0 && of.arms === 1 && of.round === 0) return null;
+  const { feeds, blaze, clear } = look.kind === 'spiral' ? ask.heart ?? QUIET_HEART : QUIET_HEART;
+  const heart: HeartLife = { feeds, blaze: fortieth(blaze), clear: fortieth(clear) };
+  if (of.size === 1 && of.rag === 0 && of.arms === 1 && of.round === 0 && heart.blaze === 0 && heart.clear === 0) return null;
   // (Its own young gas runs while it is lumps; it comes over the dealt ones in some steps, and once it is a disc it is let go: some four megabytes.)
   const { own } = look;
-  if (!goesOn) return { seed: look.seed, form: of, ran: null, few: null };
+  if (!goesOn) return { seed: look.seed, form: of, heart, ran: null, few: null };
   if (of.rag === 0) look.own = null;
   else {
     const first = Math.min(YOUNG_MAPS - 1, Math.floor(alongOf(of.rag, YOUNG_MAPS)));
@@ -254,11 +256,11 @@ function formStep(look: Look, ask: HearthAsk, goesOn = true): Formed | null {
   }
   const share = of.rag === 0 || look.own === null ? 0 : Math.floor((look.own.come / OWN_COMES) * 12) / 12;
   const kept = share === 0 ? null : look.own;
-  return { seed: look.seed, form: of, ran: kept === null ? null : { maps: kept.maps, share }, few: kept === null ? null : { maps: kept.few, share } };
+  return { seed: look.seed, form: of, heart, ran: kept === null ? null : { maps: kept.maps, share }, few: kept === null ? null : { maps: kept.few, share } };
 }
 /** In so many pictures its own young gas comes over the dealt lumps (two seconds). */
 const OWN_COMES = 120;
-const formName = (formed: Formed | null): string => (formed === null ? '' : `|${formed.form.size}/${formed.form.rag}/${formed.form.arms}/${formed.form.round}/${(formed.ran?.share ?? 0).toFixed(2)}/${formed.ran?.maps.map((map) => (map === null ? 0 : 1)).join('') ?? ''}`);
+const formName = (formed: Formed | null): string => (formed === null ? '' : `|${formed.form.size}/${formed.form.rag}/${formed.form.arms}/${formed.form.round}/${formed.heart.blaze}/${formed.heart.clear}/${(formed.ran?.share ?? 0).toFixed(2)}/${formed.ran?.maps.map((map) => (map === null ? 0 : 1)).join('') ?? ''}`);
 /** Goes on with a dress; whether it is done. */
 function sewn(job: { dress: Dress; readonly of: Fit; rows: number }, rows: number): boolean {
   const { slant, inks, left } = job.of;
@@ -390,7 +392,7 @@ function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait
 /** DOTS AND GLOW: a spiral's heart keeps so much of its light whatever it has lost: it is a crowd of suns. */
 const HEART_KEEPS = 0.35;
 /** GALAXIES THAT LIVE: its heart is what has sunk to its middle: three parts in ten while it is lumps (the bench's own), and more with every meeting. */
-const heartBy = (look: Look, formed: { readonly form: Form } | null): number => (GALAXIES_LIVE.on && look.kind === 'spiral' ? 1 - (1 - HEART) * (formed?.form.arms ?? 1) : 1) * (formed === null ? 1 : (1 - 0.55 * formed.form.rag) * (1 + 0.8 * formed.form.round));
+const heartBy = (look: Look, formed: { readonly form: Form; readonly heart: HeartLife } | null): number => (formed === null ? 1 : 1 + 1.6 * formed.heart.blaze - 0.35 * formed.heart.clear * (1 - formed.heart.blaze)) * (GALAXIES_LIVE.on && look.kind === 'spiral' ? 1 - (1 - HEART) * (formed?.form.arms ?? 1) : 1) * (formed === null ? 1 : (1 - 0.55 * formed.form.rag) * (1 + 0.8 * formed.form.round));
 /** ...and with finer gas about it a whole one's heart is so much of HEARTH's: as bright as it was it stood as one flat ball before the clumps that go round it; as they go it has the middle to itself again. By eye. */
 const HEART = 0.5;
 const AMBER = 0.42;

@@ -45,8 +45,9 @@ import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
 import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swarm } from './giants';
 import { formInto, meetingsOfPatch } from './form';
+import { heartAt } from './heart-life';
 import { lieOfStep, lieStep } from './lie';
-import { codeOf, leansTo, newForm, thickOf, type Form } from './form-look';
+import { codeOf, leansTo, newForm, thickOf, QUIET_HEART, type Form, type HeartLife } from './form-look';
 import { GALAXIES_LIVE } from './galaxies-switch';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
@@ -1833,6 +1834,18 @@ export function formNow(state: CyclicalState, i: number): Form {
   const { kind } = placesOf(cycle);
   const patch = patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]);
   return formInto(FORM_NOW, { kind: KIND_IDS[traitsOf(cycle)[i] & 3], patch, ignite: cycle.ignite[i], tau: cycle.tau[i], meetings: meetingsOfPatch(allMeetings(cycle), patch), kindOf: (p) => KIND_IDS[kind[p]] }, rails.f);
+}
+/** How its heart lives by now. (Kept for the last one asked, for a four-thousandth of the cycle: it asks what the galaxy was like a while before, two dozen times.) */
+const HEART_KEPT = { cycle: null as Cycle | null, i: -1, f: -1, heart: QUIET_HEART };
+export function heartLifeNow(state: CyclicalState, i: number): HeartLife {
+  const { cycle, rails } = state;
+  const f = Math.round(rails.f * 4000) / 4000;
+  if (HEART_KEPT.cycle === cycle && HEART_KEPT.i === i && HEART_KEPT.f === f) return HEART_KEPT.heart;
+  const { kind } = placesOf(cycle);
+  const patch = patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]);
+  const heart = heartAt({ kind: KIND_IDS[traitsOf(cycle)[i] & 3], patch, ignite: cycle.ignite[i], tau: cycle.tau[i], meetings: meetingsOfPatch(allMeetings(cycle), patch), kindOf: (p) => KIND_IDS[kind[p]] }, f);
+  Object.assign(HEART_KEPT, { cycle, i, f, heart });
+  return heart;
 }
 /** How large it has grown, against its full size (1 while they don't live). */
 export const grownTo = (state: CyclicalState, i: number): number => (GALAXIES_LIVE.on ? formNow(state, i).size : 1);

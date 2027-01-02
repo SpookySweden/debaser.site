@@ -38,7 +38,7 @@ import { HEARTH } from './hearth';
 import { hearthNow, swarmNow } from './hearth-live';
 import { bornGrains } from '../cyclical/form-field';
 import { bornIn } from './hearth-suns';
-import { feedsBy, formIn } from '../cyclical/form-look';
+import { formIn, heartIn } from '../cyclical/form-look';
 import { glowIn } from '../cyclical/glow';
 import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
 
@@ -473,7 +473,7 @@ export function* drawBehind(f: OpenFrame) {
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
-    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values), form: formIn(values) }) : null;
+    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values), form: formIn(values), heart: heartIn(values) }) : null;
     hearth = asked?.by ?? 0;
     cloudsLeft = asked?.clouds ?? 1;
     if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth);
@@ -514,7 +514,8 @@ export function* drawBehind(f: OpenFrame) {
     asked?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     // (GALAXIES THAT LIVE: a spiral's only while its heart feeds.)
-    const feeds = own?.kind === 'spiral' ? feedsBy(form) : 1;
+    const lives = heartIn(values);
+    const feeds = form !== null && own?.kind === 'spiral' ? Math.max(0.55 * lives.feeds, lives.blaze) : 1;
     if (jetsOf !== undefined && feeds > 0) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };
       const jets = { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: feeds * (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)

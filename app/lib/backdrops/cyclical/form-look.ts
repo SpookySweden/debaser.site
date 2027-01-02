@@ -3,6 +3,9 @@
  */
 /** `size`: against its full one. `rag`: how much of it is lumps. `arms`: how much its arms stand out. `round`: how much of its disc has become a swarm. Each 0 to 1. */
 export type Form = { size: number; rag: number; arms: number; round: number };
+/** How its heart lives (`heart-life.ts`): how much it feeds, how much of that is a blaze, and how much of its middle the blaze has blown clear. Each 0 to 1. */
+export type HeartLife = { readonly feeds: number; readonly blaze: number; readonly clear: number };
+export const QUIET_HEART: HeartLife = { feeds: 0, blaze: 0, clear: 0 };
 export const WHOLE: Readonly<Form> = { size: 1, rag: 0, arms: 1, round: 0 };
 export const newForm = (): Form => ({ ...WHOLE });
 
@@ -14,21 +17,18 @@ const THICK = 0.62;
 export const thickOf = (spiral: boolean, form: Form | null | undefined): number => (!spiral || form === null || form === undefined ? 0 : THICK * form.rag);
 export const leansTo = (high: number, thick: number): number => Math.sqrt(Math.min(1, high * high + thick * thick * (1 - high * high)));
 
-/**
- * HOW MUCH ITS HEART FEEDS. A heart throws jets while gas falls into it, and what brings a spiral's gas down to its middle is its lumps falling together, while it settles or when a meeting stirs it; a quiet disc only goes
- * round. So it is most half way from lumps to disc, and none when it is all the one or all the other. (As galaxies were, every great heart threw them always: across the middle of an open old one they lay as a small bow.)
- */
-export function feedsBy(form: Form | null): number {
-  if (form === null) return 1;
-  const t = Math.max(0, Math.min(1, (4 * form.rag * (1 - form.rag) - 0.25) / 0.5));
-  return t * t * (3 - 2 * t);
-}
-
 /** A form's numbers as a galaxy's values carry them to its drawing (as `glowValues` its dust's; not knobs), and read back: null where there are none. */
 export const formValues = ({ size, rag, arms, round }: Form): { formSize: number; formRag: number; formArms: number; formRound: number } => ({ formSize: size, formRag: rag, formArms: arms, formRound: round });
 export function formIn(values: Readonly<Record<string, unknown>>): Form | null {
   const { formSize: size, formRag: rag, formArms: arms, formRound: round } = values;
   return typeof size === 'number' && typeof rag === 'number' && typeof arms === 'number' && typeof round === 'number' ? { size, rag, arms, round } : null;
+}
+
+/** Its heart's numbers, carried and read back the same way (none: a quiet one). */
+export const heartValues = ({ feeds, blaze, clear }: HeartLife): { heartFeeds: number; heartBlaze: number; heartClear: number } => ({ heartFeeds: feeds, heartBlaze: blaze, heartClear: clear });
+export function heartIn(values: Readonly<Record<string, unknown>>): HeartLife {
+  const { heartFeeds: feeds, heartBlaze: blaze, heartClear: clear } = values;
+  return typeof feeds === 'number' && typeof blaze === 'number' && typeof clear === 'number' ? { feeds, blaze, clear } : QUIET_HEART;
 }
 
 /** A form in the steps its picture is made anew at: so many of each. `codeOf` names a step, `stepOf` is the form it stands for. */
