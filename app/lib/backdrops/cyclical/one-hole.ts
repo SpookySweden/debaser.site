@@ -164,7 +164,7 @@ export function putDot(x: number, y: number, z: number, ink: number, light: numb
 /** A pull on every dot of a hole, in cells: another hole near by, or the edge of the great dark. Gives back how much light is left. */
 export type Pull = (at: { x: number; y: number }) => number;
 /** One hole on the picture: middle and half width in cells, its ring's plane; `pull`, if something pulls at its ring; `still`: that moves none of its dots, it only puts out light; `shown`: how much of its ring shows (0 to 1); `hx`, `hy`: how far off its middle (cells) the hole stands that the galaxy was falling to, if that has become one with it; `feast`: how much falls into it these minutes for its weight (0 to 1): what makes its ring hot, and wide; `off`: its ring is off the picture, only its beams may reach it; `pair`: another hole so near that what goes round this one goes by both (`one-hole-pair.ts`). */
-export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; still?: boolean; shown?: number; hx?: number; hy?: number; feast?: number; off?: boolean; pair?: Pair | null };
+export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; still?: boolean; shown?: number; /** THE EMBERS: the great dark's tide on it, 0 to 1. */ tide?: number; hx?: number; hy?: number; feast?: number; off?: boolean; pair?: Pair | null };
 /**
  * A galaxy going in: which; when it is taken, and how long it falls before (seconds); where it stood as its fall began (cells from the hole's middle); how
  * big it was then (cells) and how flat and leaning; its stars' inks (heart, disc, arms); how many are drawn, and how many of those stay in the ring (`stay`; the rest are gone in its first round). `beam`: the share of them thrown out again. `comes`: how many of its stars have taken over from the web's drawing of it (0 to 1). `own`: it comes along the ring's own plane out of nothing (a galaxy's gas), and not off the map's sheet. `mx`, `my`: how far off that place it was seen then, for it stands at a depth of its own (cells): as it comes in, that goes.
@@ -272,7 +272,15 @@ export const glowOf = (feast: number): number => 0.22 + 0.86 * feast;
 export const widthOf = (feast: number): number => 0.85 + 0.3 * feast;
 /** And how bright all of it is: the ring of one that eats nothing is nearly dark. What has only just come in has its own light yet. */
 export const LIT = { least: 0.1, full: 0.6 };
-export const litOf = (feast: number): number => LIT.least + (1 - LIT.least) * Math.min(1, feast / LIT.full);
+/**
+ * THE EMBERS: matter squeezed and stirred by a tide is heated, and glows though nothing new falls in. `tide`: how hard the great dark of THE DRAWING OUT pulls a ring apart against how hard it does at its own edge: by the cube of how far off it is, as every tide goes
+ * (`mass-holes.ts`). `light`: how much of the light a well fed ring has such a one gets at the edge. That is our choice, by the last holes of the film that was chosen (50:12 of universe 456: nine rings together 89 there and 91 so; `Temp/ending/embers-match.cjs`). It brings light and no heat: a hungry ring glows deep red.
+ */
+export const EMBER = { light: 0.7 };
+export const litOf = (feast: number, tide = 0): number => {
+  const fed = LIT.least + (1 - LIT.least) * Math.min(1, feast / LIT.full);
+  return tide > 0 ? fed + (1 - fed) * Math.min(1, EMBER.light * tide) : fed;
+};
 /** THE HEAT: what a thing glows like the hotter it is, from deep red to nearly white, in even steps. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 118, 24, 26], [0.25, 196, 52, 28], [0.5, 244, 128, 36], [0.75, 255, 200, 84], [1, 255, 246, 218]];
 const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
@@ -323,7 +331,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const [room, away] = [roomAt(r), Math.max(RING.away, faintest(r))];
   const feast = hole.feast ?? 0.7;
   const broad = widthOf(feast);
-  const lit = litOf(feast);
+  const lit = litOf(feast, hole.tide);
   // (Once those that don't stay are gone, only the others are asked.)
   const brief = 1.1 * RING.turn;
   const all = (u - 1 - 1.2 * RING.lag) * meal.fall > brief ? Math.min(meal.stars, Math.ceil(stay + 0.1)) : meal.stars;
@@ -529,7 +537,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
   const away = Math.max(RING.away, faintest(r));
   const feast = hole.feast ?? 0.7;
   const broad = widthOf(feast);
-  const lit = litOf(feast);
+  const lit = litOf(feast, hole.tide);
   const { ax, ay, az, bx, by, bz } = plane;
   const { id, fall, dx, dy, flat, stars, beam } = meal;
   const from = sameOf(id);
