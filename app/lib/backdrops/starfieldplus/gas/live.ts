@@ -158,27 +158,33 @@ function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: bo
 }
 
 /**
- * NOTHING GOES OVER IN SIGHT. By the wheel one is at a gas world in some two seconds, and its air takes five to grow: today's ball stood there large, and then the other came over it. So while the air isn't here the way there slows by how large
- * the ball stands already (`from` to `full`, cells across its radius), down to `least` of its pace and never to a stop: the one goes over into the other while it is a small thing far off. Then it goes on, in `on` seconds back to its
- * full pace. An air that doesn't come in `most` seconds isn't waited for, nor one that can't.
+ * NOTHING GOES OVER IN SIGHT. By the wheel one is at a gas world in some two seconds, and its air takes five to grow: today's ball stood there large, and then the other came over it. So while the air isn't here the ball grows ever more
+ * slowly the larger it stands (`from` to `full`, cells across its radius; `quick` to `creep`: by how much of itself a second, as a logarithm), and never stops: the one goes over into the other while it is a small thing far off. Then it
+ * comes on, by `goes` at the most, reached in `on` seconds. The ball's growing is what is held and not the flight's share: nearly all of it lies in the last hundredths of the way. An air that doesn't come in `most` seconds isn't waited for,
+ * nor one that can't. An air that is here as the ball gets so large changes nothing.
  */
-export const HOLDS = { from: 4, full: 20, least: 0.04, on: 0.7, most: 9 };
-const SLOWED = new WeakMap<object, { pace: number; waited: number }>();
+export const HOLDS = { from: 4, full: 16, quick: 6, creep: 0.05, goes: 3, on: 0.9, most: 9, /** The most the pace changes by from one picture to the next. */ step: 0.12 };
+const SLOWED = new WeakMap<object, { pace: number; grow: number; waited: number; r: number; arrive: number }>();
 /** How large the world one goes to stood in the last picture. */
 const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
+/** The share of its pace the flight goes on by in this step. */
 export function gasPace(state: StarState): number {
   const { visit, clock } = state;
   if (visit === null || visit.arrive >= 1 || visit.planet < 0 || !goesIn(state, visit.system, visit.planet)) return 1;
   const one = gasKnown(state.systems, visit.system, visit.planet), skin = one === null ? null : hereOf(one.key);
-  const over = skin !== null && clock - (came.get(skin) ?? clock) >= COMES;
   let has = SLOWED.get(visit);
-  if (has === undefined) SLOWED.set(visit, (has = { pace: 1, waited: 0 }));
-  if (over || has.waited >= HOLDS.most || !canGrow()) return (has.pace = Math.min(1, has.pace + 1 / 60 / HOLDS.on));
-  const r = STOOD.of === one && Math.abs(clock - STOOD.at) < 0.5 ? STOOD.r : 0;
-  const near = Math.min(1, Math.max(0, (r - HOLDS.from) / (HOLDS.full - HOLDS.from)));
-  has.pace = Math.min(has.pace + 1 / 60 / HOLDS.on, 1 - (1 - HOLDS.least) * near * near * (3 - 2 * near));
-  if (near > 0) has.waited += 1 / 60;
-  return has.pace;
+  if (has === undefined) SLOWED.set(visit, (has = { pace: 1, grow: HOLDS.quick, waited: 0, r: 0, arrive: visit.arrive }));
+  const done = (skin !== null && clock - (came.get(skin) ?? clock) >= COMES) || has.waited >= HOLDS.most || !canGrow();
+  const r = STOOD.of === one && Math.abs(clock - STOOD.at) < 0.5 ? STOOD.r : 0, near = r <= HOLDS.from ? 0 : Math.min(1, Math.log(r / HOLDS.from) / Math.log(HOLDS.full / HOLDS.from));
+  const way = visit.arrive - has.arrive, steep = r > 0 && has.r > 0 && way > 0 ? Math.max(0, Math.log(r / has.r)) / way : 0;
+  Object.assign(has, { r, arrive: visit.arrive });
+  if (done && has.waited === 0) return 1;
+  if (near > 0 && !done) has.waited += 1 / 60;
+  const aim = done ? HOLDS.goes : HOLDS.quick * (HOLDS.creep / HOLDS.quick) ** (near * near * (3 - 2 * near));
+  has.grow = Math.min(aim, has.grow * (HOLDS.goes / HOLDS.creep) ** (1 / 60 / HOLDS.on));
+  // (How much the ball would grow in this picture at the flight's own pace, as it grew in the last.)
+  const would = steep / 60 / visit.seconds, pace = would > 1e-9 ? Math.min(1, has.grow / 60 / would) : 1;
+  return (has.pace = Math.max(has.pace - HOLDS.step, Math.min(has.pace + HOLDS.step, pace)));
 }
 
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; ground: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
