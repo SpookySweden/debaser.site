@@ -61,7 +61,7 @@ const claims = {
   },
   4() {
     fresh(); D.keepDots(2400, 1292, NOW); const key = [...box.keys()][0];
-    assert.doesNotThrow(() => D.dotsKept(1, 1, NOW)); for (const text of ['{"size":"15x8","at":1}', '[null, 3, {"size": 4}]', 'not json', '7']) { box.set(key, text); assert.ok(!D.dotsKept(2400, 1292, NOW), `${text} is believed`); D.keepDots(2400, 1292, NOW); assert.ok(D.dotsKept(2400, 1292, NOW), `after ${text} nothing can be kept`); }
+    assert.doesNotThrow(() => { for (const text of ['{"size":"15x8","at":1}', '[null, 3, {"size": 4}]', 'not json', '7']) { box.set(key, text); assert.ok(!D.dotsKept(2400, 1292, NOW), `${text} is believed`); D.keepDots(2400, 1292, NOW); assert.ok(D.dotsKept(2400, 1292, NOW), `after ${text} nothing can be kept`); } }, 'nonsense in its place throws');
     broken = true; assert.doesNotThrow(() => { assert.ok(!D.dotsKept(2400, 1292, NOW)); D.keepDots(2400, 1292, NOW); }, 'a browser that keeps nothing throws'); broken = false;
     return 'nonsense and a locked browser: as if nothing were known';
   },

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE DOTS REMEMBERED (`app/lib/backdrops/cyclical/dots-kept.ts`), in a real browser on a computer too slow for the whole map (GitHub's, with no graphics card). Nothing live.
+ * THE DOTS REMEMBERED (`app/lib/backdrops/cyclical/dots-kept.ts`), in a real browser, in a window so large that the computer is too slow for the whole map in it (GitHub's keeps up with 2400 x 1292). Nothing live.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-dots-kept.cjs --built
  *
@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
 const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const BASE = opt('--base', 'http://localhost:3000'), KEY = 'debaser.site.omega.dots.v1', WIDE = { width: 2400, height: 1292 }, SMALL = { width: 1200, height: 700 };
+const BASE = opt('--base', 'http://localhost:3000'), KEY = 'debaser.site.omega.dots.v1', WIDE = { width: 4800, height: 2584 }, SMALL = { width: 2400, height: 1292 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const settings = (own) => JSON.stringify({ _d: 4, minutes: 10, detail: 'auto', cell: 4, colours: 'true', ...own });
 /** In the page, before its own scripts: the settings, and every size of dot the sky's canvas ever has. */
