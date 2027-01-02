@@ -97,7 +97,7 @@ async function guests(browser) {
       ok(`${kind}: they belong to it`, (await members(inside.page)) === 2);
       ok(`${kind}: no desktop window over it`, (await inside.page.locator('[data-dock-window="stream"], [data-join-by-link]').count()) === 0);
       ok(`${kind}: nothing wider than the phone`, (await sideways(inside.page)) <= 0, `${await sideways(inside.page)}`);
-      await inside.page.evaluate(() => history.back());
+      await inside.page.goBack().catch(() => null);
       await sleep(1500);
       ok(`${kind}: back does not return to the link`, !inside.page.url().includes('join='), inside.page.url().slice(0, 60));
       await inside.context.close();
