@@ -541,6 +541,12 @@ const PARTS = {
     await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
     ok('and they are on their own page', page.url().endsWith('/m/disc/you'), page.url());
     await sleep(2500);
+    // (The site's own question to everybody new, what of them is shared: answered here as a person would.)
+    const shares = page.getByRole('button', { name: 'KEEP THESE SETTINGS' });
+    const asked = (await until(async () => (await shares.count()) > 0, 8000)) === true;
+    console.log(`the site's PRIVACY question came up: ${asked}`);
+    if (asked) await shares.first().click();
+    await sleep(1000);
     await look(page, 'own');
     const made = await profile('MARA');
     ok('there is an account of that name', made !== null);
