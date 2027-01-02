@@ -6097,8 +6097,8 @@ function asBright(hue: number, ink: number): number {
 const CLOUD_OUT = 0.15;
 /** CLIMATE FIRST: how far the map bends where the grid is read under the winds' law (cells; belts stay belts); from what cover on the sky shuts, and how fast. */
 const BENDS = 1.6;
-const SHUTS = 0.55;
-const SHUT_BY = 1.3;
+const SHUTS = 0.76;
+const SHUT_BY = 3;
 /** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
 const RAGGED = 0.3;
 /**

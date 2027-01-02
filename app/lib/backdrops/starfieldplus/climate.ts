@@ -594,10 +594,15 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
   wet.set(nextWet);
   if (c.great !== undefined) layGreat(grid, c);
 }
+/**
+ * However much water there is, where air rises it sinks beside: a sky fills up softly and keeps its gaps (`most`), and only one that is shut for good is all cloud. (Cut off at all of it, whole seas lay under one sheet with nothing in it.)
+ */
+export const FILLS = { from: 0.4, most: 0.74 };
+const filled = (v: number): number => (v <= FILLS.from ? v : FILLS.from + (FILLS.most - FILLS.from) * (1 - Math.exp(-(v - FILLS.from) / (FILLS.most - FILLS.from))));
 /** What the weather would make of a middling world's water, as this world has it. */
 const clouded = (cover: number, c: Conditions): number => {
   const shut = c.shut ?? 0;
-  return shut + (1 - shut) * Math.min(1, cover * (c.gives ?? 1));
+  return shut + (1 - shut) * filled(cover * (c.gives ?? 1));
 };
 
 /**

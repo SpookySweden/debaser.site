@@ -4,7 +4,7 @@
  */
 const fs = require('node:fs'); const path = require('node:path'); const sharp = require('sharp'); const { load, fly } = require('../terrain-readable/lib.cjs');
 const [out, part, parts, on = 'none', only = '', size = '240'] = process.argv.slice(2); const S = +size; const L = load(); L.FIN.READ.on = false; // (As visitors have it.)
-const F = L.get('climate-first.ts').CLIMATE_FIRST; for (const k of Object.keys(F)) F[k] = false; if (process.env.TORN) Object.assign(L.get('globe.ts').TORN, JSON.parse(process.env.TORN)); for (const k of on.split(',')) if (k !== 'none') { if (!(k in F)) throw new Error(`no such switch: ${k}`); F[k] = true; }
+const F = L.get('climate-first.ts').CLIMATE_FIRST; for (const k of Object.keys(F)) F[k] = false; if (process.env.TORN) { const t = JSON.parse(process.env.TORN); Object.assign(L.get('globe.ts').TORN, t); Object.assign(L.C.FILLS, t.fills ?? {}); } for (const k of on.split(',')) if (k !== 'none') { if (!(k in F)) throw new Error(`no such switch: ${k}`); F[k] = true; }
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }; const g = unit([0.62, 0.34, 0.71]), t = unit([g[2], 0, -g[0]]); const right = [t[1] * g[2] - t[2] * g[1], t[2] * g[0] - t[0] * g[2], t[0] * g[1] - t[1] * g[0]];
 const HIGH = 0.74, flat = Math.sqrt(1 - HIGH * HIGH), sun = unit(g.map((v, i) => v * HIGH + (-right[i] * 0.8 - t[i] * 0.6) * flat)); const sunLon = Math.atan2(sun[2], sun[0]);
 const all = L.Bo.makeBodies(L.systems); const list = []; for (const s of all) for (const b of s.bodies) if (b.kind !== 'gas' && b.kind !== 'anomaly' && b.moon === -1 && b.planet >= 0) list.push(b);
