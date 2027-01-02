@@ -10,10 +10,12 @@ const seen = (s, k) => { const S = s.L('starfieldplus/sun-now.ts'), cool = 1 - S
 /** For each of them a galaxy, a minute and a world. */
 async function choose() {
   const found = {}, began = Date.now(); let hottest = 0;
-  for (let n = 0; n < 90 && Object.keys(found).length < WANTED.length && Date.now() - began < 200_000; n += 1) {
-    const minute = [10, 14, 18, 22][n % 4], s = await K.open({ at: at(minute), from: (0.07 + n * 0.0211) % 0.95 }).catch(() => null); if (s === null) continue;
+  for (let n = 0; n < 240 && Object.keys(found).length < WANTED.length && Date.now() - began < 420_000; n += 1) {
+    const minute = [10, 12, 14, 16, 18, 22][n % 6], from = (0.07 + n * 0.0211) % 0.95, s = await K.open({ at: at(minute), from }).catch(() => null); if (s === null) continue;
     const { worldBasics } = s.L('starfieldplus/terrain/planet.ts'), bodies = s.L('starfieldplus/layers.ts').bodiesOf(s.g.systems);
-    for (const [k, p] of K.worldsOf(s, 400, true)) { const { heat } = seen(s, k); hottest = Math.max(hottest, heat); const want = WANTED.find(([name, lo, hi]) => heat >= lo && heat < hi && found[name] === undefined); if (want === undefined) continue; const sys = bodies[k], w = worldBasics(sys.bodies.find((b) => b.planet === p && b.moon === -1), sys.suns[0]); if (w.kind === 'temperate' && w.water > 0.15 && w.water < 0.7) found[want[0]] = { name: want[0], minute, dot: s.dot, dots: s.state.cosmos.cycle.matter.n, world: [k, p], heat }; }
+    // (The same galaxy two minutes on, asked only where there is a candidate: a sun that has swollen by then is none.)
+    let later; const stays = async (k, [, lo, hi]) => { later ??= await K.open({ at: at(minute + 2), from }).catch(() => null); if (later === null || later.dot !== s.dot) return false; const on = seen(later, k); return on.state === 'shining' && on.heat >= lo && on.heat < hi; };
+    for (const [k, p] of K.worldsOf(s, 400, true)) { const { heat } = seen(s, k); hottest = Math.max(hottest, heat); const want = WANTED.find(([name, lo, hi]) => heat >= lo && heat < hi && found[name] === undefined); if (want === undefined) continue; const sys = bodies[k], w = worldBasics(sys.bodies.find((b) => b.planet === p && b.moon === -1), sys.suns[0]); if (w.kind === 'temperate' && w.water > 0.05 && w.water < 0.8 && (await stays(k, want))) found[want[0]] = { name: want[0], minute, dot: s.dot, dots: s.state.cosmos.cycle.matter.n, world: [k, p], heat }; }
   }
   console.log(`the hottest shining sun met has a heat of ${hottest.toFixed(2)}`); return WANTED.map(([n]) => found[n] ?? { name: n, none: true });
 }
