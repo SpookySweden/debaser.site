@@ -9,6 +9,7 @@ if (opt.one !== undefined) {
   const [l, n] = opt.one.split(',').map(Number), L = loader(ROOT), of = (f) => L.of(`starfieldplus/nebula/${f}.ts`), M = of('march'), { g, k, box: [x0, y0, w, h] } = places[n];
   for (const q of laws[l].split(',').filter(Boolean)) { const [name, v] = q.split(':'); if (name.startsWith('L.')) M.LOOK[name.slice(2)] = Number(v); else M.NEARER[name] = Number(v); }
   const s = v8.deserialize(fs.readFileSync(path.join(ROOT, `Temp/shots/near/haze/scene-${g}.v8`)))[k], c = s.eye, f = c.focal, [W, H] = [600, 323], K = of('kept'), A = of('air');
+  if (l === 0) console.log(`SUNS cloud ${g}: ${s.making.lamps.map((q, n_) => `heat ${q.heat.toFixed(2)} power ${q.power.toFixed(2)}${s.on[n_] ? "" : " (out)"}`).join(", ")}`);
   let tile = null;
   const helper = of('helper').makeHelper((m) => { if (m.type === 'seen') [tile] = m.tiles; }, () => 0);
   helper.take({ type: 'look', id: 1, parts: [{ block: { name: 't', side: 96, making: s.making }, age: s.age, on: s.on, x: c.x, y: c.y, z: c.z }], frames: [{ nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: 0, left: (x0 - W / 2) / f, low: (H / 2 - y0 - h) / f, wide: w / f, high: h / f, w, h }], inks: s.inks, long: 1, law: { near: true, inside: true, dark: false, cell: 1 / f } });
@@ -20,10 +21,12 @@ if (opt.one !== undefined) {
   fs.writeFileSync(`${out}.${l}.${n}`, Buffer.from(Uint32Array.from(sheet, (q) => ((q & 0xffffff) === 0 ? s.ground : (q & 0xffffff) | 0xff000000) >>> 0).buffer));
   process.exit(0);
 }
+/** How much the light differs from a block of 6 cells to the next, in 100 of what it is: in the middle of the patch, and round it. */
+const rough = (px, w, h) => { const B = 6, [bw, bh] = [Math.floor(w / B), Math.floor(h / B)], b = Float64Array.from({ length: bw * bh }, (_, k) => { let sum = 0; for (let y = 0; y < B; y += 1) for (let x = 0; x < B; x += 1) { const q = px[(Math.floor(k / bw) * B + y) * w + (k % bw) * B + x]; sum += (0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255)) / 36; } return sum; }), got = [[0, 0], [0, 0]]; for (let y = 0; y + 1 < bh; y += 1) for (let x = 0; x + 1 < bw; x += 1) { const k = y * bw + x, mid = Math.hypot((x - bw / 2) / bw, (y - bh / 2) / bh) < 0.25 ? 0 : 1; if (b[k] < 14) continue; got[mid][0] += Math.abs(b[k] - b[k + 1]) + Math.abs(b[k] - b[k + bw]); got[mid][1] += 2 * b[k]; } return got.map(([d, l]) => (l > 0 ? (100 * d) / l : 0)); };
 (async () => {
   const jobs = laws.flatMap((_, l) => places.map((__, n) => `${l},${n}`));
   await Promise.all(Array.from({ length: Number(opt.jobs ?? 3) }, async () => { for (let j; (j = jobs.shift()) !== undefined; ) await new Promise((done, no) => spawn(process.execPath, [__filename, ...process.argv.slice(2), `one=${j}`], { stdio: 'inherit' }).on('exit', (c) => (c === 0 ? done() : no(new Error(j))))); }));
   const all = laws.flatMap((_, l) => places.map((__, n) => { const f = `${out}.${l}.${n}`, b = fs.readFileSync(f); fs.unlinkSync(f); return new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); })), [, , w, h] = places[0].box;
   png(out, all, places.length, w, h, Number(opt.big ?? 2), 0);
-  laws.forEach((l, i) => console.log(`${(l || 'as it is').padEnd(40)} ${places.map((_, n) => { const px = all[i * places.length + n], v = [...px].map((q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255)).sort((a, b) => a - b), t = v.length / 5 | 0; return `${(v.slice(0, t).reduce((a, b) => a + b, 0) / t).toFixed(1)}/${(v.slice(-t).reduce((a, b) => a + b, 0) / t).toFixed(1)}`; }).join('  ')}`));
+  laws.forEach((l, i) => console.log(`${(l || 'as it is').padEnd(40)} ${places.map((_, n) => { const px = all[i * places.length + n], v = [...px].map((q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255)).sort((a, b) => a - b), t = v.length / 5 | 0; return `${(v.slice(0, t).reduce((a, b) => a + b, 0) / t).toFixed(1)}/${(v.slice(-t).reduce((a, b) => a + b, 0) / t).toFixed(1)} rough ${rough(px, w, h).map((q) => q.toFixed(0)).join("|")}`; }).join('  ')}`));
 })().catch((e) => { console.error(e); process.exit(1); });
