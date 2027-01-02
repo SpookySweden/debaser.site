@@ -243,7 +243,10 @@ if (PART >= 1 && PART <= 4) {
     // (It is on since 1 January 2027: off is asked for, of both.)
     // (The ending's own commit is from before there was such a file.)
     if (!mass || git('ls-tree', '--name-only', base, 'app/lib/backdrops/cyclical/one-hole.ts').trim() !== '') old.lib('cyclical/one-hole.ts').ONE_HOLE.on = false;
+    { const { LADDER } = old.lib('cyclical/darkmatter.ts'); if (LADDER !== undefined) LADDER.on = false; }
     const now = site(false, mass);
+    // (Nor is the web's grid asked here, one for everybody since 2 January 2027: `check-omega-one-grid.cjs`.)
+    Object.assign(now.lib('cyclical/darkmatter.ts').LADDER, { on: false });
     let pictures = 0;
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {
       const look = { w, h, z, x: 0.103, y: 0.287, whole: PART % 2 === 0 };

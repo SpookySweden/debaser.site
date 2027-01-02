@@ -220,6 +220,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   Made ahead by gravity (`public/whole/`, maker `Temp/WHOLE-UNIVERSE/`). Check `check-omega-whole.cjs`, drive `scripts/drive-omega-whole.cjs`.
 - OMEGA, THE NEW BLACK HOLES (off; `?holes=1` turns them on for one tab, together with `?truemap=674` too): one law for all, a ring of what each eats, one pulse for all with its light going outward; a short line in the
   corner says so. Switch `cyclical/one-hole-switch.ts`; drive `scripts/drive-omega-holes-key.cjs`. On for everybody only after the laptop's rides and the coordinator's word.
+- OMEGA, ONE WEB FOR EVERYBODY: which speck of the web's threads is lit goes by the moment's spread, on a ladder of ten rungs (`darkmatter.ts` LADDER), no longer by when a page opened; two pages in one size of window light the same
+  cells but for the next set each goes over to in its own time. `Temp/check-omega-one-grid.cjs`. What is held to older code is asked with LADDER off (`Temp/no-hitch/kit.cjs` gridOff).
 - KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
   the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
   NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
