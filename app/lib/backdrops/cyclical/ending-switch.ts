@@ -2,7 +2,7 @@
  * THE ONE CENTRE (`ending.ts`), its switch and its numbers by themselves, so that a page can read them without carrying the law. Off: every picture is as it was. An address with `?ending=1` turns it on for
  * that tab, for OMEGA alone, and opens it half a minute of the hour before the turn, so that one sees the ending from its start.
  */
-export const ONE_CENTRE = { on: false as boolean, first: 0.15, pull: 9, wide: 0.6, light: 7, holds: 0.15, meal: 0.45 };
+export const ONE_CENTRE = { on: false as boolean, first: 0.15, pull: 9, wide: 0.6, light: 7.5, holds: 0.15, meal: 0.45 };
 export const endingAsked = (search: string): boolean => new URLSearchParams(search).get('ending') === '1';
 /** Where in its universe such a tab opens: 35:30 of 60. */
 export const ENDING_OPENS = 35.5 / 60;
