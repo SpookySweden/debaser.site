@@ -69,7 +69,7 @@ export function openLine(hear: (news: News | null, off: number) => void, no: (id
       if (last === null || off === null) return 'ONE SHARED UNIVERSE · ASKING SERVER';
       if (away) return 'ON ITS OWN: SERVER DOES NOT ANSWER, NOBODY ELSE IS SEEN';
       const holes = last.holes.length;
-      return `ONE SHARED UNIVERSE · ${last.here} ${last.here === 1 ? 'PAGE' : 'PAGES'} OPEN · ${holes === 0 ? 'NO HOLE DROPPED' : `${holes} ${holes === 1 ? 'HOLE' : 'HOLES'} DROPPED`}`;
+      return `ONE SHARED UNIVERSE · ${last.here} ${last.here === 1 ? 'PAGE' : 'PAGES'} OPEN · ${holes === 0 ? 'PRESS IN THE VOID TO DROP A BLACK HOLE, SEEN BY ALL' : `${holes} ${holes === 1 ? 'HOLE' : 'HOLES'} DROPPED`}`;
     },
     close: () => {
       closed = true;

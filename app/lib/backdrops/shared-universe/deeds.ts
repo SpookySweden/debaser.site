@@ -22,8 +22,8 @@ export const ROOM = { all: 12, one: 3, wait: 5 };
 let asked: boolean | null = null;
 /** Whether this page's address asks for it (once asked, it stays, whatever a window does to the address). Never on the server. */
 export const sharedAsked = (): boolean => (asked ??= typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('shared') === '1') ?? false;
-/** One universe for all is one length of cycle for all: these of one's own settings wait while it is on. */
-export const SAME_FOR_ALL = { minutes: 60, parallel: 'off', pbh: 'middle' } as const;
+/** One universe for all is one length of cycle for all: these of one's own settings wait while it is on. (And a press drops a hole, the one thing there is to do together so far.) */
+export const SAME_FOR_ALL = { minutes: 60, parallel: 'off', pbh: 'middle', pointer: 'hole' } as const;
 
 /** What a page's sky holds of it: its switch, the holes heard of, which of them are its own, those on their way to SERVER, and who is at work here. `seen` goes up with every change. */
 export const SHARED = { on: false as boolean, seen: 0, holes: [] as readonly Hole[], mine: new Set<string>(), waiting: [] as Hole[], out: [] as Hole[], /** The one a press has just made: not sent before the hand lets go of it. */ held: null as string | null, work: '' as Why, saidWork: '' as Why, deed: false };
