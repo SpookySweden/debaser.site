@@ -44,7 +44,7 @@ export function drawnByCard(drawer: Drawer, matter: Matter, ask: GrainAsk): bool
     Object.assign(drawer, { matter, of: '' });
   }
   const { eye } = ask;
-  const of = `${eye.at.join()} ${eye.cosTurn} ${eye.sinTurn} ${eye.cosTip} ${eye.sinTip} ${eye.per} ${ask.w} ${ask.h} ${ask.lit} ${ask.left} ${ask.ground.join()} ${ask.fine ?? 1} ${ask.grown.toFixed(4)}`;
+  const of = `${eye.at.join()} ${eye.cosTurn} ${eye.sinTurn} ${eye.cosTip} ${eye.sinTip} ${eye.per} ${ask.w} ${ask.h} ${ask.lit} ${ask.left} ${ask.ground.join()} ${ask.fine ?? 1} ${ask.layer ?? 9} ${ask.light ?? 1} ${ask.grown.toFixed(4)}`;
   if (of === drawer.of || drawer.at >= MOST) {
     HAND.picture = 'as it was';
     return true;

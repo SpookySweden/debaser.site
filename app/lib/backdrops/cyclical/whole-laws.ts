@@ -12,8 +12,8 @@ import type { Eye } from './whole-view';
 export const LAW = {
   /** Galaxies to a cubic map width, everywhere as many as the map has on its sheet: 18,050 on a cut as thick as the map's own block (a twelfth of half a map). A sum. */
   many: 18050 / (0.5 * (0.5 / 12)),
-  /** A piece's points: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. */
-  fine: 17, bend: 1.7, least: 1, most: 2500,
+  /** A piece's points: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. `fine` is for a small card: about a million of them in a picture of 480 x 258, which it lays at an even sixty (measured). */
+  fine: 2.6, bend: 1.7, least: 1, most: 2500,
   /** A piece drawn out wider than this has come round the box: none of it is laid. */
   torn: 0.5,
   /** Light is counted against so many cells to a map width, so it is the same in every window. */
@@ -59,6 +59,10 @@ export function comesFrom(away: number, far: number): number {
   if (t < LAW.passed) return 0;
   return ease((t - LAW.near) / LAW.soft) * (t > 1 ? Math.exp(-(t - 1) / LAW.fades) : 1);
 }
+/** What is further than this before or behind the map's sheet is there too: all of it. */
+export const ALL = 1.4;
+/** How much of a thing there is while only a layer about the map's sheet is shown: `z` from the sheet, `layer` to either side (`ALL` and over: everything). */
+export const inLayer = (z: number, layer: number): number => (layer >= ALL ? 1 : Math.max(0, 1 - Math.abs(z) / layer));
 /** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card. */
 export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1): number => Math.max(LAW.least, Math.min(LAW.most, LAW.fine * fine * (long * per) ** LAW.bend * (gap / away)));
 

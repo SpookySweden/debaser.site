@@ -1,5 +1,5 @@
 import { dotOver, SCALE } from './whole-ink';
-import { ASKS, comesFrom, deepOf, ease, galaxiesIn, keyOf, LAW, massOf, mixed, pointsOf, shareOf, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
+import { ALL, ASKS, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, massOf, mixed, pointsOf, shareOf, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { tonePlain } from './whole-paint';
 import { MOMENTS, momentOf } from './whole-points';
@@ -8,7 +8,7 @@ import { MOMENTS, momentOf } from './whole-points';
  * THE WHOLE ROAD, drawn by the processor straight from its laws (`whole-laws.ts`): what the card's drawing (`whole-card.ts`) is held against, cell by cell, and written in the same order as its code. One picture takes it a second or so; it is
  * for stills and checks, and for the day a computer without a card needs the near stages too.
  */
-export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean };
+export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Only what lies so far before and behind the map's sheet (map widths; `ALL`, or none: everything). */ layer?: number; /** How much of it there is at all, 0 to 1, for its coming and its going. */ light?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean };
 export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; points: number; galaxies: number };
 
 const TABLE = tablesOf();
@@ -45,7 +45,7 @@ export function eyeDots({ count, home, dots, gap, step, grow }: Matter, grown: n
 }
 
 export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
-  const { w, h, eye: { far, per }, fine = 1 } = ask;
+  const { w, h, eye: { far, per, at, cosTurn, sinTurn, cosTip, sinTip }, fine = 1, layer = ALL, light = 1 } = ask;
   const { n, side, gap, which, pieces } = matter;
   const now = eyeDots(matter, ask.grown, ask.eye);
   const sums = new Uint32Array(w * h * 4);
@@ -64,6 +64,8 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       q[c] = front + (back - front) * t;
     }
   };
+  /** How much of what lies at `q` is in the layer that is shown. */
+  const shown = (): number => (layer >= ALL ? 1 : inLayer(at[2] + ((q[2] - far) * cosTip - q[1] * sinTip) * cosTurn + q[0] * sinTurn, layer));
   /** How much it stands clear of its neighbours on the screen. */
   const clear = (thick: number, g: number, away: number): number => ease(((g * TABLE[TABLES.gap + thick]) / Math.sqrt(away) - LAW.apart) / LAW.over);
   for (const piece of pieces) {
@@ -90,7 +92,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       const [u, v, t] = [0, 1, 2].map((c) => shareOf((row[c] + Math.imul(s, STRIDE[c])) >>> 0));
       place(u, v, t);
       const away = q[2];
-      const comes = comesFrom(away, far);
+      const comes = comesFrom(away, far) * shown();
       if (comes <= 0) continue;
       const g = scale / away;
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
@@ -110,14 +112,14 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       const from = ASKS.galaxies + m * ASKS.each;
       place(shareOf(mixed(key, from)), shareOf(mixed(key, from + 1)), shareOf(mixed(key, from + 2)));
       const away = q[2];
-      const comes = comesFrom(away, far);
+      const comes = comesFrom(away, far) * shown();
       if (comes <= 0) continue;
       const g = scale / away;
       const thick = q[3] | 0;
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
       const alone = clear(thick, g, away);
       if (alone <= 0 || x < 0 || y < 0 || x >= w || y >= h) continue;
-      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * LAW.wholeDots;
+      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * light * LAW.wholeDots;
       const old = Math.min(1, 0.1 + 0.5 * shareOf(mixed(key, from + 4)) + TABLE[TABLES.old + thick]);
       const ink = TABLE[TABLES.star + Math.floor(old * 255 + 0.5)];
       const o = ((y | 0) * w + (x | 0)) * 3;
@@ -129,9 +131,9 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
 }
 
 /** What was gathered as a picture: the web by its own scale, and over it the galaxies that stand alone. */
-export function inkGrains({ sums, dots }: GrainCells, { w, h, lit, left, ground }: GrainAsk): Uint32Array {
+export function inkGrains({ sums, dots }: GrainCells, { w, h, lit, left, ground, light = 1 }: GrainAsk): Uint32Array {
   const out = new Uint32Array(w * h);
-  tonePlain(sums, out, w, h, 1, 1, ground, lit, left);
+  tonePlain(sums, out, w, h, 1, light, ground, lit, left);
   for (let i = 0; i < w * h; i += 1) out[i] = dotOver(out[i], dots[i * 3], dots[i * 3 + 1], dots[i * 3 + 2]);
   return out;
 }
