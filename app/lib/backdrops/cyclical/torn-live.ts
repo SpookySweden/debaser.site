@@ -13,8 +13,9 @@ import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { discAcross, holeThere } from './rim-look';
 import { holeDisc, longOf, panesShown, sizeOf, SMUDGE, smudgeRadius, traitOf, type CyclicalState } from './sim';
 import { ONE_HOLE } from './one-hole-switch';
+import { bodiesAhead, bodiesOf, bodyOf, type Body } from './one-hole-map';
 import { crossOf, heartAt, spinOf, TORN, type Torn, type TornAsk, type Way } from './torn';
-import { drawStroke, drawTorn, inPlane, seenAt, type TornInks, type TornView } from './torn-draw';
+import { drawStroke, drawTorn, inPlane, seenAt, type Lies, type TornInks, type TornView } from './torn-draw';
 import { askTorn, tornAsked, tornFree } from './torn-helper';
 
 /**
@@ -55,6 +56,8 @@ export type Fall = {
   readonly size: number;
   readonly turn: number;
   readonly tilt: number;
+  /** How that ring lies to us (ONE BLACK HOLE's: each its own way; unset: as the old ones'). */
+  readonly lies?: Lies;
   readonly ask: TornAsk;
   /** What it had left when it went, and how hard it burned: its colours. */
   readonly left: number;
@@ -70,6 +73,22 @@ const ease = (v: number): number => {
 /** The moment of its fall, at share `f` of the cycle: its first suns are at the ring at its date (`there`: when that is in its own time, once it is made). */
 export const momentOfFall = (fall: Fall, f: number, torn: Torn | null = null): number => (torn?.there ?? TORN.there) + (f - fall.date) / UNIT;
 
+/**
+ * THE NEW HOLES (ONE BLACK HOLE): a galaxy is torn in the plane of the ring that is really there, and it goes round as that does; where two holes become one while it is being torn, or for as long after as it is seen best (`STAYS`), another is taken, for its ring
+ * would turn over under it. The hole leaves it out of its own streams (`tornTakes`).
+ */
+const STAYS = 150;
+const TURN = 2 * Math.PI;
+function lieOf(bodies: readonly Body[] | null, k: number, date: number, tilt: number): { tilt: number; lies?: Lies } | null {
+  if (bodies === null) return { tilt };
+  const body = bodies.find((one) => one.holes.includes(k) && one.from <= date + HOUR.ask * UNIT && one.to >= date + STAYS * UNIT);
+  if (body === undefined) return null;
+  const { ax, ay, bx, by, bz } = body.plane;
+  const way = bz < 0 ? -1 : 1;
+  const flat = Math.sqrt(bx * bx + by * by);
+  return { tilt: Math.atan2(ay, ax), lies: { flat, up: -Math.sqrt(1 - flat * flat), way } };
+}
+
 /** Every galaxy of a cycle that is seen torn, by date; worked out a few at a time. */
 export function* fallSteps(cycle: Cycle & HolePlaces): Generator<void, Fall[], void> {
   const lives = patchRailsOf(cycle);
@@ -80,6 +99,9 @@ export function* fallSteps(cycle: Cycle & HolePlaces): Generator<void, Fall[], v
   for (let i = 0; i < lives.n; i += 1) if (lives.owner[i] >= 0 && lives.by[i] === BY_HOLE) eaten[lives.owner[i]].push(lives.swallow[i]);
   for (const list of eaten) list.sort((a, b) => a - b);
   const joins = lives.drawn?.joins;
+  // (Who becomes one with whom is found out a little at a time, as the map itself does it.)
+  if (ONE_HOLE.on) while (!bodiesAhead(cycle, null, 2)) yield;
+  const bodies = ONE_HOLE.on ? bodiesOf(cycle).bodies : null;
   yield;
   for (let i = 0; i < lives.n; i += 1) {
     const [date, k] = [lives.swallow[i], lives.owner[i]];
@@ -109,17 +131,18 @@ export function* fallSteps(cycle: Cycle & HolePlaces): Generator<void, Fall[], v
     const at = highPlaceAt(cycle, starts.get(i) as { x: number; y: number }, t);
     const dx = nearOn(at.x - (cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1]), W);
     const dy = nearOn(at.y - (cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1]), H);
-    const tilt = tiltOfHole(hole.id);
+    const lie = lieOf(bodies, k, date, tiltOfHole(hole.id));
+    if (lie === null) continue;
     // Its way in is turned so that it begins on the side of the hole the galaxy stands on.
-    const seen = inPlane(dx, dy, 0, { tilt, turn: 0 });
-    const flat = seen[1] * 2.5 ** 2;
+    const seen = inPlane(dx, dy, 0, { ...lie, turn: 0 });
+    const flat = seen[1] * (lie.lies === undefined ? 2.5 ** 2 : 1 / lie.lies.flat ** 2);
     const turn = Math.atan2(flat, seen[0]) - bearing;
-    const begins = seenAt(from[0], from[1], from[2], { tilt, turn });
+    const begins = seenAt(from[0], from[1], from[2], { ...lie, turn });
     const off = Math.hypot((dx * spreadAt(date)) / disc - begins.x, (dy * spreadAt(date)) / disc - begins.y) / reach;
     const trait = traitOf(kind[i], i);
     const size = 0.5 * SMUDGE.size[kind[i]] * Math.sqrt(sizeOf(trait));
     const left = leftAt((date - lives.ignite[i]) / lives.tau[i]);
-    all.push({ worth: WORTH[kind[i]] * sizeOf(trait) + 1.2 * left - 2 * off, fall: { patch: i, hole: k, date, trait, size, turn, tilt, left, burn: burnAt((date - lives.ignite[i]) / lives.tau[i]) } });
+    all.push({ worth: WORTH[kind[i]] * sizeOf(trait) + 1.2 * left - 2 * off, fall: { patch: i, hole: k, date, trait, size, turn, ...lie, left, burn: burnAt((date - lives.ignite[i]) / lives.tau[i]) } });
   }
   yield;
   all.sort((a, b) => b.worth - a.worth || a.fall.patch - b.fall.patch);
@@ -131,7 +154,7 @@ export function* fallSteps(cycle: Cycle & HolePlaces): Generator<void, Fall[], v
   return out.sort((a, b) => a.date - b.date);
 }
 /** How it lies as it comes: as the web draws it, leaning to whichever side it is torn the most on (its spin with its way in). */
-function askOf(trait: number, size: number, seed: number, view: Pick<TornView, 'tilt' | 'turn'>): TornAsk {
+function askOf(trait: number, size: number, seed: number, view: Pick<TornView, 'tilt' | 'turn' | 'lies'>): TornAsk {
   const kind = KIND_IDS[trait & 3];
   const lean = (((trait >> 3) & 31) * Math.PI) / 32;
   const [c, s] = [Math.cos(lean), Math.sin(lean)];
@@ -170,8 +193,7 @@ const toward = (from: number, to: number, by: number): number => (from < to ? Ma
 
 /** One step: the list gone on with, what is due asked for, and what shows let come and go. Nothing here is drawn, and nothing drawn changes it. */
 export function tornStep(state: CyclicalState, env: Pick<EngineEnv, 'w' | 'h'>, view: LiftView): void {
-  // (ONE BLACK HOLE pulls what falls into it out into streams by its own law, and ends its picture before these would be drawn: with it on, none is torn here.)
-  if (!TORN.on || ONE_HOLE.on || panesShown(state) !== 1) return;
+  if (!TORN.on || panesShown(state) !== 1) return;
   const { cycle, rails } = state;
   let sky = SKIES.get(state);
   if (sky === undefined || sky.cycle !== cycle) SKIES.set(state, (sky = { cycle, work: fallSteps(cycle), falls: NONE, live: new Map(), f: rails.f }));
@@ -225,6 +247,12 @@ function holeCell(state: CyclicalState, k: number, view: LiftView): { x: number;
   const spread = view.k ?? 1;
   const s = baseOf(view.w, view.h) * zoom * spread;
   const there = rails.holeMass[k] > 0 && holeThere(cycle, rails.f, k) > 0 && zoom > 0;
+  // (Two of the new holes that have become one stand where they stand together, as heavy as both.)
+  const body = ONE_HOLE.on && there ? bodyOf(cycle, k, rails.f) : null;
+  if (body !== null) {
+    const r = holeDisc(cycle, rails, k, s / (spread / lensOf(state)), view.h) * (discAcross(body.mass) / discAcross(rails.holeMass[k]));
+    return { x: view.w / 2 + nearOn(body.x - view.x, W) * s, y: view.h / 2 + nearOn(body.y - view.y, H) * s, r };
+  }
   return { x: view.w / 2 + nearOn(rails.holeX[k] - view.x, W) * s, y: view.h / 2 + nearOn(rails.holeY[k] - view.y, H) * s, r: there ? holeDisc(cycle, rails, k, s / (spread / lensOf(state)), view.h) : 0 };
 }
 
@@ -293,6 +321,12 @@ export function tornInto(out: Lifted, state: CyclicalState, view: LiftView, hold
     n += 1;
   }
   out.n = n;
+}
+/** The galaxies that are torn here, from where they leave their place until nothing of them is left: a new hole leaves them out of its own streams, and the web goes on drawing them till their own stars do. */
+export function tornTakes(state: CyclicalState): ReadonlySet<number> | null {
+  let out: Set<number> | null = null;
+  if (TORN.on) for (const live of SKIES.get(state)?.live.values() ?? []) if (live.come > 0 && !live.late) for (const i of live.dots) (out ??= new Set()).add(i);
+  return out;
 }
 /** On the flat map: the galaxies whose place a stroke of their own stars has taken. */
 export function tornAway(state: CyclicalState): ReadonlySet<number> | null {
@@ -374,7 +408,7 @@ export function drawFalls(state: CyclicalState, px: Uint32Array, view: LiftView,
     // (What is thrown out the farthest is some twenty discs off; hardly any of it is past twelve.)
     if (!(r > 0) || x < -12 * r || y < -12 * r || x > view.w + 12 * r || y > view.h + 12 * r) continue;
     const there = holeThere(state.cycle, f, fall.hole) * live.come * Math.min(1, (t - TORN.from) / 9);
-    const at: TornView = { w: view.w, h: view.h, cx: x, cy: y, r, tilt: fall.tilt, turn: fall.turn };
+    const at: TornView = { w: view.w, h: view.h, cx: x, cy: y, r, tilt: fall.tilt, turn: fall.turn, lies: fall.lies };
     const light = there * live.body * (1 - ease((t - TORN.to) / (HOUR.end - TORN.to))) * (1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW)));
     if (light > 0) {
       // (As bright as its picture was at first: it lights up as it is squeezed along its way.)

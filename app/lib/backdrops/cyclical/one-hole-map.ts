@@ -325,6 +325,8 @@ export type HolesAsk = {
   cell: (x: number, y: number) => { x: number; y: number };
   disc: (mass: number, grown: number) => number; grown: ((k: number) => number) | null;
   ink: (i: number) => number; size: (i: number) => number; one: (i: number) => boolean;
+  /** Those that are torn by their own law, star by star (`torn-live.ts`): not for the hole's streams. */
+  torn?: ReadonlySet<number>;
   /** The same at another moment of the cycle, a little before or after this one, all of it: also how far the map has spread by then. */
   at?: (f: number) => HolesAsk;
   /** All that says how it is looked at, but for the moment: where the camera is, the picture's size, its colours, the way of seeing. The same view is the very same. */
@@ -543,7 +545,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       const t = at[q];
       if (off && beam[q] <= 0 && f - t > FALL * 0.5) continue;
       const i = who[q];
-      if (t < LIT_FROM || ask.one(i)) continue;
+      if (t < LIT_FROM || ask.one(i) || ask.torn?.has(i) === true) continue;
       // (Most of them are gone long ago: asked first.)
       const least = sinceAll((f - t) / FALL + 1, FALL * seconds, beam[q]);
       // (Of a ring with room for less than a dot for each, most have none.)

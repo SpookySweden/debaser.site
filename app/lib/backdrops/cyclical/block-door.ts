@@ -4,7 +4,6 @@ import type { OmegaState } from './dive';
 import { surveyEngine } from './survey';
 import { openAtSun } from '../starfieldplus/sun-face-open';
 import { SUN_FACE, SUN_PLACES } from '../starfieldplus/sun-face-switch';
-import { ONE_HOLE } from './one-hole-switch';
 import { TORN } from './torn';
 import { TORN_ON } from './torn-word';
 
@@ -50,10 +49,9 @@ export const omegaDoor: Engine<OmegaState> = {
   step: (state, values, env) => now().step(state, values, env),
   render: (state, values, pixels, palette, env) => now().render(state, values, pixels, palette, env),
   action: (state, name, values, env) => {
-    // (`?torn=1`, for one tab: `OmegaTorn.tsx`. It is drawn at the holes as they were: the new ones have a law of their own for what falls in, so that tab is without them.)
+    // (`?torn=1`, for one tab: `OmegaTorn.tsx`.)
     if (name === TORN_ON) {
       TORN.on = true;
-      ONE_HOLE.on = false;
       return;
     }
     if (block === null && OURS.has(name)) {

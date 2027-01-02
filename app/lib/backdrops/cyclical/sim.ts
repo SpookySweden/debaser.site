@@ -4,7 +4,7 @@ import { mayGrow } from './auto-near';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { TORN } from './torn';
-import { drawFalls, tornAway, tornInto, tornPlace, tornStep, type Held as TornHeld } from './torn-live';
+import { drawFalls, tornAway, tornInto, tornPlace, tornStep, tornTakes, type Held as TornHeld } from './torn-live';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach, seenBent } from '../starfieldplus/lensing';
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { SHARED, newId, refused } from '../shared-universe/deeds';
@@ -914,6 +914,7 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
   const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;
   const f = then ?? rails.f;
   const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  const torn = tornTakes(state);
   // (The whole map stays the whole map as it spreads.)
   const whole = Math.abs(view.z * view.k - 1) < 1e-9;
   // (Near by each galaxy is seen at a depth of its own, and the holes lie lowest of all.)
@@ -923,6 +924,7 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
   const zoomAt = (i: number): number => (lifts === null ? view.z : zoomOf(height, lifts[i]) || low.z * 4);
   return {
     ...(lifts === null ? {} : { deep: (i: number) => Math.min(4, zoomAt(i) / low.z) }),
+    ...(torn === null ? {} : { torn }),
     w, h, f, minutes: state.minutes, ground, s: low.s, flat: null, of: cycle,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
     disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, f, k),
@@ -2693,10 +2695,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(cycle, massFrom(cycle.n) && rails.f > WIDTH.turn - 0.06 ? GREAT : null, 2);
   const shown = holes === null ? [] : shownNow(cycle, holes);
   const bents = holes === null || view.z >= ZOOM.smudgeFrom ? null : behindsOf(holes, shown);
-  const giving = holes !== null && holes.near === true ? givingWay(cycle, rails.f, state.minutes) : [];
+  const giving = holes !== null && holes.near === true ? givingWay(cycle, rails.f, state.minutes).filter(({ i }) => holes.torn?.has(i) !== true) : [];
   if (holes !== null) {
     atHoles = fallingAt(cycle, rails.f);
     for (const { i } of giving) atHoles[i] = GIVES;
+    // (A GALAXY TORN BY A HOLE is the web's until its own stars take its place.)
+    for (const i of holes.torn ?? []) atHoles[i] = 0;
     // (The flat map's own pass finds those behind a hole as it goes.)
     if (bents !== null && isDeep({ x: view.cx, y: view.cy, z: view.z, lift: view.lift })) gatherBehind(bents, rails, view, w, h, atHoles, pairsAt(state)?.flags ?? null, holes.ink);
     else behindHoles = bents;
