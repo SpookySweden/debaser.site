@@ -94,7 +94,7 @@ const claims = {
     let far = 0;
     for (const s of SCENES) ride(...s, [100, 167, 800], (ms, a, b, shown, ask) => {
       const near = new Uint8Array(w * h);
-      for (const one of shown) for (const discs of copies(one, ask)) for (const d of discs) { const out = 2 * reach(d) + 2; for (let y = Math.max(0, Math.floor(d.y - out)); y <= Math.min(h - 1, d.y + out); y += 1) for (let x = Math.max(0, Math.floor(d.x - out)); x <= Math.min(w - 1, d.x + out); x += 1) near[y * w + x] = 1; }
+      for (const one of shown) for (const discs of copies(one, ask)) for (const d of discs) { const out = Math.max(2 * reach(d), d.r * (1 + own.lib('cyclical/momentum.ts').AFTER.reach) + Math.max(1.5, d.r / 2)) + 2; for (let y = Math.max(0, Math.floor(d.y - out)); y <= Math.min(h - 1, d.y + out); y += 1) for (let x = Math.max(0, Math.floor(d.x - out)); x <= Math.min(w - 1, d.x + out); x += 1) near[y * w + x] = 1; }
       let other = 0; for (let k = 0; k < a.length; k += 1) if (near[k] === 0) { far += 1; if (a[k] !== b[k]) other += 1; }
       assert.equal(other, 0, `${said(s, ms)}: ${other} cells far from every hole are another`);
     });

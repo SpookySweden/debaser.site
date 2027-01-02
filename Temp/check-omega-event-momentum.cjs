@@ -12,7 +12,8 @@
  *   5. in the picture (the real engine, a universe view with holes, TODAY's sim.ts from git against the new one, same clock, same
  *      frames): the two are pixel for pixel the same before the pulse and from SETTLE on; the extra light (sum of the pixel
  *      differences) is there after the pulse's own third of a second, never steps from one frame to the next by more than a fifth of
- *      its top, and, smoothed over 0.5 s, only falls after its peak (a quarter of slack).
+ *      its top, and, smoothed over 0.5 s, only falls after its peak (a quarter of slack). The hole looked at is one with much round it, counted BEFORE the pulse (in a void its light falls on nothing, and nothing is to be seen);
+ *      and the wave lights no cell that is empty without it: it is light on what stands there, not a ring.
  * MOMENTUM_LIB names another copy of app/lib to test (Temp/cyclical/mutate-event-momentum.cjs's plants).
  * Run through heavy-step: node Temp/check-omega-event-momentum.cjs
  */
@@ -179,18 +180,31 @@ const PEAK = AFTER.rise / 2;
   const first = pulseAt - 600;
   // (GL6b, 2026-12-18: the resting view is the middle third of a universe spread three times apart, and at this pulse no hole
   // is in it. The camera goes to the biggest hole there, in all three copies alike, as a drag would take it.)
+  // (Which one: of the twelve largest the one with the most lit cells round it, in a picture of well before the pulse, by a fourth copy that is not looked at again.)
+  const before = harness(rel(glowOut), CYCLE, SIZE);
+  let [big, most] = [-1, -1];
+  before.atMs(first - 3000);
+  const masses = Array.from(before.state.cosmos.rails.holeMass);
+  for (const k of masses.map((_, n) => n).filter((n) => masses[n] > 0).sort((a, b) => masses[b] - masses[a]).slice(0, 12)) {
+    const { root, rails } = before.state.cosmos;
+    const to = { ...root.cam, x: rails.holeX[k], y: rails.holeY[k] };
+    Object.assign(root, { cam: { ...to }, camTo: { ...to }, glide: null, roamed: true });
+    const px = before.frame(16);
+    let lit = 0;
+    for (let y = -24; y <= 24; y += 1) for (let x = -24; x <= 24; x += 1) { const i = ((SIZE[1] / 2 + y) * SIZE[0] + SIZE[0] / 2 + x) * 3; if (Math.hypot(x, y) > 5 && Math.hypot(x, y) <= 24 && px[i] + px[i + 1] + px[i + 2] > 0) lit += 1; }
+    if (lit > most) [big, most] = [k, lit];
+  }
+  console.log(`   looked at: hole ${big}, ${most} cells lit within 24 cells of it three seconds before`);
   const aim = (hh) => {
     hh.atMs(first - 1200);
     const { root, rails } = hh.state.cosmos;
-    let big = -1;
-    for (let k = 0; k < rails.holeMass.length; k += 1) if (rails.holeMass[k] > 0 && (big < 0 || rails.holeMass[k] > rails.holeMass[big])) big = k;
-    assert.ok(big >= 0, 'no hole born to aim at');
+    assert.ok(rails.holeMass[big] > 0, 'no hole born to aim at');
     const to = { ...root.cam, x: rails.holeX[big], y: rails.holeY[big] };
     Object.assign(root, { cam: { ...to }, camTo: { ...to }, glide: null, roamed: true });
     hh.atMs(first);
     return big;
   };
-  const aimed = [hA, hB, hG].map(aim);
+  const aimed = [hA, hB, hG].map((hh) => aim(hh));
   assert.ok(aimed[0] === aimed[1] && aimed[1] === aimed[2], `the three copies aim at different holes (${aimed})`);
   const FR = 16;
   const energy = [];
@@ -211,7 +225,9 @@ const PEAK = AFTER.rise / 2;
       if (d > 0) n += 1;
     }
     let m = 0;
-    for (let i = 0; i < b.length; i += 3) if (b[i] !== g[i] || b[i + 1] !== g[i + 1] || b[i + 2] !== g[i + 2]) m += 1;
+    let drawn = 0;
+    for (let i = 0; i < b.length; i += 3) if (b[i] !== g[i] || b[i + 1] !== g[i + 1] || b[i + 2] !== g[i + 2]) { m += 1; if (g[i] + g[i + 1] + g[i + 2] === 0) drawn += 1; }
+    assert.equal(drawn, 0, `the wave lights ${drawn} empty cells at ${t - pulseAt} ms: it is light on what stands there, and no ring`);
     waveCells.push(m);
     energy.push(e);
     cells.push(n);

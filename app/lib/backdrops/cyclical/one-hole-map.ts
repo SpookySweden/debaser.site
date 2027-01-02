@@ -989,6 +989,45 @@ function pulsedList(dots: Laid, a: number, c: number, discs: readonly Disc[], w:
   return { ...dots, ink: lit.ink, luma: lit.luma };
 }
 
+/** How wide the pulse's light is on its way out (to either side, in half widths of the hole, and never under so many cells), and how much it brightens what it falls on. */
+const OUTWARD = { wide: 0.5, least: 1.5, much: 0.75 };
+/**
+ * THE PULSE GOES OUT (the coordinator, 2027-01-02): its light runs outward from every hole (`run`, 0 to 1, as far as `reach` half widths; `strength`: what is left of it, `momentum.ts`), and brightens the galaxies and the threads that stand
+ * there as it passes them. Nothing is drawn: where nothing stands nothing is seen. It is read off the picture itself, some hundred cells a hole.
+ */
+export function pulseOutward(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[], reach: number, run: number, strength: number): void {
+  if (!PULSED.on || !(strength > 0)) return;
+  const { w, h } = ask;
+  for (const { discs } of shown) for (const d of discs) {
+    const at = d.r * (1 + reach * run);
+    const wide = Math.max(OUTWARD.least, d.r * OUTWARD.wide);
+    const [lo, hi] = [Math.max(0, at - wide), at + wide];
+    eachWay(d.x, d.y, hi, ask, (mx, my) => {
+      const [cx, cy] = [d.x + mx, d.y + my];
+      for (let y = Math.max(0, Math.floor(cy - hi)), last = Math.min(h - 1, Math.ceil(cy + hi)); y <= last; y += 1) {
+        const dy = y + 0.5 - cy;
+        const outer = hi * hi - dy * dy;
+        if (outer <= 0) continue;
+        const inner = lo * lo - dy * dy;
+        const xo = Math.sqrt(outer);
+        const xi = inner > 0 ? Math.sqrt(inner) : 0;
+        // (Its two arcs on this row; where it has no hole in the middle, one.)
+        for (let side = 0; side < (inner > 0 ? 2 : 1); side += 1) {
+          const from = Math.max(0, Math.floor(side === 0 ? cx - xo : cx + xi));
+          const to = Math.min(w - 1, Math.ceil(side === 0 && inner > 0 ? cx - xi : cx + xo));
+          for (let x = from; x <= to; x += 1) {
+            const was = pixels[y * w + x];
+            if (brightOf(was) === 0) continue;
+            const dx = x + 0.5 - cx;
+            const near = 1 - Math.abs(Math.sqrt(dx * dx + dy * dy) - at) / wide;
+            if (near > 0) pixels[y * w + x] = mix(was, WHITE, OUTWARD.much * strength * near);
+          }
+        }
+      }
+    });
+  }
+}
+
 /** So many times as large as the picture the map is, from where each copy of a hole is worked out by itself. */
 export const NEAR_BY = 1.5;
 /** The holes and all that is theirs: of each what is behind it, its disc, what is before it; the smallest first. `ready`: lays a body's ring as it was made ahead (`mass-rings-helper.ts`), where it was. */

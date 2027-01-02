@@ -26,7 +26,7 @@ import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
 import { heldOf, holds, layHeld, ownAt, TILE, type Held } from './one-hole-deep';
 import { seeRings } from './ring-inks';
-import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, drawDropped, droppedAt, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
+import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, pulseOutward, drawDropped, droppedAt, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
@@ -2648,6 +2648,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     // (The realm's pulse: every ring burns brighter, all on this frame.)
     holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
+    pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
     if (SEEING.layer !== 'weight') return;
     weighLight(pixels, w, palette, state.ground);
     return;

@@ -25,6 +25,8 @@ const PLANTS = [
   { file: 'sim.ts', name: 'carry-on cut at the pulse\'s own third of a second', from: ['into < SETTLE ? into : -1'], to: ['into < REALM.lasts ? into : -1'] },
   { file: 'sim.ts', name: 'wave never drawn (strength 0)', from: ['wave.strength = waveStrength(since);'], to: ['wave.strength = 0;'] },
   { file: 'sim.ts', name: 'wave never runs out (stays at the disc)', from: ['wave.run = waveRun(since);'], to: ['wave.run = 0;'] },
+  { file: 'one-hole-map.ts', name: 'the wave is a ring, drawn in the empty too', from: ['            if (brightOf(was) === 0) continue;\n'], to: [''] },
+  { file: 'one-hole-map.ts', name: 'the light stands still', from: ['const at = d.r * (1 + reach * run);'], to: ['const at = d.r * (1 + reach * 0.3);'] },
   { file: 'sim.ts', name: 'glow stays on the clock of today\'s pulse (no carry-on)', from: ['return glowAt(sincePulse(nowMs));'], to: ['return realmPulse(nowMs);'] },
 ];
 
