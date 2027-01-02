@@ -1,5 +1,6 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
+import { BALL, lightAt, seenAt, type Ball } from './ball';
 import { weighLight } from '../seeing/weigh-web';
 import { ease } from './cycle';
 import { COAST, coastLeft, collapseInks, KNOT, OPENING, openingFront, openingLight, openingRamp, PH, placesOf, pourOf, PW, type Pour } from './darkmatter';
@@ -88,7 +89,8 @@ export function waysTo(dx: number, dy: number): Vec3[] {
 
 /** Which square of the pour each cell of the picture looks at, worked out only when the head turns: on a net of every eighth cell, straight between. */
 const EVERY = 8;
-const aimed = { key: '', times: 0, at: new Int32Array(0) };
+/** (`dark`, where there is a black ball, `BALL`: 1, the cells that are the ball's; 2, those close about it, which `aimPast` has aimed.) */
+const aimed = { key: '', times: 0, at: new Int32Array(0), dark: new Uint8Array(0) };
 /** MOMENTUM (`COAST`), from inside: the areas are still flying from the point the way their streaks came, slower and slower: so far short of its place (radians, at the most) is each at share `f`. */
 const COASTS = 0.9;
 const shortAt = (f: number, calm: boolean): number => (COAST.on && !calm ? Math.round((COASTS * coastLeft(f, 0)) / COAST.step) * COAST.step : 0);
@@ -108,10 +110,29 @@ export function comingTo(d: Vec3, from: Vec3, short: number): Vec3 {
 }
 /** What is seen at `d` then: where it belongs. */
 function belongsAt(d: Vec3, from: Vec3, short: number): Vec3 {
+  if (short <= 0) return d;
   const at = angleTo(d, from);
   let is = at;
   for (let k = 0; k < 5; k += 1) is = at + short * Math.sin(is);
   return turnedTo(d, from, at, is);
+}
+/** The eye turned to its right by `by` (radians). */
+function turnedEye(eye: Eye, by: number): Eye {
+  const { fx, fy, fz, rx, ry, rz } = eye;
+  const [c, s] = [Math.cos(by), Math.sin(by)];
+  return { ...eye, fx: fx * c + rx * s, fy: fy * c + ry * s, fz: fz * c + rz * s, rx: rx * c - fx * s, ry: ry * c - fy * s, rz: rz * c - fz * s };
+}
+/** The way the light has come that is met at `d`, past the ball that lies towards `from`. */
+function pastBall(ball: Ball, d: Vec3, from: Vec3): Vec3 {
+  const at = angleTo(d, from);
+  return turnedTo(d, from, at, lightAt(ball, at));
+}
+/** And where one meets what lies at `d`. */
+function metAt(ball: Ball, d: Vec3, from: Vec3): Vec3 {
+  const at = angleTo(d, from);
+  // (Right behind it: all round it, so anywhere.)
+  if (at < 1e-4) return turnedTo({ x: from.x, y: from.y * Math.cos(0.01) + Math.sin(0.01), z: from.z }, from, 0.01, seenAt(ball, 0));
+  return turnedTo(d, from, at, seenAt(ball, at));
 }
 let lucks = { w: 0, luck: new Float32Array(0), dither: new Float32Array(0) };
 function luckFor(w: number, h: number): void {
@@ -122,7 +143,8 @@ function luckFor(w: number, h: number): void {
 }
 function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3, short: number): Int32Array {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
-  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${rz} ${ux} ${uy} ${uz} ${short === 0 ? 0 : `${short} ${from.x} ${from.y} ${from.z}`}`;
+  const ball = BALL.by;
+  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${rz} ${ux} ${uy} ${uz} ${short === 0 && ball === null ? 0 : `${short} ${from.x} ${from.y} ${from.z}`} ${ball === null ? 0 : `${ball.r} ${BALL.fine}`}`;
   if (aimed.key === key) return aimed.at;
   if (aimed.at.length !== w * h) aimed.at = new Int32Array(w * h);
   Object.assign(aimed, { key, times: aimed.times + 1 });
@@ -134,9 +156,10 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
     const right = (i * EVERY + 0.5 - w / 2) / focal;
     const up = (h / 2 - j * EVERY - 0.5) / focal;
     let [dx, dy, dz] = [fx + rx * right + ux * up, fy + ry * right + uy * up, fz + rz * right + uz * up];
-    if (short > 0) {
+    if (short > 0 || ball !== null) {
       const l = Math.hypot(dx, dy, dz);
-      const own = belongsAt({ x: dx / l, y: dy / l, z: dz / l }, from, short);
+      const met = { x: dx / l, y: dy / l, z: dz / l };
+      const own = belongsAt(ball === null ? met : pastBall(ball, met, from), from, short);
       [dx, dy, dz] = [own.x, own.y, own.z];
     }
     const flat = Math.hypot(dx, dz);
@@ -152,6 +175,8 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
   const [lineT, lineL, lineU, lineV, lineC] = Array.from({ length: 5 }, () => new Float64Array(wide));
   const { luck, dither } = lucks;
   const out = aimed.at;
+  if (ball !== null) aimPast(ball, eye, w, h, atX, atY, from, short);
+  const { dark } = aimed;
   // (Said one by one, not as lists: this is asked of every eighth cell, and a list each is most of the work.)
   for (let r = 0, c = 0; r < h; r += 1) {
     const j = r >> 3;
@@ -167,6 +192,14 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
     }
     for (let i = 0; c < (r + 1) * w; i += 1) {
       const till = Math.min(c + EVERY, (r + 1) * w);
+      if (ball !== null) {
+        let done = c;
+        while (done < till && dark[done] !== 0) done += 1;
+        if (done === till) {
+          c = till;
+          continue;
+        }
+      }
       // (Every way over a pole, or none, but in between: there cell by scattered cell.)
       let cap = lineC[i];
       const perCap = (lineC[i + 1] - cap) / EVERY;
@@ -185,7 +218,7 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
         const over = own < cap;
         const gx = ((over ? x1 : x0) + own) | 0;
         const gy = ((over ? y1 : y0) + dither[c]) | 0;
-        out[c] = (gy % PH) * PW + (gx % PW);
+        if (ball === null || dark[c] === 0) out[c] = (gy % PH) * PW + (gx % PW);
         cap += perCap;
         x0 += perX0;
         y0 += perY0;
@@ -198,6 +231,83 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
   return aimed.at;
 }
 
+/** For each row of the ball's `come`: where what is met there belongs, still `short` of its place. (The way round is kept as it is counted, over a half turn and under nought: so it can be read between the rows.) */
+const belongs = { ball: null as Ball | null, short: 0, at: new Float64Array(0) };
+function belongsNow(ball: Ball, short: number): Float64Array {
+  if (belongs.ball === ball && belongs.short === short) return belongs.at;
+  const { come } = ball;
+  if (belongs.at.length !== come.length) belongs.at = new Float64Array(come.length);
+  for (let i = 0; i < come.length; i += 1) {
+    const own = wrap(come[i], TAU);
+    const at = Math.abs(own);
+    let is = at;
+    for (let k = 0; k < 5; k += 1) is = at + short * Math.sin(is);
+    belongs.at[i] = come[i] + Math.sign(own) * (is - at);
+  }
+  Object.assign(belongs, { ball, short });
+  return belongs.at;
+}
+/**
+ * The cells on the ball and close about it, one by one: there the sky is drawn out too fast for a net. (The same places as the net's, from each cell's own way. All in plain numbers: it is asked for most of the picture, and for
+ * every picture while one rolls.)
+ */
+function aimPast(ball: Ball, { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz }: Eye, w: number, h: number, atX: number, atY: number, from: Vec3, short: number): void {
+  if (aimed.dark.length !== w * h) aimed.dark = new Uint8Array(w * h);
+  const { at: out, dark } = aimed;
+  dark.fill(0);
+  const { luck, dither } = lucks;
+  const table = belongsNow(ball, short);
+  const rows = table.length - 1;
+  const by = PW / HALF_TURN;
+  const { edge } = ball;
+  const per = (rows * rows) / (Math.PI - edge);
+  const black = Math.cos(edge);
+  const close = Math.cos(Math.min(Math.PI, edge + BALL.fine));
+  const { x: ax, y: ay, z: az } = from;
+  for (let r = 0, c = 0; r < h; r += 1) {
+    const up = (h / 2 - r - 0.5) / focal;
+    const [sx, sy, sz] = [fx + ux * up, fy + uy * up, fz + uz * up];
+    for (let i = 0; i < w; i += 1, c += 1) {
+      const right = (i + 0.5 - w / 2) / focal;
+      const x = sx + rx * right;
+      const y = sy + ry * right;
+      const z = sz + rz * right;
+      const l = 1 / Math.sqrt(x * x + y * y + z * z);
+      const near = (x * ax + y * ay + z * az) * l;
+      if (near < close) continue;
+      if (near > black) {
+        dark[c] = 1;
+        out[c] = 0;
+        continue;
+      }
+      dark[c] = 2;
+      const row = Math.sqrt(Math.max(0, Math.acos(near) - edge) * per);
+      const k = row >= rows ? rows - 1 : row | 0;
+      const turn = table[k] + (table[k + 1] - table[k]) * (row - k);
+      // (Out from the ball's middle, the way the cell lies: so far round.)
+      const side = Math.sin(turn) / Math.sqrt(Math.max(1e-12, 1 - near * near));
+      const back = Math.cos(turn) - near * side;
+      const ox = x * l * side + ax * back;
+      const oy = y * l * side + ay * back;
+      const oz = z * l * side + az * back;
+      const own = luck[c];
+      const high = oy < 0 ? -oy : oy;
+      const t = high <= 0.62 ? 0 : high >= 0.86 ? 1 : (high - 0.62) / 0.24;
+      let gx: number;
+      let gy: number;
+      if (own < t * t * (3 - 2 * t)) {
+        const round = (Math.acos(high > 1 ? 1 : high) / (Math.sqrt(ox * ox + oz * oz) + 1e-9)) * by;
+        gx = atX + ox * round - 0.5 + (oy < 0 ? PW / 2 : 0) + own;
+        gy = atY + oz * round - 0.4 + dither[c];
+      } else {
+        gx = atX + Math.atan2(ox, oz) * by - 0.5 + own;
+        gy = atY - Math.asin(oy > 1 ? 1 : oy < -1 ? -1 : oy) * by - 0.4 + dither[c];
+      }
+      out[c] = ((gy | 0) % PH) * PW + ((gx | 0) % PW);
+    }
+  }
+}
+
 /** So many squares of the pour from its place a light is worked out for. */
 const REACH = 512;
 /** What each cell reads of the pour, found again only with where it looks: its place's inks, its place and how far along (together), the web's thickness; and a second luck. */
@@ -207,7 +317,9 @@ function squaresOf(cycle: World, pour: Pour, at: Int32Array, luck: Float32Array)
   const n = at.length;
   if (squares.place.length !== n) squares = { at: -1, of: null, place: new Uint16Array(n), far: new Uint32Array(n), level: new Float32Array(n), again: new Float32Array(n) };
   const { place, far, level, again } = squares;
+  const ball = BALL.by !== null;
   for (let c = 0; c < n; c += 1) {
+    if (ball && aimed.dark[c] === 1) continue;
     const g = at[c];
     // (Two lucks out of one: its last figures are as good as its first.)
     const two = luck[c] * 256;
@@ -243,7 +355,9 @@ export const wayOn = (u: number): number => 1 - (1 - clamp01(u) ** 1.15) ** 2.2;
 
 /** What the opening is from one place: how large each area is by how near it is, and the streaks, each an area on its way. */
 export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
-  const key = `${x} ${y} ${from.x} ${from.y} ${from.z}`;
+  // (Out of a black ball: it stays where it is, and the light comes from there.)
+  const stays = BALL.by !== null;
+  const key = `${x} ${y} ${from.x} ${from.y} ${from.z} ${stays}`;
   const kept = NEARS.get(cycle);
   if (kept !== undefined && kept.key === key) return kept;
   const { places } = placesOf(cycle);
@@ -262,7 +376,7 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
       const way = luck(2) * TAU;
       waysTo(p.x - x + wide * Math.cos(way), p.y - y + wide * Math.sin(way)).forEach((to, m) => {
         const at = 0.72 * luck(3 + m * 4);
-        const out = pointAt(from, at);
+        const out = stays ? from : pointAt(from, at);
         const dot = Math.max(-1, Math.min(1, out.x * to.x + out.y * to.y + out.z * to.z));
         if (Math.abs(dot) > 0.9998 || streaks.length >= OPENING_INSIDE.streaks) return;
         streaks.push({ k, at, till: at + (1 - at) * (0.8 + 0.2 * luck(4 + m * 4)), from: out, to, turn: Math.acos(dot), luck: luck(5 + m * 4) });
@@ -277,7 +391,11 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
 /** The streaks and the point, over the sky. */
 function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ramp: Uint32Array, flight: number, from: Vec3, short: number): void {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
-  const seen = (d: Vec3): [number, number] | null => {
+  const ball = BALL.by;
+  // (Close to a black ball all the sky is pressed into a small round, and its streaks are as fine.)
+  const thin = ball === null ? 1 : Math.min(1, (Math.PI - ball.edge) / (Math.PI / 2));
+  const seen = (way: Vec3): [number, number] | null => {
+    const d = ball === null ? way : metAt(ball, way, from);
     const depth = d.x * fx + d.y * fy + d.z * fz;
     return depth < 0.08 ? null : [w / 2 + ((d.x * rx + d.y * ry + d.z * rz) / depth) * focal, h / 2 - ((d.x * ux + d.y * uy + d.z * uz) / depth) * focal];
   };
@@ -300,7 +418,7 @@ function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ra
     OPENING_WORK.streaks += 1;
     const steps = Math.min(600, Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))));
     // (One cell far off, broader as it comes by; where it ends its area's own light has come up, and it goes into it dot by dot.)
-    const broad = q * turn < 0.06 ? 1 : q * turn < 0.2 ? 2 : one.luck < 0.4 ? 4 : 3;
+    const broad = (q * turn < 0.06 ? 1 : q * turn < 0.2 ? 2 : one.luck < 0.4 ? 4 : 3) * thin;
     const left = 1 - clamp01((u - 0.72) / 0.28);
     for (let n = 0; n <= steps; n += 1) {
       const t = n / steps;
@@ -344,6 +462,7 @@ const SINCE = new WeakMap<object, number>();
  */
 export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cycle: World, f: number, x: number, y: number, palette: Palette, pageGiven: number, clock: number, calm: boolean, from: Vec3): boolean {
   if (!stillOpens(f)) return false;
+  if (BALL.by !== null && BALL.look !== 0) eye = turnedEye(eye, BALL.look);
   // (Under the soup nothing of it changes but its beat, and it is soon covered: its picture is made ten times a second.)
   if (f > SOUP.from && SOUP.on && SEEING.layer !== 'weight') {
     f = SOUP.from;
@@ -356,9 +475,9 @@ export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cyc
   luckFor(w, h);
   // (Nothing is aimed until the areas' own light comes up.)
   const short = shortAt(f, calm);
-  const at = calm || f > GLOWS * OPENING.flight ? aimAt(eye, w, h, x, y, from, short) : aimed.at;
+  const at = calm || f > GLOWS * OPENING.flight || BALL.by !== null ? aimAt(eye, w, h, x, y, from, short) : aimed.at;
   const { focal, fx, fy, fz, rx, ry, ux, uy } = eye;
-  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${ux} ${uy} ${f} ${clock} ${pageGiven} ${calm} ${pour === null} ${since} ${SEEING.layer} ${SOUP.on} ${from.x} ${from.y} ${from.z}`;
+  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${ux} ${uy} ${f} ${clock} ${pageGiven} ${calm} ${pour === null} ${since} ${SEEING.layer} ${SOUP.on} ${from.x} ${from.y} ${from.z} ${BALL.by === null ? 0 : `${BALL.by.r} ${BALL.fine}`}`;
   if (made.key !== key || made.of !== cycle || made.palette !== palette) {
     if (made.cells.length !== w * h) made.cells = new Uint32Array(w * h);
     Object.assign(made, { key, of: cycle, palette });
@@ -460,7 +579,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     rush(cells, w, h, eye, near, ramp, flight, from, short);
     const { full } = collapseInks(cycle, palette);
     const white = dye(palette, 'white');
-    drawPoint(cells, w, h, eye, flight, from, white, full.length === 0 ? white : full[Math.floor(clock / KNOT.step) % full.length]);
+    if (BALL.by === null) drawPoint(cells, w, h, eye, flight, from, white, full.length === 0 ? white : full[Math.floor(clock / KNOT.step) % full.length]);
   }
   // FOUR WAYS OF SEEING, WEIGHT: on the map's own scale, as the map's opening is, and thinning as the chart comes.
   if (SEEING.layer === 'weight') {
@@ -468,4 +587,5 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     weighLight(cells, w, palette, page, keeps);
     if (keeps >= 1) for (let i = 0; i < cells.length; i += 1) if (cells[i] === 0) cells[i] = page;
   }
+  if (BALL.by !== null) for (let c = 0; c < cells.length; c += 1) if (aimed.dark[c] === 1) cells[c] = black;
 }

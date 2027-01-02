@@ -1,4 +1,5 @@
 import { CYCLICAL_SEED, hash, LATTICES, makeCycle, patchRailsOf } from './rails';
+import { TRUE_MAP } from './true-map';
 
 /**
  * ANOTHER LINE OF CAUSES (`through-switch.ts`): the same universe with one cause changed at its start. The same number, so the same old holes, web, galaxies' places, kinds and dates; and every galaxy is made from its own number
@@ -8,13 +9,21 @@ import { CYCLICAL_SEED, hash, LATTICES, makeCycle, patchRailsOf } from './rails'
  * For the lines above everybody's there is no such galaxy to ask, since a beginning cannot be read from inside: theirs is a number, chosen once.
  */
 const CHOSEN = 77;
-/** The galaxy of universe `n` that is taken last (its patch), worked out once; the first of two that go together. (At LOW: a galaxy's life goes by no DETAIL.) */
+/** The galaxy of universe `n` that is taken last (its patch), worked out once; the first of two that go together. (At LOW: a galaxy's life goes by no DETAIL. And
+ * never by a table of THE TRUE MAP: one visitor has it in time and another has not, and the cause is to be the same for both.) */
 const LASTS = new Map<string, number>();
 export function lastTaken(u: number, n: number): number {
   const key = `${u} ${n}`;
   const kept = LASTS.get(key);
   if (kept !== undefined) return kept;
-  const { swallow } = patchRailsOf(makeCycle(u, n, { detail: 'low' }));
+  const tables = TRUE_MAP.on;
+  TRUE_MAP.on = false;
+  let swallow: Float32Array;
+  try {
+    ({ swallow } = patchRailsOf(makeCycle(u, n, { detail: 'low' })));
+  } finally {
+    TRUE_MAP.on = tables;
+  }
   let last = -1;
   for (let i = 0; i < swallow.length; i += 1) if (swallow[i] < Infinity && (last < 0 || swallow[i] > swallow[last])) last = i;
   if (LASTS.size >= 8) LASTS.clear();
