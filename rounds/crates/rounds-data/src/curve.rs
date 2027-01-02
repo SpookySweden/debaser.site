@@ -1,4 +1,4 @@
-/// A key of a Unity AnimationCurve: time, value, slope (none of the game's keys we use breaks its slope).
+/// A key of a Unity AnimationCurve: time, value, slope. Where the slope breaks, the key stands twice.
 #[derive(Clone, Copy, Debug)]
 pub struct Key(pub f32, pub f32, pub f32);
 

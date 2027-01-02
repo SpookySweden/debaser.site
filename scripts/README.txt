@@ -579,3 +579,8 @@ life-year.cjs
   did what they did. `node scripts/life-year.cjs 88` prints village 88's year; `--out file.md` writes it, `--days 30` is
   only its first 30 days. The same number is the same year. Two to four minutes. On no page of the site.
   `scripts/life-checks/` holds nine of the paused game's own checks; Temp/check-life-core.cjs runs them.
+
+cardbot-counts.mjs
+------------------
+    node --no-warnings scripts/cardbot-counts.mjs            the counted games CARDBOT shows, one file a format, from what was gathered that morning
+    node --no-warnings scripts/cardbot-counts.mjs --prove    writes nothing: how often its advice and guesses hold on players left out (about 40 s)
