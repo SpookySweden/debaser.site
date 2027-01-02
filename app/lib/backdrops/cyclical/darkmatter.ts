@@ -876,10 +876,11 @@ export function onLadder(k: number): number {
 
 /**
  * NO LINES THROUGH THE THREADS. A speck is one cell of the screen, whatever a cell of its grid is: once that is the larger (`by` over 1: zoomed in a little), whole columns and rows of the screen had none, black lines evenly apart through every thread, and
- * farther in a weave. So as many specks as ever are lit, but in any cell: each of the grid's only so often as there are cells to one (`thin`), and a cell between them as often, for it does as the speck on one side of it or the other (`between`).
+ * farther in a weave. So as many specks as ever are lit, but in any cell: each of the grid's only so often as there are cells to one, and a cell between them as often, for it does as the speck on one side of it or the other (`between`).
+ * Which go: near by a cell for a cell by their luck, which runs along the threads, so fine strands are left (`strands`); farther in, where most go and the strands would be torn, one by one, and a thread keeps its whole width (`single`).
  * From `from` to `to` it goes back to the grid's own cells, which lie too far apart by then to be seen as lines. Up to a cell for a cell (the whole map) nothing is another.
  */
-export const LOOSE = { on: true, from: 1.8, to: 2.4 };
+export const LOOSE = { on: true, strands: 1.25, single: 1.7, from: 1.8, to: 2.4 };
 const looseAt = (by: number): number => (!LOOSE.on || by <= 1 ? 0 : Math.min(1, Math.max(0, (LOOSE.to - by) / (LOOSE.to - LOOSE.from))));
 /** Which cells of the screen along one way have a column (or row) of the grid: its number and one, or 0; as the specks themselves are placed. */
 function gridOn(cells: Int32Array, many: number, by: number, from: number, round: number): void {
@@ -898,7 +899,8 @@ const chance = (a: number, b: number): number => {
   const v = Math.imul(a, 0x7feb352d) ^ Math.imul(b, 0x9e3779b1);
   return Math.imul(v ^ (v >>> 15), 0x85ebca6b) >>> 20;
 };
-function between(pixels: Uint32Array, w: number, h: number, much: number): void {
+/** The cells between get theirs, `much` of them (0 to 1); then of the grid's own only `kept` stay. */
+function between(pixels: Uint32Array, w: number, h: number, much: number, kept: number): void {
   const most = Math.round(much * 2048);
   const fill = (i: number, j: number): void => {
     if (full[i + w] !== 0 || pixels[j] === 0 || mark[j] !== 1 || others[j] !== 0) return;
@@ -907,7 +909,7 @@ function between(pixels: Uint32Array, w: number, h: number, much: number): void 
     full[i + w] = 1;
     DREW.specks += 1;
   };
-  // Columns first, then rows: those go by the whole row above or below.
+  // Columns first, then rows; where both have none, the speck at the corner (so each cell is asked once, and has the same chance).
   for (const [cells, crossing, along, across, step, next] of [[gridX, gridY, w, h, w, 1], [gridY, gridX, h, w, 1, w]] as const) {
     let before = -1;
     for (let at = 1; at < along - 1; at += 1) {
@@ -919,14 +921,23 @@ function between(pixels: Uint32Array, w: number, h: number, much: number): void 
       while (after < along && cells[after] === 0) after += 1;
       if (before < 0 || after >= along) continue;
       const key = cells[before];
+      let corner = -1;
       for (let k = 1; k < across - 1; k += 1) {
-        // (By the grid's own numbers, so that it goes along as the map is moved. Where a row has none, its cells come with the rows.)
+        // (By the grid's own numbers, so that it goes along as the map is moved.)
         const row = crossing[k];
-        if (row === 0 && cells === gridX) continue;
-        const luck = chance(key, row !== 0 ? row : crossing[k - 1] + 0x10000);
-        if (luck >>> 1 < most) fill(at * next + k * step, ((luck & 1) === 0 ? before : after) * next + k * step);
+        if (row !== 0) corner = k;
+        else if (cells === gridX || corner < 0) continue;
+        const luck = chance(key, row !== 0 ? row : crossing[corner] + 0x10000);
+        if (luck >>> 1 < most) fill(at * next + k * step, ((luck & 1) === 0 ? before : after) * next + corner * step);
       }
     }
+  }
+  const stay = Math.round(kept * 4096);
+  if (stay < 4096) for (let y = 1; y < h - 1; y += 1) if (gridY[y] !== 0) for (let x = 1, i = y * w + 1; x < w - 1; x += 1, i += 1) {
+    if (gridX[x] === 0 || pixels[i] === 0 || mark[i] !== 1 || others[i] !== 0 || chance(gridX[x] + 0x20000, gridY[y]) < stay) continue;
+    pixels[i] = 0;
+    mark[i] = 0;
+    DREW.specks -= 1;
   }
 }
 
@@ -969,11 +980,14 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   if (loose === 0) return laySets(own, pixels, w, h, view, part, all, inks, light);
   if (others.length !== w * h) others = new Uint8Array(w * h);
   for (let i = 0; i < others.length; i += 1) others[i] = pixels[i] === 0 ? 0 : 1;
-  laySets(own, pixels, w, h, view, part, Math.ceil(all * (1 - loose * (1 - 1 / (by * by)))), inks, light);
+  const goes = loose * (1 - 1 / (by * by));
+  const strands = 1 - goes * Math.min(1, Math.max(0, (LOOSE.single - by) / (LOOSE.single - LOOSE.strands)));
+  const kept = (1 - goes) / strands;
+  laySets(own, pixels, w, h, view, part, Math.ceil(all * strands), inks, light);
   if (gridX.length !== w || gridY.length !== h) [gridX, gridY] = [new Int32Array(w), new Int32Array(h)];
   gridOn(gridX, own.shown.wide, by, fold(view.ox, view.ws), Math.round(view.ws));
   gridOn(gridY, own.shown.tall, by, fold(view.oy, view.hs), Math.round(view.hs));
-  between(pixels, w, h, loose);
+  between(pixels, w, h, loose * kept, kept);
 }
 /** The set that is shown, or the two between which it goes over (`part`, 256ths), `share` of every 256 specks of them. */
 function laySets(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, part: number, share: number, inks: Inks, light: number): void {
