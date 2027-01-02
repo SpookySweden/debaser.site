@@ -6,12 +6,13 @@
  *   4 the same galaxy has the same shape at every DETAIL and whichever way the clock was moved there (of a real cycle, all its galaxies)
  *   5 a picture's step says its form back, and the whole self's step is the stamp every galaxy had before, cell for cell
  *   6 each spiral lies its own way, by its seed alone: the sines spread evenly from its least to open, none on its very edge; what the map, the way in and the meeting read is that one; off, they all lie as they did
+ *   7 a young one's newborn suns stand on its gas, and its older ones all round; a grown one's stand where they always stood; none leaps on the way; and as its arms go their suns are spread round their circle
  * Run: node Temp/check-omega-galaxies-live.cjs    node Temp/check-omega-galaxies-live.cjs --plants (each planted fault must be caught)
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn } = require('node:child_process'), { loader } = require('./no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2);
-const FORM = 'cyclical/form.ts', LOOK = 'cyclical/form-look.ts', STAMPS = 'cyclical/stamps.ts';
+const FORM = 'cyclical/form.ts', LOOK = 'cyclical/form-look.ts', STAMPS = 'cyclical/stamps.ts', SUNS = 'starfieldplus/hearth-suns.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
   shipped: ['cyclical/galaxies-switch.ts', 'GALAXIES_LIVE = { on: false', 'GALAXIES_LIVE = { on: true', '1'],
@@ -23,6 +24,8 @@ const PLANTS = {
   steps: [LOOK, '(rest - arms) / (STEPS.arms + 1) / STEPS.rag', '(rest - arms) / STEPS.arms / STEPS.rag', '5'],
   alike: ['cyclical/lie.ts', '% STEPS)', '% 3)', '6'],
   deaf: ['cyclical/sim.ts', 'lieOf(trait) || SMUDGE.flat / long', 'SMUDGE.flat / long', '6'],
+  strings: [SUNS, '[stands[first] ?? stands[first + 1] ?? grown,', '[grown,', '7'],
+  armed: [SUNS, '(1 - arms) * (ends[i] - 0.5)', '0 * (ends[i] - 0.5)', '7'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
 };
 if (argv.includes('--plants')) {
@@ -119,6 +122,30 @@ const test = {
     W.GALAXIES_LIVE.on = false;
     assert.ok(spirals > 500 && Z.flatOf(was[0] & ~3 | 1, 1.5) === Z.SMUDGE.flat / 1.5, 'off, they do not all lie as they did');
     return `${spirals} spirals of one cycle, half of them over ${((Math.asin(sines[10000]) * 180) / Math.PI).toFixed(0)} degrees`;
+  },
+  7() {
+    const N = 4000, A = L(SUNS), H = L('starfieldplus/hearth.ts'), { LIVE_SIDE: M } = K, steps = L('cyclical/hearth-gas.ts').youngSteps(7, 0), from = Date.now();
+    let q; do q = steps.next(); while (!q.done);
+    const { map, lie } = q.value, ran = Date.now() - from;
+    // (A made-up grown one: half of its suns on two arms, half all over.)
+    const at = new Float32Array(N * 3), onArm = Uint8Array.from({ length: N }, (_, i) => i % 2); let s = 9; const lot = () => (s = (s * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < N; i += 1) { const r = 0.2 + 0.7 * lot(), t = onArm[i] ? Math.PI * (i % 4 === 1 ? 0 : 1) + 3 * Math.log(r) + 0.08 * (lot() - 0.5) : lot() * 2 * Math.PI; at.set([r * Math.cos(t), 0.01, r * Math.sin(t)], i * 3); }
+    const home = Float32Array.from(at), shares = A.sharesOf({ n: N, at, onArm }), stands = [A.standOf(shares, lie), null, null], now = new Float32Array(N * 3);
+    const lightAt = (p, i) => { const [u, v] = [p[i * 3], p[i * 3 + 2]].map((x) => Math.floor((x / H.BOX + 0.5) * M)); return u < 0 || v < 0 || u >= M || v >= M ? 0 : Math.min(5, map[(v * M + u) * H.MAPS + 2]); };
+    const mean = (p, sort) => { let [a, n] = [0, 0]; for (let i = 0; i < N; i += 1) if (shares.sort[i] === sort) { a += lightAt(p, i); n += 1; } return a / n; };
+    A.stood(shares, stands, 0, 1, now);
+    const [on, off, had] = [mean(now, 0), mean(now, 1), mean(home, 0)];
+    assert.ok(on > 1.6 * off && on > 1.6 * had, `newborn suns stand on ${on.toFixed(2)} of its young light, older ones on ${off.toFixed(2)}, along the grown one's arms it is ${had.toFixed(2)}`);
+    const quarters = [0, 0, 0, 0]; for (let i = 0; i < N; i += 1) if (shares.sort[i] === 1) quarters[(now[i * 3] > 0 ? 1 : 0) + (now[i * 3 + 2] > 0 ? 2 : 0)] += 1;
+    assert.ok(Math.min(...quarters) > N / 16, `its older suns are on one side: ${quarters}`);
+    let [most, was] = [0, Float32Array.from(now)];
+    for (let along = 0.01; along <= 3.0001; along += 0.01) { A.stood(shares, stands, along, 1, now); for (let i = 0; i < N; i += 1) most = Math.max(most, Math.hypot(now[i * 3] - was[i * 3], now[i * 3 + 2] - was[i * 3 + 2])); was = Float32Array.from(now); }
+    assert.ok(most < 0.12, `one leaps by ${most.toFixed(2)} of its radius`);
+    for (let i = 0; i < N * 3; i += 1) assert.ok(i % 3 === 1 || Math.abs(now[i] - home[i]) < 1e-5, 'grown, one stands elsewhere than it did');
+    const spread = (arms) => { A.stood(shares, [], 0, arms, now); const ring = new Array(12).fill(0); let n = 0; for (let i = 0; i < N; i += 1) { const r = Math.hypot(now[i * 3], now[i * 3 + 2]); if (shares.sort[i] !== 0 || r < 0.5 || r > 0.6) continue; n += 1; ring[Math.floor((Math.atan2(now[i * 3 + 2], now[i * 3]) / (2 * Math.PI) + 1) * 12) % 12] += 1; } return (Math.max(...ring) * 12) / n; };
+    const [whole, gone] = [spread(1), spread(0)];
+    assert.ok(whole > 2.5 && gone < 1.7, `its arms' suns crowd ${whole.toFixed(1)} times with arms, ${gone.toFixed(1)} without`);
+    return `newborn on ${on.toFixed(1)} times the mean young light, older on ${off.toFixed(1)}; its gas ran ${ran} ms`;
   },
 };
 let red = 0;
