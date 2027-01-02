@@ -18,6 +18,7 @@ import type { Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
 import { drawnByCard, endDrawer, newDrawer, type Drawer } from './whole-drawer';
 import { fogAt, layFog } from './whole-fog';
+import { HAND } from './whole-hand';
 import { usedTo } from './whole-ink';
 import { gainAt } from './whole-laws';
 import { sliceRound } from './whole-near';
@@ -532,7 +533,7 @@ export const wholeEngine: Engine<OmegaState> = {
       ...had,
       { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(wide * 1000)), most: 10000, quiet: true },
       { id: WHOLE_OUT, label: 'OUTSIDE', value: wide > allOf(state, env) * 0.97 ? 1 : 0, most: 1, quiet: true },
-      { id: WHOLE_CARD, label: 'CARD', value: out.drawer?.state === 'card' ? 1 : 0, most: 1, quiet: true },
+      { id: WHOLE_CARD, label: 'CARD', value: out.drawer?.state === 'card' ? 1 + HAND.laid : 0, most: 1e9, quiet: true },
       { id: WHOLE_WAITS, label: 'WAITS', value: readyNow(state, out) ? 0 : 1, most: 1, quiet: true },
     ];
   },

@@ -3,8 +3,8 @@
  * is (`putImageData`): laid there through a canvas of the card's own it came out black (2 January 2027, on a real card and in software, ten ways of doing it: `Temp/WHOLE-UNIVERSE/laid.cjs`; `lands.cjs` proves that it lands).
  * This file is all of it that is there until the road is asked for, and it asks for nothing by itself.
  */
-type Hand = { /** This step's picture is the card's: what stands stays, and the new one is laid the moment it is there. */ mine: boolean; /** Where the card's pictures go: nowhere, once somebody else draws. */ onto: OffscreenCanvasRenderingContext2D | null };
-export const HAND: Hand = { mine: false, onto: null };
+type Hand = { /** This step's picture is the card's: what stands stays, and the new one is laid the moment it is there. */ mine: boolean; /** Where the card's pictures go: nowhere, once somebody else draws. */ onto: OffscreenCanvasRenderingContext2D | null; /** How many have been laid: a ride on a real machine reads how fast they come. */ laid: number };
+export const HAND: Hand = { mine: false, onto: null, laid: 0 };
 
 /** True: the picture is the card's, and nothing else is to be put over it. */
 export function laidByHand(context: OffscreenCanvasRenderingContext2D): boolean {
@@ -18,4 +18,5 @@ export function landed(cells: Uint32Array<ArrayBuffer>, w: number, h: number): v
   // (The window may have been made another size meanwhile.)
   if (onto === null || onto.canvas.width !== w || onto.canvas.height !== h) return;
   onto.putImageData(new ImageData(new Uint8ClampedArray(cells.buffer, cells.byteOffset, cells.byteLength), w, h), 0, 0);
+  HAND.laid += 1;
 }
