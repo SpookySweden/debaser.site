@@ -1,0 +1,32 @@
+/* THE WHOLE, its file for the page: of the run's dots one of every eight, those that began in the ball, each with how far it has gone at four moments (1,024 to a map width), and how hot it is in the end.
+   Each number is written as what it differs from its neighbours (and each moment as what it differs from the one before), low bytes first, so that it packs small. node Temp/WHOLE-UNIVERSE/pack.cjs --in dir --n 674 --out file */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+const dir = opt('in', path.join(__dirname, 'out')), n = opt('n', '674'), meta = JSON.parse(fs.readFileSync(path.join(dir, `${n}.json`), 'utf8')), L = meta.p, D = meta.side / L, KEEP = [1, 3, 5, 7], UNIT = +opt('unit', 1024);
+const own = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), sheets = KEEP.map((k) => new Int16Array(own(fs.readFileSync(path.join(dir, `${n}-${k}.sheet`))))), hot = new Float32Array(own(fs.readFileSync(path.join(dir, `${n}-5.hot`))));
+/** The ball: a dot is in it if it, or a piece of cloth it is a corner of, began within REACH of the middle. (`whole-body.ts` has the same law.) */
+const REACH = 1.0, inBall = (x, y, z) => Math.hypot((x + 0.25) * D - 1, (y + 0.25) * D - 1, (z + 0.25) * D - 1) < REACH + D;
+const at = (x, y, z) => (((z + L) % L) * L + ((y + L) % L)) * L + ((x + L) % L), e = (v) => Math.round((v * UNIT) / 65536);
+// LAID ONTO THE MAP (TAMED): near the map's own sheet matter goes where the map's table has it, all but the last few cells. What is between the two runs is smooth. It goes by where matter IS, never by where it began: so what
+// stands together is moved together, and no knot is drawn out. In full at the sheet, it dies away before and behind it, and beside it.
+if (fs.existsSync(path.join(__dirname, '../../public/truemap', `${n}.tmap`)) && opt('laid', '1') === '1') { const B = require('./beside.cjs'), { all: offs, nx, ny, D: step, p } = B.offs(dir, n), soft = (t) => { t = Math.max(0, Math.min(1, t)); return 1 - t * t * (3 - 2 * t); }, gx = 64, gy = 32, wrap = (v, m) => ((v % m) + m) % m;
+  KEEP.forEach((k, j) => { const s = sheets[j], { raw } = offs[k]; let sum = new Float64Array(gx * gy * 3);
+    for (let y = 0, u = 0; y < ny; y++) for (let x = 0; x < nx; x++, u++) { const i = (((p / 2) * p + y + (p * 3) / 8) * p + x + p / 4) * 3, X = wrap((x + 0.25) * step + s[i] / 65536, 1), Y = wrap((y + 0.25) * step + s[i + 1] / 65536, 0.5), c = (Math.floor(Y * gx) % gy) * gx + (Math.floor(X * gx) % gx); sum[c * 3] += raw[0][u]; sum[c * 3 + 1] += raw[1][u]; sum[c * 3 + 2] += 1; }
+    for (let t = 0; t < 3; t++) { const next = new Float64Array(sum.length); for (let y = 0; y < gy; y++) for (let x = 0; x < gx; x++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const from = (wrap(y + b, gy) * gx + wrap(x + a, gx)) * 3, g = (a ? 1 : 2) * (b ? 1 : 2) / 16; for (let c = 0; c < 3; c++) next[(y * gx + x) * 3 + c] += sum[from + c] * g; } sum = next; }
+    const read = (X, Y, c) => { const u = X * gx - 0.5, v = Y * gx - 0.5, x = Math.floor(u), y = Math.floor(v), q = (a, b) => { const o = (wrap(y + b, gy) * gx + wrap(x + a, gx)) * 3; return [sum[o + c], sum[o + 2]]; }; let [top, low] = [0, 0]; for (const [a, b, w] of [[0, 0, (1 - u + x) * (1 - v + y)], [1, 0, (u - x) * (1 - v + y)], [0, 1, (1 - u + x) * (v - y)], [1, 1, (u - x) * (v - y)]]) { const [t, l] = q(a, b); top += t * w; low += l * w; } return low > 1e-9 ? top / low : 0; };
+    for (let z = 0; z < L; z++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const i = ((z * L + y) * L + x) * 3, X = (x + 0.25) * D - 1 + s[i] / 65536, Y = (y + 0.25) * D - 1 + s[i + 1] / 65536, Z = (z + 0.25) * D - 1 + s[i + 2] / 65536, w = soft((Math.abs(Z) - 0.03) / 0.4) * soft((Math.abs(X) - 0.5) / 0.25) * soft((Math.abs(Y) - 0.25) / 0.25); if (w <= 0) continue; const [u, v] = [read(X + 0.5, Y + 0.25, 0), read(X + 0.5, Y + 0.25, 1)]; s[i] += Math.round(u * w * 65536); s[i + 1] += Math.round(v * w * 65536); }
+    const left = []; for (let y = 0, u = 0; y < ny; y++) for (let x = 0; x < nx; x++, u++) { const i = (((p / 2) * p + y + (p * 3) / 8) * p + x + p / 4) * 3; left.push(Math.hypot(offs[k].to[0][u] - s[i] / 65536, offs[k].to[1][u] - s[i + 1] / 65536) * 480); } left.sort((a, b) => a - b); console.log(`moment ${k}: laid onto the map, ${left[left.length >> 1].toFixed(1)} and ${left[Math.floor(left.length * 0.9)].toFixed(1)} cells of 480 are left (middle, nine in ten)`); }); }
+let count = 0; for (let z = 0; z < L; z++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) if (inBall(x, y, z)) count++;
+const all = count * (KEEP.length * 3 + 1), low = Buffer.alloc(all), high = Buffer.alloc(all); let o = 0; const put = (v) => { const z = ((v << 1) ^ (v >> 31)) & 65535; low[o] = z & 255; high[o++] = z >> 8; };
+const sizes = [];
+for (let k = 0; k < KEEP.length; k++) for (let c = 0; c < 3; c++) { const s = sheets[k], b = k ? sheets[k - 1] : null, v = (x, y, z) => (x < 0 || y < 0 || z < 0 || !inBall(x, y, z) ? 0 : e(s[at(x, y, z) * 3 + c]) - (b ? e(b[at(x, y, z) * 3 + c]) : 0)), from = o;
+  // (Guessed from the three before it along each way: the mean of what each says.)
+  for (let z = 0; z < L; z++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) if (inBall(x, y, z)) put(v(x, y, z) - Math.round((v(x - 1, y, z) + v(x, y - 1, z) + v(x, y, z - 1)) / 3));
+  sizes.push(Math.round((zlib.gzipSync(low.subarray(from, o)).length + zlib.gzipSync(high.subarray(from, o)).length) / 1000)); }
+const from = o, heat = (v) => Math.max(0, Math.min(15, Math.round((Math.log2(v + 1e-9) + 13) * 1.25)));
+let was = 0; for (let z = 0; z < L; z++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) if (inBall(x, y, z)) { const h = heat(hot[at(x, y, z)]); put(h - was); was = h; }
+sizes.push(Math.round(zlib.gzipSync(low.subarray(from, o)).length / 1000));
+const head = Buffer.alloc(64); head.write('WHOL', 0, 'latin1'); head.writeUInt32LE(1, 4); head.writeUInt32LE(+n, 8); head.writeUInt16LE(L, 12); head.writeUInt16LE(KEEP.length, 14); head.writeUInt32LE(count, 16); head.writeUInt16LE(UNIT, 20); KEEP.forEach((k, i) => head.writeFloatLE(meta.grow[k], 24 + i * 4));
+const file = zlib.gzipSync(Buffer.concat([head, low, high]), { level: 9 }), out = opt('out', path.join(dir, `${n}.whole`)); fs.writeFileSync(out, file);
+console.log(`${out}: ${Math.round(file.length / 1000)} kB, ${count} dots; each part, kB: ${sizes.join(' ')}`);

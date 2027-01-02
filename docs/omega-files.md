@@ -421,3 +421,15 @@ The map at rest: `Temp/check-omega-threads-helper.cjs`, `check-omega-twins.cjs`;
   first line says "Cut from `sim.ts`"; that is how they, and `npm run checks:changed`, know it. Keep it.
 - **A change that must not change the picture** is proved by
   `node Temp/SPLIT-OMEGA/same-sky.cjs <a commit from before> .` (or a few scenes: `--only system,ground`).
+
+## THE WHOLE: out past the whole map (`?whole=1`, 2 January 2027)
+
+| File | What it does |
+|---|---|
+| `whole-door.ts` | what the page and the thread run: OMEGA's own door, and nothing of the whole fetched, until the page says it is wanted (`OmegaWhole.tsx`) |
+| `whole-journey.ts` | the way out and home: the wheel, the hand that turns it, when there is a whole to be seen (`SEEN`) |
+| `whole-view.ts` | one camera, by how far out one is alone: what of the map, of the web and of its depth is there |
+| `whole-body.ts`, `whole.worker.ts`, `whole-boot.ts` | the helper that fetches a universe's file, deals its points and ends |
+| `whole-points.ts` | a file read; the cloth between its dots dealt as points |
+| `whole-paint.ts` | light and ink (`PAINT` is the whole look); the map's own picture carried out as dots on its sheet |
+| `whole-kernel.ts` | made from `scripts/whole-kernel/lay.c` |

@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+/**
+ * THE WHOLE on the real page (`?whole=1`): rolled out past the whole map, held, turned by the hand, rolled in again, and home by W; and without the address, where the same rolls must do nothing and no file of it may be fetched. Nothing live.
+ * Its files come from a shelf: OMEGA_WHOLE_DIR (`Temp/WHOLE-UNIVERSE/all.cjs --public 1` makes one).
+ * Through Temp/run-mock-drive.cjs. Pictures into --shots (Temp/WHOLE-UNIVERSE/page). --size 2400x1292 (the window; his own cells are 4 pixels).
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
+const [BASE, OUT, SIZE] = [opt('--base', null), opt('--shots', 'Temp/WHOLE-UNIVERSE/page'), opt('--size', '2400x1292').split('x').map(Number)];
+if (BASE === null) throw new Error('run it through Temp/run-mock-drive.cjs');
+setTimeout(() => process.exit(3), 8 * 60_000).unref();
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--card') ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  const wrong = [];
+  const say = (...a) => console.log((performance.now() / 1000).toFixed(1), ...a);
+  for (const [name, search] of [['off', '?truemap=674'], ['on', '?truemap=674&whole=1']]) {
+    const context = await browser.newContext({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
+    await context.addInitScript(() => {
+      localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 60, detail: 'high', cell: 4, colours: 'true' }));
+      localStorage.setItem('debaser.site.theme.v3', 'signal');
+    });
+    await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    const asked = [], errors = [];
+    context.on('request', (request) => void (/omega\/whole\/|whole-journey/.test(request.url()) && asked.push(request.url())));
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto(`${BASE}/forum${search}`, { waitUntil: 'load', timeout: 120_000 });
+    await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 });
+    await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+    await page.waitForTimeout(6000);
+    const line = () => page.evaluate(() => document.querySelector('[data-cyclical-whole]')?.textContent ?? '');
+    const shot = async (what) => void (await page.screenshot({ path: path.join(OUT, `${name}-${what}.png`) }));
+    const middle = [SIZE[0] * 0.62, SIZE[1] / 2];
+    await page.mouse.move(...middle);
+    const roll = async (way, times, gap = 260) => { for (let i = 0; i < times; i += 1) { await page.mouse.wheel(0, way * 100); await page.waitForTimeout(gap); } };
+    await page.keyboard.press('w');
+    await page.waitForTimeout(3000);
+    await shot('0-map');
+    await roll(1, 1);
+    await page.waitForTimeout(1200);
+    if (name === 'off') {
+      await roll(1, 6);
+      await page.waitForTimeout(1500);
+      if ((await line()) !== '') wrong.push('without the address a roll past the map went out');
+      if (asked.length > 0) wrong.push(`without the address files of the whole were fetched: ${asked.join(' ')}`);
+      await shot('1-rolled');
+      await context.close();
+      continue;
+    }
+    const began = performance.now();
+    while (/GATHERING/.test(await line()) && performance.now() - began < 90_000) await page.waitForTimeout(250);
+    say('the body was there after', ((performance.now() - began) / 1000).toFixed(1), 's more; the corner:', await line());
+    await page.waitForTimeout(1500);
+    await shot('1-first');
+    await roll(1, 2);
+    await page.waitForTimeout(3000);
+    await shot('2-between');
+    await roll(1, 7);
+    await page.waitForTimeout(4000);
+    await shot('3-whole');
+    if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push(`rolled out, the corner says "${await line()}"`);
+    await page.mouse.down();
+    for (let i = 1; i <= 30; i += 1) { await page.mouse.move(middle[0] - i * 26, middle[1] + i * 4); await page.waitForTimeout(30); }
+    await page.mouse.up();
+    await page.waitForTimeout(4000);
+    await shot('4-turned');
+    await roll(-1, 5);
+    await page.waitForTimeout(3000);
+    await shot('5-in-again');
+    await roll(-1, 8);
+    await page.waitForTimeout(3000);
+    if ((await line()) !== '') wrong.push(`rolled in again, one is not at the map: "${await line()}"`);
+    await shot('6-home');
+    await page.keyboard.press('w');
+    await page.waitForTimeout(3000);
+    await roll(1, 9);
+    await page.waitForTimeout(2500);
+    await page.keyboard.press('w');
+    await page.waitForTimeout(3500);
+    if ((await line()) !== '') wrong.push(`W did not bring one home: "${await line()}"`);
+    await shot('7-home-by-w');
+    if (asked.length === 0) wrong.push('with the address nothing of the whole was fetched');
+    if (errors.length > 0) wrong.push(`errors on the page: ${errors.join(' | ')}`);
+    await context.close();
+  }
+  await browser.close();
+  if (wrong.length > 0) {
+    console.log(`FAIL\n${wrong.join('\n')}`);
+    process.exit(1);
+  }
+  console.log('OK: out past the whole map, turned, in again and home by W; without the address nothing of it');
+}
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -25,7 +25,9 @@ export const TRUE_MAP = {
 export const KEPT: readonly number[] = [674, 678, 679];
 /** Which of them the address asks for: `?truemap=1`, one of them, another every hour and the same for everybody; `?truemap=674`, that one. Null: none, and the page is as ever. */
 export function trueMapAsked(search: string, real: number): number | null {
-  const asked = new URLSearchParams(search).get('truemap');
+  // (THE WHOLE, `whole-words.ts`, is there for the same few universes, and the map is a sheet of it: so its address asks for the true map too.)
+  const said = new URLSearchParams(search);
+  const asked = said.get('truemap') ?? (said.get('whole') === '1' ? '1' : null);
   return asked === '1' ? KEPT[Math.floor(real / 3_600_000) % KEPT.length] : (KEPT.find((n) => String(n) === asked) ?? null);
 }
 
