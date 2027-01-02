@@ -19,6 +19,7 @@ const thread = (hand) => () => {
 };
 // (All that is this engine's is asked for BEFORE the helpers' own engines are made: `lib` gives what was loaded last. Asked for after, the rings' helper was nobody's, and the picture made its rings itself.)
 const env = { w: W, h: H, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
+const HOLE = e.lib('cyclical/one-hole.ts');
 const helpers = [['dust', 'mass-dust-helper', 'dustReady'], ['rings', 'mass-rings-helper', 'ringsReady']].map(([what, file, ready]) => [what, ready, e.lib(`cyclical/${file}.ts`)]);
 helpers[0][2].dustThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-dust-hand.ts').dustHand());
 helpers[1][2].ringsThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-rings-hand.ts').ringsHand());
@@ -30,15 +31,21 @@ for (const [what, ready, lib] of helpers) {
 }
 const values = e.values({ minutes: 10 });
 const px = new Uint32Array(W * H);
+// (`--shake 0.5`: each picture's moment so many milliseconds early or late at most, and in whole ones, as `Date.now` has it on a page.)
+const shake = Number(opt('shake', 0)), chance = random(3);
+const { BEND_AHEAD } = HOLE;
 const said = [];
 for (const m of opt('at', '42,46,47.5,48.5,50').split(',').map(Number)) {
   e.clock.now = e.moment(N, m / 60, 10);
   const state = e.V.surveyEngine.init(env, values);
   const spent = [];
   Object.assign(used, { dust: 0, rings: 0 });
+  let even = e.clock.now;
+  if (BEND_AHEAD) BEND_AHEAD.taken = 0;
   for (let k = 0; k < pictures + 30; k += 1) {
     for (const job of line.splice(0)) job();
-    e.clock.now += 1000 / 60;
+    even += 1000 / 60;
+    e.clock.now = shake > 0 ? Math.round(even + (chance() * 2 - 1) * shake) : e.clock.now + 1000 / 60;
     const t = performance.now();
     e.V.surveyEngine.step(state, values, env);
     px.fill(0);
@@ -46,6 +53,6 @@ for (const m of opt('at', '42,46,47.5,48.5,50').split(',').map(Number)) {
     if (k >= 30) spent.push(performance.now() - t);
   }
   spent.sort((a, b) => a - b);
-  said.push(`${m} ${spent[spent.length >> 1].toFixed(1)}/${spent[Math.floor(spent.length * 0.95)].toFixed(1)}${which === 'on' ? ` (helped: dust ${used.dust}, rings ${used.rings} of ${pictures + 30})` : ''}`);
+  said.push(`${m} ${spent[spent.length >> 1].toFixed(1)}/${spent[Math.floor(spent.length * 0.95)].toFixed(1)}${which === 'on' ? ` (helped: dust ${used.dust}, rings ${used.rings}${BEND_AHEAD ? `, bend ${BEND_AHEAD.taken}` : ''} of ${pictures + 30})` : ''}`);
 }
 console.log(`COST ${name} ${which}: ${said.join(' · ')}`);

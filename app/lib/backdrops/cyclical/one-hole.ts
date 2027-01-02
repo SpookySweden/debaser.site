@@ -974,15 +974,14 @@ export function bendMade(w: number, h: number, own: Sums, spare: Pick<BendMade, 
   return { of, how, list };
 }
 /**
- * Takes sums that were made ahead in place of working them out: when they are of the very bends that are asked for (the same to the last bit), or of a moment so near that no hole is more than a cell from where it is now: the rings round them were
- * made for that same moment then, and go with them. False: they are of something else, and nothing is changed.
+ * Takes sums that were made ahead in place of working them out, when they are of the very bends that are asked for: so it is the same picture to the last bit. False: one hole at least stands on another cell or is of another size, and nothing is changed.
  */
 function takeMade(sums: Sums, w: number, h: number, { of, how, list }: BendMade): boolean {
   const { now } = SUMS;
   if (!BEND_AHEAD.on || of.length !== w * h || list.length !== now.length * 8) return false;
   for (let n = 0; n < now.length; n += 1) {
     const [one, k] = [now[n], n * 8];
-    if (Math.abs(one.mx - list[k]) > 1 || Math.abs(one.my - list[k + 1]) > 1 || Math.abs(one.ring - list[k + 2]) > one.ring / 32 || (one.thins ? 1 : 0) !== list[k + 3]) return false;
+    if (one.mx !== list[k] || one.my !== list[k + 1] || one.ring !== list[k + 2] || (one.thins ? 1 : 0) !== list[k + 3]) return false;
   }
   const room = bendRoom(w, h, BACK, SIX);
   if (room !== null) {
@@ -991,7 +990,7 @@ function takeMade(sums: Sums, w: number, h: number, { of, how, list }: BendMade)
   } else if (sums.w !== w || sums.h !== h) Object.assign(sums, { of: new Int32Array(w * h), how: new Uint8Array(w * h), w, h });
   sums.of.set(of);
   sums.how.set(how);
-  sums.was = now.map((_, n) => { const [mx, my, ring, thins, a0, a1, b0, b1] = list.subarray(n * 8, n * 8 + 8); return { mx, my, ring, thins: thins === 1, a0, a1, b0, b1 }; });
+  sums.was = now;
   SUMS.now = [];
   BEND_AHEAD.taken += 1;
   return true;

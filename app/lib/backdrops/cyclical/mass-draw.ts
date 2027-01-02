@@ -570,7 +570,7 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);
   if (ones !== null) {
     for (const one of ones.shown) for (const d of one.discs) clear(d.x, d.y, d.r + 0.7, (i) => (pixels[i] = 0));
-    // (As the rings: of the moment they were made for, or worked out here.)
+    // (Made ahead with the rings; taken only where it is the very same.)
     bendRound(pixels, ones.ask, ones.shown, rings === null ? null : ringsBend());
     layBehinds(pixels, ones.ask, ones.bents);
   } else if (GREAT_DARK.bend > 0) {

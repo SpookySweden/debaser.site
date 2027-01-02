@@ -8,8 +8,10 @@ const [n, uneven, pictures, ats] = [Number(opt('n', 456)), Number(opt('uneven', 
 const { sky, apart } = require('../check-omega-ending-rings.cjs');
 for (const m of ats) {
   const [a, b] = [sky({ m, universe: n }), sky({ m, universe: n, how: {} })];
-  a.e.lib('cyclical/one-hole.ts').BEND_AHEAD.on = false;
-  const O = b.e.lib('cyclical/one-hole.ts'), H = b.e.lib('cyclical/mass-rings-helper.ts'), M = b.e.lib('cyclical/one-hole-map.ts');
+  // (b's own files: `lib` gives what was loaded last, and b was; its thread's world is only made at the first picture.)
+  const O = b.e.lib('cyclical/one-hole.ts'), H = b.e.lib('cyclical/mass-rings-helper.ts');
+  if (O.BEND_AHEAD !== b.ahead || a.ahead === b.ahead) throw new Error('not this sky\'s own files');
+  a.ahead.on = false;
   const real = { bend: H.ringsBend, all: O.bendOne }; let [made, list] = [null, []];
   H.ringsBend = () => (made = real.bend());
   O.bendOne = (w, h, cx, cy, ring, thins) => { list.push([cx, cy, ring, thins ? 1 : 0]); return real.all(w, h, cx, cy, ring, thins); };

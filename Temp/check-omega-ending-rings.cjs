@@ -13,6 +13,7 @@
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { spawnSync } = require('node:child_process'), { engine, random } = require('./THE-VIEW/load.cjs'), LIB = path.join(__dirname, '../app/lib/backdrops/cyclical'), SHARE = 1 / 3, LIGHT = 0.6, DRAW = 'mass-draw.ts', HELP = 'mass-rings-helper.ts', HAND = 'mass-rings-hand.ts', MAP = 'one-hole-map.ts';
 const PLANTS = {
+  bendnext: ['one-hole.ts', 'one.mx !== list[k] || one.my !== list[k + 1] || ', ''],
   cellside: ['one-hole.ts', 'zs[n] >= 0 !== front', 'zs[n] > 0 !== front'], celledge: ['one-hole.ts', 'x >= 0 && x < w && y >= 0', 'x > 0 && x < w && y >= 0'], cellblack: ['one-hole.ts', 'was === 0 || was === BLACK || luma(ink) > luma(was)', 'was === 0 || luma(ink) > luma(was)'], cellmoved: ['one-hole.ts', 'Math.floor(ys[n] + my)', 'Math.floor(ys[n])'],
   bendfar: [HAND, 'bendsAsked(ones.ask, ones.shown);', "bendsAsked(ones.ask, ones.shown.map((one) => ({ ...one, lenses: one.lenses.map((l) => ({ ...l, x: l.x + 3 })) })));"], bendnear: [HAND, 'bendsAsked(ones.ask, ones.shown);', "bendsAsked(ones.ask, ones.shown.map((one) => ({ ...one, lenses: one.lenses.map((l) => ({ ...l, x: l.x + 1 })) })));"], bendnever: [DRAW, 'rings === null ? null : ringsBend()', 'null'],
   untabled: [DRAW, 'cycle.true?.table ?? null', 'null'], everytime: [HELP, 'table === null || table === given', 'table === null'], mixed: [HAND, 'TRUE_MAP.on = asked.byTable;', 'TRUE_MAP.on = true;'],
@@ -36,9 +37,10 @@ const threadOf = (how) => { const t = { started: 0, asked: 0, line: [] }; t.star
 const tableFile = (n) => require('./TRUE-WEB/make.cjs').open(fs.readFileSync(path.join(__dirname, `../public/truemap/${n}.tmap`)));
 const sky = ({ w = 600, h = 323, m, universe = 456, minutes = 10, how = null, table = false }) => {
   const e = world(), law = e.lib('cyclical/drawing-in.ts'); law.DRAWN.from = 0; law.MASS.on = true; e.lib('cyclical/one-hole.ts').ONE_HOLE.on = true; if (table) { const M = e.lib('cyclical/true-map.ts'); M.TRUE_MAP.on = true; assert.ok(M.putTable(tableFile(universe)), 'no table'); } const T = e.lib('cyclical/mass-rings-helper.ts'), thread = how ? threadOf(how) : null, rings = { all: 0, took: 0 }; T.ringsThread.start = thread?.start ?? null;
-  const real = T.ringsReady; T.ringsReady = (...a) => { const r = real(...a); return r && ((id) => { const ok = r(id); rings.all += 1; if (ok) rings.took += 1; return ok; }); };
+  const ahead = e.lib('cyclical/one-hole.ts').BEND_AHEAD, real = T.ringsReady; T.ringsReady = (...a) => { const r = real(...a); return r && ((id) => { const ok = r(id); rings.all += 1; if (ok) rings.took += 1; return ok; }); };
   const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) }, values = e.values({ minutes }), px = new Uint32Array(w * h); e.clock.now = e.moment(universe, m / 60, minutes); const state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
-  return { px, e, thread, state, values, env, rings, act: (name) => e.V.surveyEngine.action(state, name, values, env), go(ms = 1000 / 60) { thread?.between(); e.clock.now += ms; e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); } };
+  // (`lib` gives what was loaded LAST: this sky's own switches are kept here, before another sky or its thread's world is made. Asked for later, both of two skies answered with the second's.)
+  return { ahead, px, e, thread, state, values, env, rings, act: (name) => e.V.surveyEngine.action(state, name, values, env), go(ms = 1000 / 60) { thread?.between(); e.clock.now += ms; e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); } };
 };
 const lum = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255), apart = (a, b) => { let [off, la, lb] = [0, 0, 0]; for (let i = 0; i < a.length; i += 1) { if (a[i] !== b[i]) off += 1; la += lum(a[i]); lb += lum(b[i]); } return { off, cells: (100 * off) / a.length, light: 100 * Math.abs(lb / Math.max(1, la) - 1) }; };
 /** The same picture, but for two cells (the last bit of a number). */
@@ -78,15 +80,15 @@ const claims = {
     return `${pics} pictures of the true map the same, ${took} of ${all} rings the helper's, its table sent once a sky; by turns with and without it the right cycle`;
   },
   7() {
-    let [taken, needed, pics, uneven] = [0, 0, 0, 0];
+    let [taken, needed, pics, uneven, shaken] = [0, 0, 0, 0, 0];
     for (const universe of plant ? [456] : [456, 4100]) for (const m of plant ? [46] : [42, 46, 47.5, 50]) {
-      const v = { m, universe }, [a, b] = [sky({ ...v, how: {} }), sky({ ...v, how: {} })], [A, B] = [a, b].map((one) => one.e.lib('cyclical/one-hole.ts').BEND_AHEAD); A.on = false; let need = 0;
+      const v = { m, universe }, [a, b] = [sky({ ...v, how: {} }), sky({ ...v, how: {} })], [A, B] = [a.ahead, b.ahead]; assert.notEqual(A, B, 'two skies, one switch: nothing is proved'); A.on = false; let need = 0;
       for (let k = 0; k < 12; k += 1) { const before = A.here; a.go(); b.go(); need += A.here - before; const d = apart(a.px, b.px); assert.equal(d.off, 0, `universe ${universe}, minute ${m}, picture ${k}: ${d.off} cells are others than where the page adds the bend up itself`); pics += 1; }
       assert.equal(A.taken, 0, 'switched off, and taken all the same'); assert.ok(B.here <= 3 && B.taken >= need - 3, `universe ${universe}, minute ${m}: a hole had moved in ${need} of 12 pictures, the helper's bend was taken in ${B.taken}, and ${B.here} times the page added it up itself`); if (m === 46 || m === 47.5) assert.ok(need >= 9 && B.taken >= 9, `universe ${universe}, minute ${m}: the helper's bend in ${B.taken} of 12 pictures, ${need} needed one`); taken += B.taken; needed += need;
-      // (Time uneven: then it may be of a moment a little off, as its rings are.)
-      const last = { px: null }; for (let k = 0; k < 8; k += 1) { const ms = 1000 / 60 + [0, 1.5, -1.5, 0.7][k % 4]; a.go(ms); b.go(ms); const d = apart(a.px, b.px), moves = last.px ? apart(last.px, a.px).cells : 100; last.px = a.px.slice(); assert.ok(d.cells <= moves * SHARE, `universe ${universe}, minute ${m}, time uneven, picture ${k}: ${d.cells.toFixed(3)} cells in 100 differ where ${moves.toFixed(2)} change in any case`); uneven = Math.max(uneven, d.cells / moves); }
+      // (Time uneven: it takes what is the very same, and adds the rest up itself.)
+      const from = B.taken; for (let k = 0; k < 16; k += 1) { const ms = 1000 / 60 + [0, 1.5, -1.5, 0.7][k % 4]; a.go(ms); b.go(ms); assert.equal(apart(a.px, b.px).off, 0, `universe ${universe}, minute ${m}, time uneven, picture ${k}: another picture than where the page adds the bend up itself`); } uneven += B.taken - from; shaken += 16;
     }
-    return `${pics} pictures the same to the last cell, a hole had moved in ${needed} of them and the helper's bend was taken in ${taken}; time uneven, ${(100 * uneven).toFixed(1)} in 100 of the cells that change in any case at the most`;
+    return `${pics} pictures the same to the last cell, a hole had moved in ${needed} of them and the helper's bend was taken in ${taken}; time uneven, the same too, and taken in ${uneven} of ${shaken}`;
   },
   8() {
     const { layDots, layDiscs, discAt, DOTS } = world().lib('cyclical/one-hole.ts'), r = random(11), [w, h] = [120, 80]; let [laid, dots] = [0, 0];
