@@ -24,6 +24,8 @@ const mod = (name) => loadTs(path.join(LIB, ...`${name}.ts`.split('/')));
 const [SW, D, S, C, G, P, CO, MM, MK, RO, HA] = ['home-switch', 'dive', 'sim', 'cycle', 'galaxies', 'places', 'cosmology', 'map-marks', 'map-key', 'readout', 'home-arrival'].map((n) => mod(`cyclical/${n}`));
 const { CYCLICAL_DEF } = mod('cyclical/def');
 const K = mod('knobs');
+// ONE BLACK HOLE: a tiny ring shows one of its steps in the first picture of a view and both from the second on (`one-hole-map.ts` TINY): a second drawing of one moment (claim 4's) differs by that. Off here; check-omega-one-hole owns it.
+mod('cyclical/one-hole-map').TINY.on = false;
 const { DYES } = mod('engine');
 
 const claims = [];

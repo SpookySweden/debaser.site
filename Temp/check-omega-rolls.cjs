@@ -87,6 +87,9 @@ require(path.join(OUT, 'cyclical/map-marks.js')).MAP_MARKS.on = false;
 // OMEGA GRAND part 4: the deep field behind the web reads the web a slice a picture (deepfield.ts readWeb), so rule 4's second
 // drawing of one moment differs from the first by those slices. It is off here; check-omega-deepfield owns it.
 require(path.join(OUT, 'cyclical/deepfield.js')).DEEP.from = Infinity;
+// ONE BLACK HOLE: a tiny ring shows one of its steps in the first picture of a view and both from the second on (`one-hole-map.ts` TINY), so a second drawing of one moment differs from
+// the first by that. Off here, as the deep field is in check-omega-rolls; check-omega-one-hole owns it.
+require(path.join(OUT, 'cyclical/one-hole-map.js')).TINY.on = false;
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

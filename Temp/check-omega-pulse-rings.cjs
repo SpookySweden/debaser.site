@@ -29,6 +29,8 @@ const edit = plant === null ? null : (file, text) => {
 };
 const own = L.engine(edit), O = own.lib('cyclical/one-hole.ts'), B = own.lib(MAP), [w, h] = [600, 323];
 O.ONE_HOLE.on = true;
+// (The map's marks lie over the rings, and a mark's dots have a dark edge where it is bright under them: another where a ring burns. They are not the pulse's.)
+own.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
 const luma = (p) => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
 /** The first pulse at or after share `f` of universe `N`'s hour (ms since the clock's beginning). */
 function pulseFrom(N, f) {
