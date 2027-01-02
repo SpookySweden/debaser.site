@@ -21,7 +21,7 @@ import { ROUND, roundBoth, seenAt, turnOf, type Pair } from './one-hole-pair';
  * Lengths are in discs (a hole's half width) but where it says cells; times in seconds. Pure: no clock, no random (`luck` is seeded), and no built-in
  * sine, power or exponential: only sums, products and roots, which are the same on every machine.
  */
-export const ONE_HOLE = { on: false };
+export const ONE_HOLE = { on: true };
 
 /**
  * `ring`: how far out a galaxy joins the ring, and how unevenly; `inner`: where it ends (`innerAt`: a small one's farther out); `turn`: the seconds a dot at `ring` takes to go round; `life`: how
