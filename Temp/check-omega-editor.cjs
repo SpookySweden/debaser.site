@@ -1,0 +1,246 @@
+/*
+ * THE EDITOR (OMEGA's EDIT card, BODY EDITOR B8): UNDO, COPY and PASTE, in a galaxy stepped as a page steps it.
+ *   RAILS    edits that keep a system on its rails, each taken back: every number of it is the one of before, to the last bit
+ *   LOOSE    an edit that sets a system loose, taken back: on its rails again, as made; with the bodies moved on meanwhile
+ *   NUMBERS  edits of a body that is loose already, taken back one by one: its own numbers, its look and its speed; a moon taken away comes back, held, one added goes
+ *   DRAG     a slider dragged is one step; twenty steps are kept; RESET still goes all the way after an undo, and leaves nothing to undo
+ *   PASTE    a body made another: its card reads the same, its orbit stays; one undo takes all of it back; a sun can't be made of rock
+ *   GONE     a step on a body swallowed since is passed over
+ * node Temp/check-omega-editor.cjs [--plants]
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const L = require('./THE-VIEW/load.cjs');
+const PLANTS = {
+  'undo skips looks': ['edits.ts', '      putIn(airs, w.planet, w.air);\n      putIn(bands, w.planet, w.band);\n    }\n    for (const b of all) {\n      Object.assign(b.body, { spin', '    }\n    for (const b of all) {\n      Object.assign(b.body, { spin', /RAILS/],
+  'the rails stay': ['edits.ts', '    for (const { target, was } of fields) Object.assign(target, was);', '', /RAILS/],
+  'loose stays loose': ['edit-live.ts', '      if (to.taken) putOnRails(to, galaxy);', '', /LOOSE/],
+  'its weight stays': ['edit-live.ts', '        Object.assign(f, { kind: o.kind, m: o.m, r: o.r, heat: o.heat });', '        Object.assign(f, { kind: o.kind, r: o.r, heat: o.heat });', /NUMBERS/],
+  'the moon is let go': ['edit-live.ts', '          if (o.held) linkMoon(', '          if (o.held && false) linkMoon(', /NUMBERS/],
+  'each notch a step': ['edit-live.ts', ' && now - last.at < UNDO.same', ' && false', /DRAG/],
+  'what was held is forgotten': ['edit-model.ts', '    for (const [id, one] of was.held) held.set(id, one);', '', /RAILS|DRAG|PASTE/],
+  'heavy before big': ['edit-model.ts', "  for (let n = 0; n < 4 && (differs(", "  for (let n = 4; n < 4 && (differs(", /PASTE/],
+  'a dead body is asked': ['edit-live.ts', '    there: (to) => to.taken && to.bound.has(id),', '    there: () => true,', /GONE/],
+};
+const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+function run(plant) {
+  let hit = plant === undefined;
+  const own = L.engine(plant === undefined ? null : (file, source) => {
+    if (!file.replace(/\\/g, '/').endsWith(`/${plant[0]}`) || source.split(plant[1]).length !== 2) return source;
+    hit = true;
+    return source.replace(plant[1], () => plant[2]);
+  });
+  const at = (name) => own.lib(`${name}.ts`);
+  const [E, EL, O, GX, P, ST, LY, ML] = ['cyclical/edit-model', 'cyclical/edit-live', 'cyclical/dive', 'cyclical/galaxies', 'starfieldplus/powers', 'starfieldplus/sim', 'starfieldplus/layers', 'cyclical/moon-links'].map(at);
+  assert.ok(hit, 'the plant has lost its line');
+  let clock = 0;
+  EL.UNDO.now = () => clock;
+  const env = { w: 120, h: 80, pointer: null, solids: [], random: () => 0.5, ground: 0, still: true };
+  const v = own.values({ time: 1 });
+  const sky = O.galaxyOf(GX.HOME_SEED, env);
+  const bodies = LY.bodiesOf(sky.systems);
+  const step = (n) => { for (let i = 0; i < n; i += 1) ST.stepStars(sky, v, env); };
+  step(3);
+  const openOn = (k, id) => ({ k, id, es: E.makeEditState(sky.systems, bodies, k, ST.simTime(sky)), taken: false, bound: new Map(), was: null, version: 1, sent: 0, since: 0, hold: null });
+  const sent = (live) => { live.version += 1; return EL.cardLive(live, sky); };
+  const row = (live, key) => sent(live).card.rows.find((r) => r.key === key);
+  const set = (live, key, value) => { clock += 5000; EL.editLive(live, sky, key, value); };
+  const numbers = (k) => JSON.stringify([sky.systems[k], bodies[k]]);
+  const marks = (live) => sent(live).card.rows.filter((r) => r.changed || r.held).map((r) => `${r.key}${r.held ? ' held' : ''}`).join();
+  const one = (k) => bodies[k].suns.length === 1;
+  const all = (want) => sky.systems.flatMap((s, k) => (one(k) ? s.planets.map((_, p) => ({ k, p, b: bodies[k].bodies.find((b) => b.id === `s${k}p${p}`) })) : [])).filter(({ k, p, b }) => b !== undefined && want(b, sky.systems[k].planets[p], k));
+  const said = [];
+  const claim = (name, f) => { said.push(`ok   ${name}: ${f()}`); };
+  const named = (name, f) => { try { claim(name, f); } catch (error) { throw new Error(`${name}: ${error.message.split('\n').slice(0, 3).join(' ')}`); } };
+
+  const airy = all((b, planet) => b.kind === 'rocky' && b.air > 0.02 && planet.moons.length > 0);
+  named('RAILS', () => {
+    const { k, p } = airy[0];
+    const live = openOn(k, `s${k}p${p}`);
+    const states = [];
+    const edits = [['radius', () => row(live, 'radius').value * 1.05], ['air', () => 3], ['spin', () => 7], ['type', () => 'ice'], ['axis', () => 31], ['distance', () => row(live, 'distance').value * 1.04], ['mass', () => row(live, 'mass').value * 1.02], ['air', () => 9]];
+    for (const [key, value] of edits) {
+      // (What is held is no step, and goes back with the one before it.)
+      if (key === 'mass') set(live, 'hold', 'radius');
+      states.push([numbers(k), key === 'mass' ? null : marks(live)]);
+      set(live, key, value());
+      assert.notEqual(numbers(k), states[states.length - 1][0], `${key} changes something`);
+      assert.ok(!live.taken, `${key} keeps the rails`);
+      step(2);
+    }
+    for (const [n, [was, marked]] of states.reverse().entries()) {
+      const { undo } = sent(live);
+      assert.ok(undo !== undefined && undo.includes(sent(live).card.name), `says what it takes back: ${undo}`);
+      EL.undoLive(live, sky);
+      assert.equal(numbers(k), was, `${edits[edits.length - 1 - n][0]} taken back`);
+      if (marked !== null) assert.equal(marks(live), marked, `${edits[edits.length - 1 - n][0]}: what the card marks`);
+      step(1);
+    }
+    assert.equal(sent(live).undo, undefined, 'nothing left');
+    return `${edits.length} edits and as many undos on ${live.id}, every number as before`;
+  });
+  named('LOOSE', () => {
+    const { k, p } = airy[1];
+    const made = numbers(k);
+    const live = openOn(k, `s${k}p${p}`);
+    set(live, 'axis', 12);
+    const tipped = numbers(k);
+    set(live, 'type', 'hole');
+    assert.ok(live.taken && sky.sb.how[k] === P.GONE, 'a hole takes the system off its rails');
+    step(90);
+    EL.undoLive(live, sky);
+    assert.ok(!live.taken && sky.sb.how[k] === P.WHOLE, 'on its rails again');
+    step(2);
+    assert.equal(numbers(k), tipped, 'as it was before that, the axis as set');
+    assert.ok(!sky.sb.free.some((f) => f.alive && f.part?.k === k), 'no loose body left');
+    EL.undoLive(live, sky);
+    assert.equal(numbers(k), made, 'as made');
+    return `${live.id} made a hole, a second and a half on, taken back`;
+  });
+  named('NUMBERS', () => {
+    const { k, p } = airy[2];
+    const id = `s${k}p${p}`;
+    const live = openOn(k, `s${k}`);
+    set(live, 'type', 'dwarf');
+    assert.ok(live.taken, 'loose');
+    live.id = id;
+    step(5);
+    const f = () => live.bound.get(id);
+    const own = () => JSON.stringify([f().kind, f().m, f().r, f().heat, f().look ?? null]);
+    const states = [];
+    for (const [key, value] of [['mass', () => row(live, 'mass').value * 1.1], ['air', () => 11], ['type', () => 'metal'], ['radius', () => row(live, 'radius').value * 1.2]]) {
+      states.push(own());
+      set(live, key, value());
+      assert.notEqual(own(), states[states.length - 1], `${key} changes something`);
+      step(1);
+    }
+    for (const was of states.reverse()) { EL.undoLive(live, sky); assert.equal(own(), was); step(1); }
+    const sun = live.bound.get(`s${k}`);
+    const speed = () => Math.hypot(f().vx - sun.vx, f().vy - sun.vy, f().vz - sun.vz);
+    const before = speed();
+    set(live, 'speed', row(live, 'speed').value * 1.3);
+    assert.ok(Math.abs(speed() / before - 1.3) < 0.01, 'a third faster');
+    step(4);
+    EL.undoLive(live, sky);
+    assert.ok(Math.abs(speed() / before - 1) < 1e-9, 'as fast as it was');
+    const moons = () => [...live.bound.entries()].filter(([name, g]) => name.startsWith(`${id}m`) && g.alive);
+    const many = moons().length;
+    assert.ok(many > 0, 'it has moons');
+    const held = moons().filter(([, g]) => ML.moonLinkOf(g) !== undefined).length;
+    set(live, 'moons', row(live, 'moons').value - 1);
+    assert.equal(moons().length, many - 1, 'one less');
+    step(3);
+    EL.undoLive(live, sky);
+    assert.equal(moons().length, many, 'back again');
+    assert.equal(moons().filter(([, g]) => ML.moonLinkOf(g) !== undefined).length, held, 'and held by its world');
+    set(live, 'moons', row(live, 'moons').value + 1);
+    const more = live.bound.size;
+    EL.undoLive(live, sky);
+    assert.equal(live.bound.size, more - 1, 'one added goes');
+    assert.equal(sent(live).undo.startsWith('TYPE'), true, 'the sun next');
+    EL.undoLive(live, sky);
+    assert.ok(!live.taken && live.id === `s${k}`, 'the whole system back, the card on the sun');
+    return `${id}: its own numbers after 4 edits, its speed, a moon taken away and one added`;
+  });
+  named('DRAG', () => {
+    const { k, p } = airy[3];
+    const made = numbers(k);
+    const live = openOn(k, `s${k}p${p}`);
+    set(live, 'hold', 'radius');
+    const from = row(live, 'mass').value;
+    clock += 5000;
+    for (let n = 1; n <= 30; n += 1) { clock += 16; EL.editLive(live, sky, 'mass', from * (1 + n / 300)); }
+    clock += 400;
+    EL.editLive(live, sky, 'mass', from * 1.12);
+    EL.undoLive(live, sky);
+    assert.equal(numbers(k), made, 'one undo takes the whole drag back');
+    assert.equal(sent(live).undo, undefined, 'one step');
+    assert.equal(row(live, 'radius').held, true, 'SIZE still held');
+    for (let n = 0; n < 26; n += 1) set(live, 'axis', n + 1);
+    let many = 0;
+    for (; sent(live).undo !== undefined; many += 1) EL.undoLive(live, sky);
+    assert.equal(many, 20, 'twenty steps');
+    assert.equal(Math.round(row(live, 'axis').value), 6, 'and no further');
+    EL.resetLive(live, sky);
+    assert.equal(numbers(k), made, 'RESET goes all the way');
+    set(live, 'axis', 3);
+    EL.resetLive(live, sky);
+    assert.equal(sent(live).undo, undefined, 'nothing to undo after RESET');
+    return '31 notches one step; 26 edits, 20 kept';
+  });
+  named('PASTE', () => {
+    const gas = all((b) => b.kind === 'gas')[0];
+    const from = openOn(gas.k, `s${gas.k}p${gas.p}`);
+    EL.copyLive(from, sky);
+    const { k, p } = airy.find((a) => a.k !== gas.k && ![airy[0].k, airy[1].k, airy[2].k, airy[3].k].includes(a.k));
+    const live = openOn(k, `s${k}p${p}`);
+    const made = numbers(k);
+    const card = sent(live);
+    assert.equal(card.copied, sent(from).card.name, 'says what was copied');
+    assert.equal(card.fits, true);
+    const orbit = ['distance', 'stretch', 'tilt'].map((key) => row(live, key).value);
+    clock += 5000;
+    EL.pasteLive(live, sky);
+    step(1);
+    for (const key of ['type', 'mass', 'radius', 'density', 'spin', 'axis', 'gravity', 'rings']) {
+      const [a, b] = [row(live, key), row(from, key)];
+      if (b === undefined || a === undefined) continue;
+      assert.ok(a.text === b.text || Math.abs(a.value - b.value) <= 1e-5 * Math.abs(b.value), `${key}: ${a.text} for ${b.text}`);
+    }
+    ['distance', 'stretch', 'tilt'].forEach((key, n) => assert.ok(Math.abs(row(live, key).value - orbit[n]) < 0.02 * Math.max(1, orbit[n]), `${key} stays`));
+    EL.undoLive(live, sky);
+    step(1);
+    assert.equal(numbers(k), made, 'one undo, as made');
+    const sun = openOn(k, `s${k}`);
+    EL.copyLive(live, sky);
+    assert.equal(sent(sun).fits, false, 'a sun of rock: no');
+    const kept = numbers(k);
+    EL.pasteLive(sun, sky);
+    assert.equal(numbers(k), kept, 'and nothing happens');
+    const suns = sky.systems.map((s, j) => ({ s, j })).filter(({ j }) => one(j) && sky.sb.how[j] === P.WHOLE);
+    const hot = suns.reduce((a, b) => (b.s.mass > a.s.mass ? b : a));
+    const other = openOn(hot.j, `s${hot.j}`);
+    EL.copyLive(other, sky);
+    clock += 5000;
+    EL.pasteLive(sun, sky);
+    for (const key of ['type', 'mass', 'radius', 'kelvin', 'class']) assert.ok(row(sun, key).text === row(other, key).text, `sun's ${key}: ${row(sun, key).text} for ${row(other, key).text}`);
+    EL.undoLive(sun, sky);
+    step(1);
+    assert.equal(numbers(k), made, "the sun's paste taken back");
+    return `a gas world on ${live.id}, a sun of ${row(other, 'mass').text} SUNS on s${k}, each taken back in one`;
+  });
+  named('GONE', () => {
+    const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE)[5];
+    const live = openOn(k, `s${k}`);
+    set(live, 'type', 'dwarf');
+    live.id = `s${k}p${p}`;
+    set(live, 'air', 8);
+    live.bound.get(live.id).alive = false;
+    live.id = `s${k}`;
+    assert.ok(sent(live).undo.startsWith('TYPE'), 'the step on the dead world is passed over');
+    EL.undoLive(live, sky);
+    assert.ok(!live.taken, 'and the one before it taken back');
+    return 'passed over, the one before it taken back';
+  });
+  return said;
+}
+const only = arg('--only');
+if (only !== null) {
+  try { run(PLANTS[only]); console.log(`NOT CAUGHT ${only}`); process.exit(1); } catch (error) { const ok = PLANTS[only][3].test(error.message); console.log(`${ok ? ' red ' : 'WRONG'} plant ${only}: ${error.message.slice(0, 200)}`); process.exit(ok ? 0 : 1); }
+}
+for (const line of run()) console.log(line);
+if (process.argv.includes('--plants') || process.env.PLANTS !== 'off') {
+  // (Each in a program of its own, four at a time.)
+  const { spawn } = require('node:child_process');
+  const names = Object.keys(PLANTS);
+  let [bad, busy] = [0, 0];
+  const next = () => {
+    while (busy < 4 && names.length > 0) {
+      busy += 1;
+      const child = spawn(process.execPath, [__filename, '--only', names.shift()], { stdio: ['ignore', 'inherit', 'inherit'] });
+      child.on('exit', (code) => { busy -= 1; if (code !== 0) bad += 1; next(); });
+    }
+    if (busy === 0 && names.length === 0) { console.log(bad === 0 ? `check-omega-editor: green, and ${Object.keys(PLANTS).length} plants red` : `check-omega-editor: ${bad} plants not caught`); process.exitCode = bad === 0 ? 0 : 1; }
+  };
+  next();
+}

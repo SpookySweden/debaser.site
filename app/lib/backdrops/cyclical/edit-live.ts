@@ -1,6 +1,6 @@
-import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, plainScale, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
+import { applyEdit, addToState, AS_MADE, bookNow, canPaste, cardOf, copyOf, edited, makeEditState, MASS_PER_RADIUS, pasteOn, plainScale, reset, type Card, type Copied, type EditBody, type EditState, type RowKey } from './edit-model';
 import type { BodyKind } from '../starfieldplus/bodies';
-import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
+import { railsNow, reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, DWARF, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
@@ -30,7 +30,8 @@ import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
  */
 
 /** The card the page shows, with whether `[ FOLLOW ]` is offered (a body of a system, on its rails or off them). */
-export type EditCard = { card: Card; follow: boolean };
+/** BODY EDITOR B8: `undo`: what `[ UNDO ]` takes back next (none: nothing to); `copied`: what `[ PASTE ]` puts here, `fits`: whether it can. */
+export type EditCard = { card: Card; follow: boolean; undo?: string; copied?: string; fits?: boolean };
 
 export type EditLive = {
   /** The system (-1: a body POWERS added, on its own). */
@@ -254,6 +255,9 @@ function backOnRails(live: EditLive, galaxy: StarState): void {
   standings.get(galaxy.sb)?.delete(live.k);
   live.taken = false;
   live.bound.clear();
+  // (B8: what was done to its loose bodies can't be taken back: they are gone.)
+  const steps = stepsOf(live, galaxy);
+  steps.splice(0, steps.length, ...steps.filter((one) => !one.loose));
   live.hold = live.seen = null;
   if (live.visit && galaxy.visit === null) {
     galaxy.visit = live.visit;
@@ -663,11 +667,173 @@ const LIT_FLASH = 6;
  * change takes the system off its rails; after that the body's numbers go onto its free body.
  */
 export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: number | string | boolean): void {
+  const run = (): boolean => change(live, galaxy, key, (state) => applyEdit(state, live.id, key, value));
+  if (key === 'hold') {
+    fresh(live, galaxy);
+    run();
+  } else {
+    const { rows = [], name = '' } = cardOf(live.es, live.id) ?? {};
+    record(live, galaxy, value === AS_MADE ? `${key} as made` : key, `${rows.find((r) => r.key === key)?.label ?? 'CHANGE'} OF ${name}`, run);
+  }
+}
+
+/** The card's bodies as the sky has them now. */
+function fresh(live: EditLive, galaxy: StarState): void {
   if (!live.taken) live.es = skyState(galaxy, live.k);
   refresh(live, galaxy);
+}
+
+/* ------------------------------------------------------------------------------------- BODY EDITOR B8: UNDO, COPY, PASTE */
+
+/**
+ * One step back. `loose`: it was done to a body off its rails. `there`: whether it can still be taken back (its body has not been swallowed); `back`: does it. `at`: when it was done last
+ * (one drag of a slider, or one key pressed on and on, is one step). `done`: told once the edit is made.
+ */
+type Step = { id: string; key: string; what: string; loose: boolean; at: number; done: (live: EditLive) => void; there: (live: EditLive) => boolean; back: (live: EditLive) => void };
+/** How many steps are kept, and how soon after the last the same row set again is the same step (ms). */
+export const UNDO = { steps: 20, same: 700, now: (): number => performance.now() };
+/** By galaxy, then by system: kept while the card is shut. A body on its own: by that body. */
+const histories = new WeakMap<object, Map<number, Step[]>>();
+function stepsOf(live: EditLive, galaxy: StarState): Step[] {
+  const whose = live.k < 0 ? (live.bound.get(live.id) ?? live) : galaxy.sb;
+  const all = histories.get(whose) ?? new Map<number, Step[]>();
+  histories.set(whose, all);
+  const steps = all.get(live.k) ?? [];
+  all.set(live.k, steps);
+  return steps;
+}
+
+/** `run` (an edit of the card's body; whether it changed anything) kept as a step, with all that it takes to go back. */
+function record(live: EditLive, galaxy: StarState, key: string, what: string, run: () => boolean): void {
+  fresh(live, galaxy);
+  const steps = stepsOf(live, galaxy);
+  const last = steps[steps.length - 1];
+  const now = UNDO.now();
+  // (A moon more or less is a step of its own, each.)
+  const same = last !== undefined && last.id === live.id && last.key === key && key !== 'moons' && now - last.at < UNDO.same;
+  const step = same ? last : { id: live.id, key, what, at: now, ...(live.taken ? offRails(live, galaxy, MOVES.has(key.split(' ')[0] as RowKey)) : onRails(live, galaxy)) };
+  if (!run()) return;
+  step.at = now;
+  step.done(live);
+  if (same) return;
+  steps.push(step);
+  if (steps.length > UNDO.steps) steps.shift();
+}
+
+type Way = Pick<Step, 'loose' | 'done' | 'there' | 'back'>;
+/** The way back to a system on its rails as it is now, whatever the edit does: set loose by it, it is put on them again. */
+function onRails(live: EditLive, galaxy: StarState): Way {
+  const rails = railsNow(galaxy.systems, live.k);
+  const book = bookNow(live.es);
+  return {
+    loose: false,
+    done: () => undefined,
+    there: () => true,
+    back: (to) => {
+      if (to.taken) putOnRails(to, galaxy);
+      rails();
+      book();
+      to.es = skyState(galaxy, to.k);
+    },
+  };
+}
+
+/** A loose body as it was: its own numbers, and where it was against what it goes round. */
+type Was = { b: EditBody; kind: number; m: number; r: number; heat: number; look?: Look; held: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number };
+
+/** The way back for a body off its rails: its numbers as they were (and, where the edit moved it, its place and speed against what it goes round), a moon taken away there again, one added gone. What fell into it meanwhile stays fallen. */
+function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
+  const { id } = live;
+  const had = new Set(live.bound.keys());
+  const book = bookNow(live.es);
+  const was = new Map<string, Was>();
+  const round = (b: EditBody): Free | undefined => (b.parent === null ? undefined : live.bound.get(b.parent));
+  for (const b of live.es.bodies) {
+    const f = live.bound.get(b.id);
+    if (f === undefined || (b.id !== id && b.parent !== id)) continue;
+    const p = round(b);
+    was.set(b.id, { b, kind: f.kind, m: f.m, r: f.r, heat: f.heat, look: f.look, held: moonLinkOf(f) !== undefined, x: f.x - (p?.x ?? 0), y: f.y - (p?.y ?? 0), z: f.z - (p?.z ?? 0), vx: f.vx - (p?.vx ?? 0), vy: f.vy - (p?.vy ?? 0), vz: f.vz - (p?.vz ?? 0) });
+  }
+  // (Which bodies the edit itself took away: those alone come back.)
+  let away: string[] = [];
+  return {
+    loose: true,
+    done: (to) => void (away = [...was.keys()].filter((one) => one !== id && !to.bound.has(one))),
+    there: (to) => to.taken && to.bound.has(id),
+    back: (to) => {
+      const sb = galaxy.sb;
+      for (const [one, f] of to.bound) {
+        if (had.has(one)) continue;
+        f.alive = false;
+        to.bound.delete(one);
+      }
+      const bodies = to.es.bodies.filter((b) => had.has(b.id));
+      for (const [one, o] of was) {
+        const p = o.b.parent === null ? undefined : to.bound.get(o.b.parent);
+        const at = { x: (p?.x ?? 0) + o.x, y: (p?.y ?? 0) + o.y, z: (p?.z ?? 0) + o.z };
+        const v = { x: (p?.vx ?? 0) + o.vx, y: (p?.vy ?? 0) + o.vy, z: (p?.vz ?? 0) + o.vz };
+        if (away.includes(one) && p !== undefined) {
+          put(to, galaxy, o.b, at, v);
+          bodies.push(o.b);
+          if (o.held) linkMoon(sb, to.bound.get(one) as Free, { planet: p, system: [...to.bound.values()], k: to.k });
+          continue;
+        }
+        const f = to.bound.get(one);
+        if (one !== id || f === undefined) continue;
+        Object.assign(f, { kind: o.kind, m: o.m, r: o.r, heat: o.heat });
+        if (o.look === undefined) delete f.look;
+        else f.look = o.look;
+        if (moved) Object.assign(f, to.k < 0 ? { vx: v.x, vy: v.y, vz: v.z } : { ...at, vx: v.x, vy: v.y, vz: v.z });
+        const n = bodies.findIndex((b) => b.id === one);
+        if (n >= 0) bodies[n] = o.b;
+      }
+      book();
+      const changed = typeIn(to.es, id) !== typeIn({ ...to.es, bodies }, id);
+      to.es = { ...to.es, bodies };
+      refresh(to, galaxy);
+      if (to.k < 0) return;
+      if (changed) keepView(to, galaxy, true);
+      else settleLoose(galaxy);
+    },
+  };
+}
+
+/** `[ UNDO ]`: the last step of this system (or of this body, on its own) taken back, and the card on the body it was done to. A step whose body is gone since is passed over. */
+export function undoLive(live: EditLive, galaxy: StarState): void {
+  refresh(live, galaxy);
+  live.version += 1;
+  const step = lastStep(live, galaxy);
+  if (step === undefined) return;
+  stepsOf(live, galaxy).pop();
+  // (On that body first: where it is kept in view goes by whose card it is.)
+  live.id = step.id;
+  step.back(live);
+}
+function lastStep(live: EditLive, galaxy: StarState): Step | undefined {
+  const steps = stepsOf(live, galaxy);
+  while (steps.length > 0 && !steps[steps.length - 1].there(live)) steps.pop();
+  return steps[steps.length - 1];
+}
+
+/** What was copied last, in any galaxy, while the page is open. */
+let copied: Copied | null = null;
+export function copyLive(live: EditLive, galaxy: StarState): void {
+  fresh(live, galaxy);
+  copied = copyOf(live.es, live.id) ?? copied;
+  live.version += 1;
+}
+/** `[ PASTE ]`: one step, as one edit. */
+export function pasteLive(live: EditLive, galaxy: StarState): void {
+  const from = copied;
+  if (from === null) return;
+  record(live, galaxy, 'paste', `[ PASTE ] ON ${cardOf(live.es, live.id)?.name ?? ''}`, () => change(live, galaxy, 'type', (state) => pasteOn(state, live.id, from)));
+}
+
+/** An edit of the open body, `make`, done in the sky: whether it changed anything. `key`: the row it goes by. */
+function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: EditState) => EditState): boolean {
   const before = live.es;
-  const next = applyEdit(before, live.id, key, value);
-  if (next === before) return;
+  const next = make(before);
+  if (next === before) return false;
   // BODY EDITOR B1: a look edit (size, heat, air, rings, a world's type, spin, axis; TURNS' T5 folded in) leaves every body on
   // its rails: set on the system in place (starfieldplus/edits.ts), the system kept WHOLE and visited, nothing set loose.
   // BODY EDITOR B2: so does a mass or motion edit whose rails re-fit (`edit-model.ts`'s `refit`): the new rails and mass set
@@ -678,7 +844,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
       for (const [id, look] of edits) setLook(galaxy.systems, live.k, id, look);
       live.es = next;
       live.version += 1;
-      return;
+      return true;
     }
   }
   live.es = next;
@@ -688,7 +854,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
     looks(live, galaxy, before);
     keepView(live, galaxy, typeIn(next, live.id) !== typeIn(before, live.id));
     lightUp(live, galaxy, before, key);
-    return;
+    return true;
   }
   const sb = galaxy.sb;
   // Bodies the edit took away (a moon removed): gone from the sky too.
@@ -736,12 +902,14 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
   }
   lightUp(live, galaxy, before, key);
   if (!alive(sb, live.bound.get(live.id)) && live.k >= 0) live.es = { ...live.es, bodies: live.es.bodies.filter((b) => b.id !== live.id) };
+  return true;
 }
 
 /** `[ RESET ]`: a system's free bodies taken away and the system back on its rails; a lone added body as its card found it. */
 export function resetLive(live: EditLive, galaxy: StarState): void {
   const sb = galaxy.sb;
   live.version += 1;
+  stepsOf(live, galaxy).length = 0;
   if (live.k < 0) {
     const f = live.bound.get(live.id);
     if (alive(sb, f) && live.was !== null) {
@@ -756,6 +924,12 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
     refresh(live, galaxy);
     return;
   }
+  putOnRails(live, galaxy);
+}
+
+/** System `live.k` back on its rails, every look as made. */
+function putOnRails(live: EditLive, galaxy: StarState): void {
+  const sb = galaxy.sb;
   dropLoose(galaxy, live.k, true);
   standings.get(sb)?.delete(live.k);
   for (const f of live.bound.values()) f.alive = false;
@@ -798,7 +972,9 @@ export function cardLive(live: EditLive, galaxy: StarState): EditCard | null | u
   live.since = 0;
   const card = cardOf(live.es, live.id);
   // `[ FOLLOW ]` stays once the system is loose (BODY EDITOR F1): it moves the camera onto the card's body.
-  return card === null ? null : { card, follow: live.k >= 0 };
+  if (card === null) return null;
+  const undo = lastStep(live, galaxy)?.what;
+  return { card, follow: live.k >= 0, ...(undo === undefined ? {} : { undo }), ...(copied === null || card.gone === true ? {} : { copied: copied.name, fits: canPaste(live.es, live.id, copied) }) };
 }
 
 /** Whether anything on the card differs from its rails (for the check). */

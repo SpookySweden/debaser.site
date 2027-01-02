@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { backdropCard, subscribeToBackdropCard } from '../../lib/backdrops/card';
 import type { Card } from '../../lib/backdrops/cyclical/edit-model';
-import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, editAction } from '../../lib/backdrops/cyclical/edit-words';
+import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, editAction } from '../../lib/backdrops/cyclical/edit-words';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import InspectCard from './InspectCard';
 
 /** What CYCLICAL OMEGA's `Engine.card` sends (`edit-live.ts`'s `EditCard`). */
-type Sent = { card: Card; follow: boolean };
+type Sent = { card: Card; follow: boolean; undo?: string; copied?: string; fits?: boolean };
 
 const isSent = (value: unknown): value is Sent => typeof value === 'object' && value !== null && 'card' in value && 'follow' in value;
 
@@ -44,7 +44,21 @@ function escape(event: KeyboardEvent): void {
   }
   closeCard();
 }
-if (typeof window !== 'undefined') window.addEventListener('keydown', escape, { capture: true });
+/** CTRL + Z (BODY EDITOR B8): the last change taken back, while a card is open. Only with the keyboard in the card or on nothing, as ESC; a field being typed in keeps its own. */
+function takeBack(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.defaultPrevented || event.isComposing || closeCard === null) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.isContentEditable || (target instanceof HTMLInputElement && target.type !== 'range')) return;
+  if (target !== document.body && target.closest('[data-omega-inspect]') === null) return;
+  const holder = document.querySelector('[data-omega-inspect]');
+  if (holder === null || holder.getClientRects().length === 0) return;
+  event.preventDefault();
+  fireBackdropAction('cyclical', EDIT_UNDO);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', escape, { capture: true });
+  window.addEventListener('keydown', takeBack);
+}
 
 /** `at` held inside the window, above SANDBOX's strip: the whole card stays in sight. */
 function inside(at: { x: number; y: number }, holder: HTMLElement): { x: number; y: number } {
@@ -104,7 +118,7 @@ export default function OmegaInspect() {
   }, [shown]);
 
   if (!isSent(sent)) return null;
-  const { card, follow } = sent;
+  const { card, follow, undo, copied, fits } = sent;
 
   const grab = (event: ReactPointerEvent<HTMLElement>) => {
     const box = holder.current;
@@ -144,6 +158,11 @@ export default function OmegaInspect() {
         card={card}
         onEdit={(key, value) => fireBackdropAction('cyclical', editAction(card.id, key, value))}
         onReset={() => fireBackdropAction('cyclical', EDIT_RESET)}
+        undo={undo}
+        onUndo={() => fireBackdropAction('cyclical', EDIT_UNDO)}
+        onCopy={() => fireBackdropAction('cyclical', EDIT_COPY)}
+        copied={copied}
+        onPaste={fits === true ? () => fireBackdropAction('cyclical', EDIT_PASTE) : undefined}
         onFollow={follow ? () => fireBackdropAction('cyclical', EDIT_FOLLOW) : undefined}
         onClose={() => fireBackdropAction('cyclical', EDIT_CLOSE)}
         onGrab={grab}
