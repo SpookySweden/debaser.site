@@ -18,7 +18,7 @@ import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { HEARTH } from '../../lib/backdrops/starfieldplus/hearth';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { pickerWanted, putWorldsAway, subscribeToWorldsAway, worldsAway } from '../../lib/backdrops/system-away';
-import { ON_LINE, WHOLE_ACROSS, WHOLE_CARD, WHOLE_ON, WHOLE_OUT, WHOLE_STEP, WHOLE_WAITS, wholeLine } from '../../lib/backdrops/cyclical/whole-words';
+import { ON_LINE, WHOLE_ACROSS, WHOLE_CARD, WHOLE_LATE, WHOLE_ON, WHOLE_OUT, WHOLE_STEP, WHOLE_TOLD, WHOLE_WAITS, wholeLine } from '../../lib/backdrops/cyclical/whole-words';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -236,7 +236,7 @@ export default function CyclicalReadout() {
         <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {across !== undefined ? (
-          <div className="font-strong" data-cyclical-whole={meters.some((meter) => meter.id === WHOLE_CARD && meter.value > 0) ? 'card' : 'hand'} data-cyclical-laid={meters.find((meter) => meter.id === WHOLE_CARD)?.value}>{wholeLine(across.value / 1000, meters.some((meter) => meter.id === WHOLE_OUT && meter.value === 1), waits, f)}</div>
+          <div className="font-strong" data-cyclical-whole={meters.some((meter) => meter.id === WHOLE_CARD && meter.value === 1) ? 'card' : 'hand'} data-cyclical-told={meters.filter((meter) => meter.id.startsWith(WHOLE_TOLD)).map((meter) => `${meter.label} ${meter.value}`).join(' ')}>{wholeLine(across.value / 1000, meters.some((meter) => meter.id === WHOLE_OUT && meter.value === 1), waits, f, meters.some((meter) => meter.id === WHOLE_LATE && meter.value === 1))}</div>
         ) : survey ? (
           <div className="font-strong" data-cyclical-survey="">{wayOn ? ON_LINE : 'THE WHOLE UNIVERSE. W TAKES YOU BACK'}</div>
         ) : null}

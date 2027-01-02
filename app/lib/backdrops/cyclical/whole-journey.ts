@@ -1,4 +1,4 @@
-import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
+import { pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-wheel';
 import type { Values } from '../knobs';
 import { makeCut, type CutMap } from './block-cut';
@@ -11,7 +11,7 @@ import { ONE_CENTRE } from './ending-switch';
 import type { OmegaState } from './dive';
 import { trueRails } from './drawing-out';
 import { advance, constantsOf, H, movesAt, W } from './rails';
-import { bandAt, CENTRES, ONE, oneDarkOf } from './one-dark';
+import { bandAt, CENTRES, lastOf, ONE, oneDarkOf } from './one-dark';
 import { chartAgain, charted, fitBox, letGalaxyGo, SURVEY_ACTION, webInstead } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
 import { BODY, type Points } from './whole-points';
@@ -26,7 +26,7 @@ import { sliceRound } from './whole-near';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
 import { eyeOn, fullOf, outward, pickAt, placeAt, ROAD, toward, type Place, type Road } from './whole-road';
 import { ease, farOf, VIEW, type Chart, type Eye, type Free } from './whole-view';
-import { WHOLE, WHOLE_ACROSS, WHOLE_CARD, WHOLE_ON, WHOLE_OUT, WHOLE_WAITS } from './whole-words';
+import { WHOLE, WHOLE_ACROSS, WHOLE_CARD, WHOLE_LATE, WHOLE_ON, WHOLE_OUT, WHOLE_TOLD, WHOLE_WAITS } from './whole-words';
 
 /**
  * THE WHOLE ROAD (`whole-words.ts`): OMEGA with a way on past the whole map. The chart (`survey.ts`) stands beneath it all the while, untouched. One roll out more, and the slice the map is opens into the thickness it was cut from: the same places, seen by the
@@ -347,6 +347,11 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   out.road = turnByHand(out, moved(road, off, 1), env);
 }
 
+/** Where the last light is, once none of it comes out any more: the one dark then fills what is drawn of the whole, and stands on every side of what still shines. Null: one still sees it from outside, or it is over. */
+function lastLight(state: OmegaState): Place | null {
+  const one = ONE_CENTRE.on ? oneDarkOf(state.cosmos.n, minuteOf(state)) : null;
+  return one === null || one.reach < BODY.none - 0.06 || one.inside >= 1 ? null : lastOf(one.centre);
+}
 /** What the wheel goes in to: the matter the pointer is on, at its own depth; where there is none, or nobody has looked, the place there as far off as what stands in the middle. */
 function goalNow(state: OmegaState, env: EngineEnv, out: Out, road: Road): void {
   const { w, h } = env;
@@ -356,7 +361,8 @@ function goalNow(state: OmegaState, env: EngineEnv, out: Out, road: Road): void 
   const { cloth } = out.bodies;
   const off = offOf(state, out);
   const eye = eyeNow(state, env, moved(road, off, -1));
-  const found = cloth?.n === state.cosmos.n ? pickAt(cloth, grownOf(state), x, y, eye, w, h) : null;
+  const inside = road.wide > 1.2 ? lastLight(state) : null;
+  const found = inside ?? (cloth?.n === state.cosmos.n ? pickAt(cloth, grownOf(state), x, y, eye, w, h) : null);
   const place = found ?? placeAt(x, y, eye.far, eye, w, h);
   out.goal = { place: place.map((v, c) => v + off[c]) as unknown as Place, x, y, wide: road.wide };
 }
@@ -525,6 +531,13 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   if (still) step(state, values, env);
 }
 
+/** How many pictures have been laid, of how many points each, how many of them stand together in what one sees, and the card's own time for it. */
+function toldOf(drawer: Drawer | null): Reading[] {
+  const card = drawer?.card ?? null;
+  if (drawer === null || card === null) return [];
+  const told: [string, number][] = [['laid', HAND.laid], ['fine', drawer.fine], ['points', card.points], ['rests', drawer.rests], ['ms', card.ms()], ...card.took];
+  return told.map(([name, value]) => ({ id: `${WHOLE_TOLD}${name}`, label: name, value, most: 1e9, quiet: true }));
+}
 const isAway = (state: OmegaState): boolean => {
   const out = OUTS.get(state);
   return out !== undefined && out.road !== null && (out.visit === null || out.visit.shown < 1);
@@ -550,7 +563,9 @@ export const wholeEngine: Engine<OmegaState> = {
       ...had,
       { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(wide * 1000)), most: 10000, quiet: true },
       { id: WHOLE_OUT, label: 'OUTSIDE', value: wide > allOf(state, env) * 0.97 ? 1 : 0, most: 1, quiet: true },
-      { id: WHOLE_CARD, label: 'CARD', value: out.drawer?.state === 'card' ? 1 + HAND.laid : 0, most: 1e9, quiet: true },
+      { id: WHOLE_LATE, label: 'LATE', value: lastLight(state) === null ? 0 : 1, most: 1, quiet: true },
+      { id: WHOLE_CARD, label: 'CARD', value: out.drawer?.state === 'card' ? 1 : 0, most: 1, quiet: true },
+      ...toldOf(out.drawer),
       { id: WHOLE_WAITS, label: 'WAITS', value: readyNow(state, out) ? 0 : 1, most: 1, quiet: true },
     ];
   },

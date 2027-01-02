@@ -353,6 +353,18 @@ claim('into', () => {
   s.draw();
   assert.ok(asked !== eyeWas && asked.dark?.at.length === 1 && Math.abs(asked.dark.r - O.reachBy(45)) < 0.02, `at 45:00 from outside the card is told of ${asked.dark?.at.length ?? 'no'} dark, ${asked.dark?.r} wide, and not ${O.reachBy(45)}`);
   assert.ok(asked.light > 0.99, 'and it dims all the rest besides');
+  // Once it fills what is drawn of the whole, the corner says that there is still light inside, and the wheel leads to it.
+  const late = () => J.wholeEngine.meters(s.state, s.values, s.env).find((m) => m.id === 'whole-late')?.value;
+  assert.equal(late(), 0, 'at 45:00 it says that no light comes out');
+  s.at(49 / 60);
+  s.step(3);
+  assert.equal(late(), 1, 'at 49:00 it does not say so');
+  s.env.pointer = { x: 90, y: 60, down: false };
+  s.act('wheel-in');
+  s.step(2);
+  assert.ok(s.out.goal !== null && Math.hypot(...s.out.goal.place.map((v) => Math.abs(v) - 1)) < 1e-6, `the wheel leads to ${s.out.goal?.place} and not to the last light`);
+  s.act('wheel-out');
+  s.step(60);
   ONE_CENTRE.on = false;
   O.CENTRES[cosmos.n] = had;
   s.at(0.4);
