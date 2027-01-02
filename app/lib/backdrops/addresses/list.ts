@@ -1,4 +1,5 @@
 // ONE LINE AN ADDRESS, and nothing else in this file: two lanes that add one each are joined by git itself (`merge=union`, .gitattributes). How: `address.ts`.
+export { clear } from './clear';
 export { ending } from './ending';
 export { holes } from './holes';
 export { lookback } from './lookback';

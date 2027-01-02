@@ -38,6 +38,8 @@ import { HEARTH } from './hearth';
 import { hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
 import { carriedBy, crowdShare, drawCrowd } from '../cyclical/any-sun';
+import { CLEAR } from '../cyclical/clear-switch';
+import { lookNow } from '../cyclical/clear-look';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -577,7 +579,8 @@ export function* drawBehind(f: OpenFrame) {
     pixels[Math.floor(sy) * w + Math.floor(sx)] = overPage(black, base, (0.15 + 0.4 * ((tone * 13) % 1)) * flicker);
   }
 
-  if (crowd > 0) drawCrowd(state, pixels, w, h, camera, palette, farGround, crowd);
+  const look = crowd > 0 && CLEAR.on ? lookNow(state, camera, realCamera, w, h, farNow.along) : null, at = look === null ? -1 : (state.visit?.system ?? -1);
+  if (crowd > 0) drawCrowd(state, pixels, w, h, camera, palette, farGround, crowd, look, at < 0 ? 0 : sunColour(heatSeen(state, at, state.systems[at].heat), (state.systems[at].heat * 7.3) % 1, at));
 
   if (portrait?.clouds === undefined || rush) drawNebulae(state, values, pixels, palette, rush);
 

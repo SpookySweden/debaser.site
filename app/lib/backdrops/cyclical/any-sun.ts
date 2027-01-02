@@ -11,6 +11,7 @@ import type { Camera } from '../starfieldplus/universe';
 import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
 import { bornOf, KINDS, LIT, STEPS, SWOLLEN, TIP, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
+import { CLEARLY, type Look } from './clear-look';
 import { CROWD } from './suns-by-address-kernel';
 import { SUNS } from './suns-switch';
 
@@ -131,6 +132,16 @@ function risen(field: Field, at: number): number {
 }
 /** How bright suns are to the eye by their weight (the Sun 1): absolute magnitudes of Allen's table, between them by the weight's logarithm. */
 const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const; /* REAL C25 */
+const eased = (t: number): number => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
+/** Which of the 32 inks is the nearest to a colour. */
+function nearestInk(inks: Float32Array, ink: number): number {
+  let best = 0, least = Infinity;
+  for (let n = 0; n < 32; n += 1) {
+    const off = (inks[n * 4] - (ink & 255)) ** 2 + (inks[n * 4 + 1] - ((ink >>> 8) & 255)) ** 2 + (inks[n * 4 + 2] - ((ink >>> 16) & 255)) ** 2;
+    if (off < least) [best, least] = [n, off];
+  }
+  return best;
+}
 /** What a swollen sun's light loses to the eye by being red (its heat in kelvin: bolometric corrections of giants, as measured): most of it is heat. */
 const REDDER = [[2900, 5], [3200, 3.3], [3500, 2.05], [3750, 1.5], [4000, 1.05], [4250, 0.75], [4500, 0.5], [5000, 0.28], [5800, 0.08]] as const; /* REAL C26 */
 const between = (list: ReadonlyArray<readonly [number, number]>, at: number, by: (v: number) => number): number => {
@@ -244,7 +255,7 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
 }
 
 /** One picture's crowd, over what is there: the brighter of the two in every dot. `camera`: in the galaxy's own numbers. */
-export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, palette: Palette, ground: number, share: number): void {
+export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, palette: Palette, ground: number, share: number, look: Look | null = null, ink = 0): void {
   const field = state.portrait?.field as unknown as Field | undefined, lived = livedBy(state), k = open();
   if (share <= 0 || field === undefined || lived === null || k === null) return;
   const t = tablesFor(field, litOf(lived.book));
@@ -273,6 +284,14 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[29] = ANY_SUN.turning.most;
   P[30] = ANY_SUN.turning.dulls;
   P[31] = ANY_SUN.turning.spares;
+  // (ONE SUN TO READ: `clear-look.ts`. The sun one looks at is laid as one of these, as bright as the eye has it.)
+  P[32] = look?.x ?? 0;
+  P[33] = look?.y ?? 0;
+  P[34] = look === null ? 0 : 1 / (look.wide * look.wide);
+  P[35] = look?.softens ?? 0;
+  P[36] = look?.quiet ?? 1;
+  P[37] = look === null || look.much <= 0 ? 0 : Math.max(0, look.much * (1 - eased(look.along * 2)) * ((ANY_SUN.shines * 10 ** (-0.2 * Math.min(CLEARLY.seen, look.sun === null ? 99 : magnitudeOf(look.sun)))) / look.ly) ** LIGHT - ANY_SUN.faint);
+  P[38] = P[37] > 0 ? nearestInk(floats(k, 3, 128), ink) : 0;
   const D = longs(k, 1, 34);
   D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   cameSince(state, camera, D);
