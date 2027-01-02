@@ -23,6 +23,8 @@ if (require.main === module) {
   if (process.argv.includes('--on')) put('app/lib/backdrops/starfieldplus/gas/way.ts', 'GAS_WAY = { on: false', 'GAS_WAY = { on: true');
   // (Main's own page has no gas way: there the hook does without.)
   if (!fs.existsSync(path.join(dir, 'app/lib/backdrops/starfieldplus/gas/live.ts'))) { const f = path.join(dir, 'app/lib/backdrops/cyclical/dive.ts'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace("\nimport { gasKnown } from '../starfieldplus/gas/live';", '').replace(', gas: (k: number, p: number) => gasKnown(state.galaxy!.systems, k, p)', '')); }
+  // (A GALAXY TORN BY A HOLE, where the commit has it: the cycle's falls, and whether the helper has handed one over. `Temp/TORN/page-drive.cjs`.)
+  if (fs.existsSync(path.join(dir, 'app/lib/backdrops/cyclical/torn-live.ts'))) { put('app/lib/backdrops/cyclical/dive.ts', head, `${head}\n  (globalThis as unknown as { __torn?: unknown }).__torn = { falls: () => fallsOf(state.cosmos).map(({ hole, date }, n) => ({ n, hole, date })), made: (n: number) => (liveOf(state.cosmos, fallsOf(state.cosmos)[n])?.torn ?? null) !== null };`); put('app/lib/backdrops/cyclical/dive.ts', "import { HOME } from './home-switch';", "import { HOME } from './home-switch';\nimport { fallsOf, liveOf } from './torn-live';"); }
   const t = Date.now(), made = spawnSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], { cwd: dir, env, encoding: 'utf8', maxBuffer: 1e9 });
   console.log((made.stdout + made.stderr).slice(-1500)); console.log(made.status === 0 ? `built in ${((Date.now() - t) / 1000).toFixed(0)} s: ${dir}` : 'RED it does not build'); process.exit(made.status ?? 1);
 }
