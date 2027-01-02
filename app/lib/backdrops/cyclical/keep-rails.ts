@@ -62,8 +62,10 @@ export function keepRails(sb: Sandbox, h: number): void {
       // (Where its orbit had it before this step, for the sandbox's own step has moved it since.)
       railMotion(f.rail as Orbit, f.railAt as number, at);
       const now = { ...f, x: round.x + at.x, y: round.y + at.y, z: round.z + at.z, vx: round.vx + at.vx, vy: round.vy + at.vy, vz: round.vz + at.vz };
-      const orbit = refit(now as unknown as EditBody, round as unknown as EditBody, moons ? holdingMass(round) : round.m, f.railAt as number);
-      const mass = moons ? holdingMass(round) : round.m;
+      // (By the pull its orbit was laid for, as much more as that one weighs more now: a sun grown old or dead weighs less than when its worlds were laid round it, and the rails never went by that.)
+      const { a, n } = f.rail as Orbit;
+      const mass = ((n * n * a ** 3) / G) * (round.m / (f.railBy as number));
+      const orbit = refit(now as unknown as EditBody, round as unknown as EditBody, mass, f.railAt as number);
       if (orbit === null && (at.vx ** 2 + at.vy ** 2 + at.vz ** 2) / 2 >= (G * mass) / Math.hypot(at.x, at.y, at.z)) {
         letGo(f);
         continue;

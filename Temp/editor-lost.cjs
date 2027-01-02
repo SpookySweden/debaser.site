@@ -11,7 +11,8 @@ const sky = O.galaxyOf(GX.HOME_SEED, env, age);
 const bodies = LY.bodiesOf(sky.systems);
 const step = (n, f = () => {}) => { for (let i = 0; i < n; i += 1) { ST.stepStars(sky, v, env); f(i); } };
 step(3);
-let [done, lost, worlds] = [0, 0, 0];
+let [done, lost, worlds, off] = [0, 0, 0, 0];
+
 const why = {};
 const told = sky.sb.onCrash;
 let events = [];
@@ -24,6 +25,7 @@ for (let k = 0; k < sky.systems.length && done < 45; k += 1) {
   if (how === 'speed') EL.editLive(live, sky, 'speed', 400); else EL.editLive(live, sky, 'end', how);
   if (!live.taken) continue;
   done += 1;
+  const madeA = E.makeEditState(sky.systems, bodies, k, 0).book.made.filter((b) => b.role === 'planet').map((b) => b.orbit.a);
   const names = s.planets.map((_, q) => q).filter((q) => q !== p);
   worlds += names.length;
   const last = new Map();
@@ -45,7 +47,9 @@ for (let k = 0; k < sky.systems.length && done < 45; k += 1) {
       last.set(q, f.alive ? { free: true } : { gone: true });
     }
   });
+  // (How far round its orbit's shape has changed: farthest out against as made.)
+  for (const q of names) { const f = live.bound.get(`s${k}p${q}`); if (f?.rail) off = Math.max(off, Math.abs(f.rail.a / madeA[q] - 1)); }
   EL.resetLive(live, sky);
   step(1);
 }
-console.log(`FLOWS lost age ${age} ${how}: ${done} systems, ${lost} of ${worlds} others lost; ${JSON.stringify(why)}`);
+console.log(`FLOWS lost age ${age} ${how}: ${done} systems, ${lost} of ${worlds} others lost; an orbit ${(100 * off).toFixed(2)} in 100 wider or narrower at the most; ${JSON.stringify(why)}`);

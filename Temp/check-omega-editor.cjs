@@ -283,11 +283,18 @@ function run(plant) {
       set(l, 'speed', 400);
       if (!l.taken) continue;
       // (On the way its sun swallows a little something, as suns do.)
+      // (One the thrown world runs into is lost by right.)
+      const crashes = [];
+      const heard = sky.sb.onCrash;
+      sky.sb.onCrash = (e) => { crashes.push(e); heard?.(e); };
       step(200);
       l.bound.get(`s${one.k}`).m *= 1.003;
       step(400);
-      const there = sky.systems[one.k].planets.filter((_, q) => q !== one.p && l.bound.get(`s${one.k}p${q}`)?.alive && l.bound.get(`s${one.k}p${q}`).rail !== undefined).length;
-      assert.equal(there, sky.systems[one.k].planets.length - 1, `system ${one.k}: ${there} of ${sky.systems[one.k].planets.length - 1} others left`);
+      sky.sb.onCrash = heard;
+      const thrown = l.bound.get(`s${one.k}p${one.p}`);
+      const struck = crashes.filter((e) => [e.a.body, e.b.body].includes(thrown) && [e.a.body, e.b.body].some((x) => x?.rail !== undefined || x?.part?.p >= 0 && x !== thrown)).length;
+      const there = struck + sky.systems[one.k].planets.filter((_, q) => q !== one.p && l.bound.get(`s${one.k}p${q}`)?.alive && l.bound.get(`s${one.k}p${q}`).rail !== undefined).length;
+      assert.equal(there, sky.systems[one.k].planets.length - 1, `system ${one.k}: ${there} of ${sky.systems[one.k].planets.length - 1} others left; ${crashes.map((e) => `${e.outcome} ${[e.a, e.b].map((x) => `${x.kind}/${x.body?.part?.p ?? 'none'}`).join('+')}`).join(', ')}`);
       counted += there;
       EL.resetLive(l, sky);
       step(1);
