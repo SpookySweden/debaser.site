@@ -70,7 +70,7 @@ beside SUBS brings it back (audio language and quality are there), for this tab.
 browser's player only, never to the server, where viewers may share one guest account. The start is the same rule, run
 by the room itself (so also with the two-bar foot's `...` list shut), with the server's own audio language. It never
 starts picture subtitles (the server may redraw the whole video for them), and leaves on what the server put on itself
-when that is the film's forced lines. A series pick also carries across one show's episodes. A bridge without the script,
+when that is the film's forced lines. A series pick also carries across one show's episodes. A film the server lists no subtitles for says `SUBS: NONE`. A bridge without the script,
 or a Jellyfin whose player it can't find, changes nothing: the server's bar stays and ours says `SUBS: IN THE PLAYER`.
 
 The script is `scripts/host/jellyfin-subs.js`, served by the bridge as `/debaser/subs.js` (a copy beside

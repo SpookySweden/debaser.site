@@ -16,6 +16,7 @@ import { ONE_TIME } from './starfieldplus/world-pace';
 import { SHARED, hear, refused, takeOut, unheard, type News } from './shared-universe/deeds';
 import { SUNS } from './cyclical/suns-switch';
 import { ONE_CENTRE } from './cyclical/ending-switch';
+import { THROUGH } from './cyclical/through-switch';
 import { ONE_HOLE } from './cyclical/one-hole-switch';
 import { putTable, TRUE_MAP } from './cyclical/true-map';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
@@ -37,7 +38,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** ONE SHARED UNIVERSE's, the same way. */ shared?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE ONE CENTRE's, the same way, and the moment the tab is pinned to. */ ending?: { readonly pin: Pin | null }; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE ONE CENTRE's, the same way, and the moment the tab is pinned to. */ ending?: { readonly pin: Pin | null }; /** ANOTHER LINE OF CAUSES, the same way, and the moment the tab is pinned to. */ through?: { readonly line: number; readonly pin: Pin | null }; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
   | {
       type: 'step';
       steps: number;
@@ -57,6 +58,8 @@ export type ToBackdropThread =
   | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
   | { type: 'press'; x: number; y: number; move?: boolean }
   /** ONE SHARED UNIVERSE: the list as SERVER has it (null: not heard any more) and how far its clock is ahead (ms); or a hole that was not taken. */
+  /** (Before its first message: this sky is one of all.) */
+  | { type: 'sharing' }
   | { type: 'shared'; news: News | null; off: number }
   | { type: 'unshared'; id: string }
   /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
@@ -142,18 +145,22 @@ let told: readonly Turn[] = TURNS.list;
 self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
   const message = event.data;
   try {
+    // (Said by itself, before `init`: the pace is SERVER's.)
+    if (message.type === 'sharing') {
+      [SHARED.on, PACE.writes] = [true, false];
+      return;
+    }
     if (message.type === 'init') {
       if (message.engine === 'cyclical') EVEN_WHEEL.on = message.wheel === true;
       if (message.lookback === true) LOOK_BACK.on = true;
       ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
       PACE.on = ONE_TIME.on && message.pace === true;
-      SHARED.on = PACE.on && message.shared === true;
-      PACE.writes = !SHARED.on;
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
       ONE_HOLE.on = message.engine === 'cyclical' && message.holes === true;
       TRUE_MAP.on = message.engine === 'cyclical' && message.truemap !== undefined;
       ONE_CENTRE.on = message.engine === 'cyclical' && message.ending !== undefined;
-      PINNED.by = message.engine === 'cyclical' ? (message.truemap?.pin ?? message.ending?.pin ?? null) : null;
+      PINNED.by = message.engine === 'cyclical' ? (message.truemap?.pin ?? message.ending?.pin ?? message.through?.pin ?? null) : null;
+      THROUGH.line = message.engine === 'cyclical' ? (message.through?.line ?? 0) : 0;
       for (const file of message.truemap?.files ?? []) putTable(file);
       if (message.canvas !== undefined) {
         canvas = message.canvas;
