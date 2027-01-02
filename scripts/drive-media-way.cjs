@@ -662,6 +662,7 @@ async function sideways(browser) {
   // LISTEN.
   await page.locator('.disc-foot button', { hasText: 'WATCH' }).tap();
   await sleep(500);
+  ok('to the doors by the key at the foot: no empty step is left behind', (await page.evaluate(() => window.history.state?.wayDepth ?? 0)) === 0);
   await page.locator('.way-doors > button').nth(2).tap();
   await page.waitForSelector('.way-sound', { timeout: 5000 });
   await sleep(900);

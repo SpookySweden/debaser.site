@@ -14,6 +14,12 @@ function goBackTo(depth: number, from: number) {
   window.history.go(depth - from);
 }
 
+/** Out of every level by a key: the browser's memory follows, so that the next back is not an empty one. */
+export function stepAllOut() {
+  const at = heading ?? behind();
+  if (at > 0) goBackTo(0, at);
+}
+
 /**
  * The phone's own back steps out one level at a time (a film, FIND, a kind just chosen) before it leaves MEDIA. `depth` is how many
  * levels in one is, `out` leaves the innermost.
