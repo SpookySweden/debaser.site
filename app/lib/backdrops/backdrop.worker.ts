@@ -16,7 +16,7 @@ import { starfieldplusEngine } from './starfieldplus/sim';
 import { PACE, TURNS, type Turn } from './starfieldplus/shared-pace';
 import { ONE_TIME } from './starfieldplus/world-pace';
 import { SUNS } from './cyclical/suns-switch';
-import { ONE_CENTRE } from './cyclical/ending-switch';
+import { MASS } from './cyclical/ending-switch';
 import { THROUGH } from './cyclical/through-switch';
 import { ONE_HOLE } from './cyclical/one-hole-switch';
 import { giveTable, type Made, madeLately, TRUE_MAP } from './cyclical/true-map';
@@ -153,7 +153,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
       ONE_HOLE.on = message.engine === 'cyclical' && message.holes === true;
       TRUE_MAP.on = message.engine === 'cyclical' && message.truemap !== undefined;
-      ONE_CENTRE.on = message.engine === 'cyclical' && message.ending !== undefined;
+      MASS.on = message.engine === 'cyclical' && message.ending !== undefined;
       PINNED.by = message.engine === 'cyclical' ? (message.truemap?.pin ?? message.ending?.pin ?? message.through?.pin ?? null) : null;
       THROUGH.line = message.engine === 'cyclical' ? (message.through?.line ?? 0) : 0;
       TRUE_MAP.running = message.truemap?.running ?? -1;

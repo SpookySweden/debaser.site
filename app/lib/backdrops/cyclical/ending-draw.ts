@@ -3,6 +3,8 @@ import { centreAt } from './drawing-in';
 import { mapSpread } from './drawing-out';
 import { reachAt } from './ending';
 import { ONE_CENTRE } from './ending-switch';
+import type { Bubble } from './hole-look';
+import { WIDTH } from './cosmology';
 import { discAcross, holeThere } from './rim-look';
 import { H, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
@@ -25,6 +27,16 @@ export function inGreatDark(cycle: Cycle & HolePlaces, rails: RailState, k: numb
   if (!ONE_CENTRE.on) return false;
   const centre = centreAt(cycle, rails.f);
   return centre !== null && centre.hole === k && reachAt(rails.f) > ownReach(cycle, rails, k);
+}
+
+/**
+ * The bubbles a blazing hole has blown in the web (`bubbleOf`, hole-look.ts) once all falls to the centre: the web they are hollows in drains away, so they are gone within a minute of the hour, and no new one is
+ * blown. (They were a third of a picture's time at 49:00, for hardly a cell that one could see.)
+ */
+export function blown(cycle: Cycle & HolePlaces, bubble: Bubble | null, f: number): Bubble | null {
+  if (bubble === null || !ONE_CENTRE.on || centreAt(cycle, f) === null) return bubble;
+  const left = 1 - (f - WIDTH.turn) * 60;
+  return left > 0 ? { ...bubble, strength: bubble.strength * left } : null;
 }
 
 /** What the dark is laid by: where the map lies on the grid (`View`). */

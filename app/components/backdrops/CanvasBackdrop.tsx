@@ -21,7 +21,7 @@ import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdro
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
-import { HOLES_WORDS, holesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
+import { OLD_HOLES, OLD_WORDS, oldHolesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { fetchTables, leaper, tablesAhead, tablesHere, tableGiver, tablesMade, trueMapHere, trueMapWords, trueMapRuns } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
@@ -153,7 +153,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       void fetchTables().then(() => void (gone || setTabled(true)));
       return () => void (gone = true);
     }
-    // THE ONE CENTRE, by `?ending=1`: the tab is pinned to a moment just before the turn.
+    // THE ENDING, by `?ending=1` (the new black holes with it): the tab is pinned to a moment just before the turn.
     const byEnding = engine.id === 'cyclical' && endingHere(window.location.search);
     // ANOTHER LINE OF CAUSES, by `?through=1`: the tab is pinned to the start of the universe there is now.
     const byThrough = engine.id === 'cyclical' && throughHere(window.location.search);
@@ -272,9 +272,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
     // EVERY SPECK A SUN, by `?suns=1`, the same way.
     if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
-    // ONE BLACK HOLE, by `?holes=1`, the same way.
-    if (engine.id === 'cyclical' && holesAsked(window.location.search)) ONE_HOLE.on = true;
-    const byHoles = engine.id === 'cyclical' && ONE_HOLE.on;
+    // ONE BLACK HOLE: on for everybody; for a week the old ones by `?holes=0`, for that tab.
+    if (engine.id === 'cyclical' && oldHolesAsked(window.location.search)) OLD_HOLES.tab = true;
+    const byHoles = engine.id === 'cyclical' && !OLD_HOLES.tab;
+    ONE_HOLE.on = byHoles;
+    const oldHoles = engine.id === 'cyclical' && OLD_HOLES.tab;
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
@@ -411,9 +413,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     build();
     sayDots();
     // THE TRUE MAP: its line, looked at again as one universe follows another.
-    // (And ONE BLACK HOLE's: both where both are asked for.)
+    // (All that are asked for, each on a line of its own here, so that two who add one don't meet.)
     const cornerLine = () => {
-      const words = [byTable ? trueMapWords() : null, byHoles ? HOLES_WORDS : null, byEnding ? ENDING_WORDS : null, byThrough ? throughWords(THROUGH.line) : null].filter((line) => line !== null);
+      const words = [
+        byTable ? trueMapWords() : '',
+        oldHoles ? OLD_WORDS : '',
+        byEnding ? ENDING_WORDS : '',
+        byThrough ? throughWords(THROUGH.line) : '',
+      ].filter((line) => line !== '');
       if (words.length > 0) landLine(words.join(' · · · '));
     };
     cornerLine();
