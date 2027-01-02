@@ -13,7 +13,7 @@ const BASE = opt('--base', 'http://localhost:3000'), OUT = opt('--out', 'Temp/sh
 setTimeout(() => { console.error('stopped at its 12-minute limit'); process.exit(3); }, 12 * 60_000).unref();
 /** Universe 3950, two fifths through a cycle of ten minutes. */
 const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
-const [W, H] = [1280, 720];
+const [W, H] = [1920, 1080];
 /** Seconds after the key that runs it on (`device-store.ts` PARTS: 12 to the end, 15 of black, 16 of the opening, 12 to the suns), and how long each part is in the film. */
 const CUT = [[-4, 0.6, 3], [0.6, 12, 5], [12, 27, 12], [27, 43, 12], [43, 53, 4], [53, 57.5, 4]];
 (async () => {
