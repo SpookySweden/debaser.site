@@ -155,6 +155,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   out.spin = still || Math.hypot(out.spin.turn, out.spin.tip) < 2e-4 ? null : { turn: out.spin.turn * PACE.glide, tip: out.spin.tip * PACE.glide };
 }
 
+/** How strongly the universe burns at this moment (FRICTION, as the corner says it), against its best. */
+const BEST = 0.8;
+const litAt = (state: OmegaState): number => Math.min(1, Math.sqrt(Math.max(0, state.cosmos.rails.frictionNow) / BEST));
+
 /** What the whole hangs in: the dark of the site's darkest ground. */
 const DARK = [3, 7, 5] as const;
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -181,7 +185,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const dark = ease(k / Math.log(1.35));
   const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
-  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h), layer: layerAt(k), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h), layer: layerAt(k), lit: litAt(state), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
 }
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);

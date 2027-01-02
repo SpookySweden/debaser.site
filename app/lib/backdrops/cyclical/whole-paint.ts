@@ -19,7 +19,7 @@ export const PAINT = {
   /** What lies at the body's back keeps this much of its light; and its ink is so much colder. */
   back: 0.3, cold: 0.22,
   /** The scale: the doublings of light from a cell with nothing to one at its brightest. */
-  thin: -1, top: 9, curve: 1.5, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
+  thin: -1, top: 9, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
   /** So many cells to a map width where all of it stands in a window of his size: light is counted against this, so it is the same in every window and at every distance. */
   per: 157,
   /** The map's own dots, as they run together far off. */
@@ -36,6 +36,17 @@ for (let i = 0; i <= 256; i += 1) {
   const k = Math.min(5, Math.floor(v));
   for (let c = 0; c < 3; c += 1) INK[i * 3 + c] = INKS[k][c] + (INKS[k + 1][c] - INKS[k][c]) * (v - k);
 }
+/**
+ * THE HOUR IN IT: gold and white are the light of suns. Before the first of them burn, and again as the last go out, the thickest matter is no more than a dull rose, and all of it is dimmer. `lit`: how strongly the universe burns now, against its best.
+ */
+const HOUR = { ink: 0.5, light: 0.62 };
+/** So many steps of `lit` are told apart. */
+const LITS = 48;
+const inksAt = (lit: number): Uint32Array => Uint32Array.from({ length: 257 }, (_, i) => {
+  const k = Math.round(i * (HOUR.ink + (1 - HOUR.ink) * lit)) * 3;
+  const by = HOUR.light + (1 - HOUR.light) * lit;
+  return Math.round(INK[k] * by) | (Math.round(INK[k + 1] * by) << 8) | (Math.round(INK[k + 2] * by) << 16);
+});
 /** A logarithm to two good to a hundredth, read from how the number is kept. */
 const F = new Float32Array(1);
 const I = new Int32Array(F.buffer);
@@ -47,11 +58,11 @@ const log2 = (v: number): number => {
 
 /** What one laying gathers, four numbers a cell: light, and of it how much was warm, and how much lay how far back. `at`: where it is in the kernel's room (0: there is none). */
 type Gathered = { cells: Float32Array; laid: number; at: number };
-/** THE KERNEL (`scripts/whole-kernel/lay.c`): `layPlain`, four points at a time. Its room holds the points themselves, which are kept nowhere else then, and two pictures' cells. */
-type Kernel = { lay: (ask: number, from: number, to: number) => void; memory: WebAssembly.Memory; body: Points; points: number; lights: number; ask: number; cells: [number, number] };
-export type Picture = { w: number; h: number; /** What is shown; what is being laid behind it, and the room for that. */ front: Gathered; next: Gathered | null; web: Float32Array; of: string; stood: number; body: Points | null; kernel: Kernel | null; other: Gathered | null };
+/** THE KERNEL (`scripts/whole-kernel/lay.c`): `layPlain`, four points at a time, and `tonePlain`, four cells. Its room holds the points themselves, which are kept nowhere else then, and two pictures' cells. */
+type Kernel = { lay: (ask: number, from: number, to: number) => void; tone: (ask: number) => void; /** Where its ink, its two fields and its picture are. */ ink: number; run: number; across: number; to: number; memory: WebAssembly.Memory; body: Points; points: number; lights: number; ask: number; cells: [number, number] };
+export type Picture = { w: number; h: number; /** What is shown; what is being laid behind it, and the room for that. */ front: Gathered; next: Gathered | null; /** The web on its ground, as colours; what it is of. */ web: Uint32Array; toned: string; of: string; stood: number; body: Points | null; kernel: Kernel | null; other: Gathered | null };
 const gathered = (n: number): Gathered => ({ cells: new Float32Array(n * 4), laid: 0, at: 0 });
-export const newPicture = (): Picture => ({ w: 0, h: 0, front: gathered(0), next: null, web: new Float32Array(0), of: '', stood: 0, body: null, kernel: null, other: null });
+export const newPicture = (): Picture => ({ w: 0, h: 0, front: gathered(0), next: null, web: new Uint32Array(0), toned: '', of: '', stood: 0, body: null, kernel: null, other: null });
 
 /** The map's own picture as dots on its sheet: where each lit cell is (map widths from the map's middle), and its colour. `beside`: it is the map shown again beside itself. */
 export type Sheet = { w: number; h: number; pixels: Uint32Array; count: number; x: Float32Array; y: Float32Array; ink: Uint32Array; beside: Uint8Array };
@@ -69,7 +80,7 @@ export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number,
   return out;
 }
 
-export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean };
+export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, 0 to 1. */ lit: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean };
 
 const LIGHT = new Float32Array(256);
 /** (Asked again only by a bench that tries another scale.) */
@@ -124,15 +135,18 @@ function kernelOf(body: Points, n: number): Kernel | null {
     const { count } = body;
     const round = (bytes: number): number => Math.ceil(bytes / 16) * 16 + 16;
     const [at, bytes, cells] = [round(count * 3 * MOMENTS * 2), round(count * (MOMENTS + 2)), round(n * 16)];
-    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + 32768 + 4096) / 65536) });
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + n * 12 + 64 + 32768 + 8192) / 65536) });
     const code = Uint8Array.from(atob(WHOLE_KERNEL), (c) => c.charCodeAt(0));
-    const its = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as { lay: Kernel['lay']; __heap_base: WebAssembly.Global };
+    const its = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as { lay: Kernel['lay']; tone: Kernel['tone']; __heap_base: WebAssembly.Global };
+    if (typeof its.tone !== 'function') return null;
     const ask = Math.ceil((its.__heap_base.value as number) / 16) * 16;
     const lights = ask + 128;
-    const points = lights + 1024;
+    const ink = lights + 1024;
+    const points = ink + 1040;
     const moved: Points = { ...body, at: new Int16Array(memory.buffer, points, count * 3 * MOMENTS), thick: new Uint8Array(memory.buffer, points + at, count * MOMENTS), share: new Uint8Array(memory.buffer, points + at + count * MOMENTS, count), hot: new Uint8Array(memory.buffer, points + at + count * (MOMENTS + 1), count) };
     for (const k of ['at', 'thick', 'share', 'hot'] as const) moved[k].set(body[k]);
-    return { lay: its.lay, memory, body: moved, points, lights, ask, cells: [points + at + bytes, points + at + bytes + cells] };
+    const run = points + at + bytes + cells * 2;
+    return { lay: its.lay, tone: its.tone, ink, run, across: run + n * 4, to: run + n * 8, memory, body: moved, points, lights, ask, cells: [points + at + bytes, points + at + bytes + cells] };
   } catch {
     return null;
   }
@@ -182,44 +196,57 @@ function about(a: Float32Array, w: number, h: number): Float32Array {
   return run;
 }
 
-/** What was gathered as light: three numbers a cell, 0 to 255, to be laid on the ground. */
-function tone(p: Picture, { cells, laid }: Gathered, count: number, per: number): void {
-  const { w, h, web } = p;
-  const by = (count / Math.max(1, laid)) * (per / PAINT.per) ** 2;
-  const { thin, top, curve, floor, hairs, cold, tones } = PAINT;
+/** What was gathered as light and ink, on the ground. (Held against the kernel, as `layPlain` is.) */
+export function tonePlain(cells: Float32Array, to: Uint32Array, w: number, h: number, by: number, light: number, ground: readonly number[], lit = 1): void {
+  const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
+  const inks = inksAt(lit);
   const round = about(cells, w, h);
-  for (let i = 0, o = 0; i < w * h; i += 1, o += 3) {
+  const [r, g, b] = ground;
+  const bare = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
     const l = cells[i * 4];
     if (l <= 0) {
-      web[o] = web[o + 1] = web[o + 2] = 0;
+      to[i] = bare;
       continue;
     }
     const lg = log2(l * by + 0.02);
     const t = clamp((lg - thin) / (top - thin));
     const fine = clamp((lg - log2(round[i] * by + 0.02)) / 3.2);
-    const t16 = t * Math.sqrt(t) * (1 + 0.1 * (t - 1));
-    const part = Math.min(1, floor * clamp(t * 12) + 1.02 * t16 + hairs * fine * (1 - t));
-    const heat = clamp(cells[i * 4 + 1] / l / 240);
-    const ink = Math.round(256 * clamp(PAINT.warm * heat + 0.9 * (curve === 1.5 ? t * Math.sqrt(t) : t ** curve) - cold * clamp((cells[i * 4 + 2] / l + 0.3) / 1.2))) * 3;
-    const b = BAYER[(((i / w) & 3) << 2) | (i % w & 3)];
-    const step = Math.min(1, Math.floor(part * tones + b) / tones);
-    web[o] = INK[ink] * step;
-    web[o + 1] = INK[ink + 1] * step;
-    web[o + 2] = INK[ink + 2] * step;
+    const ts = t * Math.sqrt(t);
+    const part = Math.min(1, floor * clamp(t * 12) + 1.02 * ts * (1 + 0.1 * (t - 1)) + hairs * fine * (1 - t));
+    const ink = inks[Math.round(256 * clamp(warm * clamp(cells[i * 4 + 1] / l / 240) + 0.9 * ts - cold * clamp((cells[i * 4 + 2] / l + 0.3) / 1.2)))];
+    const step = Math.min(1, Math.floor(part * tones + BAYER[((y & 3) << 2) | (x & 3)]) / tones) * light;
+    const [R, G, B] = [(ink & 255) * step, ((ink >>> 8) & 255) * step, ((ink >>> 16) & 255) * step];
+    const keep = 1 - Math.max(R, G, B) / 255;
+    to[i] = (0xff000000 | (Math.min(255, b * keep + B) << 16) | (Math.min(255, g * keep + G) << 8) | Math.min(255, r * keep + R)) >>> 0;
   }
+}
+/** How the kernel is asked for it: the order of `Tone` in lay.c. */
+function tone(p: Picture, count: number, per: number, light: number, ground: readonly number[], lit: number): void {
+  const { front, kernel, w, h } = p;
+  const by = (count / Math.max(1, front.laid)) * (per / PAINT.per) ** 2;
+  if (kernel === null) return tonePlain(front.cells, p.web, w, h, by, light, ground, lit);
+  const { memory, ask, ink, run, across, to } = kernel;
+  const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
+  new Uint32Array(memory.buffer, ink, 257).set(inksAt(lit));
+  new Int32Array(memory.buffer, ask, 7).set([front.at, ink, run, across, to, w, h]);
+  new Float32Array(memory.buffer, ask + 28, 12).set([by, thin, 1 / (top - thin), floor, hairs, warm, cold, tones, light, ...ground]);
+  kernel.tone(ask);
 }
 
 let over = new Float32Array(0);
 /** The picture of this moment from there. */
 export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, ask: Ask): void {
-  const { body, eye, still, light, sheet, maps, ground } = ask;
+  const { body, eye, still, light, sheet, maps } = ask;
+  const ground = ask.ground.map((v) => Math.floor(v));
+  const lit = Math.round(clamp(ask.lit) * LITS) / LITS;
   const cells = w * h;
   if (p.w !== w || p.h !== h || (body !== null && p.body !== body)) {
     // (The points go over into the kernel's room, and are kept there alone.)
     const kernel = body === null ? null : kernelOf(body, cells);
     if (kernel !== null && body !== null) Object.assign(body, kernel.body);
     const [front, other] = [0, 1].map((k): Gathered => (kernel === null ? gathered(body === null ? 0 : cells) : { cells: new Float32Array(kernel.memory.buffer, kernel.cells[k], cells * 4), laid: 0, at: kernel.cells[k] }));
-    Object.assign(p, { w, h, front, other, next: null, web: new Float32Array(cells * 3), of: '', body, kernel, stood: 0 });
+    Object.assign(p, { w, h, front, other, next: null, web: kernel === null ? new Uint32Array(cells) : new Uint32Array(kernel.memory.buffer, kernel.to, cells), toned: '', of: '', body, kernel, stood: 0 });
   }
   const of = `${eye.at.join()} ${eye.cosTurn} ${eye.cosTip} ${eye.sinTurn} ${eye.sinTip} ${eye.per} ${ask.layer}`;
   const clear = (g: Gathered): void => {
@@ -231,11 +258,9 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
     if (of !== p.of || still) {
       clear(p.front);
       lays(p.front, still ? body.count : PAINT.moving);
-      tone(p, p.front, body.count, eye.per);
       Object.assign(p, { of, stood: 0, next: null });
     } else if (p.front.laid < body.count) {
       lays(p.front, PAINT.more);
-      tone(p, p.front, body.count, eye.per);
     } else if ((p.stood += 1) > PAINT.stands) {
       // (The next one is laid behind it, a part a picture, and takes its place whole.)
       if (p.next === null) {
@@ -245,34 +270,29 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
       lays(p.next, PAINT.more);
       if (p.next.laid >= body.count) {
         Object.assign(p, { front: p.next, other: p.front, next: null, stood: 0 });
-        tone(p, p.front, body.count, eye.per);
+        p.toned = '';
       }
     }
-  } else p.of = '';
-  const shows = body !== null && light > 0;
-  const { web } = p;
-  const dots = sheet !== null && maps > 0;
-  if (dots) {
-    if (over.length !== cells * 3) over = new Float32Array(cells * 3);
-    else over.fill(0);
-    spread(sheet, eye, maps, w, h);
+    const toned = `${of} ${light} ${lit} ${ground.join()} ${p.front.laid}`;
+    if (toned !== p.toned || still) tone(p, body.count, eye.per, light, ground, lit);
+    p.toned = toned;
+    pixels.set(p.web);
+  } else {
+    p.of = p.toned = '';
+    pixels.fill((0xff000000 | (ground[2] << 16) | (ground[1] << 8) | ground[0]) >>> 0);
   }
-  const [r, g, b] = ground;
-  for (let i = 0, o = 0; i < cells; i += 1, o += 3) {
-    let [R, G, B] = [r, g, b];
-    if (shows && web[o] > 0) {
-      const most = clamp((Math.max(web[o], web[o + 1], web[o + 2]) / 255) * light);
-      R = R * (1 - most) + web[o] * light;
-      G = G * (1 - most) + web[o + 1] * light;
-      B = B * (1 - most) + web[o + 2] * light;
-    }
-    if (dots && (over[o] > 0 || over[o + 1] > 0 || over[o + 2] > 0)) {
-      const most = clamp(Math.max(over[o], over[o + 1], over[o + 2]) / 255);
-      R = R * (1 - most) + over[o];
-      G = G * (1 - most) + over[o + 1];
-      B = B * (1 - most) + over[o + 2];
-    }
-    pixels[i] = 0xff000000 | (Math.min(255, B) << 16) | (Math.min(255, G) << 8) | Math.min(255, R);
+  if (sheet === null || maps <= 0) return;
+  if (over.length !== cells * 4) over = new Float32Array(cells * 4);
+  else over.fill(0);
+  spread(sheet, eye, maps, w, h);
+  for (let i = 0, o = 0; i < cells; i += 1, o += 4) {
+    const there = over[o + 3];
+    if (there <= 0) continue;
+    // (One dot to a cell covers it, as on the map. More of them are brighter together, but not as much as they are many.)
+    const by = there > 1 ? 1 / Math.sqrt(there) : 1;
+    const keep = Math.max(0, 1 - there);
+    const v = pixels[i];
+    pixels[i] = (0xff000000 | (Math.min(255, ((v >>> 16) & 255) * keep + over[o + 2] * by) << 16) | (Math.min(255, ((v >>> 8) & 255) * keep + over[o + 1] * by) << 8) | Math.min(255, (v & 255) * keep + over[o] * by)) >>> 0;
   }
 }
 
@@ -280,7 +300,7 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
 function spread({ count, x, y, ink, beside }: Sheet, eye: Eye, maps: number, w: number, h: number): void {
   const { cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far } = eye;
   const scale = eye.per * far;
-  // (At the map a dot is its cell. Farther off several share one, and of their light as much more than an even mixing stays as `dots` says.)
+  // (At the map a dot is its cell.)
   const alone = maps * Math.min(1, maps * PAINT.dots);
   const again = Math.max(0, 1 - (1 - maps) * 5);
   for (let i = 0; i < count; i += 1) {
@@ -294,9 +314,10 @@ function spread({ count, x, y, ink, beside }: Sheet, eye: Eye, maps: number, w: 
     const X = Math.floor(w / 2 + X0 * ct * g);
     const Y = Math.floor(h / 2 + (Y0 * cp - Z * sp) * g);
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-    const o = (Y * w + X) * 3;
+    const o = (Y * w + X) * 4;
     over[o] += (ink[i] & 255) * l;
     over[o + 1] += ((ink[i] >>> 8) & 255) * l;
     over[o + 2] += ((ink[i] >>> 16) & 255) * l;
+    over[o + 3] += l;
   }
 }

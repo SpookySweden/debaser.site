@@ -1,5 +1,5 @@
 /*
- * THE WHOLE's kernel: the sums of `layPlain` in app/lib/backdrops/cyclical/whole-paint.ts, which says what they mean, four points at a time.
+ * THE WHOLE's kernel: the sums of `layPlain` in app/lib/backdrops/cyclical/whole-paint.ts, which says what they mean, four points at a time; and of `tone`, four cells at a time.
  * Built by `node scripts/whole-kernel/build.cjs` (clang, wasm-ld) into whole-kernel.ts.
  */
 #include <wasm_simd128.h>
@@ -45,4 +45,50 @@ OUT void lay(const Ask *q, int from, int to) {
       wasm_v128_store(o, wasm_f32x4_add(wasm_v128_load(o), wasm_f32x4_make(l, l * q->hot[n], l * D[k], 0)));
     }
   }
+}
+
+typedef unsigned int u32;
+typedef struct {
+  /** What was gathered; the ink (257 steps, a colour each: red, green, blue); room for two fields of a number a cell; the picture. */
+  const float *cells; const u32 *ink; float *run, *across; u32 *to;
+  int w, h; float by, thin, up, floor, hairs, warm, cold, tones, light, r, g, b;
+} Tone;
+OUT int size_of_tone(void) { return sizeof(Tone); }
+/** The light of each cell run together over 5 squares each way. */
+static void about(const Tone *q) {
+  const int w = q->w, h = q->h; float *across = q->across, *run = q->run;
+  for (int y = 0; y < h; y++) { const float *a = q->cells + y * w * 4; float *o = across + y * w, sum = a[0] + a[4]; for (int x = 0; x < w; x++) { if (x + 2 < w) sum += a[(x + 2) * 4]; if (x > 2) sum -= a[(x - 3) * 4]; o[x] = sum; } }
+  for (int y = 0; y < h; y++) { const float *row = across + y * w; float *o = run + y * w; int x = 0;
+    for (; x + 4 <= w; x += 4) { v128_t sum = S(0); for (int k = -2; k <= 2; k++) if (y + k >= 0 && y + k < h) sum = ADD(sum, wasm_v128_load(row + k * w + x)); wasm_v128_store(o + x, MUL(sum, S(0.04f))); }
+    for (; x < w; x++) { float sum = 0; for (int k = -2; k <= 2; k++) if (y + k >= 0 && y + k < h) sum += row[k * w + x]; o[x] = sum * 0.04f; } }
+}
+static inline v128_t log2of(v128_t v) {
+  const v128_t i = v, e = wasm_i32x4_sub(wasm_u32x4_shr(i, 23), wasm_i32x4_splat(127)), m = wasm_v128_or(wasm_v128_and(i, wasm_i32x4_splat(0x7fffff)), wasm_i32x4_splat(0x3f800000));
+  const v128_t big = wasm_f32x4_gt(m, S(1.41421356f)), f = wasm_v128_bitselect(MUL(m, S(0.5f)), m, big), n = wasm_i32x4_sub(e, big), t = wasm_f32x4_div(SUB(f, S(1)), ADD(f, S(1))), t2 = MUL(t, t);
+  return ADD(wasm_f32x4_convert_i32x4(n), MUL(MUL(S(2.88539008f), t), ADD(S(1), MUL(t2, ADD(S(0.33333333f), MUL(t2, S(0.2f)))))));
+}
+#define CLAMP(v) wasm_f32x4_pmax(S(0), wasm_f32x4_pmin(S(1), v))
+static const float BAYER[16] = { 0.5f / 16, 8.5f / 16, 2.5f / 16, 10.5f / 16, 12.5f / 16, 4.5f / 16, 14.5f / 16, 6.5f / 16, 3.5f / 16, 11.5f / 16, 1.5f / 16, 9.5f / 16, 15.5f / 16, 7.5f / 16, 13.5f / 16, 5.5f / 16 };
+/** What was gathered as light and ink, on the ground. (Cells beyond the last four of a row, if its width is no four's: one by one in the same sums, from a copy.) */
+OUT void tone(const Tone *q) {
+  about(q); const int w = q->w, h = q->h; const u32 bare = 0xff000000u | (u32)q->b << 16 | (u32)q->g << 8 | (u32)q->r;
+  for (int y = 0; y < h; y++) { const v128_t bayer = wasm_v128_load(BAYER + (y & 3) * 4); for (int x = 0; x < w; x += 4) {
+    float held[16] = { 0 }, near[4] = { 0 }; u32 out[4]; const int o = y * w + x, whole = x + 4 <= w, left = whole ? 4 : w - x; const float *c = q->cells + o * 4, *r = q->run + o; u32 *to = q->to + o;
+    if (!whole) { for (int k = 0; k < left * 4; k++) held[k] = c[k]; for (int k = 0; k < left; k++) near[k] = r[k]; c = held; r = near; to = out; }
+    const v128_t a = wasm_v128_load(c), b = wasm_v128_load(c + 4), d = wasm_v128_load(c + 8), e = wasm_v128_load(c + 12), ab = wasm_i32x4_shuffle(a, b, 0, 4, 1, 5), de = wasm_i32x4_shuffle(d, e, 0, 4, 1, 5), l = wasm_i64x2_shuffle(ab, de, 0, 2);
+    const v128_t lit = wasm_f32x4_gt(l, S(0)); const int some = wasm_i32x4_bitmask(lit);
+    if (some == 0) wasm_v128_store(to, wasm_i32x4_splat(bare)); else {
+      const v128_t warm = wasm_i64x2_shuffle(ab, de, 1, 3), deep = wasm_i64x2_shuffle(wasm_i32x4_shuffle(a, b, 2, 6, 3, 7), wasm_i32x4_shuffle(d, e, 2, 6, 3, 7), 0, 2), under = wasm_f32x4_div(S(1), wasm_f32x4_pmax(S(1e-20f), l)), by = S(q->by), least = S(0.02f);
+      const v128_t lg = log2of(ADD(MUL(l, by), least)), t = CLAMP(MUL(SUB(lg, S(q->thin)), S(q->up))), fine = CLAMP(MUL(SUB(lg, log2of(ADD(MUL(wasm_v128_load(r), by), least))), S(0.3125f))), ts = MUL(t, wasm_f32x4_sqrt(t));
+      const v128_t part = wasm_f32x4_pmin(S(1), ADD(ADD(MUL(S(q->floor), CLAMP(MUL(t, S(12)))), MUL(MUL(S(1.02f), ts), ADD(S(1), MUL(S(0.1f), SUB(t, S(1)))))), MUL(MUL(S(q->hairs), fine), SUB(S(1), t))));
+      const v128_t heat = CLAMP(MUL(MUL(warm, under), S(1.0f / 240))), cold = CLAMP(MUL(ADD(MUL(deep, under), S(0.3f)), S(1.0f / 1.2f)));
+      const v128_t ink = wasm_i32x4_trunc_sat_f32x4(ADD(MUL(S(256), CLAMP(SUB(ADD(MUL(S(q->warm), heat), MUL(S(0.9f), ts)), MUL(S(q->cold), cold)))), S(0.5f)));
+      const v128_t step = MUL(wasm_f32x4_pmin(S(1), wasm_f32x4_div(wasm_f32x4_floor(ADD(MUL(part, S(q->tones)), bayer)), S(q->tones))), S(q->light));
+      int I[4]; float P[4]; wasm_v128_store(I, ink); wasm_v128_store(P, step);
+      for (int k = 0; k < 4; k++) { if (!(some >> k & 1) || P[k] <= 0) { to[k] = bare; continue; }
+        const u32 v = q->ink[I[k]]; const float p = P[k], R = (v & 255) * p, G = (v >> 8 & 255) * p, B = (v >> 16 & 255) * p; float most = R > G ? R : G; most = (most > B ? most : B) * (1.0f / 255); const float keep = 1 - most;
+        float x1 = q->r * keep + R, x2 = q->g * keep + G, x3 = q->b * keep + B; x1 = x1 > 255 ? 255 : x1; x2 = x2 > 255 ? 255 : x2; x3 = x3 > 255 ? 255 : x3; to[k] = 0xff000000u | (u32)x3 << 16 | (u32)x2 << 8 | (u32)x1; }
+    }
+    if (!whole) for (int k = 0; k < left; k++) q->to[o + k] = out[k];
+  } }
 }

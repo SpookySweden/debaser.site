@@ -6,7 +6,7 @@
  *  law:    it comes only from the whole map, and not before the web's first threads or after all has stopped;
  *  same:   the kernel lays what the plain sums lay;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, kernel
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, kernel, inks
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -17,6 +17,7 @@ const PLANTS = {
   stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
   late: ['whole-journey.ts', 'minute >= SEEN.from && minute <= SEEN.to', 'minute >= 0', 'law'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0]', '1.003 / UNIT, eye.at[0]', 'same'],
+  inks: ['whole-paint.ts', 'hairs, warm, cold, tones, light', 'hairs, cold, warm * 2, tones, light', 'same'],
 };
 const planted = opt('--plant');
 const plant = planted === null ? null : PLANTS[planted];
@@ -74,7 +75,7 @@ claim('sheet', () => {
   const sheet = X.sheetOf(map.slice(), chart, w, h, ground);
   assert.ok(sheet.count > 2000, `only ${sheet.count} lit cells on the map`);
   const got = new Uint32Array(w * h);
-  X.laidOn(X.newPicture(), got, w, h, { body: null, grown: 0.1, eye: V.eyeOf(chart, V.newPose(), h), layer: 0.03, light: 0, maps: 1, sheet, ground: [0, 8, 16].map((k) => (ground >>> k) & 255), still: false });
+  X.laidOn(X.newPicture(), got, w, h, { body: null, grown: 0.1, eye: V.eyeOf(chart, V.newPose(), h), layer: 0.03, light: 0, lit: 1, maps: 1, sheet, ground: [0, 8, 16].map((k) => (ground >>> k) & 255), still: false });
   const want = map.map((v) => (v === 0 ? ground : v));
   assert.equal(count(want, got), 0, 'the map carried out is not the map, cell for cell');
 });
@@ -126,7 +127,7 @@ claim('law', () => {
 claim('same', () => {
   const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };
   for (const k of [0.15, V.farOf(chart.per, h)]) {
-    const ask = { body: { ...body }, grown: 0.15, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
+    const ask = { body: { ...body }, grown: 0.15, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
     assert.notEqual(p.kernel, null, 'there is no kernel');
@@ -136,7 +137,21 @@ claim('same', () => {
     for (let i = 0; i < w * h; i += 1) { const [a, b] = [plain[i * 4], p.front.cells[i * 4]]; all += a; off += Math.abs(a - b); other += a > 0 !== b > 0 ? 1 : 0; }
     // (Single numbers against double ones: a point on a cell's very edge may fall beside it.)
     assert.ok(all > 0 && off / all < 0.004, `the kernel lays ${((off / all) * 100).toFixed(2)} in 100 of the light elsewhere`);
+    // (And the same cells in the same ink: a step of a tone or of the ink more or less, where a number stands on the edge between two.)
+    const inked = new Uint32Array(w * h);
+    X.tonePlain(p.front.cells, inked, w, h, (ask.eye.per / X.PAINT.per) ** 2, 1, [3, 7, 5]);
+    let others = 0;
+    for (let i = 0; i < w * h; i += 1) others += [0, 8, 16].some((c) => Math.abs(((inked[i] >>> c) & 255) - ((p.web[i] >>> c) & 255)) > 24) ? 1 : 0;
+    assert.ok(inked.some((v) => (v & 255) > 120), 'the picture is dark');
+    assert.ok(others < w * h * 0.004, `the kernel gives ${others} of ${w * h} cells another ink`);
   }
+});
+claim('hour', () => {
+  // (Told, not judged: how strongly it burns through the hour.)
+  const s = sky(e, {});
+  const said = [];
+  for (const f of [0.1, 0.2, 0.25, 0.3, 0.33, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.84]) { s.at(f); s.step(2); said.push(`${Math.round(f * 60)}:00 ${s.state.cosmos.rails.frictionNow.toFixed(2)}/${s.state.cosmos.rails.potentialLeft.toFixed(2)}`); }
+  console.log(`     burning / left: ${said.join(' · ')}`);
 });
 claim('file', () => {
   assert.equal(P.readTable(new ArrayBuffer(10)), null);
