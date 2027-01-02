@@ -1,4 +1,4 @@
-import { isProjectSong } from './project-song';
+import { isBarOnlySong } from './project-song';
 import type { ForumAnchor, ForumAuthor, ForumThread, ForumTrack } from '../forum/types';
 import { threadDomId, type ForumTarget } from '../forum/anchors';
 import { MUSIC_HREF } from './music-window';
@@ -67,7 +67,7 @@ export const TRACK_TARGET_GROUP = 'MUSIC ARCHIVE';
 export function trackTargets(tracks: AudioTrack[]): ForumTarget[] {
   // A post is public: nothing is filed under a project's song, though one that has been played sits in the queue.
   return tracks
-    .filter((track) => !isProjectSong(track.src))
+    .filter((track) => !isBarOnlySong(track.src))
     .sort((a, b) => a.title.localeCompare(b.title))
     .map((track) => ({ key: trackTargetKey(track), group: TRACK_TARGET_GROUP, anchor: trackAnchor(track) }));
 }

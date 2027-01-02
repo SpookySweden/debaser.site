@@ -5,7 +5,7 @@ import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
 import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
 import { drawOne, drawnHere, planeSeen } from './one-heart';
-import { drawJets } from './jets';
+import { JETS_FROM, drawJets } from './jets';
 import {
   CARE, DISC_PLANE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
 } from './grand';
@@ -35,9 +35,12 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
-import { hearthNow } from './hearth-live';
+import { hearthNow, swarmNow } from './hearth-live';
+import { bornGrains } from '../cyclical/form-field';
+import { bornIn } from './hearth-suns';
+import { formIn, heartIn } from '../cyclical/form-look';
 import { glowIn } from '../cyclical/glow';
-import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
+import { carriedBy, crowdShare, drawCrowd } from '../cyclical/any-sun';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -190,7 +193,7 @@ const SHOWN_ALONG = new WeakMap<StarState, { along: number; clock: number }>();
 function farAlong(state: StarState, camera: Camera, still: boolean): number {
   farNow.nearest = 0;
   const g = starsOf(state);
-  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {
+  if (!AWAY.on || g === 1 || state.rushing || (state.portrait === null && state.alone !== true)) {
     SHOWN_ALONG.delete(state);
     return 0;
   }
@@ -448,6 +451,8 @@ export function* drawBehind(f: OpenFrame) {
   const hour = skyHour(farSky.hour);
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
   if (along > 0 && state.sky !== null && !shut) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * (farSky.share ?? hour.galaxies), real: farSky.near, shown: along, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
+  // (THE DEVICE: with no galaxy of its own to stand before them, and none painted in.)
+  if (state.alone === true && along > 0 && !shut) drawSmall(pixels, w, h, gcam, { seed: 0, share: 0, real: farSky.near, shown: along, grow: hour.grow, before: () => 0, inks: [], youngInks: [], young: 0, black });
   if (portrait !== null && !rush && !shut) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
@@ -470,22 +475,29 @@ export function* drawBehind(f: OpenFrame) {
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
-    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) }) : null;
+    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values), form: formIn(values), heart: heartIn(values) }) : null;
     hearth = asked?.by ?? 0;
     cloudsLeft = asked?.clouds ?? 1;
-    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth);
+    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth, still);
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = asked?.body ?? 1;
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
-    if (body > 0) drawBody(pixels, w, h, camera, portrait, {
+    const form = formIn(values);
+    const own = portrait.field as { readonly kind?: 'dwarf' | 'spiral' | 'giant'; readonly seed: number } | undefined;
+    const born = form === null || own?.kind === undefined ? null : bornGrains(portrait.grains, own.kind, own.seed, portrait.radius, form);
+    // (Those of them that are its dots from outside stand where those do.)
+    const swarm = body > 0 ? swarmNow(portrait, form) : null;
+    if (body > 0) drawBody(pixels, w, h, camera, swarm === null ? portrait : { ...portrait, grains: swarm.grains }, {
+      ...(born === null && swarm === null ? {} : { born: swarm === null ? born ?? undefined : bornIn(swarm, born, form === null ? 1 : 1 - 0.6 * form.rag, form === null ? 0 : 1 - form.arms, portrait.grains.n) }),
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
       count: Math.round((1 - bandNow.share ** 2) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
-      haze: body * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
+      // (GALAXIES THAT LIVE: where the disc comes, its own glow is there: the haze of the grains, laid in an even pattern, was a grid over the gas.)
+      haze: body * (form === null ? 1 : Math.max(0, 1 - 4 * (1 - body))) * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
       sun: state.outer.sun,
-      light: (1 - CARRIED * crowd) * (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (1 - carriedBy(state, crowd)) * (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,
@@ -504,15 +516,22 @@ export function* drawBehind(f: OpenFrame) {
     });
     asked?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
-    if (jetsOf !== undefined) {
+    // (GALAXIES THAT LIVE: a spiral's only while its heart feeds.)
+    const lives = heartIn(values);
+    const feeds = form !== null && own?.kind === 'spiral' ? Math.max(0.55 * lives.feeds, lives.blaze) : 1;
+    if (jetsOf !== undefined && feeds > 0) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };
-      const jets = { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
+      // (GALAXIES THAT LIVE: a heart that feeds throws them however small it is.)
+      const thrower = form !== null && own?.kind === 'spiral' && jetsOf.r < JETS_FROM ? { ...jetsOf, r: JETS_FROM } : jetsOf;
+      const jets = { radius: portrait.radius, heart: thrower, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: feeds * (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
+      // (Over its own white light they were dark lines: the more it blazes, the whiter they are.)
+      if (form !== null && own?.kind === 'spiral') jets.gold = mix(jets.gold, white, Math.min(1, 0.35 + lives.blaze));
       if (jetsOf.truly === undefined) drawJets(pixels, w, h, camera, jets);
       else {
         // THE HOLE IS FAR: the galaxy's great jets are seen from outside it, as they were, out of a point (from a sun they would point at a thing too far off to see); and come right to the hole, their foot is, by the hole's own size.
         const beside = holeLight(jetsOf, darkOf(jetsOf) * heartShare, gcam);
         drawJets(pixels, w, h, camera, { ...jets, light: jets.light * (1 - beside) * wave, foot: heartGear(jetsOf) });
-        drawJets(pixels, w, h, camera, { ...jets, light: beside, away: heartGear(jetsOf), unit: 1 / heartGear(jetsOf) });
+        drawJets(pixels, w, h, camera, { ...jets, light: feeds * beside, away: heartGear(jetsOf), unit: 1 / heartGear(jetsOf) });
       }
     }
     asked?.last();
@@ -526,7 +545,7 @@ export function* drawBehind(f: OpenFrame) {
   // The SKY dial (SPARSE 0 to RICH 100, 50 as designed; OMEGA's knob, so STARFIELDPLUS alone has none: 50) scales the depth, eased over half a second; the governor's last step puts the stars over rank 0.7 out.
   const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
   state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
-  if (sky !== null && portrait !== null && skyField !== undefined) if (stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still }) || skyAsked.of !== sky) Object.assign(skyAsked, { of: sky, times: skyAsked.times + 1 });
+  if (sky !== null && portrait !== null && skyField !== undefined) if (stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age, formIn(values)), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still }) || skyAsked.of !== sky) Object.assign(skyAsked, { of: sky, times: skyAsked.times + 1 });
   yield;
   const skyOn = sky !== null && skyField !== undefined;
   // LIVING SKY: a far star seen through lit gas twinkles more (`./twinkle.ts`), by the TWINKLE dial; held still, not at all.

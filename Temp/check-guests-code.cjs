@@ -12,6 +12,12 @@ const { claim, done } = require('./claims.cjs').claims('guests, the code');
 const ROOT = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
 
+claim('a room that could not be asked is not a dead link: a failed request throws, only an answer is null', () => {
+  const ask = read('app/lib/watch/supabase-watch-repository.ts').split('async joinByLink(')[1].split('\n  }')[0];
+  assert.match(ask, /if \(error\) throw /);
+  assert.match(read('app/components/use-join-by-link.ts'), /\.then\(settle, \(\) => settle\(undefined\)\)/);
+});
+
 claim('the server routes that take a session token refuse a guest', () => {
   for (const file of ['app/lib/web/web-session.ts', 'app/api/media/upload/route.ts', 'app/api/profile/avatar/route.ts', 'app/api/web/youtube/mine/route.ts']) {
     assert.match(read(file), /is_anonymous/, `${file} takes a session token, so it has to refuse a guest's`);

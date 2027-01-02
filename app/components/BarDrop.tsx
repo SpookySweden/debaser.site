@@ -92,7 +92,7 @@ export function SendToBarKey({ title, onSend, className }: { title: string; onSe
   );
 }
 
-const BAR_WORDS: Record<BarKind, string> = { music: 'MUSIC BAR', stream: 'STREAM BAR' };
+const BAR_WORDS: Record<BarKind, string> = { music: 'PERSONAL BAR', stream: 'ROOM BAR' };
 
 /** Drawn once in the layout: the card that follows the pointer while dragging, and the prompt on the drop. */
 export default function BarDrop() {

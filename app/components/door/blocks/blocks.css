@@ -1,0 +1,622 @@
+/* The blocks of the one-page profile (Board.tsx). Every rule is under a door-block class; token names only. On a phone they stand one
+   under the other; from 64rem they stand on twelve columns where their owner put them, and what is behind the page shows between. */
+
+.door-blocks {
+  position: relative;
+  padding: 0 0 calc(var(--spacing) * 16);
+  font-family: var(--font-body);
+  font-size: var(--text-heading);
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+.door-person:has(+ .door-blocks) {
+  margin-bottom: 0;
+}
+
+.door-person:has(+ .door-blocks) .door-person-then {
+  padding-bottom: calc(var(--spacing) * 6);
+}
+
+/* A window opened from a block (a letter, the list of songs) stands over the page, which on a desktop lies over the site, and under the
+   site's own question to somebody new; it is in letters as large as the page's. */
+:root:has(.door-blocks) {
+  --z-index-popout: var(--z-index-overlay);
+}
+
+/* (The way to one's own page stays over somebody else's blocks.) */
+.door-root:has(.door-blocks) .door-me {
+  z-index: calc(var(--z-index-overlay) + 1);
+}
+
+:root:has(.door-blocks) [data-popout-window] {
+  --text-label: var(--text-heading);
+  --text-key: var(--text-heading);
+  --text-prose: var(--text-heading);
+}
+
+.door-blocks button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.door-blocks :is(button, a, textarea):focus-visible {
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+  outline-offset: var(--border-width-line);
+}
+
+/* ------------------------------------------------------------------------------------------- keys */
+
+.door-blocks-tools {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 4);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+/* (On a phone the keys' two bands are as wide as the screen: the page's own margin is taken back.) */
+.door-blocks-tools,
+.door-blocks-foot {
+  margin-inline: calc(var(--spacing) * -4);
+}
+
+.door-blocks-tools > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+}
+
+.door-blocks-key {
+  flex: 1 1 auto;
+  min-height: calc(var(--spacing-tap) * 1.15);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  line-height: 1.15;
+  text-align: center;
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+  cursor: pointer;
+}
+
+.door-blocks-key:is([aria-pressed='true'], [data-main], :active) {
+  color: var(--dye-black);
+  background: var(--who, var(--dye-daffodil));
+}
+
+.door-blocks-key[aria-disabled='true'] {
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border-style: dotted;
+  cursor: default;
+}
+
+.door-blocks-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.3);
+  font-family: var(--font-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+* + .door-blocks-switch {
+  border-top: var(--border-width-line) dotted currentColor;
+  padding-top: calc(var(--spacing) * 2);
+}
+
+.door-blocks-switch small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-heading);
+}
+
+.door-blocks-switch > strong {
+  flex: none;
+  min-width: calc(var(--spacing-tap) * 1.5);
+  padding: calc(var(--spacing) * 2);
+  text-align: center;
+  border: var(--border-width-line) solid var(--dye-white);
+}
+
+.door-blocks-switch[aria-checked='true'] > strong {
+  color: var(--dye-black);
+  background: var(--who);
+}
+
+/* ------------------------------------------------------------------------------------------- the blocks */
+
+.door-blocks-grid {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 4);
+}
+
+/* The site's own parts stand in these blocks in letters as large as the page's. */
+.door-block {
+  --text-label: var(--text-heading);
+  --text-key: var(--text-heading);
+  --text-prose: var(--text-heading);
+  --text-title: var(--text-heading);
+  --text-sm: var(--text-heading);
+  --text-base: var(--text-heading);
+  --words: var(--text-display);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: calc(var(--spacing) * 4);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border-width-line) solid var(--color-ink);
+  scroll-margin: calc(var(--spacing) * 24);
+}
+
+.door-block :is(h2, .title-line) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0 calc(var(--spacing) * 4);
+  padding: 0;
+  margin: 0 0 calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  line-height: 1.25;
+  color: var(--color-ink);
+  background: none;
+  border: 0;
+  border-bottom: var(--border-width-thick) solid var(--who);
+  overflow-wrap: anywhere;
+}
+
+.door-block .title-line::before,
+.door-block .title-line::after {
+  display: none;
+}
+
+.door-block .title-line h2 {
+  margin: 0;
+  border: 0;
+}
+
+.door-block-body > section {
+  margin-top: 0;
+}
+
+.door-block-body :is(button, a[href]) {
+  min-height: var(--spacing-tap);
+}
+
+/* A block with nothing in it yet says so to its owner, under a name of its own where its content would have brought one. */
+.door-block-none,
+.door-block > h2[data-spare] {
+  display: none;
+}
+
+.door-block:has(> .door-block-body:empty) :is(.door-block-none, h2[data-spare]) {
+  display: block;
+}
+
+[data-door-blocks='theirs'] .door-block:has(> .door-block-body:empty) {
+  display: none;
+}
+
+.door-block-words {
+  font-size: var(--words);
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.door-block:is([data-block='textbox'], [data-block='bio'])[data-size='2'] {
+  --words: var(--text-headline);
+}
+
+.door-block:is([data-block='textbox'], [data-block='bio'])[data-size='3'] {
+  --words: calc(var(--text-headline) * 1.35);
+}
+
+.door-block-report {
+  margin-top: calc(var(--spacing) * 2);
+  padding: 0;
+}
+
+.door-block[data-block='frame'] {
+  padding: 0;
+}
+
+.door-block[data-block='frame']:has(> .door-block-body:empty) {
+  padding: calc(var(--spacing) * 4);
+}
+
+.door-block-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.door-block-posts li {
+  padding: calc(var(--spacing) * 2) 0;
+  border-bottom: var(--border-width-line) dotted currentColor;
+}
+
+.door-block-posts li > * {
+  display: block;
+}
+
+.door-block-posts strong {
+  font-size: var(--text-display);
+}
+
+/* Half as wide as the page, in one column: a small picture. */
+.door-block[data-block='frame'][data-size='1'] {
+  align-self: flex-start;
+  width: 50%;
+}
+
+/* ------------------------------------------------------------------------------------------- changing them */
+
+.door-block-touch {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.door-block[data-chosen] {
+  outline: var(--border-width-thick) solid var(--who);
+  outline-offset: var(--border-width-line);
+}
+
+.door-block-grip,
+.door-block-corner {
+  position: absolute;
+  z-index: var(--z-index-panel-stuck);
+  min-width: calc(var(--spacing-tap) * 1.7);
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  color: var(--dye-black);
+  background: var(--who);
+  border: var(--border-width-line) solid var(--dye-black);
+  cursor: grab;
+}
+
+.door-blocks .door-block-grip,
+.door-blocks .door-block-corner {
+  touch-action: none;
+}
+
+.door-block-grip {
+  top: calc(var(--border-width-line) * -1);
+  right: calc(var(--border-width-line) * -1);
+}
+
+.door-block-corner {
+  display: none;
+  right: calc(var(--border-width-line) * -1);
+  bottom: calc(var(--border-width-line) * -1);
+  cursor: nwse-resize;
+}
+
+/* (Its heading, and the first line one writes, leave room for it.) */
+.door-block[data-chosen] > h2,
+.door-block[data-chosen] .door-block-box > :first-child {
+  padding-right: calc(var(--spacing-tap) * 1.8);
+}
+
+.door-block[data-carried] {
+  z-index: var(--z-index-menu);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* (In one column it is small in the hand, so that one sees between which two it will stand.) */
+.door-block[data-carried='move'] {
+  transform: translate(var(--dx), var(--dy)) scale(0.5);
+  transform-origin: top right;
+}
+
+.door-block[data-before]::before,
+.door-block-last {
+  content: '';
+  display: block;
+  height: calc(var(--spacing) * 2);
+  background: var(--who);
+  border: var(--border-width-line) solid var(--color-ink);
+}
+
+.door-block[data-before]::before {
+  position: absolute;
+  z-index: var(--z-index-menu);
+  inset: calc(var(--spacing) * -3.5) 0 auto;
+}
+
+.door-blocks [data-carrying] {
+  user-select: none;
+  cursor: grabbing;
+}
+
+.door-block-write {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  resize: none;
+  --text-field-phone: var(--words);
+  font-size: var(--words);
+  line-height: 1.45;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width-line) dotted currentColor;
+  border-radius: 0;
+  padding: calc(var(--spacing) * 1) 0;
+  min-height: var(--spacing-tap);
+}
+
+.door-block-write::placeholder {
+  color: inherit;
+}
+
+.door-block-box > :first-child {
+  --words: var(--text-display);
+  font-family: var(--font-strong);
+  margin-bottom: calc(var(--spacing) * 2);
+}
+
+.door-blocks-picks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 2);
+  border-bottom: var(--border-width-line) dotted currentColor;
+}
+
+.door-blocks-picks small {
+  display: block;
+  font-size: var(--text-heading);
+}
+
+/* The keys of what is chosen, and what was done last: at the foot, under the thumb, over the record's own line. */
+.door-blocks-foot {
+  position: sticky;
+  bottom: calc((env(safe-area-inset-bottom) + var(--spacing) * 6) * -1);
+  z-index: var(--z-index-menu);
+  height: 0;
+}
+
+.door-blocks-foot[data-up] {
+  height: auto;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3) calc(var(--spacing) * 3 + env(safe-area-inset-bottom));
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border-top: var(--border-width-thick) solid var(--who);
+}
+
+.door-blocks-foot p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+}
+
+.door-blocks-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 2);
+}
+
+.door-blocks-key[data-wide] {
+  display: none;
+}
+
+.door-blocks-keys:has([data-block-key='PICTURE']) [data-main] {
+  grid-column: 1 / -1;
+}
+
+/* ------------------------------------------------------------------------------------------- the sheets */
+
+.door-sheet .door-blocks-key {
+  flex: none;
+}
+
+.door-blocks-kinds button {
+  display: block;
+  width: 100%;
+  padding: calc(var(--spacing) * 3) 0;
+  text-align: left;
+  border-bottom: var(--border-width-line) dotted currentColor;
+  cursor: pointer;
+}
+
+.door-blocks-kinds :is(strong, span) {
+  display: block;
+}
+
+.door-blocks-kinds strong {
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+}
+
+.door-blocks-looks h3 {
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  padding-bottom: calc(var(--spacing) * 2);
+}
+
+.door-blocks-looks > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 2);
+}
+
+.door-blocks-looks > p {
+  padding-bottom: calc(var(--spacing) * 2);
+}
+
+.door-blocks-dye {
+  min-height: calc(var(--spacing-tap) * 1.3);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  color: var(--its-ink);
+  background: var(--its-paper);
+  border: calc(var(--border-width-thick) * 2) solid var(--its-desk);
+  cursor: pointer;
+}
+
+.door-blocks-dye[aria-pressed='true'] {
+  outline: var(--border-width-thick) solid var(--dye-white);
+}
+
+.door-blocks-mine {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  flex: none;
+  overflow-x: auto;
+  padding: var(--border-width-thick);
+}
+
+.door-blocks-mine button {
+  flex: none;
+  width: 8rem;
+  height: 8rem;
+  cursor: pointer;
+}
+
+.door-blocks-mine button[aria-pressed='true'] {
+  outline: var(--border-width-thick) solid var(--who, var(--dye-daffodil));
+}
+
+.door-blocks-mine img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ------------------------------------------------------------------------------------------- on a desktop */
+
+@media (min-width: 64rem) {
+  /* The page ends over the site's player, which stays in reach: a song that began by itself can be stopped there as well. */
+  .door-desk:has(.door-blocks) {
+    bottom: var(--bottom-bar, 0px);
+  }
+
+  :root:has(.door-desk .door-blocks) [data-dock] {
+    visibility: hidden;
+  }
+
+  .door-blocks-tools,
+  .door-blocks-foot {
+    margin-inline: 0;
+  }
+
+  .door-block[data-carried='move'] {
+    transform: translate(var(--dx), var(--dy));
+  }
+
+  /* A picture has no window of its own here: what is behind the page shows on its sides. */
+  .door-block[data-block='frame']:has(.door-block-picture) {
+    background: none;
+    border-color: transparent;
+  }
+  .door-blocks {
+    width: min(90vw, 80rem);
+    margin: 0 auto calc(var(--spacing) * 24);
+    padding-bottom: 0;
+  }
+
+  .door-blocks-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    border: var(--border-width-line) solid var(--color-ink);
+    border-top: 0;
+  }
+
+  .door-blocks-switch {
+    width: auto;
+    flex: 1 1 24rem;
+  }
+
+  * + .door-blocks-switch {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .door-blocks-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: calc(var(--spacing) * 10);
+    grid-template-rows: repeat(var(--rows), calc(var(--spacing) * 10));
+    gap: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 6) 0;
+  }
+
+  .door-block,
+  .door-block[data-block='frame'][data-size='1'],
+  .door-block-landing {
+    grid-column: var(--bx) / span var(--bw);
+    grid-row: var(--by) / span var(--bh);
+    align-self: stretch;
+    width: auto;
+    min-height: 0;
+  }
+
+  .door-block-landing {
+    border: var(--border-width-thick) dashed var(--who);
+    background: color-mix(in srgb, var(--dye-black) 40%, transparent);
+    pointer-events: none;
+  }
+
+  .door-block-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .door-block-body:empty {
+    flex: none;
+  }
+
+  .door-block-picture {
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .door-block[data-chosen] .door-block-corner {
+    display: block;
+  }
+
+  .door-block-touch {
+    cursor: grab;
+  }
+
+  .door-blocks-foot {
+    bottom: 0;
+  }
+
+  .door-blocks-foot[data-up] {
+    border: var(--border-width-line) solid var(--dye-white);
+  }
+
+  .door-blocks-keys {
+    display: flex;
+  }
+
+  .door-blocks-key[data-wide] {
+    display: block;
+  }
+
+  .door-blocks-looks > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

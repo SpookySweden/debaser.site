@@ -41,7 +41,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             label: 'PICTURE',
             rows: [
               { type: 'choice', key: 'detail', label: 'DETAIL', help: 'How many dots the sky is made of. AUTO draws as many as this computer can keep smooth.' },
-              { type: 'range', key: 'cell', label: 'DOT SIZE', help: 'How big one dot is on the screen. Bigger dots are chunkier and easier on the computer. 1 is the finest there is: four times the dots of 2, for a strong computer.' },
+              { type: 'range', key: 'cell', label: 'DOT SIZE', help: 'How big one dot is on the screen. The smallest is slow, even on a strong computer.' },
               { type: 'choice', key: 'readout', label: 'CORNER WORDS', help: 'The words and bars in the bottom-left corner that say where the cycle is. OFF: the sky alone.' },
               { type: 'choice', key: 'galaxymap', label: 'GALAXY MAP', help: 'Rest over a galaxy for its names, roads and a ruler. A roll puts them out. SEEN IN NATURAL.' },
               { type: 'choice', key: 'worlds', label: 'WORLDS', help: 'At a sun, its worlds wear numerals and stand in a list: press one to go there. L for the keyboard.' },

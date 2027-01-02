@@ -15,6 +15,9 @@ import RoomDoor from '../../RoomDoor';
 import WatchRoom from '../../WatchRoom';
 import { useRoomIdentity } from '../../use-room-identity';
 import { PhoneTitleLine } from '../PhoneScreen';
+import RoomSeat from './seat/RoomSeat';
+import { WayOut } from './seat/RoomSheet';
+import { useSeat } from './seat/use-seat';
 
 const NO_OWN_ROOM: OwnRoomNow = { session: null, roomId: null, hostId: null, visitor: false, waiting: false };
 const noOwnRoom = () => NO_OWN_ROOM;
@@ -25,7 +28,8 @@ const noOwnRoom = () => NO_OWN_ROOM;
  * password first), so a rule the WATCH lane changes changes here too. What the desktop's room WINDOW does around it
  * (WatchWindow.tsx `RoomWindow`: reading the room, entering it, being taken out of it, the leave question) is done here
  * the same way, without the window: the room fills the screen under its title line and the room's own columns stack
- * below 640 px wide. The phone never opens the desktop's room window (`openWatch`): JOIN is this address.
+ * below 640 px wide. On the record the same room is laid out as the phone's own, the seat (`seat/RoomSeat.tsx`). The phone
+ * never opens the desktop's room window (`openWatch`): JOIN is this address.
  */
 export default function PhoneRoom({ roomId }: { roomId: string }) {
   const router = useRouter();
@@ -115,6 +119,22 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
     if (removed) return left();
     void askToSaveCanvas(roomId).then(() => (readable && live ? setClosing(true) : left()));
   };
+
+  const seated = useSeat();
+  if (seated) {
+    // One's own room is never left, only turned away from (it plays on).
+    return (
+      <WayOut onLeave={mainRoom ? null : leave}>
+        {readable && !removed ? (
+          <WatchRoom read={read} closing={closing} onStay={stay} onLeft={left} pictureFloats={false} pictureHidden={false} onFloatPicture={() => undefined} Seat={RoomSeat} />
+        ) : (
+          <div className="rt-room rt-wait" data-phone-room={roomId}>
+            {read === null ? <RoomDoor roomId={roomId} /> : removed ? <p data-room-door="removed">You were put out of this room.</p> : error !== null ? <p role="alert">{error}</p> : <p role="status">Reading the room...</p>}
+          </div>
+        )}
+      </WayOut>
+    );
+  }
 
   const title = readable ? (read.room.origin === 'music' ? 'ROOM' : `STREAM :: ${roomShownName(read.room, read.room.originalHostLabel).toUpperCase()}`) : 'STREAM';
 

@@ -8,7 +8,8 @@ import { askWho, sketchOn } from './try-store';
  */
 export async function needName(what: string, { named, go }: { named: boolean; go: (href: string) => void }): Promise<boolean> {
   if (named) return true;
-  // The door's sketches: the walk comes up here. Whoever comes in there is nobody yet, so what they do is never let through.
+  // The door's sketches: the walk comes up here. What they were about to do is never done for
+  // them, even where they have an account now: whoever asked still holds the page as nobody, so they press again, as themselves.
   if (sketchOn()) {
     await askWho(what);
     return false;

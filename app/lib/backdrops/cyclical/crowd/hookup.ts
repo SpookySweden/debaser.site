@@ -5,10 +5,12 @@ import { RATIOS, sunRamp } from '../../starfieldplus/stretch';
 import { EVERY_SUN } from '../../starfieldplus/world-pace';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed, type Shed } from '../debris';
+import { warmthAt } from '../variety';
 import type { Heart } from '../live-step';
 import { addGrain, addHome, ASLEEP, keepLight, LOST_AT, newLight, newLightRing, rewindLight, setRoom, settleLight, sleepHome, stepLight, sunChanged, sunGone, tidyHomes, wakeNear, type Home, type Light, type LightRing, type Seen } from './light';
 import { originsOf, placeRows } from './paths';
-import { COMET, makeCrowd } from './seed';
+import { COMET, COMETS_MAX, makeCrowd } from './seed';
+import { COMET_TAILS, TAIL_DOTS, tailOf } from './tail';
 import { addPuller, newPullers, WRECK, type Pullers } from './types';
 import { alphaOf, CELLS_FROM, CELLS_FULL, newRoom, newSystem, sortThresholds, stepWave, targetLevel, type WaveRoom, type WaveSystem } from './wave';
 import { GRAINS_PER_LUMP, WRECK_FROM, wreckage } from './wreckage';
@@ -585,7 +587,7 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
   const part = clearOf(galaxy);
   if (part <= 0) return;
   const { light } = c;
-  const room = c.shown + light.count;
+  const room = c.shown + light.count + (COMET_TAILS.on ? c.near.size * COMETS_MAX * TAIL_DOTS : 0);
   if (c.dots.x.length < room) c.dots = newDots(Math.ceil(room * 1.25));
   const { dots } = c;
   const sky = values.colours === undefined || values.colours === 'sky';
@@ -609,6 +611,20 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
     const at = base + (own - 0.5) * SPREAD + 1;
     return at - Math.floor(at);
   };
+  /** A comet's tail, from where it is drawn now (`grainAt`) and how warm it really is, so far from its sun. */
+  const tail = (k: number, home: Home, row: number, x: number, y: number, z: number, strength: number): void => {
+    if (!COMET_TAILS.on || home.grains.kind[row] !== COMET || strength <= 0) return;
+    const sun = galaxy.systems[k];
+    const warm = warmthAt(sun.heat, sun.radius, Math.hypot(x - home.x, y - home.y, z - home.z));
+    // (Across the line to its sun, in the plane it goes round in, against the way it goes.)
+    const { plane, n: round } = home.grains;
+    const o = row * 6;
+    const nx = plane[o + 1] * plane[o + 5] - plane[o + 2] * plane[o + 4], ny = plane[o + 2] * plane[o + 3] - plane[o] * plane[o + 5], nz = plane[o] * plane[o + 4] - plane[o + 1] * plane[o + 3];
+    const rx = x - home.x, ry = y - home.y, rz = z - home.z;
+    const bx = ny * rz - nz * ry, by = nz * rx - nx * rz, bz = nx * ry - ny * rx;
+    const l = (round[row] < 0 ? 1 : -1) / (Math.hypot(bx, by, bz) || 1);
+    tailOf(grainAt.x, grainAt.y, grainAt.z, home.x, home.y, home.z, [bx * l, by * l, bz * l], warm, row, galaxy.clock, (tx, ty, tz, lit, tone) => { if (n < dots.x.length) dot(tx, ty, tz, tone, Math.min(1, strength / STRENGTH) * lit, k); });
+  };
   for (const { k, seen, wave } of c.near.values()) {
     const { grains } = seen.home;
     for (let j = 0; j < seen.count; j += 1) {
@@ -616,6 +632,7 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
       const strength = (grains.kind[row] === COMET ? STRENGTH_LIGHT : STRENGTH) * alphaOf(wave.shownLevel, grains.threshold[row]);
       const at = widened(galaxy, k, seen.home, seen.origins, grains.parent[row], seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2]);
       dot(at.x, at.y, at.z, toneOf(k, seen.home, row), strength, k);
+      tail(k, seen.home, row, seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2], strength);
     }
   }
   for (let i = 0; i < light.count; i += 1) {
@@ -625,6 +642,7 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
     // (SECTION 24: an awake grain is drawn through the same law as a sleeping one, by the body it goes round, so it does not jump as it wakes or falls asleep; its physics is as it was.)
     const at = widened(galaxy, light.key[i], home, near.seen.origins, home.grains.parent[light.row[i]], light.x[i], light.y[i], light.z[i]);
     dot(at.x, at.y, at.z, toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT, light.key[i]);
+    tail(light.key[i], home, light.row[i], light.x[i], light.y[i], light.z[i], STRENGTH_LIGHT);
   }
   dots.count = n;
   galaxy.dots = dots;

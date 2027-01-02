@@ -40,7 +40,8 @@ export default function DiscPerson({ userId }: { userId: string | null }) {
   const { user, status } = useAuth();
   const { which } = useSketch();
   const who = userId ?? user?.id ?? null;
-  if (which !== null) return <PersonTry userId={userId} />;
+  // (With accounts behind the door only one's own page is the door's; everybody else's is the site's.)
+  if (which === 'a' || (which === 'real' && userId === null && user !== null)) return <PersonTry userId={userId} />;
   if (who === null) return status === 'loading' ? null : <PhoneAccount />;
   return (
     <>

@@ -6,6 +6,7 @@ import type { WatchLink, WatchLinkKind } from './types';
 import { fetchVimeoTitle, VimeoPlayable } from './vimeo-player';
 import { fetchYouTubeTitle, probeYouTube, YouTubePlayable } from './youtube-player';
 import { loadLiveNow } from '../web/everywhere-client';
+import { archiveFileOf } from '../web/subtitles-client';
 
 /**
  * The sites whose own embed players the stream room uses (SPEC-watch-links.md steps 3-4): which player a
@@ -44,7 +45,23 @@ export async function fetchEmbedTitle(link: WatchLink): Promise<string | null> {
     const [live] = await loadLiveNow({ channels: [twitch.channel] });
     return live?.title ?? null;
   }
-  return null;
+  const archive = archiveFileOf(link.url);
+  return archive === null ? null : fetchArchiveTitle(archive.id);
+}
+
+/** Whether somebody can be asked what this is called: another site's player, or a file of the Internet Archive's. */
+export const hasTitleToAsk = (link: WatchLink): boolean => isEmbedKind(link.kind) || archiveFileOf(link.url) !== null;
+
+/** An Internet Archive item's own title, so that its film is not called `ed_1024_512kb.mp4`; null when it has none or does not answer. */
+async function fetchArchiveTitle(item: string): Promise<string | null> {
+  try {
+    const response = await fetch(`https://archive.org/metadata/${encodeURIComponent(item)}/metadata/title`, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return null;
+    const { result } = (await response.json()) as { result?: unknown };
+    return typeof result === 'string' && result.trim() !== '' ? result.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 const REFUSED: Record<EmbedRefusal, string> = {

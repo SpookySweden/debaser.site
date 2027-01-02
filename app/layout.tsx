@@ -4,6 +4,7 @@ import ArcadeWindow from './components/ArcadeWindow';
 import Contained from './components/Contained';
 import PageErrorEars from './components/PageErrorEars';
 import FloatingPlayer from './components/FloatingPlayer';
+import VideoNotesHost from './components/video-notes/VideoNotesHost';
 import ForYouRadio from './components/ForYouRadio';
 import MusicRoomKeeper from './components/MusicRoomKeeper';
 import SiteHistoryKeeper from './components/SiteHistoryKeeper';
@@ -32,6 +33,7 @@ import MediaWindow from './components/MediaWindow';
 import AccountWindow from './components/AccountWindow';
 import SearchWindow from './components/SearchWindow';
 import PlayHistoryKeeper from './components/PlayHistoryKeeper';
+import OwnHistoryKeeper from './components/OwnHistoryKeeper';
 import TabWatchKeeper from './components/TabWatchKeeper';
 import WatchLaterDoneKeeper from './components/WatchLaterDoneKeeper';
 import NotificationsProvider from './components/NotificationsProvider';
@@ -211,6 +213,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <Contained name="the play history"><PlayHistoryKeeper /></Contained>
                       {/* MEDIA IN ORDINARY TABS (SPEC-up-next.md step 8): what the extension noted, onto the account. Draws nothing. */}
                       <Contained name="the history from ordinary tabs"><TabWatchKeeper /></Contained>
+                      {/* YOUR BROWSER'S OWN HISTORY (SPEC-bring-your-history.md, step 3): what the extension hands over while its switch is on. Draws nothing. */}
+                      <Contained name="the browser's own history"><OwnHistoryKeeper /></Contained>
                       {/* WATCH LATER's DONE (SPEC-bring-your-history.md, step 2): a saved video watched to nine tenths or its end moves to DONE. Draws nothing. */}
                       <Contained name="WATCH LATER's DONE"><WatchLaterDoneKeeper /></Contained>
                       <Contained name="PLAY FOR YOU"><ForYouRadio /></Contained>
@@ -295,6 +299,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                           the reader walks the site. It sits over its row's box, or floats in a corner. Kept on the phone's
                           screens too: your room's videos play in it (MusicRoomKeeper), so leaving it out there would stop them. */}
                       <Contained name="the floating video"><FloatingPlayer /></Contained>
+                      {/* Your notes on that video and what you watched: only for a browser that asked with `?notes=1`. */}
+                      <Contained name="the notes on videos"><VideoNotesHost /></Contained>
                       {/* Your place on each page, for the arrows in the nav. Draws nothing. */}
                       <Contained name="the arrows' history"><SiteHistoryKeeper /></Contained>
                       {/* Settings that follow the account (SPEC-forum-v3.md, F1B): tells the sync who is signed in. Draws nothing. */}
@@ -304,6 +310,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <Contained name="the REPORT window"><ReportWindow /></Contained>
                       <Contained name="the REPORTS window"><ReportsWindow /></Contained>
                       </DesktopOnly>
+                      {/* THE DOOR: draws nothing without `?try=` in the address (`app/lib/door/try-store.ts`). In here, as it asks who is signed in. */}
+                      <Contained name="the door"><DoorHost /></Contained>
                     </MusicLibraryProvider>
                   </MusicPlayerProvider>
                 </NotificationsProvider>
@@ -312,8 +320,6 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </PresenceProvider>
           </ModerationProvider>
         </AuthProvider>
-        {/* THE DOOR, two sketches of it: draws nothing without `?try=` in the address (`app/lib/door/try-store.ts`). */}
-        <Contained name="the door"><DoorHost /></Contained>
       </body>
     </html>
   );

@@ -71,6 +71,8 @@ const nextConfig: NextConfig = {
         hostname: 'api.debaser.site',
         pathname: '/storage/v1/object/public/**',
       },
+      // The museum somebody at the door can pick a face from (app/lib/door/lookup.ts): its pictures come in one large size only.
+      { protocol: 'https', hostname: 'openaccess-cdn.clevelandart.org', pathname: '/*/*_web.jpg', search: '' },
     ],
   },
 

@@ -15,7 +15,7 @@
  */
 import type { FieldAt } from './field';
 
-export const LAW_VERSION = 2;
+export const LAW_VERSION = 4;
 
 /** One brightness. `bright`: its absolute magnitude; `box`: how wide its boxes are; `each`: how many one holds where suns lie as thick as 26,000 light-years out (in 65,536ths); `high`: how far they lie out of the disc's middle; `lasts`: how long one shines, in steps of the book (`book.ts` STEPS, by its 'root' law: the one that leaves time to see them); `shines`: its light as the eye has it from one distance (the faintest kind: 1). */
 export type Kind = { readonly bright: number; readonly box: number; readonly each: number; readonly high: number; readonly lasts: number; readonly shines: number };
@@ -31,19 +31,23 @@ export const KINDS: readonly Kind[] = [
 ];
 /** From this kind on they are young: they lie by the arms' gas. */
 export const YOUNG_FROM = 2;
+/** ...but the brightest that a small old sun can swell to (the tip of the red giants, about two magnitudes over Vega): the swollen ones of this kind are old suns, and go on coming when no more suns are made. */
+export const TIP = 2;
 /** The steps of a cycle (`book.ts` STEPS). */
 export const STEPS = 1200;
+/** When a galaxy's first suns light if nobody says otherwise (`rails.ts` IGNITE), and how many steps after its own it is an old one: then its disc has been stirred up, and it makes no more suns to speak of. */
+export const LIT = 300, OLD = 330;
 
 /** The map of how thick they lie: so many squares a side, each so wide; a number of `ONE` is as thick as 26,000 light-years out. Three grains of it, each the mean of four of the last: 512, 1,024 and 2,048 wide. */
 export const SIDE = 256, SQUARE = 512, ONE = 4096;
 const MIDDLE = (SIDE * SQUARE) / 2;
-export type Tables = { /** The galaxy's own number, which all its boxes are dealt from. */ readonly seed: number; /** Old and young, three grains each, one after another (`GRAINS`). */ readonly lies: Uint16Array; /** How much dust lies in each square, 0 to 255. */ readonly dust: Uint8Array };
+export type Tables = { /** The galaxy's own number, which all its boxes are dealt from. */ readonly seed: number; /** The step its first suns lit at (`book.ts` from): its age is counted from there. */ readonly lit: number; /** Old and young, three grains each, one after another (`GRAINS`). */ readonly lies: Uint16Array; /** How much dust lies in each square, 0 to 255. */ readonly dust: Uint8Array };
 export const GRAINS = [0, SIDE * SIDE, SIDE * SIDE + (SIDE * SIDE) / 4] as const;
 export const GRAINS_ALL = SIDE * SIDE + (SIDE * SIDE) / 4 + (SIDE * SIDE) / 16;
 
 type Mapped = { readonly seed: number; readonly radius: number; readonly at: (x: number, y: number, z: number) => FieldAt };
 /** A galaxy's tables, from its field as it is young (which has no time in it). `lyPerUnit`: light-years to one of the galaxy's own. Made some rows at a time, so that no picture waits for all of them: each call makes `rows` more, and gives the tables once all `SIDE` are there. */
-export function tablesBy(field: Mapped, lyPerUnit: number): (rows: number) => Tables | null {
+export function tablesBy(field: Mapped, lyPerUnit: number, lit = LIT): (rows: number) => Tables | null {
   const lies = new Uint16Array(GRAINS_ALL * 2), dust = new Uint8Array(SIDE * SIDE);
   // (As thick as 26,000 light-years out, midway between an arm and a gap: `field.ts` starsScale, starsLift.)
   const thick = 1 / (0.75 * Math.exp(-26_000 / lyPerUnit / (0.3 * field.radius)));
@@ -56,11 +60,11 @@ export function tablesBy(field: Mapped, lyPerUnit: number): (rows: number) => Ta
   } };
   return (rows) => {
     made(Math.min(SIDE, row + rows));
-    return row < SIDE ? null : { seed: field.seed >>> 0, lies: coarser(lies), dust };
+    return row < SIDE ? null : { seed: field.seed >>> 0, lit: Math.round(lit), lies: coarser(lies), dust };
   };
 }
 /** All of them at once. */
-export const tablesOf = (field: Mapped, lyPerUnit: number): Tables => tablesBy(field, lyPerUnit)(SIDE) as Tables;
+export const tablesOf = (field: Mapped, lyPerUnit: number, lit?: number): Tables => tablesBy(field, lyPerUnit, lit)(SIDE) as Tables;
 /** The two coarser grains of the map, each the mean of four of the last. */
 function coarser(lies: Uint16Array): Uint16Array {
   for (const from of [0, GRAINS_ALL]) for (const g of [1, 2]) {
@@ -103,24 +107,38 @@ export const upOf = (up: number, high: number): number => { const v = up / high,
 
 /**
  * STIRRED UP: an old disc is a thicker one. Passing clouds and arms stir its suns, and with the years they swing higher, in step with their age (so it is measured in ours: some 300 light-years high the young ones, 1,000 the old). The young
- * kinds don't live to see it. The two faintest are the old swollen ones: `high` is how they lie till a little past the middle of a cycle, from then on they lie higher as the disc's age has grown since (the first suns of a cycle light at step `LIT`: `rails.ts` IGNITE).
+ * kinds don't live to see it. The two faintest are the old swollen ones: `high` is how they lie till the galaxy is `OLD`, from then on they lie higher as its age has grown since.
  */
-const LIT = 300, HALF_WAY = 630, MOST_STIRRED = 2;
-export function highOf(k: number, e: number): number {
-  const { high, lasts } = KINDS[k], years = ((e + 0.5) * lasts - LIT) / (HALF_WAY - LIT);
+const MOST_STIRRED = 2;
+/** Of `TIP` only the old suns are left: they lie as the other old ones do, and all are swollen. */
+const oldOnly = (e: number, lit: number): boolean => ((e + 0.5) * KINDS[TIP].lasts - lit - OLD) / FADES_OUT >= 1 - SWOLLEN[TIP] / 256;
+export function highOf(k: number, e: number, lit: number): number {
+  const { high, lasts } = KINDS[k], years = ((e + 0.5) * lasts - lit) / OLD;
+  if (k === TIP && oldOnly(e, lit)) return KINDS[0].high * Math.min(MOST_STIRRED, years);
   return k >= YOUNG_FROM || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
 }
 /** How far out of the disc's middle a kind can ever be found. */
-export const topOf = (k: number): number => KINDS[k].high * FLAT * (k >= YOUNG_FROM ? 1 : MOST_STIRRED);
+export const topOf = (k: number): number => (k === TIP ? KINDS[0] : KINDS[k]).high * FLAT * (k >= YOUNG_FROM && k !== TIP ? 1 : MOST_STIRRED);
+
+/**
+ * NO MORE ARE MADE: a galaxy that has used its gas makes hardly any new suns, and the bright short-lived ones are the first to be missed (`field.ts` YOUNG_LINE: none from six tenths of its life on). So of the young kinds fewer and fewer are born once it is `OLD`, and
+ * after `FADES_OUT` steps only `STRAYS` of them, where a little gas was left. (Those that are still born are the same suns as ever.) Of the red giants at their brightest (`TIP`) as many as were old suns all along.
+ */
+const FADES_OUT = 120, STRAYS = 0.03;
+export function bornOf(k: number, e: number, lit: number): number {
+  const past = ((e + 0.5) * KINDS[k].lasts - lit - OLD) / FADES_OUT;
+  const left = k === TIP ? SWOLLEN[k] / 256 : STRAYS;
+  return k < YOUNG_FROM || past <= 0 ? 1 : past >= 1 - left ? left : 1 - past;
+}
 
 /** How many suns box (a, b, c) of a kind holds of life `e`. */
 export function many(t: Tables, k: number, a: number, b: number, c: number, e: number): number {
-  const { box, each } = KINDS[k], high = highOf(k, e), x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
+  const { box, each } = KINDS[k], high = highOf(k, e, t.lit), x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
   const g = box <= 512 ? 0 : box === 1024 ? 1 : 2, side = SIDE >> g, square = SQUARE << g, i = Math.floor((x + MIDDLE) / square), j = Math.floor((z + MIDDLE) / square);
   if (i < 0 || j < 0 || i >= side || j >= side || y > high * FLAT || y < -high * FLAT) return 0;
   const lies = t.lies[(k >= YOUNG_FROM ? GRAINS_ALL : 0) + GRAINS[g] + j * side + i];
   if (lies === 0) return 0;
-  const all = (each * PARTS) * (lies / ONE) * upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
+  const all = (each * PARTS) * bornOf(k, e, t.lit) * (lies / ONE) * upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
   return Math.min(MOST, Math.floor(all + (boxOf(t, k, a, b, c, e) & 65_535) * PARTS));
 }
 const PARTS = 1 / 65_536;
@@ -157,11 +175,12 @@ export type FarSun = {
 const KNOTTED = 110;
 export const SWOLLEN = [150, 118, 90, 70, 60, 50, 40] as const;
 /**
- * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds, from the step on from which an old
- * disc thickens (`highOf`). (The brighter kinds should then mostly be gone altogether; they are not yet: that asks the galaxy's own age.)
+ * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds, once it is `OLD` (and of `TIP`, once only its old suns are left).
+ * (Of the brighter kinds hardly any are left then: `bornOf`.)
  */
-export function swollenOf(k: number, e: number): number {
-  const { lasts } = KINDS[k], past = ((e + 0.5) * lasts - HALF_WAY) / lasts;
+export function swollenOf(k: number, e: number, lit: number): number {
+  const { lasts } = KINDS[k], past = ((e + 0.5) * lasts - lit - OLD) / lasts;
+  if (k === TIP && oldOnly(e, lit)) return 256;
   return k >= YOUNG_FROM || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
 }
 /** Sun `i` of a box whose own number is `h`. */
@@ -179,7 +198,7 @@ function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number,
   return {
     address: addressOf(k, a, b, c, e, i), k, x: (a + u) * box, y: (b + v) * box, z: (c + w) * box,
     shines: shines * (0.8 + 0.45 * (((dice >>> 8) & 255) / 256)),
-    ink: ((dice >>> 16) & 15) + (((dice >>> 20) & 255) < swollenOf(k, e) ? 16 : 0),
+    ink: ((dice >>> 16) & 15) + (((dice >>> 20) & 255) < swollenOf(k, e, t.lit) ? 16 : 0),
     born, dies: born + lasts, seeds: [num(h, i, 6, 23), num(h, i, 7, 29)],
   };
 }

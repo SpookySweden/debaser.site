@@ -60,11 +60,12 @@ export type Free = {
   part?: { k: number; p: number; m: number };
   /** ...and what was set of how it looks since (its AIR, RINGS, TYPE, SPIN, AXIS): a new one each time, so a rewind's copy has the old. */
   look?: Look;
-  /** Kept on its own orbit round what it goes round while another body of its system flies free (`cyclical/keep-rails.ts`): the orbit, the system's time on it, and what it and that one weighed then. */
+  /** Kept on its own orbit round what it goes round while another body of its system flies free (`cyclical/keep-rails.ts`): the orbit, the system's time on it, what it and that one weighed then, and which that is (its `id`: a rewind's copy has the same). */
   rail?: Orbit;
   railAt?: number;
   railM?: number;
   railBy?: number;
+  railOf?: number;
 };
 
 /** CRASH MARKS (X1): one of the two that met: a free body, or a railed sun (`system`, `body` null) or planet. */
@@ -286,7 +287,7 @@ export function releasePlanets(sb: Sandbox, system: StarSystem, k: number, shown
         y: sb.vel[k * 3 + 1] + (ahead.y - oy) / 0.01 + (oy / out) * kick,
         z: sb.vel[k * 3 + 2] + (ahead.z - oz) / 0.01 + (oz / out) * kick,
       },
-      0.04 + planet.radius * 0.1,
+      0.04 + planet.radius * 0.1, /* REAL D4 */
       planet.radius,
       planet.tone,
       0,
@@ -529,6 +530,7 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
       if (dx > reach || dx < -reach || dy > reach || dy < -reach || dz > reach || dz < -reach) continue;
       const d = Math.hypot(dx, dy, dz);
       if (d > reach) continue;
+      if (onRailsWith(a, b) || onRailsWith(b, a)) continue;
       if (a.kind === HOLE || b.kind === HOLE) {
         const [hole, food] = a.kind === HOLE && (b.kind !== HOLE || a.m >= b.m) ? [a, b] : [b, a];
         const [wh, wf] = [whoFree(sb, hole), whoFree(sb, food)];
@@ -567,6 +569,10 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
     }
   }
 }
+
+/** Whether `a`, kept on its orbit (`cyclical/keep-rails.ts`), never meets `b`: another kept so, or what it goes round. On the system's own rails nothing meets either; whatever flies free, and a hole, still does. */
+const onRailsWith = (a: Free, b: Free): boolean =>
+  a.rail !== undefined && b.kind !== HOLE && (b.rail !== undefined || (b.id !== undefined && b.id === a.railOf));
 
 /** Where every sun is now, worked out once a step for the test of system against system. */
 const centres = new Float64Array(MOST_SYSTEMS * 3);

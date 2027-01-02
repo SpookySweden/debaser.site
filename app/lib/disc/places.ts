@@ -26,6 +26,10 @@ export type DiscPlace = {
   warm?: boolean;
 };
 
+/** The part where people are: also what the record is called while somebody's page lies on it. */
+const PEOPLE = 'PEOPLE';
+export const nameOf = (place: DiscPlace, path: string): string => (place.key === 'comms' && path.startsWith('/profile/') ? PEOPLE : place.label);
+
 /** MY MUSIC's address on the phone, without its `/m`. */
 const MUSIC = MUSIC_ROOT.slice(PHONE_ROOT.length);
 
@@ -98,7 +102,7 @@ export const SIDE_A: readonly DiscPlace[] = [
     also: ['letters', 'profile'],
     parts: [
       { label: 'CHATS', at: '/comms' },
-      { label: 'PEOPLE', at: '/users' },
+      { label: PEOPLE, at: '/users' },
     ],
   },
   {
@@ -217,6 +221,9 @@ export function spotOf(pathname: string, search: string, before?: DiscSpot | nul
       });
       if (best >= 0) return { side, place, part: best };
       if (each.also?.includes(first) || (book && each.key === 'books')) {
+        // Somebody's page is one of the people, wherever it was opened from.
+        const people = first === 'profile' ? each.parts.findIndex((part) => part.label === PEOPLE) : -1;
+        if (people >= 0) return { side, place, part: people };
         const kept = before !== undefined && before !== null && before.side === side && before.place === place ? before.part : 0;
         return { side, place, part: kept };
       }

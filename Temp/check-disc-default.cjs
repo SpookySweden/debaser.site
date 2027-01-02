@@ -85,6 +85,9 @@ const WINDOWS = [
   ['/forum?challenge=u1&game=paddle-duel', '/m/arcade?challenge=u1&game=paddle-duel', '/forum?arcade=1'],
   ['/forum?watch=r1', '/m/room/r1', '/forum?watch=r1'],
   ['/forum?watch=a%20b', '/m/room/a%20b', '/forum?watch=a%20b'],
+  ['/forum?join=s1', '/m/room/join?join=s1', '/forum?join=s1'],
+  ['/forum?watch=r1&join=s1', '/m/room/join?join=s1', '/forum?join=s1'],
+  ['/stream?join=r1', '/m/room/join?join=r1', '/forum?join=r1'],
   ['/forum?music=1', '/m/music?tab=mine', '/forum?music=1'],
   ['/forum?queues=1', '/m/music?tab=queue', '/forum?music=1'],
   ['/forum?search=1', '/m/search', '/forum?search=1'],
@@ -92,7 +95,7 @@ const WINDOWS = [
   ['/profile/drive-b?letter=l1&utm_source=x', '/m/letters/l1', '/forum?letter=l1'],
 ];
 /** What no phone screen honours: the desktop page, for a phone too, as before. */
-const STAYS = ['/forum?music=vanity', '/forum?watch=new&media=m1', '/forum?watch=r1&join=s1', '/stream?join=r1', '/media?in=kino', '/media?list=recommended', '/comic/studio', '/account?layout=desktop', '/forum?letter=l1&layout=desktop', '/cardbot', '/beatbox', '/animate', '/browser', '/admin/ops'];
+const STAYS = ['/forum?music=vanity', '/forum?watch=new&media=m1', '/stream?join=', '/media?in=kino', '/media?list=recommended', '/comic/studio', '/account?layout=desktop', '/forum?letter=l1&layout=desktop', '/cardbot', '/beatbox', '/animate', '/browser', '/admin/ops'];
 const ALL = [...TABLE, ...WINDOWS];
 const record = (phone) => phone.replace(/^\/m(?=\/|\?|$)/, '/m/disc');
 
@@ -157,7 +160,7 @@ check('OLDER PHONE VIEW gets /m from everywhere, and stays there', () => {
   }
 });
 
-check('what no phone screen honours stays the desktop page on a phone (VANITY, a private room\'s link, KINO, CARDBOT...)', () => {
+check('what no phone screen honours stays the desktop page on a phone (VANITY, a room not on yet, KINO, CARDBOT...)', () => {
   for (const address of STAYS) assert.equal(sent(address, PHONE), null, address);
 });
 

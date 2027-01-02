@@ -1,6 +1,6 @@
 import type { Picture, Song } from './try-store';
 
-/** Made-up people for the door's sketches (`try-store.ts`). None of them is anybody. */
+/** Made-up people for the door's sketches (`try-store.ts`). None of them is anybody: wherever one is seen it says EXAMPLE. */
 export type Said = { who: string; words: string };
 export type Person = {
   id: string;
@@ -9,8 +9,6 @@ export type Person = {
   picture: Picture | null;
   words: string;
   song: Song | null;
-  /** What they were last seen doing, for the door. */
-  lately: string;
   about: string;
   posts: readonly { title: string; replies: number }[];
   said: readonly Said[];
@@ -18,8 +16,8 @@ export type Person = {
   real?: boolean;
 };
 
-/** Made-up songs: on the made-up people, and offered while no search answers, so that nobody is stuck on a step. */
-export const SONGS: readonly Song[] = [
+/** Made-up songs, on the made-up people. */
+const SONGS: readonly Song[] = [
   { title: 'Trams at Four in the Morning', credit: 'The Night Staff', cover: null, hear: null },
   { title: 'Salt on the Window', credit: 'Ferry Weather', cover: null, hear: null },
   { title: 'Eleven Lamps', credit: 'Odd Harbour', cover: null, hear: null },
@@ -34,7 +32,6 @@ export const PEOPLE: readonly Person[] = [
     picture: null,
     words: 'up too late, as usual',
     song: SONGS[0],
-    lately: 'asks: has anybody read chapter three backwards?',
     about: 'I draw maps of places that are not there. Ask me about the tram lines.',
     posts: [
       { title: 'Has anybody read chapter three backwards?', replies: 7 },
@@ -52,7 +49,6 @@ export const PEOPLE: readonly Person[] = [
     picture: { src: '/assets/concepts/concept-sheet-01.png', small: '/assets/concepts/concept-sheet-01.png', moves: false, title: '', by: '' },
     words: 'watching old films in my room',
     song: SONGS[1],
-    lately: 'is watching a film. Three people are there.',
     about: 'Films, mostly. My room is open when the light is on.',
     posts: [{ title: 'Friday: something with a lighthouse in it', replies: 5 }],
     said: [{ who: 'SOL', words: 'Best seat in the house is the floor.' }],
@@ -64,7 +60,6 @@ export const PEOPLE: readonly Person[] = [
     picture: null,
     words: 'new here too',
     song: null,
-    lately: 'put on a song: Eleven Lamps',
     about: '',
     posts: [{ title: 'Hello from a very small town', replies: 9 }],
     said: [{ who: 'SOL', words: 'Hello PIM!' }],
@@ -76,7 +71,6 @@ export const PEOPLE: readonly Person[] = [
     picture: null,
     words: 'reading it all again from the start',
     song: SONGS[3],
-    lately: 'found something on page nine.',
     about: 'I read slowly and write long answers. Sorry in advance.',
     posts: [
       { title: 'The keeper knew. Look at page nine.', replies: 12 },

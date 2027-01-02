@@ -38,8 +38,8 @@ export function askBody(bodies: Bodies, n: number, wants: Wants = 'points'): voi
     bodies.worker = worker;
     worker.onmessage = ({ data }: MessageEvent<WholeMade>): void => {
       if (data.body === null && data.cloth === null) return none();
-      Object.assign(bodies, { here: data.body, cloth: data.cloth });
-      end(bodies);
+      // (It may still be laying it by; then it ends by itself.)
+      Object.assign(bodies, { here: data.body, cloth: data.cloth, worker: null });
     };
     worker.onerror = (event): void => {
       event.preventDefault?.();

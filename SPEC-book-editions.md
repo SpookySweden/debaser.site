@@ -74,4 +74,4 @@ books and editions.** Nobody has to read anything on the site.
   - the house loop: verify, checks:changed, capture + audit, push, deploy-status, read live.
 
 ## Out of scope
-"Marked as read", reviews, ratings, a person's own shelf, adding books Open Library doesn't have, and any IPFS catalogue.
+("Marked as read" was built on 2 January 2027: `[ MARK AS READ ]` on a book's page and in CONTINUE READING, `app/components/reader/MarkRead.tsx`.) Reviews, ratings, a person's own shelf, adding books Open Library doesn't have, and any IPFS catalogue.

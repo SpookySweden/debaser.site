@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import PublicProfileWindow from '../../components/PublicProfileWindow';
+import ProfileAt from '../../components/ProfileAt';
 import SiteWindow from '../../components/SiteWindow';
 import { profileLookBootScript } from '../../lib/profile/look-boot';
 import { serverProfileLook } from '../../lib/profile/look-server';
@@ -43,7 +43,7 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
       <SiteWindow title="DEBASER_OS - v1.0 [PUBLIC PROFILE]" active="forum">
       <h1 className="sr-only">DEBASER.SITE // PUBLIC PROFILE</h1>
 
-      <PublicProfileWindow userId={id} firstLook={look} />
+      <ProfileAt userId={id} firstLook={look} />
       </SiteWindow>
     </>
   );

@@ -105,3 +105,6 @@ export const POST_ACTION = 'post:';
 /** `?galaxymap=1`: the map for this tab, told to the sky so. */
 export const mapAsked = (search: string): boolean => new URLSearchParams(search).get('galaxymap') === '1';
 export const MAP_ON = 'post-map-on';
+/** `?chart=1`: the map with the chart on it (`cyclical/chart.ts`): its lanes drawn, and its words said on a hover and in the corner. Told to the sky before MAP_ON. */
+export const chartAsked = (search: string): boolean => new URLSearchParams(search).get('chart') === '1';
+export const CHART_ON = 'post-chart-on';

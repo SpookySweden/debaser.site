@@ -96,7 +96,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
 
   // The default feed, ranked for this reader 12 at a time, with BROWSER's cards among it: the desktop's own hook (R1201-12).
   const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters) && !hasAttributes(shown.filters);
-  const { mixed, feedRows, folded, fromBrowsing, moreFeed } = useRankedFeed({
+  const { mixed, feedRows, folded, fromBrowsing, moreFeed, ready } = useRankedFeed({
     on: mixOn,
     hasRows: list.shown.length > 0,
     history,
@@ -155,6 +155,8 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
     linkOutcome,
     announcement,
     browsing,
+    /** The saved rows are here, but the feed made of them is not yet: nothing is drawn, and the page says so. */
+    ranking: mixOn && !ready && !empty,
     nextSeed,
     empty,
     extraHosts,

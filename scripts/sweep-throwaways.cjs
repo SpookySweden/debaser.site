@@ -29,6 +29,7 @@
  * `--read-only`: the runner refuses anything that is not a read.
  */
 const { execFileSync } = require('node:child_process');
+const { guard, saidBy } = require('./db-quiet.cjs');
 const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -99,10 +100,9 @@ if (missing.length > 0) {
       console.log('/users should list only the accounts somebody really made.');
     }
   } catch (caught) {
-    const detail = `${caught.stdout ?? ''}${caught.stderr ?? ''}`.trim();
     console.error('');
     console.error('the database did not answer cleanly:');
-    console.error(detail === '' ? String(caught.message ?? caught) : detail.split('\n').slice(0, 12).join('\n'));
+    console.error(saidBy(caught).split('\n').slice(0, 12).join('\n'));
     process.exitCode = 1;
   }
 }

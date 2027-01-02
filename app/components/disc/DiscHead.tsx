@@ -3,6 +3,8 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { DISC_ROOT } from '../../lib/disc/address';
 import type { DiscPlace } from '../../lib/disc/places';
+import { isAppleSound } from '../../lib/audio/apple-song';
+import SongName from '../SongName';
 
 /**
  * The head of an open place (docs/disc.md, "Inside a place"): the record's rim, seen from inside. The place's name lies on it (the
@@ -27,7 +29,7 @@ export default function DiscHead({
   /** On a post, a letter, a book: the part's own name leads back to it. */
   deeper: boolean;
   open: boolean;
-  song: { title: string; playing: boolean; toggle: () => void } | null;
+  song: { title: string; src: string; playing: boolean; toggle: () => void } | null;
   onPart: (event: React.MouseEvent, index: number) => void;
   onBack: (() => void) | null;
   onHome: () => void;
@@ -74,6 +76,12 @@ export default function DiscHead({
             </a>
           ))}
         </nav>
+      ) : null}
+      {song !== null && isAppleSound(song.src) ? (
+        // (A line of its own: beside the place's name there is no room for the song's.)
+        <p className="disc-head-song">
+          <SongName title={song.title} src={song.src} cut />
+        </p>
       ) : null}
     </header>
   );

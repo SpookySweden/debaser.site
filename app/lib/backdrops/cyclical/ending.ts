@@ -12,8 +12,10 @@ import { H, LAST_SWALLOW, W } from './rails';
  * - at the one place farthest from it, half the map away both ways, the pull is nothing: the dark closes round that place last.
  * The way a place goes depends on where it begins against the centre and on how much pull there has been (`drawn`), and on nothing else. So one table serves every universe.
  *
- * ONE_CENTRE's four numbers are chosen, none is measured: `first`, the centre's share of everything at the turn; `pull`, how strong gravity is; `wide`, how far the dark reaches
- * once it holds everything (map widths, at the universe's first width); `light`, the most its edge can run (map widths a cycle, the same way). They are set so that the last of
+ * ONE_CENTRE's numbers are chosen, none is measured: `first`, the centre's share of everything at the turn; `pull`, how strong gravity is; `wide`, how far the dark reaches
+ * once it holds everything (map widths, at the universe's first width); `light`, the most its edge can run (map widths a cycle, the same way);
+ * `holds`, how near to another hole (in the holes' spacing) a thing has to be for that hole to keep hold of it once space spreads out round the centre: what is farther goes to the centre;
+ * `meal`, how far round it a hole eats once more, in its last minute before the dark has it, as all about it is pressed together (`LAST_MEAL`, drawing-in.ts). They are set so that the last of
  * everything is in by `LAST_SWALLOW`, as it always was.
  *
  * Pure: no clock, no random, nothing drawn. Nothing is read as the file loads (`drawing-in.ts` says why).
@@ -242,23 +244,23 @@ export function fallMany({ off, turn }: Flow, cx: number, cy: number, xs: Float3
  * THE VIEW (chosen: it is where one looks from, and no law). Who has moved nothing has the centre brought to the middle, and sees the dark grow there. Then the view goes out ahead of the dark's edge and in to
  * what is left, so that the dark stands on ONE side; last of all it is at the place farthest off, and the dark comes round from behind and closes. On a map that goes round a dark seen whole shows at either border
  * once it is wider than half of it: nearer than that one sees one edge.
- * The whole map (key W) can't come nearer: there the centre stays in the middle till its dark is a quarter of the map wide each way, and the last place is in the middle as it closes.
+ * The whole map (key W) stands still, by its own rule (`survey.ts`, IT STAYS): there the dark grows wherever its hole lies.
  */
 const MIDDLE_BY = 40.5 / 60;
-const AHEAD = { from: 43 / 60, to: 45.8 / 60, /** How far ahead of the edge the middle is, in half widths of the picture: less and less, so that the dark gains on whoever looks. */ by: 0.56, less: 0.34, lessFrom: 45.8 / 60, lessTo: 48.8 / 60 };
-const NEARER = { first: 0.6, from: 43 / 60, to: 46.6 / 60, then: 0.45, on: 47.2 / 60, last: 49.7 / 60 };
+const AHEAD = { from: 42.4 / 60, to: 45 / 60, /** How far ahead of the edge the middle is, in half widths of the picture: less and less, so that the dark gains on whoever looks. */ by: 0.56, less: 0.34, lessFrom: 45 / 60, lessTo: 48.4 / 60 };
+const NEARER = { first: 0.65, from: 42.4 / 60, to: 45.6 / 60, then: 0.3, on: 47 / 60, last: 49.6 / 60 };
 const gentle = (u: number): number => {
   const v = Math.min(1, Math.max(0, u));
   return v * v * (3 - 2 * v);
 };
 /** How many times nearer than the whole map the resting view is at `f`. */
 export const nearerAt = (f: number): number => (falling(f) ? 1 + NEARER.first * gentle((f - NEARER.from) / (NEARER.to - NEARER.from)) + NEARER.then * gentle((f - NEARER.on) / (NEARER.last - NEARER.on)) : 1);
-/** How far the view's middle has gone at `f` from the map's own, with the centre at (`cx`, `cy`). `whole`: the map is shown whole. */
-export function slidAt(f: number, cx: number, cy: number, whole = false): { x: number; y: number } {
+/** How far the view's middle has gone at `f` from the map's own, with the centre at (`cx`, `cy`). */
+export function slidAt(f: number, cx: number, cy: number): { x: number; y: number } {
   if (!falling(f)) return { x: 0, y: 0 };
   const there = gentle((f - WIDTH.turn) / (MIDDLE_BY - WIDTH.turn));
   const reach = reachAt(f);
-  const on = whole ? (W / 2) * gentle((reach - 0.12) / 0.26) : Math.min(W / 2, (reach + ((AHEAD.by - AHEAD.less * gentle((f - AHEAD.lessFrom) / (AHEAD.lessTo - AHEAD.lessFrom))) * W) / 2 / nearerAt(f)) * gentle((f - AHEAD.from) / (AHEAD.to - AHEAD.from)));
+  const on = Math.min(W / 2, (reach + ((AHEAD.by - AHEAD.less * gentle((f - AHEAD.lessFrom) / (AHEAD.lessTo - AHEAD.lessFrom))) * W) / 2 / nearerAt(f)) * gentle((f - AHEAD.from) / (AHEAD.to - AHEAD.from)));
   // (Up or down to the last place only as the dark is about to close on itself.)
   const down = (H / 2) * gentle((reach - 0.24) / 0.15);
   const [x, y] = [cx - W / 2, cy - H / 2];

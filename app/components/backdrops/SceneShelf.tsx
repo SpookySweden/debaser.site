@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HOME_SEED } from '../../lib/backdrops/cyclical/galaxies';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
-import { universeMs } from '../../lib/backdrops/cyclical/cycle';
+import { realNow, universeMs } from '../../lib/backdrops/cyclical/cycle';
 import { loadedClock, sandboxNow, setSandbox, simNow, speedNow } from '../../lib/backdrops/cyclical/sandbox';
 import type { ScenePart } from '../../lib/backdrops/cyclical/scene-live';
 import { SCENE_SAVE, sceneAction } from '../../lib/backdrops/cyclical/scene-words';
@@ -23,7 +23,7 @@ const isPart = (raw: unknown): raw is ScenePart => typeof raw === 'object' && ra
 /** The scene as it stands: what the sky answered, with this moment and the knobs. */
 function sceneOf(name: string, part: ScenePart): Scene {
   const { clock } = sandboxNow();
-  const real = universeMs(Date.now());
+  const real = universeMs(realNow());
   // (Without the way of seeing: that is how the reader looks, no part of the moment.)
   const knobs = { ...backdropValues('cyclical') };
   delete knobs.layer;
@@ -36,7 +36,7 @@ function sceneOf(name: string, part: ScenePart): Scene {
 function toMoment(clock: Scene['clock']): void {
   const now = sandboxNow();
   const { minutes } = backdropValues('cyclical');
-  if (now.on) setSandbox({ ...now, clock: loadedClock(universeMs(Date.now()), clock.t, clock.rate, clock.pace, typeof minutes === 'number' ? minutes : undefined) });
+  if (now.on) setSandbox({ ...now, clock: loadedClock(universeMs(realNow()), clock.t, clock.rate, clock.pace, typeof minutes === 'number' ? minutes : undefined) });
 }
 
 export default function SceneShelf() {

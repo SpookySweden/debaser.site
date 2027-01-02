@@ -1,0 +1,91 @@
+/* The tiny box after the name of a song heard from Apple (app/components/AppleBox.tsx, SongName.tsx): the way to that song there. */
+.apple-box {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.3em;
+  vertical-align: baseline;
+  color: inherit;
+  text-decoration: none;
+  border: var(--border-width-line) solid currentColor;
+  cursor: pointer;
+}
+
+.apple-box > span {
+  font-family: var(--font-body);
+  transform: scale(0.65);
+  line-height: 1;
+}
+
+/* What can be hit is larger than what is seen. It reaches back over the name and up, away from the keys beside and under it. */
+.apple-box::after {
+  content: '';
+  position: absolute;
+  right: -0.4rem;
+  bottom: calc(var(--apple-down, 0.4rem) * -1);
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (pointer: coarse) {
+  .apple-box::after {
+    width: var(--spacing-tap);
+    height: var(--spacing-tap);
+  }
+}
+
+.apple-box:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+  outline-offset: var(--border-width-line);
+}
+
+/* (In a readout the edge above is near, and under the name stands only who made it.) */
+[data-apple-in] {
+  --apple-down: 0.75rem;
+}
+
+/* A name on one line, cut short where there is no room: the box stands after the cut. */
+.apple-name {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: bottom;
+}
+
+.apple-name-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* (The line it stands on does the cutting no more: it would cut what can be hit.) */
+:has(> .apple-name) {
+  overflow: visible !important;
+}
+
+.apple-last {
+  white-space: nowrap;
+}
+
+/* What it is, in a small see-through box beside it, while the pointer or the keyboard is on it. */
+.apple-words {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  font-weight: bold;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--dye-white);
+  background: color-mix(in srgb, var(--dye-black) 78%, transparent);
+  border: 0;
+  pointer-events: none;
+}

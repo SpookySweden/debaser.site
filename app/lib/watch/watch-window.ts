@@ -164,8 +164,19 @@ export function joinHref(secret: string): string {
   return `/forum?join=${encodeURIComponent(secret)}`;
 }
 
-/** The secret a `?join=` address carries, or null: only letters and digits of the length the database makes. */
-export function joinSecretFromSearch(search: string): string | null {
+/**
+ * Whether somebody without an account may come in by a room's own link, under a name they type. The database says so too
+ * (`supabase/pending/room_link_for_guests.sql`): until that has run this stays off, and they are told to log in.
+ */
+export const GUESTS_BY_LINK = process.env.NEXT_PUBLIC_GUESTS_BY_LINK === '1';
+
+/** What a `?join=` address carries, whole or cut short, or null for an address that is no room's link. */
+export function joinAskedFromSearch(search: string): string | null {
   const asked = new URLSearchParams(search).get('join');
-  return asked !== null && /^[0-9a-zA-Z]{32,64}$/.test(asked) ? asked : null;
+  return asked === null || asked === '' ? null : asked;
+}
+
+/** Whether it can be a secret at all: only letters and digits of the length the database makes. Anything else is never asked. */
+export function isJoinSecret(asked: string): boolean {
+  return /^[0-9a-zA-Z]{32,64}$/.test(asked);
 }

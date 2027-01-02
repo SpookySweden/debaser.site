@@ -2,7 +2,7 @@
  * Waits until a pushed commit is live, and says how it went (run from the root):
  *   npm run deploy-status                  the current commit (HEAD) on debaser.site
  *   npm run deploy-status -- <sha>         another commit
- *   npm run deploy-status -- --timeout 900 seconds to wait (default 900 for debaser.site, 600 with --vercel)
+ *   npm run deploy-status -- --timeout 900 seconds to wait (default 2700 for debaser.site, 600 with --vercel)
  *   npm run deploy-status -- --vercel      the old check: Vercel's build of the commit (the way back, kept)
  *
  * Since 2026-11-18 the live site is debaser.site on Luke's PC (SPEC-self-hosting.md), which rebuilds itself from main
@@ -11,6 +11,8 @@
  * already running ends, and again each minute it still isn't live), so a pushed change still goes live in minutes. It asks https://debaser.site/api/version which commit it runs; a
  * newer commit that contains this one counts as live too. On the PC itself it also reads the self-update's status file,
  * so a failed build stops the wait at once (exit 1) instead of running out the clock.
+ * Updates go live in bundles (2027-01-02, scripts/host/bundle-wait.cjs): a build waits till 30 minutes after the last switch,
+ * and this says when it builds. So it waits 45 minutes.
  *
  * The --vercel way:
  * Vercel reports each build to GitHub's PUBLIC commit-status API, so this needs no login, no token and no extra tool:
@@ -35,7 +37,7 @@ const MAX_FAILURES_IN_A_ROW = 3;
 const args = process.argv.slice(2);
 const viaVercel = args.includes('--vercel');
 const timeoutAt = args.indexOf('--timeout');
-const timeoutSeconds = timeoutAt === -1 ? (viaVercel ? 600 : 900) : Number(args[timeoutAt + 1]);
+const timeoutSeconds = timeoutAt === -1 ? (viaVercel ? 600 : 2700) : Number(args[timeoutAt + 1]);
 const SITE_VERSION = process.env.DEPLOY_STATUS_URL ?? 'https://debaser.site/api/version';
 // DEPLOY_STATUS_PC_DIR and DEPLOY_STATUS_ASK only for proving the rebuild asks (scratch/deploy-status test, 2026-12-04):
 // a fake host folder, and a command run in place of `schtasks /Run /TN DebaserUpdate`, so a test never touches the real ones.
@@ -115,6 +117,16 @@ async function waitForSite(sha) {
   let failures = 0;
   let lastAsk = -Infinity;
   let saidLock = false;
+  let saidBundle = '';
+  // The self-update's own note while it waits for its bundle (none from an older one).
+  const bundleUntil = () => {
+    try {
+      const { until } = JSON.parse(readFileSync(require('node:path').join(PC_DIR, 'logs', 'bundle-wait.json'), 'utf8'));
+      return Date.parse(until) > Date.now() ? new Date(until).toISOString().slice(11, 16) : '';
+    } catch {
+      return '';
+    }
+  };
   const lockAge = () => {
     try {
       return Date.now() - statSync(PC_LOCK).mtimeMs;
@@ -145,8 +157,11 @@ async function waitForSite(sha) {
     if (existsSync(PC_STATUS) && !(served && contains(served, sha))) {
       const lock = lockAge();
       if (lock !== null && lock < LOCK_STALE_MS) {
-        if (!saidLock) console.log('a build is running on the PC (update.lock): asking again when it ends');
-        saidLock = true;
+        const at = bundleUntil();
+        if (at && at !== saidBundle) console.log(`waits for the bundle, builds at ${at}Z (the file bundle.now beside self-update.cjs lets it go at once: for a mend of something broken, on the coordinator's word)`);
+        else if (!at && !saidLock) console.log('a build is running on the PC (update.lock): asking again when it ends');
+        saidBundle = at || saidBundle;
+        saidLock = !at;
       } else if (Date.now() - lastAsk >= ASK_AGAIN_MS) {
         lastAsk = Date.now();
         saidLock = false;

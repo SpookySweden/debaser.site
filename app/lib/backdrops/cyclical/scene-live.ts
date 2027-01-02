@@ -1,10 +1,14 @@
 import { STAGES, type Place, type Stage } from './fate';
 import { SUNS_LIVE } from '../starfieldplus/sun-now';
-import type { SavedBody } from './scenes';
+import { RAIL_NUMBERS, type SavedBody } from './scenes';
 import { LAYOUT_VERSION } from './layout';
 import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/sim';
-import { MOST_SYSTEMS } from '../starfieldplus/universe';
+import { MOST_SYSTEMS, type Orbit } from '../starfieldplus/universe';
+import { lookIn, looksOut, readLook, readRail, resetLooks, type KeptLook } from '../starfieldplus/edits';
+import { bodiesOf } from '../starfieldplus/layers';
+import { onTheirRails } from '../starfieldplus/loose';
+import { bookIn, booksOut, clearBooks, readMade, type KeptBook } from './edit-model';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
 /**
@@ -38,6 +42,12 @@ export type SavedGalaxy = {
    * under the first layout.
    */
   layout: number;
+  /**
+   * BODY EDITOR B10: what was set on bodies that are still on their rails (and, of a system off them, what had been before), and each card's book of it. One saved before 2 January 2027 has neither: what is set there
+   * now stays. One that has them is the whole truth: whatever else was set in that galaxy since goes back to as made.
+   */
+  edits?: KeptLook[];
+  books?: KeptBook[];
 };
 
 /** A scene's `sky`: where the web's camera is, and the galaxy when the scene is in one. */
@@ -57,14 +67,25 @@ const MOONS = 4096;
 export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: SavedBody[]; at: number } {
   const bodies: SavedBody[] = [];
   const index = new Map<Free, number>();
+  const order: Free[] = [];
   let at = -1;
   for (const f of sb.free) {
     if (!f.alive) continue;
     const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat, ...(f.of === undefined ? {} : { tag: f.of }), ...(f.part === undefined ? {} : { part: (f.part.k * 16 + f.part.p + 1) * MOONS + f.part.m + 1 }) };
     if (!Object.values(body).every(isNum)) continue;
+    if (f.look !== undefined) Object.assign(body, { look: { ...f.look } });
     if (f === find) at = bodies.length;
     bodies.push(body);
+    order.push(f);
     index.set(f, bodies.length - 1);
+  }
+  // BODY EDITOR B10: one kept on its orbit beside a loose one stays on it, round the one it goes round.
+  for (const [f, i] of index) {
+    if (f.rail === undefined) continue;
+    const round = bodies.findIndex((_, j) => order[j].id !== undefined && order[j].id === f.railOf);
+    const { a, e, px, py, pz, qx, qy, qz, m0, n } = f.rail;
+    const rail = [a, e, px, py, pz, qx, qy, qz, m0, n, f.railAt, f.railM, f.railBy];
+    if (round >= 0 && rail.every(isNum)) Object.assign(bodies[i], { rail, round });
   }
   // MOON HOLD: a held moon keeps its planet (`moonOf`, its place in this list) and its system (`held`, on each body of it).
   const moons = heldMoons(sb);
@@ -95,6 +116,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
     if (row.every(isNum) && (how !== WHOLE || sb.grown[k] !== 1 || row.slice(1, 7).some((v) => v !== 0))) systems.push(row);
   }
   const visit = galaxy.visit;
+  const [edits, books] = onTheirRails(galaxy, () => [looksOut(galaxy.systems), booksOut(galaxy.systems)]);
   return {
     t: galaxy.simRate === undefined ? galaxy.t : galaxy.simT,
     day: galaxy.clock - galaxy.heldClock,
@@ -106,6 +128,8 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
     systems,
     moving: sb.moving.slice(),
     layout: LAYOUT_VERSION,
+    edits,
+    books,
   };
 }
 
@@ -138,6 +162,9 @@ function readGalaxy(raw: unknown): SavedGalaxy | null {
     systems: Array.isArray(raw.systems) ? raw.systems.filter((row): row is number[] => Array.isArray(row) && row.length === 9 && row.every(isNum)) : [],
     moving: Array.isArray(raw.moving) ? raw.moving.filter(isNum) : [],
     layout: whole(raw.layout, 1, Infinity) ? raw.layout : 1,
+    // (Each row is read by what sets it: `lookIn`, `bookIn`.)
+    ...(Array.isArray(raw.edits) ? { edits: raw.edits as KeptLook[] } : {}),
+    ...(Array.isArray(raw.books) ? { books: raw.books as KeptBook[] } : {}),
   };
 }
 
@@ -155,6 +182,29 @@ function readBody(raw: unknown): Free | null {
   return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, ...(whole(raw.tag, 0, MOST_SYSTEMS * 16) ? { of: raw.tag } : {}), ...(whole(raw.part, 0, MOST_SYSTEMS * 16 * MOONS) ? { part: { k: Math.floor(raw.part / MOONS / 16), p: (Math.floor(raw.part / MOONS) % 16) - 1, m: (raw.part % MOONS) - 1 } } : {}), lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
 }
 
+/** What was set on the rails of `galaxy`'s systems set again, on systems as the universe made them: the same however often it is done, and whatever was set on them since. */
+function putEdits(galaxy: StarState, { edits, books = [] }: SavedGalaxy): void {
+  if (edits === undefined) return;
+  const { systems } = galaxy;
+  onTheirRails(galaxy, () => {
+    resetLooks(systems);
+    clearBooks(systems);
+    // (Read as made before anything is put on them, or a card opened later would take the edit for the universe's own work.)
+    const all = bodiesOf(systems);
+    for (const k of new Set([...edits, ...books].map((row) => (isPlain(row) ? row.k : undefined)))) if (whole(k, 0, systems.length)) readMade(systems, all, k);
+    for (const row of edits) lookIn(systems, row);
+    for (const row of books) bookIn(systems, row);
+  });
+}
+
+/** BODY EDITOR B10: body `f` on the orbit it was saved on (`SavedBody.rail`), round `round`. */
+function railIn(f: Free, raw: unknown, round: Free): void {
+  if (!Array.isArray(raw) || raw.length !== RAIL_NUMBERS || !raw.every(isNum) || round === f) return;
+  const [a, e, px, py, pz, qx, qy, qz, m0, n, at, m, by] = raw as number[];
+  const rail: Orbit | null = readRail({ a, e, px, py, pz, qx, qy, qz, m0, n });
+  if (rail !== null && m > 0 && by > 0) Object.assign(f, { rail, railAt: at, railM: m, railBy: by, railOf: round.id });
+}
+
 /**
  * What was saved put into a galaxy just made: its time, its systems, what was added (the room grows to hold it all). The
  * body the camera is held on is answered, when there is one.
@@ -162,6 +212,7 @@ function readBody(raw: unknown): Free | null {
 export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown): Free | null {
   const sb = galaxy.sb;
   const count = galaxy.systems.length;
+  putEdits(galaxy, saved);
   galaxy.t = saved.t;
   galaxy.simT = saved.t;
   // (ONE WORLD CLOCK: its days and weather with it; one saved before had none of its own, and takes its orbits'.)
@@ -189,6 +240,15 @@ export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown):
   const raws: unknown[] = !stranded && Array.isArray(bodies) ? bodies.slice(0, MOST_FREE_EVER) : [];
   const list = raws.map(readBody);
   sb.free = list.filter((body): body is Free => body !== null);
+  // (Each with a number of its own, as `addFree` gives: by it a kept one finds what it goes round, and a card its body after a rewind.)
+  for (const f of sb.free) f.id = sb.nextId = (sb.nextId ?? 1) + 1;
+  raws.forEach((raw, i) => {
+    const f = list[i];
+    if (f === null || !isPlain(raw)) return;
+    if (raw.look !== undefined) f.look = readLook(raw.look);
+    const round = whole(raw.round, 0, list.length) ? list[raw.round] : null;
+    if (round !== null) railIn(f, raw.rail, round);
+  });
   // MOON HOLD: the moons saved held by their planet are held again (`moonOf` the planet's place, `held` the system).
   raws.forEach((raw, i) => {
     const moon = list[i];

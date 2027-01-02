@@ -9,6 +9,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { cardRenderUrl, cardStripUrl, plainCardText, type CardFact, type CardIndex } from '../lib/cardbot/hearthstone/card-facts';
+import { loadCounts } from '../lib/cardbot/counts/load';
+import { adviseHand, guessDecks, nearestDeck, type CountedTable, type DeckGuess, type ToCome } from '../lib/cardbot/counts/table';
+import { chanceLine, guessLine, guessPercent, likeWords, openingHand, pointsWords, sourceWords, theirOwn, WORD } from '../lib/cardbot/counts/words';
 import { loadCards, refreshForUnknown } from '../lib/cardbot/hearthstone/cards';
 import { decodeDeck, deckClass } from '../lib/cardbot/hearthstone/deck';
 import { classWord } from '../lib/cardbot/hearthstone/enums';
@@ -180,6 +183,91 @@ function YourDeck({ match, index, playing, point }: { match: MatchView; index: C
   );
 }
 
+/**
+ * KEEP OR THROW (SPEC-cardbot.md, "The counted games"): while you choose your opening hand, each card with whether this deck
+ * won more or less often with it in the starting hand, in other players' games against this class.
+ */
+function KeepOrThrow({ match, index, playing, table, against }: { match: MatchView; index: CardIndex | null; playing: Playing | null; table: CountedTable | null; against: string | null }) {
+  const hand = openingHand(match);
+  const near = useMemo(() => {
+    const deck = playing ? decodeDeck(playing.code) : null;
+    if (!deck || !index || !table) return null;
+    const list = new Map<string, number>();
+    for (const card of deck.cards) {
+      const name = index.byDbf.get(card.dbfId)?.name;
+      if (name) list.set(name, (list.get(name) ?? 0) + card.count);
+    }
+    return nearestDeck(table, deckClass(deck, index), list);
+  }, [playing, index, table]);
+  if (hand.length === 0) return null;
+  const nameOf = (id: string) => index?.byId.get(id)?.name ?? id;
+  const game = { against, first: match.you.first };
+  return (
+    <section className="flex flex-col" aria-label="Keep or throw" data-cardbot-keep={near ? near.deck.name : ''}>
+      <h2 className={HEAD}>KEEP OR THROW{against ? ` · AGAINST ${classWord(against)}` : ''}</h2>
+      {!playing ? (
+        <p className="text-label text-ink">PICK THE DECK YOU ARE PLAYING IN DECKS (PLAY NEXT) TO SEE WHICH CARDS TO KEEP.</p>
+      ) : !table || !index ? (
+        <p className="text-label text-ink">NO COUNTED GAMES FOR THIS FORMAT JUST NOW.</p>
+      ) : !near ? (
+        <p className="text-label text-ink">NO KNOWN DECK IS LIKE YOURS, SO NOTHING CAN BE SAID ABOUT ITS OPENING HAND.</p>
+      ) : (
+        <>
+          <ul className="flex flex-col">
+            {adviseHand(table, near.deck, hand.map(nameOf), game).map((row, at) => (
+              <li key={`${hand[at]}-${at}`} className="rule-pixel flex h-7 items-center gap-2 pr-1 text-label text-ink" data-cardbot-advice={row.word} data-card-id={hand[at]}>
+                <span className={`w-24 shrink-0 px-1 text-center ${row.word === 'KEEP' ? 'bg-sun text-ink-plate' : row.word === 'THROW' ? 'bg-ena text-ink-bar' : ''}`}>{WORD[row.word]}</span>
+                <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                <Strip cardId={hand[at]} />
+                <span className="w-12 shrink-0 text-right tabular-nums">{pointsWords(row)}</span>
+                <span className="w-24 shrink-0 text-right tabular-nums text-ink-quiet">{row.kept === null ? '' : `KEPT ${Math.round(100 * row.kept)} %`}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-label text-ink">{chanceLine(table, near, game)}</p>
+          <p className={SMALL_PRINT}>
+            +4.0: FOUR GAMES IN 100 MORE WON WITH IT IN THE STARTING HAND. KEPT: BY OTHER PLAYERS. {likeWords(near)} {sourceWords(table)}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+type Guess = { decks: DeckGuess[]; toCome: ToCome[] };
+
+/** WHAT THEY PROBABLY PLAY, in the opponent's part: the known deck their own cards so far fit best, and its cards not seen yet. Always a guess, and said so. */
+function Probably({ guess, index, table, point }: { guess: Guess | null; index: CardIndex | null; table: CountedTable | null; point: (p: Pointed) => void }) {
+  const stops = useRowStop(guess?.toCome.map((card) => card.id) ?? []);
+  if (!guess || !table) return null;
+  const [first] = guess.decks;
+  return (
+    <div className="flex flex-col py-1" data-cardbot-probably={first.deck?.name ?? 'NO KNOWN DECK'}>
+      <p className="text-label text-ink">{guessLine(guess.decks)}</p>
+      {first.deck === null || guess.toCome.length === 0 ? null : (
+        <>
+          <p className={SMALL_PRINT}>LIKELY IN THEIR DECK, NOT SEEN YET</p>
+          <ul className="flex flex-col" {...stops.list}>
+            {guess.toCome.map((card) => (
+              <li
+                key={card.id}
+                {...pointProps(card.id, index, point, stops.row(card.id))}
+                className="rule-pixel flex h-7 items-center gap-2 pr-1 text-label text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
+                data-cardbot-to-come={card.name}
+              >
+                <span className="min-w-0 flex-1 truncate">{card.name}</span>
+                <Strip cardId={card.id} />
+                <span className="w-12 shrink-0 text-right tabular-nums">{guessPercent(card.chance)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className={SMALL_PRINT}>A GUESS FROM THEIR CARDS SO FAR. {sourceWords(table)}</p>
+    </div>
+  );
+}
+
 function SeenLine({ seen, name, index, point, stop }: { seen: Seen; name: NameOf; index: CardIndex | null; point: (p: Pointed) => void; stop: RowStop }) {
   return (
     <li
@@ -194,10 +282,9 @@ function SeenLine({ seen, name, index, point, stop }: { seen: Seen; name: NameOf
   );
 }
 
-function Opponent({ match, index, name, point }: { match: MatchView; index: CardIndex | null; name: NameOf; point: (p: Pointed) => void }) {
+function Opponent({ match, index, name, point, cls, table, guess }: { match: MatchView; index: CardIndex | null; name: NameOf; point: (p: Pointed) => void; cls: string | null; table: CountedTable | null; guess: Guess | null }) {
   const o = match.opponent;
   const hand = useRowStop(pointable(o.knownInHand));
-  const cls = o.cls ?? (o.hero ? (index?.byId.get(o.hero)?.cardClass ?? null) : null);
   return (
     <section className="flex flex-col" aria-label="Opponent" data-cardbot-opponent>
       <h2 className={HEAD} data-cardbot-opponent-counts={`${o.hand}/${o.deck}`}>
@@ -208,6 +295,7 @@ function Opponent({ match, index, name, point }: { match: MatchView; index: Card
           {o.startingUnseen} OF THEIR {o.startingSize} STARTING CARDS STILL IN THEIR DECK UNSEEN
         </p>
       ) : null}
+      <Probably guess={guess} index={index} table={table} point={point} />
       {o.knownInHand.length > 0 ? (
         <div className="flex flex-col py-1" data-cardbot-known-in-hand={o.knownInHand.length}>
           <p className="text-label text-ink">KNOWN IN HAND</p>
@@ -244,6 +332,17 @@ export default function CardBotMatch({ match, compact = false }: { match: MatchV
   const [index, setIndex] = useState<CardIndex | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [pointed, setPointed] = useState<Pointed>(null);
+  const [table, setTable] = useState<CountedTable | null>(null);
+
+  // The counted games of the format the picked deck is for (not of the log's: nothing read there is told to anybody).
+  const wanted = useMemo(() => (playing ? decodeDeck(playing.code)?.format : undefined) ?? 'STANDARD', [playing]);
+  useEffect(() => {
+    let live = true;
+    loadCounts(wanted).then((got) => live && setTable(got));
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
 
   useEffect(() => {
     let live = true;
@@ -262,7 +361,7 @@ export default function CardBotMatch({ match, compact = false }: { match: MatchV
   }, [match]);
 
   // A card newer than the kept card data: ask HearthstoneJSON again, once per visit (cards.ts).
-  const ids = [match.you.hero, match.opponent.hero, ...match.opponent.seen.map((s) => s.card), ...match.you.deck.namedInDeck];
+  const ids = [...openingHand(match), match.you.hero, match.opponent.hero, ...match.opponent.seen.map((s) => s.card), ...match.you.deck.namedInDeck];
   const unknownCard = index !== null && ids.some((id) => id !== null && !index.byId.has(id));
   useEffect(() => {
     if (!unknownCard) return;
@@ -284,6 +383,14 @@ export default function CardBotMatch({ match, compact = false }: { match: MatchV
   );
 
   const result = match.over && match.result ? match.result : null;
+  const theirClass = match.opponent.cls ?? (match.opponent.hero ? (index?.byId.get(match.opponent.hero)?.cardClass ?? null) : null);
+  // Figures of one format say nothing about another.
+  const counts = table !== null && (match.format === null || match.format === table.format) ? table : null;
+  const { seen, knownInHand } = match.opponent;
+  const guess = useMemo(
+    () => (counts && index && theirClass && !match.over ? guessDecks(counts, theirClass, theirOwn([...seen, ...knownInHand], (id) => index.byId.get(id)?.name ?? null)) : null),
+    [counts, index, theirClass, match.over, seen, knownInHand],
+  );
   return (
     <div className="flex flex-col gap-2" data-cardbot-match={match.over ? 'over' : 'playing'}>
       <p className="flex flex-wrap items-center gap-2 text-label text-ink" data-cardbot-match-line>
@@ -294,11 +401,18 @@ export default function CardBotMatch({ match, compact = false }: { match: MatchV
           </span>
         ) : null}
       </p>
+      {/* The guess at a glance, above the long lists; its line is there from the start, so nothing jumps when it comes. */}
+      {match.tracked && !match.over && counts && theirClass ? (
+        <p className="text-label text-ink" data-cardbot-guess-line>
+          {classWord(theirClass)}: {guess ? guessLine(guess.decks) : 'NO CARD OF THEIRS SEEN YET'}
+        </p>
+      ) : null}
       {match.tracked ? (
         <div className={compact ? 'flex flex-col gap-2' : 'flex flex-col gap-2 md:flex-row'}>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <KeepOrThrow match={match} index={index} playing={playing} table={counts} against={theirClass} />
             <YourDeck match={match} index={index} playing={playing} point={setPointed} />
-            <Opponent match={match} index={index} name={name} point={setPointed} />
+            <Opponent match={match} index={index} name={name} point={setPointed} cls={theirClass} table={counts} guess={guess} />
           </div>
           {compact ? null : (
             <aside className="hidden w-48 shrink-0 md:block" aria-label="The card pointed at">

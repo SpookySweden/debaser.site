@@ -39,6 +39,7 @@ const PLANTS = {
   passed: ['whole-grains.ts', 'if (away < LAW.passed * far) continue;', 'if (away < 0.12) continue;', 'into'],
   undark: ['whole-journey.ts', '2 ** -out.iris, dark: swallowed, light: shines', '2 ** -out.iris, light: shines', 'into'],
   stares: ['whole-journey.ts', 'out.iris = Math.min(PACE.closed,', 'out.iris = 0 * Math.min(PACE.closed,', 'into'],
+  stale: ['whole-matter.ts', 'const thick = Math.max(0,', 'const thick = Math.max(1,', 'keep'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
@@ -449,6 +450,13 @@ claim('hour', () => {
   const said = [];
   for (const f of [0.1, 0.2, 0.25, 0.3, 0.33, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.84]) { s.at(f); s.step(2); said.push(`${Math.round(f * 60)}:00 ${s.state.cosmos.rails.frictionNow.toFixed(2)}/${s.state.cosmos.rails.potentialLeft.toFixed(2)}`); }
   console.log(`     burning / left: ${said.join(' · ')}`);
+});
+claim('keep', () => {
+  // What is laid by in a browser is shown there for good: so whoever changes what is made of a file has to give it another number (`whole-keep.ts`).
+  const { MADE } = e.lib('cyclical/whole-keep.ts'), M = e.lib('cyclical/whole-matter.ts'), sum = require('node:crypto').createHash('sha1'), cloth = M.matterOf(boxOf(24, 0, 5)), points = P.strew(boxOf(24, 0, 5));
+  for (const list of [cloth.home, cloth.which, cloth.dots, cloth.pieces, points.at, points.thick, points.share, points.hot]) sum.update(Buffer.from(list.buffer, list.byteOffset, list.byteLength));
+  const of = `${sum.digest('hex').slice(0, 12)} ${Object.keys(cloth).sort().join()}`;
+  assert.equal(of, MADE.of, `what is made of a file is another than the one numbered ${MADE.as}: give MADE.as the next number, and MADE.of: ${of}`);
 });
 claim('file', () => {
   assert.equal(P.readTable(new ArrayBuffer(10)), null);

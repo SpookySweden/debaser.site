@@ -97,7 +97,7 @@ ok('the lines sit among the comments in time order, as plain text, with where in
 });
 
 ok("a first line over a result files its thread: an account's, in a room with the switch on, only when there is none", () => {
-  const room = read('app/components/WatchRoom.tsx');
+  const room = read('app/components/use-room-say.ts');
   const fileIt = room.slice(room.indexOf('function fileDiscussThread'), room.indexOf('async function send('));
   assert.ok(fileIt.includes("if (identity?.kind !== 'account' || identity.id !== speakerId || read.room.chatOnDiscuss === false) return;"));
   assert.ok(fileIt.includes('if (forum.threadForAnchor(anchor) !== undefined) return;'));
