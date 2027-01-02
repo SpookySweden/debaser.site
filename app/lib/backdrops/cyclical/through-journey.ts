@@ -3,7 +3,8 @@ import type { Values } from '../knobs';
 import { BALL, ballAt } from './ball';
 import { cycleAt, ease, PINNED } from './cycle';
 import { OPENING, pourOf } from './darkmatter';
-import type { OmegaState } from './dive';
+import { galaxyCameraOf } from '../starfieldplus/whereabouts';
+import { TO_MIDDLE, type OmegaState } from './dive';
 import { heaviestOf } from './drawing-in';
 import { HOLE, holeInto, hash, H, W } from './rails';
 import { cycleMs } from './sandbox';
@@ -89,6 +90,13 @@ function setBeside(state: OmegaState, way: Way): void {
   holeInto(cycle, h, SOUP.from);
   state.stay = { n: cosmos.n - 1, hole: -1, x: ((HOLE.x % W) + W) % W, y: ((HOLE.y % H) + H) % H, dot: -1, of: null, at: CYCLICAL_CLOCK.now() };
   way.tries += 1;
+}
+
+/** The opening comes from straight ahead, wherever that is as one begins: in the black there was nothing to look at, so this is no turn. */
+function faceIt({ galaxy }: OmegaState): void {
+  if (galaxy === null) return;
+  const { fx, fy, fz } = galaxyCameraOf(galaxy);
+  TO_MIDDLE.set(galaxy, { x: fx, y: fy, z: fz });
 }
 
 /** Everybody's line again, at everybody's moment: the whole map, out of the black. */
@@ -184,6 +192,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   const below = THROUGH.line < 0;
   if (way.at === 'black') {
     if (below ? out : into) return goHome(state, way, values, env);
+    faceIt(state);
     Object.assign(way, { at: 'out', to: CROSSING.notch });
   } else way.to = Math.max(0, way.to + (out ? CROSSING.notch : -CROSSING.notch));
   if (env.still === true) step(state, values, env);

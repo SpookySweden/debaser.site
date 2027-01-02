@@ -3,6 +3,7 @@
  *   1. LAW: the black ball and the bent light are what a ray followed step by step gives, half the sky is black at one and a half half-widths, and what lies somewhere is met where its light comes from.
  *   2. BLACK: one begins in the black, at 0:00, and there it stays black and 0:00 whatever one presses, until one rolls.
  *   3. OUT: rolled out the eye only gets farther and the hour later; there are pictures with much black and much light; then the ball is gone, and the picture after it is the one before but for a few cells.
+ *      And the ball stands in the middle of the picture, whatever lies on the page and wherever the pointer is.
  *   4. EARLIER: rolled back in the hour goes back, to 0:00 in the black; the same way once more, and one is home.
  *   5. HOME: by W too; then it is everybody's line, moment and picture, cell for cell, and nothing of the other line's galaxies is kept.
  *   6. BELOW: in the line below one rolls in, and there is no ball.
@@ -21,6 +22,7 @@ const PLANTS = {
   'the black has an hour': ['through-journey.ts', "if (way.at === 'out') {\n    way.f += went;", "way.f += went;\n  if (way.at === 'out') {", /BLACK/],
   'the hour does not go back': ['through-journey.ts', 'way.f *= hourAt(way.q) / hourAt(was);', 'way.f *= 1;', /EARLIER/],
   'the ball never closes': ['through-journey.ts', "if (way.at === 'out' && (way.q >= CROSSING.all", "if (way.at === 'out' && (way.q >= 2 * CROSSING.all", /OUT/],
+  'the ball wherever it falls': ['through-journey.ts', '    faceIt(state);\n', '', /OUT/],
   'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n', '', /HOME/],
   'home at the tab\'s own hour': ['through-journey.ts', '  PINNED.by = null;\n', '', /HOME/],
   'the other line\'s things kept': ['through-journey.ts', '  state.cosmos.cycle = { ...state.cosmos.cycle };\n', '', /HOME/],
@@ -140,6 +142,19 @@ claim('3 OUT', () => {
   const cells = differ(last, after);
   assert.ok(cells < 0.05 * after.length, `at its end ${cells} of ${after.length} cells leap`);
   assert.ok(f < c.e.lib('cyclical/soup.ts').SOUP.from, 'the soup has begun');
+  const aside = [];
+  for (const [n, change] of [[674, {}], [4123, { pointer: { x: 180, y: 80, down: false }, solids: [{ x0: 3, y0: 120, x1: 120, y1: 158 }, { x0: 0, y0: 162, x1: 320, y1: 180 }] }]]) {
+    const d = tab({ n });
+    Object.assign(d.env, change);
+    d.step(200);
+    for (let k = 0; k < 40 && d.way().q < 11.6; k += 1) { d.act('wheel-out'); d.step(8); }
+    const px = d.draw();
+    let [x, y, many] = [0, 0, 0];
+    for (let i = 0; i < px.length; i += 1) if (px[i] === BLACK) { x += i % 320; y += Math.floor(i / 320); many += 1; }
+    assert.ok(many > 300, `universe ${n}: no ball in the picture`);
+    aside.push(Math.hypot(x / many - 159.5, y / many - 89.5));
+  }
+  assert.ok(Math.max(...aside) < 12, `the ball stands ${aside.map((v) => v.toFixed(0))} cells off the middle`);
   return `${rolls} rolls, ${(f * 60).toFixed(1)} minutes of the hour; at the end ${((100 * cells) / after.length).toFixed(1)} in 100 cells change`;
 });
 claim('4 EARLIER', () => {
