@@ -26,7 +26,7 @@ setTimeout(() => { console.error(`drive-rounds-whole: stopped at its ${MINUTES}-
 const state = (page) => page.evaluate(() => {
   const { game, look } = globalThis.ROUNDS;
   const seen = look();
-  return { map: seen.map, winner: seen.winner, picker: seen.picker, parted: game.parted_at(), again: game.replayed(), players: [0, 1].map((i) => [...seen.player(i).slice(0, 5)]), score: document.getElementById('score').innerText, says: document.getElementById('says').textContent };
+  return { map: seen.map, winner: seen.winner, picker: seen.picker, parted: game.parted_at(), again: game.replayed(), players: [0, 1].map((i) => [...seen.player(i).slice(0, 5)]), score: [...document.querySelectorAll('#score span')].map((one) => one.getAttribute('aria-label') ?? [...one.children].map((card) => card.dataset.name).join(', ')).join(' '), says: document.getElementById('says').textContent };
 });
 
 /** Plays one side until somebody has won, or the line breaks. */
