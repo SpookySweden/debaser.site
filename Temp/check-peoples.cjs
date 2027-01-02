@@ -64,7 +64,7 @@ claim(2, 'the rows are what was promised', () => {
   let most = 0;
   told.forEach((h, i) => {
     for (const list of LISTS) {
-      let last = 0;
+      let last = -Infinity;
       for (const r of h[list]) {
         assert.ok(r.from >= last && r.to > r.from - 1e-9 && Number.isInteger(r.from), `${list}: in order, and no row ends before it begins`);
         assert.ok(r.cause >= 0 && r.cause < h.causes.length, `${list}: every row has its cause`);
@@ -75,7 +75,7 @@ claim(2, 'the rows are what was promised', () => {
     h.causes.forEach((c, k) => assert.ok(c.because < k && c.because >= -1 && F.CAUSE_KINDS.includes(c.kind) && c.much >= 0 && c.much <= 1, 'a cause behind another is an earlier row'));
     const until = new Map();
     for (const r of h.holds) {
-      assert.ok((until.get(r.sun) ?? 0) <= r.from, 'one holder a sun at a time');
+      assert.ok((until.get(r.sun) ?? -Infinity) <= r.from, 'one holder a sun at a time');
       until.set(r.sun, r.to);
     }
     const lanes = new Set(galaxies[i].lanes.map((l) => Math.min(l.a, l.b) * 4096 + Math.max(l.a, l.b)));

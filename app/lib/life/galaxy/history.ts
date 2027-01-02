@@ -1,9 +1,9 @@
 import { approach } from '../core/sim/brainMath';
-import { log, sin } from '../core/sim/steady';
+import { exp, log, sin } from '../core/sim/steady';
 import { childValues, startValues, type Values } from '../core/sim/Values';
 import { seeded } from '../where';
 import { think, regard, prize } from './choose';
-import { CENTURIES, FOOD, GOODS, GROUND, GROW, HEART, KNOW, ONE, PART, ROOM, SICK, SWING, TEMPER, TIME, WAKE, WAR, WORKS } from './laws';
+import { BEFORE, CENTURIES, FOOD, GOODS, GROUND, GROW, HEART, KNOW, ONE, PART, ROOM, SICK, SWING, TEMPER, TIME, WAKE, WAR, WORKS } from './laws';
 import { across, DARK, realmOf, type GalaxyFacts } from './realm';
 import {
   arms, because, begin, clamp01, deed, end, endFront, endWar, goodsOf, HARD, hungerOf, layWaste, leaveWithin, makeWar, meet, opinion, reachOf, remember, setHolder, setLight, shareOf, swingAt, VALUES, type Campaign, type Folk, type State,
@@ -73,7 +73,7 @@ function wakings(s: State, mean: number, turns: Int32Array): void {
     if (s.ripe[k] < s.wants[k]) continue;
     s.ripe[k] = 0;
     turns[k] += 1;
-    s.wants[k] = 0.4 + patience(s, k, turns[k]);
+    s.wants[k] = patience(s, k, turns[k]);
     const { values, by } = temper(s, k, `${s.realm.seed}|${k}|${turns[k]}`);
     const kind: CauseKind = relic >= 0 ? 'woke-by-works' : s.passes[k] > 0 ? 'woke-by-traffic' : 'woke';
     const cause = because(s, kind, { sun: k, whom: by >= 0 ? s.out.works[by].people : -1, much: 1, because: by >= 0 ? s.out.works[by].cause : -1 });
@@ -482,19 +482,24 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
     out: { seed: galaxy.seed, from, years, peoples: [], holds: [], ways: [], wars: [], lights: [], within: [], bonds: [], closed: [], works: [], burnt: [], causes: [] },
     folk: [], live: [], owner: new Int16Array(n).fill(-1), numbers: new Float64Array(n), room: new Float64Array(n).fill(0.02), ground: new Float64Array(n).fill(1), swing: new Float64Array(n).fill(1), youngAt: new Int16Array(n).fill(-1),
     hold: new Int32Array(n).fill(-1), light: new Int32Array(n).fill(-1), burnt: new Int32Array(n).fill(-1), way: new Int32Array(realm.ways.length).fill(-1), works: realm.places.map(() => []),
-    ripe: new Float64Array(n), wants: new Float64Array(n).fill(Infinity), passes: new Float64Array(n), parties: [], bonds: new Set(), passing: null, campaigns: [], sick: new Map(), spared: new Float64Array(n), met: new Map(), closed: new Map(), ground_: 0, names: new Map(), picked: ask.picked,
+    ripe: new Float64Array(n), wants: new Float64Array(n).fill(Infinity), passes: new Float64Array(n), parties: [], bonds: new Set(), passing: null, campaigns: [], sick: new Map(), spared: new Float64Array(n).fill(-Infinity), met: new Map(), closed: new Map(), ground_: 0, names: new Map(), picked: ask.picked,
   };
-  // Each green world is somewhere on its way to minds, one that has been green for long anywhere, one newly green at its beginning.
   const turns = new Int32Array(n);
+  const were: { k: number; late: number }[] = [];
   for (let k = 0; k < n; k += 1) {
     const p = realm.places[k];
     if (p.green <= 0) continue;
     s.wants[k] = patience(s, k, 0);
-    s.ripe[k] = s.wants[k] * p.long * seeded(p.seed, 30);
+    // (Had somebody woken here before one looks? The same chance, over all its green years.)
+    if (seeded(p.seed, 31) < 1 - exp((-p.ready * p.greenFor) / mean)) were.push({ k, late: seeded(p.seed, 32) });
   }
-  const steps = Math.floor(years / TIME.step);
+  // Of many, those whose own numbers come first; each wakes in its own year.
+  were.sort((a, b) => a.late - b.late || a.k - b.k);
+  were.slice(0, BEFORE.most).forEach(({ k }, i) => (s.ripe[k] = s.wants[k] - (((i / BEFORE.most) * BEFORE.apart) / mean) * realm.places[k].ready));
+  const from_ = were.length > 0 ? -BEFORE.years : 0;
+  const steps = Math.floor((years - from_) / TIME.step);
   for (let i = 0; i < steps; i += 1) {
-    s.year = i * TIME.step;
+    s.year = from_ + i * TIME.step;
     if (s.year % SWING.every === 0) skies(s);
     if (s.year % WAKE.every === 0) wakings(s, mean, turns);
     if (s.year % SICK.every === 0) sickness(s);
@@ -517,8 +522,8 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
 /** What only happened in somebody's head, and led to nothing, is let go: the causes that no row and no other cause points at, but for those that are deeds themselves. */
 const DEEDS: ReadonlySet<CauseKind> = new Set<CauseKind>(['gift', 'refused', 'raid', 'word-broken', 'opened', 'taken', 'burnt', 'refuge', 'beaten-to-it', 'shut-out', 'lost-goods', 'cooled', 'sickness', 'forgot']);
 function told(all: PeoplesHistory): PeoplesHistory {
-  // (A row that ended in the year it began held for nobody.)
-  const lasted = <T extends { from: number; to: number }>(list: T[]): T[] => list.filter((r) => r.to > r.from);
+  // (A row that ended in the year it began held for nobody; what was over before year 0 is not told, but for who they were and what they built.)
+  const lasted = <T extends { from: number; to: number }>(list: T[]): T[] => list.filter((r) => r.to > r.from && r.to > 0);
   const h: PeoplesHistory = {
     ...all, holds: lasted(all.holds), ways: lasted(all.ways), lights: lasted(all.lights), within: lasted(all.within), bonds: lasted(all.bonds), closed: lasted(all.closed), works: all.works, burnt: lasted(all.burnt),
     wars: lasted(all.wars).map((w) => ({ ...w, fronts: lasted(w.fronts) })),

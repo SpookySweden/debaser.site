@@ -13,11 +13,19 @@ export const CENTURIES = TIME.step / 100;
  * WAKING. What brings minds about on a green world: how long it has been green (`settled` years are enough), how many ways of living it
  * offers (coasts: neither all land nor all sea), a moon that keeps its seasons steady; and old works near by, or the goods of others
  * passing in its sky, wake it sooner (`works`, `traffic` times). On a world with many ways of living a second people may wake beside the first
- * (`beside`). CHOSEN, not known, is the one number `mean`: the years the best of worlds needs. `where.ts` lets worlds go green over 150 million
+ * (`beside`). Minds may come at any time: it is a chance, the same every year, not a date. CHOSEN, not known, is the one number `mean`: how long
+ * the best of worlds waits for them, on the mean. `where.ts` lets worlds go green over 150 million
  * years; with a wait as long as that, hardly two peoples would ever meet. Nobody is made to wake: where few worlds are green, or none has been so
  * for long, a galaxy may stay silent.
  */
 export const WAKE = { mean: 450_000, settled: 100e6, moon: 1.5, coasts: 0.65, works: 2.5, traffic: 2, held: 0.5, beside: 0.5, numbers: 0.02, every: 1_000 } as const;
+
+/**
+ * WHO WAS THERE ALREADY. A galaxy green for long has had minds before one looks: by the same chance, added up over its green years. Then its history is
+ * played from `years` before year 0, from at most `most` of those peoples (after so long it no longer tells how many they were), so that it begins with
+ * their ruins, their grudges and their empty lanes.
+ */
+export const BEFORE = { years: 400_000, most: 6, apart: 100_000 } as const;
 
 /** Light years one travels in a year on a lane: at first, and how much more at its height; a trunk, a trace, the dark beside them. */
 export const PACE = { least: 10, more: 30, trunk: 1.5, trace: 0.5, dark: 0.2, darkReach: 900, darkWays: 3, darkFrom: 0.5 } as const;

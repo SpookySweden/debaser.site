@@ -72,7 +72,9 @@ export function linesOf(n: Names, cast: readonly number[]): Line[] {
   cast.forEach((id) => {
     const p: People = h.peoples[id];
     const inside = h.within.find((w) => w.people === id && w.from === p.from);
-    if (p.parent >= 0) {
+    if (p.from < 0) {
+      if (p.to > 0) add(0, 9.5, `${cap(peopleName(n, id))} have been here for ${yearsWord(-p.from)} already: ${many(size(id, 0), 'sun')} ${size(id, 0) === 1 ? 'is' : 'are'} theirs. A people who ${temperOf(p)}.`, id);
+    } else if (p.parent >= 0) {
       const with_ = size(id, p.from);
       add(p.from, 9, `${with_ > 1 ? `${with_} suns round` : ''} ${sunName(n, p.home)} ${with_ > 1 ? 'part' : 'parts'} from ${peopleName(n, p.parent)}, ${whyLine(n, p.cause, id)}. From now on they are ${peopleName(n, id)}: a people who ${temperOf(p)}.`.trim(), id, p.parent);
     } else if (inside === undefined) add(p.from, 9, `${cap(peopleName(n, id))} wake at ${sunName(n, p.home)}, on ${worldOf(n, p.home)}${h.causes[p.cause].kind === 'woke' ? '' : `, ${whyLine(n, p.cause, id, 1)}`}. A people who ${temperOf(p)}.`, id);
@@ -118,7 +120,7 @@ export function linesOf(n: Names, cast: readonly number[]): Line[] {
     if (c.kind === 'gift' && c.much > 0) add(c.year, 5, `${cap(peopleName(n, c.who))} feed ${peopleName(n, c.whom)} in a hungry time.`, c.who, c.whom);
   });
   for (const b of h.bonds) if (b.kind === 'ally' && of.has(b.sides[0]) && of.has(b.sides[1])) add(b.from, 4.5, `${cap(peopleName(n, b.sides[0]))} and ${peopleName(n, b.sides[1])} give each other their word, ${whyLine(n, b.cause, -1, 1)}.`, ...b.sides);
-  return out.sort((a, b) => a.year - b.year || b.weight - a.weight);
+  return out.filter((l) => l.year >= 0).sort((a, b) => a.year - b.year || b.weight - a.weight);
 }
 function stanceLine(n: Names, stance: string, under: number): string {
   const who = peopleName(n, under);

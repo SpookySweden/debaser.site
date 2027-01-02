@@ -4,7 +4,7 @@
  * systems; a lane is its two suns, the lower first. Rows are sorted by `from`.
  */
 
-/** Years since the history began. Whole numbers. */
+/** Years since the history began. Whole numbers; below 0: before it (an old galaxy is not empty when one begins to look). */
 export type Year = number;
 /** [from, to): it holds at `from`, no longer at `to`. `to` is Infinity while it lasts to the history's end. */
 export type Span = { from: Year; to: Year };
