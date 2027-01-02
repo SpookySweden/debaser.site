@@ -52,3 +52,11 @@ The guess: far and near part because a single orbit in a knot is chance; outside
 
 ## The built map (limit written before the first number, 2 January 2027, 01:20Z)
 `built.cjs`: the places `rails.ts` itself gives with a table (`webPlaceAt`), at 27:00, against the nearest piece of a run twice as fine in every way (the map's sheet, 674 to 679). Limits as ever: middle 3, nine in ten 8 cells of 1/480. And of the galaxies the finer run has on a thread (thickest tenth) at least 80 in 100 stand on one in the same finer field where the built map puts them. Planted: the next universe's table must miss both. 12:00 and 45:00 are not asked.
+
+### Result: the built map holds, 6 of 6
+Off by 1.9 to 2.2 in the middle, 4.8 to 5.8 at nine in ten (3 / 8 allowed); 95 to 96 in 100 on the same thread (80). Planted: 27 / 48, 26 in 100. `off.cjs`: off is main, 88 marks of 88.
+
+## The eating (TAMED, `TRUE_MAP.nears` 0.2; set on 640, 648, 656, 664, looked at on 674 to 679)
+Taken by 30:00, in 100, with the map's own law whole (an earlier "13 to 14 today, 32 to 34 by the table" left THE DRAWING IN out): today 3 to 5; by the table with today's number 25 to 31; with 0.2, 2 to 6. Half are taken by 41 to 43 minutes today and 42 to 44 by the table. HOME, where it is on, keeps its hour to the last digit (`home.cjs`).
+## The words (`eat.cjs --words 1`)
+Nobody is told TAKEN at a minute that isn't so (0 wrong on six universes), and who MEETS stands within 2.4 cells of the other at that minute, as today. 6,100 to 7,000 meetings against 5,100 to 5,700.

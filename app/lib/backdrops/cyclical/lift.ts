@@ -1,6 +1,7 @@
 import { patchIndexOf, placesOf } from './places';
-import { H, W, hash, type Cycle, type RailState } from './rails';
+import { H, W, hash, movesAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { SHEET, wayOn } from './sheet';
+import { heightsOf, momentOf, TRUE_MAP } from './true-map';
 
 /**
  * CYCLICAL OMEGA's web in depth (DIVE part 3; Luke, 2026-12-11: "you really feel yourself going to it and becoming surrounded
@@ -66,10 +67,21 @@ function spread(values: Float32Array, cols: number, rows: number, half: number):
   return from;
 }
 
+/** When the true heights are read (a cycle has one set of them): half way. */
+const HEIGHTS_AT = 0.45;
 /** A cycle's lifts, made once and kept with it (a few milliseconds). */
 export function liftsOf(cycle: Cycle): Lifts {
   const had = kept.get(cycle);
   if (had !== undefined) return had;
+  const by = (cycle as Cycle & Partial<HolePlaces>).true;
+  if (by !== undefined && TRUE_MAP.heights) {
+    // (THE TRUE MAP: as gravity has them, the web's and a galaxy's own in one.)
+    const at = momentOf(by.table, movesAt(cycle.n, HEIGHTS_AT));
+    const lift = heightsOf(by.table, cycle.matter.qx, cycle.matter.qy, W, at);
+    const made = { web: lift, lift, holes: heightsOf(by.table, cycle.holes.map((hole) => hole.qx), cycle.holes.map((hole) => hole.qy), W, at) };
+    kept.set(cycle, made);
+    return made;
+  }
   const places = placesOf(cycle);
   const { cols, rows, place } = places;
   const size = cols * rows;

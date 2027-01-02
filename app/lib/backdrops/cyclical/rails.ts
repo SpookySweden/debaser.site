@@ -1348,8 +1348,30 @@ function railsBy(cycle: Ripples, keep: WeakMap<Float64Array, PatchRails>, mass: 
     rails = { ...rails, swallow: drawn.date.slice(), by: drawn.by.slice(), drawn };
     if (HOME.on) for (const i of HOME_LIFE) for (const life of [rails.swallow, rails.by]) life[i] = life[HOME_LIFE[0]];
   }
+  if (HOME.on && TRUE.has(cycle.ripples)) {
+    // (THE TRUE MAP: HOME's hour stays today's, until Luke says otherwise: its hole and its date are read from the same universe without the table.)
+    const was = railsBy(withoutTable(cycle), keep, mass);
+    for (const i of HOME_LIFE) {
+      rails.owner[i] = was.owner[i];
+      rails.swallow[i] = was.swallow[i];
+      rails.by[i] = was.by[i];
+    }
+  }
   keep.set(cycle.ripples, rails);
   return rails;
+}
+/** The same universe as it is without its table. */
+function withoutTable(cycle: Ripples): Ripples {
+  const ripples = cycle.ripples.slice();
+  const push = makePush(ripples);
+  PUSHES.set(ripples, push);
+  const amp = AMP.base * cycle.constants.gravity;
+  const [hx, hy] = [cycle.hx.slice(), cycle.hy.slice()];
+  cycle.holes.forEach((hole, h) => {
+    hx[h * 2 + 1] = amp * sample(push.px, hole.qx, hole.qy);
+    hy[h * 2 + 1] = amp * sample(push.py, hole.qx, hole.qy);
+  });
+  return { ...cycle, ripples, hx, hy, true: undefined };
 }
 
 /** The galaxies' lives with every hole taking them at an even pace, as all cycles were until THE DRAWING IN: what its law reads each galaxy's share of the way from. */

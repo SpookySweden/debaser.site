@@ -12,10 +12,12 @@
 export const TRUE_MAP = {
   on: false as boolean,
   /**
-   * TAMED: how a hole's taking goes by how near a thing ends (as `GENTLE.nears`, which was tuned to dealt places). In the true places far more stands close about the holes: by the same number they would have taken 32 to 34 in 100 galaxies
-   * by 30:00, against 13 to 14 on today's map. Set so that it stays as today until somebody decides otherwise.
+   * TAMED: how a hole's taking goes by how near a thing ends (as `GENTLE.nears`, which was tuned to dealt places). In the true places far more stands close about the holes: by the same number they would have taken
+   * some 31 in 100 galaxies by 30:00, against 3 to 5 on today's map. Set (on universes 640, 648, 656 and 664) so that it stays as today until somebody decides otherwise.
    */
-  nears: 0.41,
+  nears: 0.2,
+  /** The heights (`lift.ts`) from the table too, as they are half way through the hour (`HEIGHTS_AT`). Off: the map keeps the heights it has, by its own law: some times steeper than gravity's. */
+  heights: false as boolean,
 };
 export const trueMapAsked = (search: string): boolean => new URLSearchParams(search).get('truemap') === '1';
 
@@ -93,4 +95,16 @@ export function goneAt(ways: Int16Array, n: number, at: number, moment: number):
   const k = Math.floor(moment);
   const from = k < 0 ? 0 : ways[k * n * 2 + at];
   return (k >= MOMENTS - 1 ? from : from + (ways[(k + 1) * n * 2 + at] - from) * (moment - k)) / UNIT;
+}
+
+/** How high each of many starting places has come to lie over the sheet's middle at `moment`, in map widths. */
+export function heightsOf(table: TrueTable, qx: ArrayLike<number>, qy: ArrayLike<number>, width: number, moment: number): Float32Array {
+  const { cols, rows, sheet } = table;
+  const size = cols * rows * 3;
+  const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
+  const part = Math.min(1, moment - k);
+  return Float32Array.from({ length: qx.length }, (_, i) => {
+    const p = (Math.min(rows - 1, Math.floor((qy[i] / width) * cols)) * cols + Math.min(cols - 1, Math.floor((qx[i] / width) * cols))) * 3 + 2 + k * size;
+    return (sheet[p] + (sheet[p + size] - sheet[p]) * part) / UNIT;
+  });
 }

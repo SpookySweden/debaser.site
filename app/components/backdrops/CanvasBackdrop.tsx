@@ -21,6 +21,7 @@ import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
+import { fetchTables, tablesHere, trueMapWanted, trueMapWords } from '../../lib/backdrops/true-map-files';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -134,10 +135,18 @@ const drawnHere = new WeakSet<HTMLCanvasElement>();
  */
 function Running<State>({ engine, still, stage, onPage, restart }: { engine: Engine<State>; still: boolean; stage: boolean; onPage: boolean; restart: (onPage: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  /** THE TRUE MAP, by `?truemap=1`: its tables have been asked for (the world is made after that; nobody else waits). */
+  const [tabled, setTabled] = useState(false);
 
   useEffect(() => {
     const element = canvas.current;
     if (element === null) return;
+    const byTable = engine.id === 'cyclical' && trueMapWanted(window.location.search);
+    if (byTable && !tabled) {
+      let gone = false;
+      void fetchTables(true).then(() => void (gone || setTabled(true)));
+      return () => void (gone = true);
+    }
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
     // keeps the clock, the pointer and the windows and sends them over; the thread steps, colours and draws. Not for a
     // settled still frame, and not once a thread has failed here: then the engine runs on the page, as it always did.
@@ -305,7 +314,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byTable ? { truemap: tablesHere() } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -368,6 +377,12 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       });
     };
     build();
+    // THE TRUE MAP: its line, and the next universe's table as soon as there is one.
+    if (byTable) landLine(trueMapWords());
+    const trueTimer = !byTable ? null : setInterval(() => void fetchTables(false).then((files) => {
+      if (files.length > 0 && thread !== null) tell({ type: 'truemap', files });
+      landLine(trueMapWords());
+    }), 60_000);
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
@@ -729,6 +744,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
       line?.remove();
+      if (trueTimer !== null) clearInterval(trueTimer);
       if (hourly !== null) {
         clearInterval(hourly);
         setPictureAt(null);
@@ -737,7 +753,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (engine.card !== undefined) setBackdropCard(null);
       if (engine.marks !== undefined) setBackdropMarks(null, cell);
     };
-  }, [engine, still, stage, onPage, restart]);
+  }, [engine, still, stage, onPage, restart, tabled]);
 
   return (
     <div aria-hidden="true" className={stage ? 'backdrop-stage' : 'aquarium z-backdrop'} data-backdrop-scene={engine.id} data-backdrop-running={still ? 'still' : 'on'}>

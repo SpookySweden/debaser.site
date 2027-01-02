@@ -14,6 +14,7 @@ import { starfieldplusEngine } from './starfieldplus/sim';
 import { PACE, TURNS, type Turn } from './starfieldplus/shared-pace';
 import { ONE_TIME } from './starfieldplus/world-pace';
 import { SUNS } from './cyclical/suns-switch';
+import { putTable, TRUE_MAP } from './cyclical/true-map';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
@@ -33,7 +34,9 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** THE TRUE MAP's tables, the same way. */ truemap?: readonly ArrayBuffer[] }
+  /** THE TRUE MAP: the next universe's table, once there is one. */
+  | { type: 'truemap'; files: readonly ArrayBuffer[] }
   | {
       type: 'step';
       steps: number;
@@ -141,6 +144,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
       PACE.on = ONE_TIME.on && message.pace === true;
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
+      TRUE_MAP.on = message.engine === 'cyclical' && message.truemap !== undefined;
+      for (const file of message.truemap ?? []) putTable(file);
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');
@@ -176,6 +181,10 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
     if (engine === null || state === null) {
       // The hover label waits for its answer before it asks again: one asked before the thread has a picture is told "nothing".
       if (message.type === 'probe') say({ type: 'probed', id: message.id, text: null });
+      return;
+    }
+    if (message.type === 'truemap') {
+      for (const file of message.files) putTable(file);
       return;
     }
     if (message.type === 'step') {
