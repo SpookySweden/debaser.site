@@ -107,6 +107,24 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   await page.screenshot({ path: `${OUT}/5-blocks.png` });
   await page.mouse.up({ button: 'right' });
   ask('the right button blocks', shield === 1);
+
+  // A map that moves: platforms that go by themselves, and one that carries a player; then a bridge on ropes.
+  const moving = (map) => page.evaluate((to) => {
+    const { game, look } = globalThis.ROUNDS;
+    // (Two, as the page counts now.)
+    game.start(to, 5, 2, 0);
+    const seen = look();
+    return { things: seen.things, ropes: seen.ropes, at: [...seen.thing(0)].map((n) => Math.round(n * 100) / 100) };
+  }, map);
+  const platforms = await moving(46);
+  await page.waitForTimeout(5000);
+  const later = await page.evaluate(() => { const s = globalThis.ROUNDS.look(); return [...s.thing(0)].map((n) => Math.round(n * 100) / 100); });
+  ask(`platforms move: ${platforms.things}, the first from ${platforms.at[2]} to ${later[2]}`, platforms.things === 15 && Math.abs(later[2] - platforms.at[2]) > 5);
+  await page.screenshot({ path: `${OUT}/6-platforms.png` });
+  const bridge = await moving(30);
+  await page.waitForTimeout(2500);
+  ask(`a bridge hangs: ${JSON.stringify(bridge)}`, bridge.things > 40 && bridge.ropes > 40);
+  await page.screenshot({ path: `${OUT}/7-bridge.png` });
   await browser.close();
   if (wrong.length) { console.error(`drive-rounds: ${wrong.length} WRONG\n${wrong.join('\n')}`); process.exit(1); }
   console.log('drive-rounds: all as it should be');

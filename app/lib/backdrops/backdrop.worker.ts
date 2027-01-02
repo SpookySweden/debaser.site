@@ -7,6 +7,8 @@ import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
 import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
 import { LOOK_BACK } from './look-back-key';
 import { sendForLand } from './fly-the-land-send';
+import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
+import { watchForLand } from './land-for-all-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -183,6 +185,9 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
+      else LAND_WATCH.now?.end();
       return;
     }
     if (engine === null || state === null) {
@@ -201,6 +206,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (LAND_WATCH.now !== null && engine === ENGINES.cyclical) LAND_WATCH.now.step(state);
       if (message.time !== undefined) wheelTime(message.time);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {

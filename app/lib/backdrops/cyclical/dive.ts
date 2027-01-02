@@ -6,6 +6,8 @@ import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
 import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
+import { LAND_MARK } from '../land-for-all';
+import { drawLandMark } from '../land-for-all-mark';
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
@@ -45,7 +47,7 @@ import { NOWHERE, PICKER_ON, WORLD_HUSH, WORLD_MOON, WORLD_OVER, WORLD_PICK, typ
 import { drawNames } from './system-names';
 import { overSaid, pickerSays, pickerStep, pickMoon, pickWorld, saysName } from './system-says';
 import { markStar } from './mark-live';
-import { MAP_ON, POST_ACTION } from '../post-names';
+import { CHART_ON, MAP_ON, POST_ACTION } from '../post-names';
 import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
 import { LOOK_BACK } from '../look-back-key';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -1676,6 +1678,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     renderWeb(state, values, pixels, palette, env);
     // MAP INTUITIVE N1: HOME's rings (or its edge line; HOME off, the way to the light) and the ticks of galaxies gone into (`map-marks.ts`).
     drawMapMarks(state.cosmos, pixels, palette, env, omegaEngine.cell(values));
+    if (LAND_MARK.on) drawLandMark(state, pixels, palette, env, omegaEngine.cell(values)); // LAND FOR EVERYBODY: the world whose land lies ready
     // GALAXIES MEET: the marks of the great collisions going on (none while a galaxy is entered).
     if (MEET.on && state.rung === 'cosmos') drawMeetMarks(state.cosmos, pixels, palette, env);
     // MAP INTUITIVE N2: the bracket round the galaxy a click would go to (or is going to).
@@ -1769,6 +1772,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const post = there >= 1 ? postAsked(state, gv) : null;
   if (post !== null) drawPostMap(post, pixels, palette, env.ground ?? 0, env.still === true);
   if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
+  if (LAND_MARK.on && there >= 1) drawLandMark(state, pixels, palette, env, omegaEngine.cell(values));
   if (pickerHas('names') || pickerHas('list')) {
     // THE PICKER: what is read here, and its names (`system-says.ts`, `system-names.ts`).
     const read = pickerStep(galaxy, gv, !state.dark && scaleOf(state) >= 2, env.still === true, state.edit?.version ?? 0, state.seed === HOME_SEED ? (state.home ?? null) : null);
@@ -2042,6 +2046,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (takeShow(state, action)) return;
   // (The page's word on the dots: no touch either.)
   if (action.startsWith(DOTS_TOLD)) return tellDots(action === dotsTold(true));
+  // THE CHART asked for in the address (`?chart=1`, `chart.ts`): on from here for this tab. The map it is drawn on is asked for just after.
+  if (action === CHART_ON) {
+    CHART.on = true;
+    return;
+  }
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
   if (action === MAP_ON) {
     if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };
