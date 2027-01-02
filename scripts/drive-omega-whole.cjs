@@ -2,6 +2,7 @@
 /**
  * THE WHOLE on the real page (`?whole=1`): rolled out past the whole map, held, turned by the hand; rolled in on a place, a picture at every doubling, and never back to the flat map; out again, and home by W; a roll out and at once back is home too; and without the address, where the same rolls must do nothing and no file of it may be fetched. Nothing live.
  * --ending: with `&ending=1` as well, at a CYCLE of 20 minutes, from just before the turn: out to the whole, and a picture every 40 seconds while the dark grows inside it; the corner must go on saying where one is.
+ * --road: ONE WHOLE ROAD, looked along once, for eyes: from the map out to the whole, in on a place at every doubling, through the map of the place into one galaxy, and out again; a picture at each, and under it what the corner says. Wants a real graphics card (--card).
  * Its files come from a shelf: OMEGA_WHOLE_DIR (`Temp/WHOLE-UNIVERSE/all.cjs --public 1` makes one).
  * Through Temp/run-mock-drive.cjs. Pictures into --shots (Temp/WHOLE-UNIVERSE/page). --size 2400x1292 (the window; his own cells are 4 pixels).
  */
@@ -20,7 +21,8 @@ async function main() {
   const wrong = [];
   const say = (...a) => console.log((performance.now() / 1000).toFixed(1), ...a);
   const ends = process.argv.includes('--ending');
-  for (const [name, search] of ends ? [['end', '?truemap=674&whole=1&ending=1']] : [['off', '?truemap=674'], ['on', '?truemap=674&whole=1']]) {
+  const road = process.argv.includes('--road');
+  for (const [name, search] of ends ? [['end', '?truemap=674&whole=1&ending=1']] : road ? [['road', '?truemap=674&whole=1']] : [['off', '?truemap=674'], ['on', '?truemap=674&whole=1']]) {
     const context = await browser.newContext({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
     await context.addInitScript(() => {
       localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
@@ -46,6 +48,35 @@ async function main() {
     await shot('0-map');
     await roll(1, 1);
     await page.waitForTimeout(1200);
+    if (road) {
+      const corner = () => page.evaluate(() => document.querySelector('[data-cyclical-clock]')?.closest('div')?.parentElement?.innerText?.replace(/\s+/g, ' ').slice(0, 260) ?? '');
+      const told = [];
+      const look = async (what) => { const words = `${await line()} | ${await corner()}`; told.push(`${what}: ${words}`); say(what, words); await shot(what); };
+      await page.waitForTimeout(6000);
+      for (let n = 1; n <= 7; n += 1) { await look(`out-${n}`); if (/ENTIRE UNIVERSE/.test(await line())) break; await roll(1, 2); await page.waitForTimeout(2500); }
+      if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push('all the way out it is not the whole');
+      await page.mouse.move(SIZE[0] * 0.44, SIZE[1] * 0.42);
+      let inside = false;
+      for (let n = 1; n <= 22; n += 1) {
+        await roll(-1, 3);
+        await page.waitForTimeout(2600);
+        await look(`in-${String(n).padStart(2, '0')}`);
+        // (Once the web of the place has taken over, the galaxy nearest the pointer is what the wheel goes into, as ever.)
+        if (/SYSTEM|SUNS? IN|BETWEEN SUNS/.test((await corner()).toUpperCase()) && (await line()) === '') { inside = true; break; }
+      }
+      if (!inside) wrong.push('the road does not lead into a galaxy');
+      for (let n = 1; n <= 24; n += 1) { await roll(1, 3); await page.waitForTimeout(1800); if (/ENTIRE UNIVERSE/.test(await line())) break; if (n % 4 === 0) await look(`back-${n}`); }
+      await look('whole-again');
+      if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push('out again one does not come back to the whole');
+      await page.keyboard.press('w');
+      await page.waitForTimeout(3500);
+      await look('map-again');
+      if ((await line()) !== '') wrong.push('W did not bring one home');
+      if (errors.length > 0) wrong.push(`errors on the page: ${errors.join(' | ')}`);
+      fs.writeFileSync(path.join(OUT, 'road.txt'), told.join('\n'));
+      await context.close();
+      continue;
+    }
     if (ends) {
       await roll(1, 9);
       while (/GATHERING/.test(await line())) await page.waitForTimeout(250);
