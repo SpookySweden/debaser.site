@@ -946,7 +946,10 @@ const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
 /** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
 function skyPin(galaxy: StarState, seed: number): number {
   const { sb } = galaxy;
-  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
+  let top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
+  // (Nor the one a flight to a mark goes to, which visits nobody: past the dial's line one flew to a red x with no sun under it.)
+  const to = galaxy.ruler.attend;
+  if (to >= 0 && to < galaxy.systems.length) [PIN_NOW[to], top] = [1, Math.max(top, to)];
   let same = top === sb.pinTop;
   for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
   if (!same) {

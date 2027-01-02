@@ -40,7 +40,7 @@ const ts = require('typescript');
 
 const OUT = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const at = (f) => path.join(OUT, f);
-const [WANDER, LIVE, HOOK, GO] = ['cyclical/wander-play.ts', 'cyclical/fated-live.ts', 'cyclical/fated-hookup.ts', 'cyclical/crash-go.ts'].map(at);
+const [WANDER, LIVE, HOOK, GO, DIVE] = ['cyclical/wander-play.ts', 'cyclical/fated-live.ts', 'cyclical/fated-hookup.ts', 'cyclical/crash-go.ts', 'cyclical/dive.ts'].map(at);
 const [LISTS, SYSTEMS_TS, BODIES, CLOSE, GIANTS, MOONS] = ['draw-lists', 'draw-systems', 'draw-bodies', 'closeup', 'giants', 'draw-moons'].map((f) => at(`starfieldplus/${f}.ts`));
 const PLANTS = {
   // One left on a system counts as a sun it was made with: the next reader's goes another way.
@@ -96,6 +96,8 @@ const PLANTS = {
   'moons-by-the-first-sun': [MOONS, 'twoLight(system, pair, MOON_FROM, orbitTime(state, k), drawn, camera);', ''],
   'ring-dark-in-the-firsts-shadow': [GIANTS, 'if (two === undefined) continue;', 'continue;'],
   'ring-lit-where-neither-reaches': [GIANTS, 'if (other < 0 && reach * reach - other * other < 1) continue;', ''],
+  'left-out-by-the-dial': [DIVE, 'if (to >= 0 && to < galaxy.systems.length) [PIN_NOW[to], top] = [1, Math.max(top, to)];', ''],
+  'comes-to-a-sun-not-born': [HOOK, 'live.all = rehost(dealt, galaxy.systems, (k, from, to) => shines(k, from) && shines(k, to),', 'live.all = rehost(dealt, galaxy.systems, () => true,'],
   'the-view-flips': [GO, 'go.stand += (far - go.stand) * STAND_EASE;', 'go.stand = far;'],
   'cell-switches-on': [HOOK, 'onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);', 'ink;'],
 };
@@ -689,7 +691,7 @@ function hold(a, from, out, steps, kept) {
     D.omegaEngine.step(state, v, env);
     D.dive(state, dot, v, env);
     for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
-    D.omegaEngine.step(state, v, env);
+    for (let k = 0; k < 3000 && (k === 0 || (state.galaxy !== null && H.fatedWaits(state.galaxy))); k += 1) D.omegaEngine.step(state, v, env);
     return state;
   };
   Object.assign(F.BRIEF, { pass: false, caught: false, spike: true });
@@ -700,6 +702,29 @@ function hold(a, from, out, steps, kept) {
   const first = into(0.5);
   const e = H.FATED_OF.get(first.galaxy).events.find((x) => x.kind === 'caught');
   assert.ok(e !== undefined, '11: a caught sun in the galaxy gone into');
+  // ---- 19. each comes to a sun that burns while it is there, the same for everybody ----
+  {
+    const N = loadTs(at('starfieldplus/sun-now.ts'));
+    const dealt = [];
+    let [moved, all] = [0, 0];
+    for (const dot of [3, 40, 77, 114, 151, 188]) {
+      const one = into(0.5, dot);
+      if (one.galaxy === null || one.rung !== 'galaxy') continue;
+      assert.ok(!H.fatedWaits(one.galaxy), '19: its second suns have stopped waiting');
+      const lived = N.livedBy(one.galaxy);
+      if (lived === null) continue;
+      const list = H.FATED_OF.get(one.galaxy);
+      for (const x of list.all.filter(W.isWanderer)) {
+        all += 1;
+        for (const f of [x.at, Math.min(0.99, x.at + x.minutes / 60)]) assert.equal(N.sunNow(lived.book, x.system, f).state, 'shining', `19: ${x.id} comes to a sun that burns (${f.toFixed(3)})`);
+        if (list.all.filter((y) => y.system === x.system).length > 1) moved += 1;
+      }
+      dealt.push(JSON.stringify(list.all.map((x) => [x.id, x.system, x.end])));
+      const again = into(0.3, dot);
+      if (again.galaxy !== null && again.rung === 'galaxy') assert.equal(JSON.stringify(H.FATED_OF.get(again.galaxy).all.map((x) => [x.id, x.system, x.end])), dealt[dealt.length - 1], '19: who comes at another hour finds the same');
+    }
+    assert.ok(all >= 5 && moved === 0, `19: ${all} second suns in ${dealt.length} galaxies, none at a sun with another crash of its own (${moved})`);
+  }
   const stepAt = (state, sec) => {
     clock = C.CYCLE_EPOCH + (CYCLE + e.at + sec / 3600) * 3_600_000;
     D.omegaEngine.step(state, v, env);
@@ -759,6 +784,43 @@ function hold(a, from, out, steps, kept) {
     D.omegaEngine.press(FLOWN, x, y, v, env, false);
     assert.equal(of.sun?.id, e.id, '11: a press on it, in the view from its mark, takes hold of it');
     of.sun = null;
+  }
+  // Its mark clicked from the open galaxy, and while another sun is visited (near it, and from far out): both suns are in the picture and lit, and nothing leaps as the flight begins.
+  for (const [from, out] of [['the open galaxy', 0], ['another sun', 1], ['another sun, from far out', 400]]) {
+    const st = into(e.at + 20 / 3600);
+    const g = st.galaxy;
+    const of = H.FATED_OF.get(g);
+    const sky = H.fatedSky(g);
+    let t = 180;
+    const on = (n) => { for (let j = 0; j < n; j += 1) stepAt(st, (t += 1 / 60)); };
+    const me = g.systems[e.system];
+    const away = (q) => Math.hypot(q.x - me.x, q.y - me.y, q.z - me.z);
+    const other = g.systems.reduce((best, q, k) => (k !== e.system && g.sb.how[k] === 0 && (best < 0 || away(q) < away(g.systems[best])) ? k : best), -1);
+    g.visit = null;
+    if (out > 0) SP.goTo(g, other, v);
+    on(700);
+    if (out > 1) { g.visit.zoom *= out; on(300); }
+    D.omegaEngine.render(st, v, pixels, palette, env);
+    D.omegaEngine.marks(st, v, env);
+    const eye = () => { const c = SP.galaxyCameraOf(g); return [c.x, c.y, c.z, c.yaw, c.pitch]; };
+    const was = eye();
+    D.omegaEngine.action(st, `${loadTs(at('marks.ts')).GO_ACTION}fated:${e.id}`, v, env);
+    assert.ok(st.go !== undefined, `11: from ${from}: its mark is flown to`);
+    eye().forEach((n, i) => assert.ok(Math.abs(n - was[i]) < 1e-3, `11: from ${from}: the click moves nothing by itself (${(n - was[i]).toFixed(4)})`));
+    // (Drawn at every step, as a page does: how wide a system is drawn is settled by the drawing, and the flight stands off by it.)
+    for (let j = 0; j < 600; j += 1) {
+      on(1);
+      D.omegaEngine.render(st, v, pixels, palette, env);
+    }
+    assert.equal(g.sb.pins[e.system], 1, `11: from ${from}: the sun flown to is never one the SKY dial leaves out`);
+    const second = L.fatedSeen(of, sky, g.camera, 320, 180).suns[0];
+    if (process.env.SUNS_SAY) console.log('FLOWN', from, JSON.stringify({ visit: g.visit?.system ?? null, ruler: g.ruler.of, dist: st.go?.dist, gear: g.gear[e.system], at: second?.at, host: second?.host }));
+    for (const [who, p] of [['it', second?.at], ['the sun it goes round', second?.host]]) {
+      assert.ok(p != null && p.x > 2 && p.y > 2 && p.x < 317 && p.y < 177, `11: from ${from}: ${who} is in the picture (${JSON.stringify(p ?? null)})`);
+      let most = 0;
+      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) most = Math.max(most, light(pixels[(Math.floor(p.y) + y) * 320 + Math.floor(p.x) + x]));
+      assert.ok(most > 300, `11: from ${from}: ${who} can be seen there (light ${most} of 765)`);
+    }
   }
   // On a theme's tinted desk an empty cell shows the desk: its glow is laid over that, and leaves no dark patch.
   {
@@ -939,10 +1001,14 @@ function hold(a, from, out, steps, kept) {
   }
 
   // Two readers in the whole galaxy: one from the start, one come in later.
+  // (The hand that held it out above has let go: back on its own way, which takes it some seconds. Each reader with a copy of the galaxy's suns of his own, or this compares one with itself.)
+  for (let j = 0; j < 2000 && Math.hypot(live.wanderers.get(e.id).off.x, live.wanderers.get(e.id).off.y, live.wanderers.get(e.id).off.z) > 0; j += 1) stepAt(state, 400);
   stepAt(state, 400);
+  const his = json(state.galaxy.systems[e.system].companions);
   const late = into(e.at + 395 / 3600);
   stepAt(late, 400);
-  assert.equal(json(late.galaxy.systems[e.system].companions), json(state.galaxy.systems[e.system].companions), '11: two readers in the whole galaxy have the same second sun');
+  assert.ok(his !== undefined && his.length > 20, '11: the first reader has a second sun to compare');
+  assert.equal(json(late.galaxy.systems[e.system].companions), his, '11: two readers in the whole galaxy have the same second sun');
   Object.assign(F.BRIEF, shipped);
   ok(true, `11: drawn in OMEGA's own galaxy: its cell goes from ${mean(early).toFixed(0)} to ${mean(full).toFixed(0)} as it brightens; the same for a reader come late; off, none`);
 }
