@@ -31,7 +31,7 @@ export function realColumns(minutes: number): RealColumn[] {
         `AT ITS WIDEST: ${widthFigure(POINT_B_LY * WIDTH.widest)} LIGHT-YEARS`,
         `AGES IT IS ANCHORED TO: ${anchoredAges().map(([, years]) => ageWords(years + years * Number.EPSILON)).join(', ')}`,
         `AFTER THE FIRST SUNS, TIME RUNS AT ${ageWords(YEARS_PER_CYCLE)} A CYCLE`,
-        ...(PACE.on ? ['HOW SLOW IT RUNS WHILE SOMEBODY IS AT WORK', `GUESSED: YEARS SLOW MORE THAN DAYS, TO THE POWER ${YEARS_POWER.toFixed(1)}, SO THAT BOTH CAN BE SEEN`] : []),
+        ...(PACE.on ? ['HOW SLOW IT RUNS WHILE SOMEBODY IS AT WORK', `GUESSED: YEARS SLOW MORE THAN DAYS, TO THE POWER ${YEARS_POWER}, SO THAT BOTH CAN BE SEEN`] : []),
       ],
     },
     {

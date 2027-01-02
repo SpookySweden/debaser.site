@@ -62,7 +62,8 @@ export const speedAt = (real: number): number => Math.exp(-DAY * depthAt(real));
 
 /** How many seconds a second of ours is for its worlds' years: far more than for their days while it is quick. (GUESSED, and said so in WHAT IS REAL: the power by which years slow more than days.) */
 export const yearsRate = (real: number): number => SINKS.year * 144 * Math.exp(-YEAR * depthAt(real));
-export const YEARS_POWER = YEAR / DAY;
+/** That power, in words. */
+export const YEARS_POWER = (YEAR / DAY).toFixed(1);
 
 /** The real time at which the universe stood at a moment: the sum undone (the weather asks it of some minutes ago). */
 export function realAt(moment: number): number {
