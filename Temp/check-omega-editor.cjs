@@ -27,11 +27,11 @@ const PLANTS = {
   'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
   'the path forgets the others': ['edit-ahead.ts', '      if (d2 < o.r * o.r) hit = o.b;', '', /AHEAD/],
-  'the path falls slower': ['edit-ahead.ts', '  const mu = G * (moon', '  const mu = 0.9 * G * (moon', /AHEAD/],
+  'the path falls slower': ['edit-ahead.ts', '  const mu = G * ((moon', '  const mu = 0.9 * G * ((moon', /AHEAD/],
   'a try is done': ['edit-live.ts', '  live.trying = { key, value, es,', '  editLive(live, galaxy, key, value); live.trying = { key, value, es,', /AHEAD/],
   'the blown sun keeps its worlds': ['edit-model.ts', 'export const NOVA_KICK = 7;', 'export const NOVA_KICK = 0;', /KEYS/],
-  'what is removed stays away': ['edit-live.ts', '        if (away.includes(one) && p !== undefined) {', '        if (false) {', /KEYS/],
-  'a dead body is asked': ['edit-live.ts', '    there: (to) => to.taken && to.bound.has(id),', '    there: () => true,', /GONE/],
+  'what is removed stays away': ['edit-live.ts', '        if (away.includes(one) && p !== undefined) {', '        if (false) {', /NUMBERS|KEYS/],
+  'a dead body is asked': ['edit-live.ts', '    there: (to) => to.taken && (to.bound.has(id) || away.includes(id)),', '    there: () => true,', /GONE/],
 };
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 function run(plant) {
