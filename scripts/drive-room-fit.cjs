@@ -94,7 +94,7 @@ async function settle(page) {
 
 /** The first file by its PLAY key, which makes your room and opens its window. */
 async function openRoom(page) {
-  await page.goto(`${BASE}/stream`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/files?kind=video`, { waitUntil: 'domcontentloaded' });
   await settle(page);
   await page.waitForFunction(() => {
     const play = document.querySelector(`button[aria-label='Play "FIT WIDE" here']`);
@@ -133,9 +133,11 @@ const measure = (page) => page.evaluate(() => {
   };
   const room = document.querySelector('[data-dock-window="stream"]');
   const picture = room.querySelector('[data-room-picture]');
-  const player = picture.querySelector('iframe, video');
-  const bar = room.querySelector('[data-watch-bar="player"]') ?? [...room.querySelectorAll('[data-watch-bar]')].find((each) => each.getClientRects().length > 0);
-  return { screen: { w: innerWidth, h: innerHeight }, full: document.fullscreenElement !== null, window: box(room), picture: box(picture), player: box(player), tag: player?.tagName ?? null, own: player?.tagName === 'VIDEO' ? { w: player.videoWidth, h: player.videoHeight, fit: getComputedStyle(player).objectFit } : null, bar: box(bar), barName: bar?.getAttribute('data-watch-bar') ?? null, scroll: document.documentElement.scrollWidth };
+  const media = picture.querySelector('iframe, video');
+  const holder = media?.parentElement;
+  const player = holder && getComputedStyle(holder).overflow === 'hidden' && holder !== picture ? holder : media;
+  const bar = room.querySelector('[data-watch-bar="shown"]') ?? [...room.querySelectorAll('[data-watch-bar]')].find((each) => each.getClientRects().length > 0);
+  return { screen: { w: innerWidth, h: innerHeight }, full: document.fullscreenElement !== null, window: box(room), picture: box(picture), player: box(player), tag: media?.tagName ?? null, own: media?.tagName === 'VIDEO' ? { w: media.videoWidth, h: media.videoHeight, fit: getComputedStyle(media).objectFit } : null, embed: picture.querySelector('iframe[data-watch-embed]') !== null, bar: box(bar), barName: bar?.getAttribute('data-watch-bar') ?? null, scroll: document.documentElement.scrollWidth };
 });
 
 const faults = [];
@@ -151,6 +153,8 @@ function judge(where, kind, state, seen) {
       const over = Math.min(player.y + player.h, bar.y + bar.h) - Math.max(player.y, bar.y);
       if (over > 1 && bar.x < player.x + player.w && bar.x + bar.w > player.x) wrong.push(`our bar covers ${over}px of another site's player`);
     }
+    if (state.startsWith('fullscreen') && seen.embed && player.w < screen.w - 2) wrong.push(`strips at the sides of another site's player (${player.w} of ${screen.w} wide)`);
+    if (state === 'fullscreen-still' && seen.embed && player.h < screen.h - 10) wrong.push(`a band under the player while the bar sleeps (${player.h} of ${screen.h} high)`);
     if (player.w < picture.w - 2 && player.h < picture.h - 2) wrong.push(`player smaller than its box both ways (${player.w}x${player.h} in ${picture.w}x${picture.h})`);
     if (state === 'fullscreen') {
       const wide = own && own.w > 0 ? Math.min(screen.w, (screen.h * own.w) / own.h) : screen.w;
@@ -187,6 +191,8 @@ async function look(page, where, kind, state) {
       const page = await context.newPage();
       page.on('pageerror', (error) => console.log(`  page error: ${error.message}`));
       await openRoom(page);
+      await sleep(2000);
+      await settle(page);
       for (const kind of KINDS.filter((each) => !ONLY || ONLY.includes(each.name))) {
         await putOn(page, kind);
         await look(page, where, kind.name, 'window');
@@ -196,7 +202,7 @@ async function look(page, where, kind, state) {
           await look(page, where, kind.name, 'window-nochat');
           await chat.click();
         }
-        const fill = page.locator('[data-dock-window="stream"] button[aria-label="Fill window"]').first();
+        const fill = page.locator('[data-dock-window="stream"] button[aria-label^="Fill the page with"]').first();
         if (await fill.count()) {
           await fill.click();
           await look(page, where, kind.name, 'filled');
@@ -207,11 +213,18 @@ async function look(page, where, kind, state) {
           await page.waitForFunction(() => document.fullscreenElement !== null, undefined, { timeout: 8000 });
           await sleep(1200);
           await look(page, where, kind.name, 'fullscreen');
+          // Left alone, the bar sleeps; the pointer brought to the foot wakes it.
+          await sleep(5000);
+          judge(where, kind.name, 'fullscreen-still', await measure(page));
+          await page.screenshot({ path: join(SHOTS, `${where}-${kind.name}-fullscreen-still.jpg`), type: 'jpeg', quality: 55 });
+          await page.mouse.move(width / 2, height - 3);
+          await sleep(600);
+          judge(where, kind.name, 'fullscreen-woken', await measure(page));
           await page.evaluate(() => document.exitFullscreen());
           await sleep(600);
         } else faults.push(`${where} ${kind.name}: no FULL key`);
         // The window as it was, for the next kind.
-        const back = page.locator('[data-dock-window="stream"] button[aria-label="Restore window"]').first();
+        const back = page.locator('[data-dock-window="stream"] button[aria-label$="back to its size"]').first();
         if (await back.count()) await back.click();
       }
       await context.close();
