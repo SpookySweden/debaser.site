@@ -7,8 +7,13 @@
  */
 import { mix, pixel } from '../../engine';
 
-/** `glows`: a sun itself (it hides another's face and is no dark disc before it). */
-export type Ball = { x: number; y: number; z: number; r: number; glows?: boolean };
+/** `glows`: a sun itself (it hides another's face and is no dark disc before it). `seen`: how much of its shadow an eye can follow (not given: all of it; `followed`). */
+export type Ball = { x: number; y: number; z: number; r: number; glows?: boolean; seen?: number };
+/**
+ * While the universe runs quick a moon is round its world in seconds, and its shadow over it in less time than a picture stands: an eye has only the mean of that, a hundredth less light, and no spot. So much of a shadow is seen as it takes
+ * time to go over (`seconds`, real ones): nothing under a third of one, all of it from two on.
+ */
+export const followed = (seconds: number): number => smooth(0.3, 2, seconds);
 /** One sun as this world has it, what stands between, and its share of the day's light there (1 for a sun alone). */
 export type Faced = Ball & { share: number; before: readonly Ball[] };
 export type Eclipse = readonly Faced[];
@@ -34,7 +39,7 @@ export function faceLeft(sun: Faced, x: number, y: number, z: number): number {
     if (near >= far || near <= b.r) continue;
     // (The way between the two as a chord: of so small angles the cosine tells nothing.)
     const ax = bx / near - sx / far, ay = by / near - sy / far, az = bz / near - sz / far;
-    left *= leaves(wide, b.r / near, Math.sqrt(ax * ax + ay * ay + az * az));
+    left *= 1 - (b.seen ?? 1) * (1 - leaves(wide, b.r / near, Math.sqrt(ax * ax + ay * ay + az * az)));
   }
   return left;
 }
@@ -44,6 +49,7 @@ export function falls(suns: readonly Faced[]): Eclipse | undefined {
   let any = false;
   const out = suns.map((sun) => {
     const l = Math.hypot(sun.x, sun.y, sun.z), before = sun.before.filter((b) => {
+      if (b.seen === 0) return false;
       const along = (b.x * sun.x + b.y * sun.y + b.z * sun.z) / l;
       if (along <= 0 || along >= l) return false;
       // (How far past the world's middle the shadow's own middle goes, and how wide its soft edge is there.)

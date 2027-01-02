@@ -4,6 +4,7 @@
 const path = require('node:path'), sharp = require('sharp');
 const { load, fly } = require('../terrain-readable/lib.cjs'), { rgb } = require('../terrain-readable/film.cjs'), { picked } = require('../by-sun/worlds.cjs');
 const [, , out, way, given] = process.argv, [W, H, S] = [480, 270, 2], unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+require('node:fs').mkdirSync(path.dirname(out), { recursive: true });
 const L = load(), id = given ?? picked(L, 'temperate')[2].id, { READ } = L.FIN; READ.on = false;
 // (A sun 700 radii off and 3 wide, a moon 62 off and a little over a quarter as wide as the world: as most are.)
 const SUN = [700, 3], MOON = [62, 0.285];

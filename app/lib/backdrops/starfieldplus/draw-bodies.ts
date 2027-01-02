@@ -40,7 +40,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, dayTime, gasTime, holeTime, orbitTime } from './state';
+import { PLANET_SPIN, type StarState, airClock, dayTime, gasTime, holeTime, num, orbitTime } from './state';
 import { terrainAway } from './step-ground';
 import { skyAir } from './edits';
 import { gone } from './loose';
@@ -557,7 +557,7 @@ export function drawBodies(f: AddBodies) {
           // (WORLDS BY THEIR SUN: what that light makes of its land, its sea and its air.)
           ...(BY_SUN.on ? { sunHeat: heatOver(s.system[n]) } : {}),
           // (A TRUE ECLIPSE: what stands before its suns now.)
-          ...(ECLIPSE.on ? { eclipse: eclipseOf(state, s.system[n], (s.which[n] - 1) % 16, size, terraHere && terrainNow !== null ? terrainNow.face : realCamera) } : {}),
+          ...(ECLIPSE.on ? { eclipse: eclipseOf(state, s.system[n], (s.which[n] - 1) % 16, size, terraHere && terrainNow !== null ? terrainNow.face : realCamera, (state.simRate ?? num(values, 'time')) * state.ease) } : {}),
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
