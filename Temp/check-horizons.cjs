@@ -90,7 +90,10 @@ async function game(onAsk) {
   // 4. The page.
   assert.equal(statusWords({ online: true, players: 0, max: 20 }), 'ONLINE · 0 OF 20 PLAYERS');
   assert.equal(statusWords({ online: false }), 'NOT ANSWERING NOW');
-  const HorizonsProjectBody = require(`${OUT}/components/projects/HorizonsProjectBody.js`).default;
+  // Each required by name: check-structure counts a component as rendered from a plain require of it.
+  const HorizonsProjectBody = require('./horizons-out/components/projects/HorizonsProjectBody.js').default;
+  const HorizonsDoors = require('./horizons-out/components/projects/HorizonsDoors.js').default;
+  assert.ok(renderToStaticMarkup(React.createElement(HorizonsDoors)).includes('THE SERVER'));
   const html = renderToStaticMarkup(React.createElement(HorizonsProjectBody));
   for (const door of HORIZONS_DOORS) assert.ok(html.includes(`>${door.address}<`), `${door.label}'s address can be picked up by hand`);
   assert.equal(html.split('[ COPY ]').length - 1, 3, 'a key for each address and for the port');
