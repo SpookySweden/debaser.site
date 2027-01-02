@@ -22,7 +22,7 @@ import { SUNS as SUNS_REAL } from '../cyclical/suns-switch';
 import { POSTS, cloudsNow, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
 import { ARMS } from './arms';
-import { GIVES_WAY } from './sky-band';
+import { GIVES_WAY, bandNow } from './sky-band';
 import { SUNS as ARM_SUNS, type ArmsLook } from './arms-seam';
 import { HIDES, cloudsBefore, cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
 import { sunsIn, sunsReady } from './arms-suns';
@@ -865,6 +865,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   // (They go by a share of each dot's own light, taken after that is at its most: off `tells`, which is up to four times what a dot can show, they stood at full and then were gone in one roll.)
   look.keeps = way.away === undefined ? 1 : 1 - nearer(STAYS.lets);
   if (look.keeps <= 0) look.tells = 0;
+  if (ARMS.on && look.kind === 'spiral' && way.away !== undefined) bandNow.stays = Math.max(0, look.keeps) * way.there;
   look.grown = way.away === undefined ? 0 : nearer(STAYS.grown);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';

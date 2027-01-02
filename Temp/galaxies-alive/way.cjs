@@ -152,7 +152,7 @@ let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
 if (opt('--speed', '')) {
   // (Two trees by turns in one process on one computer: each roll's quicker of two rides. The pictures of the two set beside one another dot for dot.)
-  const got = [], trees = [opt('--speed'), ROOT, opt('--speed'), ROOT];
+  const after = opt('--tree', ROOT), got = [], trees = [opt('--speed'), after, opt('--speed'), after];
   let sunOf = null;
   for (const tree of trees) { TREE = tree; const one = ride('on', sunOf); sunOf = one.sun; got.push(one.rolls); }
   const STRETCH = [['over 40,000', 4e4], ['40,000 to 12,000', 12e3], ['12,000 to 4,000', 4e3], ['4,000 to 1,000', 1e3], ['under 1,000', 0]];
@@ -163,7 +163,12 @@ if (opt('--speed', '')) {
     if (!at.length) continue;
     const mean = (a, b) => at.reduce((s, n) => s + Math.min(got[a][n].mid, got[b][n].mid), 0) / at.length;
     const worst = (a, b) => Math.max(...at.map((n) => Math.min(got[a][n].mid, got[b][n].mid)));
-    const dots = Math.max(...at.map((n) => got[0][n].px.reduce((d, q, i) => d + (q !== got[1][n].px[i] ? 1 : 0), 0)));
+    const differ = (a, b, n) => got[a][n].px.reduce((d, q, i) => d + (q !== got[b][n].px[i] ? 1 : 0), 0);
+    const dots = Math.max(...at.map((n) => differ(0, 1, n))), control = Math.max(...at.map((n) => differ(0, 2, n))), top = at.find((n) => differ(0, 1, n) === dots);
+    const two = new Uint32Array((2 * w + 4) * h).fill(0xff808080);
+    for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { two[j * (2 * w + 4) + i] = got[0][top].px[j * w + i] || 0xff050703; two[j * (2 * w + 4) + w + 4 + i] = got[1][top].px[j * w + i] || 0xff050703; }
+    png(path.join(out, `speed-f${Math.round(f * 100)}-under-${from}-roll-${top}-before-left-after-right.png`), two, 2 * w + 4, h, 2);
+    console.log(`f${Math.round(f * 100)} speed, ${name}: the same tree twice differs in ${control} dots at the most; most differing roll ${top}`);
     console.log(`f${Math.round(f * 100)} speed, ${name} light-years (${at.length} rolls): ms a picture before ${mean(0, 2).toFixed(1)} (worst roll ${worst(0, 2).toFixed(1)}), after ${mean(1, 3).toFixed(1)} (worst ${worst(1, 3).toFixed(1)}); dots that differ, at the most ${dots} of ${w * h}`);
   }
   process.exit(0);
