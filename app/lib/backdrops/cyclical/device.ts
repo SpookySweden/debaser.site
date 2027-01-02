@@ -177,12 +177,12 @@ export function patternOf(systems: readonly StarSystem[], k: number, count: numb
   };
 }
 
-/** Which of the first `count` suns of another galaxy gathers along it: the one that outweighs as many of its neighbours (the first of two alike). */
-export function gathersAlong(pattern: Pattern, systems: readonly Pick<StarSystem, 'mass'>[], count: number): number {
+/** Which of the first `count` suns of another galaxy gathers along it: of those that ever light (`lights`), the one that outweighs as many of its neighbours (the first of two alike). */
+export function gathersAlong(pattern: Pattern, systems: readonly Pick<StarSystem, 'mass'>[], count: number, lights: (j: number) => boolean = () => true): number {
   let [best, off] = [-1, Infinity];
   for (let j = 0; j < count; j += 1) {
     const d = Math.abs(outweighs(systems, count, systems[j].mass) - pattern.weight);
-    if (d < off) [best, off] = [j, d];
+    if (d < off && lights(j)) [best, off] = [j, d];
   }
   return best;
 }

@@ -37,7 +37,7 @@ if (require.main === module) {
   const [w, h] = opt('size', '600x323').split('x').map(Number);
   const N = Number(opt('n', '60')), out = opt('out', path.join(__dirname, 'out'));
   const s = story({ w, h, N });
-  const save = (name, state) => { let px = null; for (let k = 0; k < 50; k += 1) { s.step(state, 1, 1000 / 60); px = s.draw(state); } png(path.join(out, `${name}.png`), px, w, h, 2, s.ground); const g = state.galaxy; console.log(name, state.rung, `cycle ${state.cosmos.n} at ${state.cosmos.rails.f.toFixed(4)}`, g === null ? 'on the map' : `system ${g.visit?.system} ${g.systems[g.visit?.system ?? 0]?.name}`, 'lit cells', px.reduce((n, c) => n + (c !== 0 && c !== s.ground ? 1 : 0), 0)); };
+  const save = (name, state) => { let px = null; for (let k = 0; k < 50; k += 1) { s.step(state, 1, 1000 / 60); px = s.draw(state); } png(path.join(out, `${name}.png`), px, w, h, 2, s.ground); const g = state.galaxy; console.log(name, state.rung, `cycle ${state.cosmos.n} at ${state.cosmos.rails.f.toFixed(4)}`, g === null ? 'on the map' : `system ${g.visit?.system} ${g.systems[g.visit?.system ?? 0]?.name}`, `width ${((s.E.meters(state, s.values, s.env).find((each) => each.id === 'ruler-ly')?.value ?? 0) * 63241).toPrecision(3)} AU`, 'lit cells', px.reduce((n, c) => n + (c !== 0 && c !== s.ground ? 1 : 0), 0)); };
   const { state, found, said } = s.sealed(Number(opt('at', '0.4')));
   console.log('found', found?.why, '| sealed', said?.why, said?.device && { name: said.device.name, rate: said.device.rate, own: said.device.own, sun: said.device.sun, worlds: said.device.pattern.worlds.length });
   const held = said.device;
@@ -57,7 +57,9 @@ if (require.main === module) {
   s.ask(state, s.X.DEVICE_SAYS.outside);
   s.step(state, 200);
   save('7-outside', state);
-  console.log('ahead:', s.ask(state, s.X.DEVICE_SAYS.ahead)?.why);
+  const first = s.ask(state, s.X.DEVICE_SAYS.ahead);
+  if (first?.at !== undefined) { s.clock.now = s.moment(N + 1, first.at); s.step(state, 2); }
+  console.log('ahead:', first?.why, first?.at, first?.at === undefined ? '' : s.ask(state, s.X.DEVICE_SAYS.ahead)?.at);
   s.step(state, 60);
   save('8-ahead', state);
   s.ask(state, s.X.DEVICE_SAYS.inside);

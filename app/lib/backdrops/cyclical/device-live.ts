@@ -6,13 +6,14 @@ import { goTo, type StarState } from '../starfieldplus/sim';
 import { livedBy, livesIn, newSunNow, sunNow } from '../starfieldplus/sun-now';
 import type { StarSystem } from '../starfieldplus/universe';
 import { inVault } from '../starfieldplus/mix';
-import type { Book } from './book';
-import { readingBook } from './book-held';
+import { bookOf, STEPS, type Book } from './book';
+import { bookInput, readingBook } from './book-held';
 import { cycleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { bookFor, gathersAlong, laidInto, ownAt, patternOf, paceToOutlast, readAt, readHeld, stands, sunOfBook, type Held, type OwnBook } from './device';
 import { DEVICE_READING, DEVICE_SAYS, WHERE, type DeviceAnswer } from './device-switch';
 import { dotInVault, dotPlace, galaxyOf, layFor, leave, lifeOf, mistAt, PLACE_OF, sceneIn, sceneOut, shareNow, skyNow, type OmegaState } from './dive';
-import { fateOf, type Place } from './fate';
+import { fateOf, newFate, type Place } from './fate';
+import type { Field } from './field';
 import { enterGalaxy, galaxySeed, leaveGalaxy, rememberGalaxy, specOf, specOfDot } from './galaxies';
 import { LAYOUT_VERSION } from './layout';
 import { dotToWatch } from './opening-inside';
@@ -381,14 +382,25 @@ export function layDown(state: OmegaState, held: Held, place: { x: number; y: nu
   if (dot < 0) return null;
   const seed = galaxySeed(u, n, cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cycle, cycle.matter, dot, seed));
-  const { systems: made } = enterGalaxy(seed);
+  const { systems: made, portrait } = enterGalaxy(seed);
   leaveGalaxy(seed);
   const count = coreOf(made);
-  const k = gathersAlong(held.pattern, made, count);
+  const book = bookOf(bookInput(made, portrait.field as unknown as Field, seed, fateOf(lifeOf(state.cosmos, dot)?.fate ?? newFate())));
+  const k = gathersAlong(held.pattern, made, count, (j) => book.born[j] >= 0);
   if (k < 0) return null;
   const systems = laidInto(held.pattern, made, k);
   setCore(systems, count);
   return (LAID.now = { seed, n, of: cycle, k, dot, systems });
+}
+
+/** When to look at sun `k` of the galaxy one is in: null, it shines now; else a share of the cycle a third of the way through its life there, its galaxy's end at the latest. */
+function shinesAt(state: OmegaState, k: number, values: Values): number | null {
+  const book = wholeBook(state);
+  const life = state.phase?.life ?? null;
+  if (book === null || life === null || book.born[k] < 0 || sunNow(book, k, shareNow(state.cosmos, values), here).state === 'shining') return null;
+  const from = book.born[k] / STEPS;
+  const to = Math.min(book.dies[k] / STEPS, fateOf(life.fate).swallow, STILL_FROM);
+  return from + Math.max(0, to - from) / 3;
 }
 
 function lookAhead(state: OmegaState, d: DeviceSky, values: Values, env: EngineEnv): void {
@@ -401,7 +413,8 @@ function lookAhead(state: OmegaState, d: DeviceSky, values: Values, env: EngineE
   goInto(state, laid.dot, laid.seed, laid.k, values, env);
   state.dark = 0;
   d.ahead = state.galaxy !== null;
-  d.answer = { device: d.held, why: d.ahead ? '' : 'AT THIS MOMENT ITS GALAXY IS GONE: DRAG THE STRIP TO AN EARLIER ONE' };
+  const at = d.ahead ? shinesAt(state, laid.k, values) : null;
+  d.answer = { device: d.held, why: d.ahead ? '' : 'AT THIS MOMENT ITS GALAXY IS GONE: DRAG THE STRIP TO AN EARLIER ONE', ...(at === null ? {} : { at }) };
 }
 
 /* ---------------------------------------------------------------- every step */

@@ -23,7 +23,7 @@ export const DEVICE_SAYS = {
 export const DEVICE_WORD = 'device-';
 
 /** The sky's answer, by the saved scenes' road (`scene-road.ts`). `device`: a record (`device.ts` Held, unchecked); `why`: words for the reader. */
-export type DeviceAnswer = { device: unknown; why: string };
+export type DeviceAnswer = { device: unknown; why: string; /** Looking ahead at a moment when the sun there is not alight: a share of the cycle at which it is. */ at?: number };
 export const isDeviceAnswer = (raw: unknown): raw is DeviceAnswer => typeof raw === 'object' && raw !== null && 'device' in raw && 'why' in raw;
 
 /** The sky's reading of where one stands: outside; within, its galaxy still round it; within, and nothing round it but what shines in; looking ahead. */

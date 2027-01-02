@@ -162,11 +162,11 @@ export const isRunning = (): boolean => run !== null;
 /* ---------------------------------------------------------------- the row's keys */
 
 /** Asks the sky for something, and waits for its answer. */
-async function ask(word: string): Promise<{ held: Held | null; why: string }> {
+async function ask(word: string): Promise<{ held: Held | null; why: string; at?: number }> {
   const answer = nextBackdropScene();
   fireBackdropAction('cyclical', word);
   const said = await answer;
-  return isDeviceAnswer(said) ? { held: readHeld(said.device), why: said.why } : { held: null, why: 'THE SKY DID NOT ANSWER. TRY AGAIN' };
+  return isDeviceAnswer(said) ? { held: readHeld(said.device), why: said.why, at: said.at } : { held: null, why: 'THE SKY DID NOT ANSWER. TRY AGAIN' };
 }
 async function one(act: () => Promise<void>): Promise<void> {
   if (page.busy) return;
@@ -210,9 +210,14 @@ export const ahead = (): Promise<void> =>
     if (held === null) return;
     const { n, f } = universeAt(simHere());
     const to = held.state === 'laid' && held.into !== undefined ? held.into : Math.max(n, held.minutes === minutes ? held.n + 1 : n);
-    if (n !== to || f < 0.3 || f > 0.6) setSandbox({ ...sandboxNow(), clock: scrubTo(sandboxNow().clock, real(), CYCLE_EPOCH + (to + 0.34) * cycleMs(minutes)) });
-    await new Promise((done) => setTimeout(done, SETTLES_MS));
-    const said = await ask(DEVICE_SAYS.ahead);
+    const seenAt = async (share: number | null) => {
+      if (share !== null) setSandbox({ ...sandboxNow(), clock: scrubTo(sandboxNow().clock, real(), CYCLE_EPOCH + (to + share) * cycleMs(minutes)) });
+      await new Promise((done) => setTimeout(done, SETTLES_MS));
+      return ask(DEVICE_SAYS.ahead);
+    };
+    let said = await seenAt(n !== to || f < 0.3 || f > 0.6 ? 0.34 : null);
+    // (Its sun is not alight then: to when it is.)
+    if (said.at !== undefined) said = await seenAt(said.at);
     newer(said.held);
     change({ word: said.why });
   });

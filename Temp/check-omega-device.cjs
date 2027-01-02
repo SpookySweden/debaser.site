@@ -165,13 +165,16 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
     const { galaxySeed } = back.G, O = back.O;
     let dot = -1;
     for (let i = 0; i < matter.n && dot < 0; i += 1) if (galaxySeed(0, N, matter, i) === held.seed) dot = i;
-    for (const one of [t, other]) { back.clock.now = back.moment(N, 0.45); O.dive(one, dot, back.values, back.env); back.step(one, 40); }
+    for (const one of [t, other]) { back.clock.now = back.moment(N, 0.45); O.dive(one, dot, back.values, back.env); back.step(one, 300); }
     const gone = (one) => one.galaxy.systems.flatMap((_, k) => (one.galaxy.sb.how[k] === 1 ? [k] : []));
     ok(!gone(other).includes(held.k) && gone(t).includes(held.k) && gone(t).length === gone(other).length + 1 && t.galaxy.visit?.system !== held.k, `from outside its place in its galaxy is empty, and every other sun is there (${gone(other).length} gone there by themselves, ${gone(t).length} with it: ${gone(other)}; ${gone(t)}; its own ${held.k}, record ${t.device?.held?.state}, at ${t.seed === held.seed ? 'its galaxy' : 'another'}, universe ${t.cosmos.n}, looking at ${t.galaxy.visit?.system})`);
   }
   if (asked(9)) {
-    const said = s.ask(state, X.DEVICE_SAYS.ahead);
+    let said = s.ask(state, X.DEVICE_SAYS.ahead);
+    if (said?.at !== undefined) { s.clock.now = s.moment(N + 1, said.at); s.step(state, 2); said = s.ask(state, X.DEVICE_SAYS.ahead); }
     s.step(state, 5);
+    const sun = s.M.sunHere(state.galaxy, state.galaxy?.visit?.system ?? 0)?.state;
+    ok(said?.at === undefined && sun === 'shining', `the sun there is alight when one looks (${sun})`);
     const at = state.galaxy?.visit?.system ?? -1;
     ok(said?.why === '' && state.rung === 'galaxy' && at >= 0 && state.galaxy !== null && state.galaxy.systems[at].planets.length === held.pattern.worlds.length, `looking ahead one is at a sun with its ${held.pattern.worlds.length} worlds (${state.galaxy?.systems[at]?.name})`);
     // Whoever rolls into that galaxy from the map finds the very same.
