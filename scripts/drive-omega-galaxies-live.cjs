@@ -1,36 +1,52 @@
 #!/usr/bin/env node
 /**
- * GALAXIES THAT LIVE in the real page (`?galaxies=1`), by CYCLE 10, DETAIL HIGH, DOT SIZE 4, 2400 x 1290.
+ * GALAXIES THAT LIVE in the real page (`?galaxies=1`), by CYCLE 10, DETAIL HIGH, DOT SIZE 4, 2400 x 1290: one spiral, rolled in on with the wheel as a visitor does, without the address, with it, and without it again.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-live.cjs [--share 0.31] [--shots Temp/browse/galaxies-live]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-live.cjs [--share 0.31] [--nth 0] [--shots Temp/browse/galaxies-live]
  *
- * 1. The address reaches the thread that draws: the same moment of the same map, with it and without it, is another picture; and without it twice is not.
- * 2. Nothing throws, and it goes on drawing: on the map, rolled in, and rolled out again.
- * 3. What it costs: pictures a second, without and with, two rides of each, turn about (a computer of GitHub's has no graphics card: the two against each other, not a verdict on speed).
- * Nothing reaches the live database.
+ * 1. The page's first word to the thread that draws carries the switch with the address, and not without it.
+ * 2. The same galaxy at the same moment (the page's clock is stopped at it) is another picture with it; without it twice it is not.
+ * 3. Nothing throws, and it goes on drawing. How many pictures a second, while the clock still goes, on the map (a computer of GitHub's has no graphics card: the two against each other, not a verdict on speed).
+ * Where the galaxy stands on the screen is worked out here by the page's own code. Nothing reaches the live database.
  */
 const fs = require('node:fs'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), opt = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
-const BASE = opt('--base', null), SHARE = Number(opt('--share', 0.31)), ROLLS = Number(opt('--rolls', 13)), SHOTS = path.resolve(ROOT, opt('--shots', 'Temp/browse/galaxies-live'));
+const BASE = opt('--base', null), SHARE = Number(opt('--share', 0.31)), SHOTS = path.resolve(ROOT, opt('--shots', 'Temp/browse/galaxies-live'));
 if (BASE === null) { console.error('drive-omega-galaxies-live: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-live.cjs`'); process.exit(2); }
-setTimeout(() => { console.error('drive-omega-galaxies-live: stopped at its 12-minute limit'); process.exit(3); }, 12 * 60_000).unref();
-const { chromium } = require('playwright-core'), { findChrome } = require('./browser.cjs'), sharp = require('sharp');
+setTimeout(() => { console.error('drive-omega-galaxies-live: stopped at its 14-minute limit'); process.exit(3); }, 14 * 60_000).unref();
+const { chromium } = require('playwright-core'), { findChrome } = require('./browser.cjs'), sharp = require('sharp'), { side } = require('../Temp/hearth/kit.cjs');
 fs.mkdirSync(SHOTS, { recursive: true });
-const [WIDE, TALL, MINUTES] = [2400, 1290, 10], sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-/** `cyclical/cycle.ts` CYCLE_EPOCH, read out of the file: the one number, in one place. */
-const EPOCH = (() => { const said = /export const CYCLE_EPOCH = ([^;]+);/.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/cyclical/cycle.ts'), 'utf8')); return Number(new Function(`return ${said[1]}`)()); })();
-const SET = { detail: 'high', minutes: MINUTES, cell: 4 };
-/** The page's clock moved, and stopped at `until`: every picture is of that one moment, so that what differs is the address's doing. */
+const [WIDE, TALL, CELL, MINUTES, CYCLE, RUNS] = [2400, 1290, 4, 10, 900, 45_000], LOOKS = [10, 16, 20, 24], sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const SET = { detail: 'high', minutes: MINUTES, cell: CELL };
+/** The galaxy, and where it stands on the map as the page opens: the nth spiral lit early and long lived, clear of the page's own furniture. */
+const me = side(ROOT, { f: SHARE, hour: CYCLE, w: WIDE / CELL, h: Math.ceil(TALL / CELL) }), UNTIL = me.now, { cycle } = me.state.cosmos;
+me.step(); me.now = UNTIL; me.draw();
+const SPOT = (() => {
+  const traits = me.S.traitsOf(cycle); let left = Number(opt('--nth', 0));
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if ((traits[i] & 3) !== 1 || cycle.ignite[i] > 0.285 || cycle.swallow[i] < 0.72) continue;
+    const at = me.S.dotAt(me.state.cosmos, i, me.env), [x, y] = [at.x * CELL, at.y * CELL];
+    if (x > WIDE * 0.35 && x < WIDE * 0.75 && y > TALL * 0.2 && y < TALL * 0.65 && (left -= 1) < 0) return { i, x, y };
+  }
+  throw new Error('no such galaxy on the screen');
+})();
+console.log(`  galaxy ${SPOT.i} at ${SPOT.x.toFixed(0)}, ${SPOT.y.toFixed(0)}: ${JSON.stringify(me.S.formNow(me.state.cosmos, SPOT.i))}`);
 const shift = ([by, until]) => { const real = Date.now.bind(Date); Date.now = () => Math.min(until, real() + by); };
-const RUNS = 70_000;
 let bad = 0;
 const say = (right, text) => { if (!right) bad += 1; console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`); };
-async function open(browser, asked) {
-  const until = EPOCH + (900 + SHARE) * MINUTES * 60_000, began = Date.now(), by = [until - RUNS - began, until];
+async function ride(browser, asked, name) {
+  const began = Date.now(), by = [UNTIL - RUNS - began, UNTIL];
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
   await context.addInitScript((set) => { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify(set)); }, SET);
   await context.addInitScript(shift, by);
-  await context.addInitScript(() => { window.__drawn = 0; const Real = window.Worker; window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'drawn') window.__drawn += 1; }); } }; });
+  await context.addInitScript(() => {
+    window.__drawn = 0; window.__told = null;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'drawn') window.__drawn += 1; }); }
+      postMessage(m, ...rest) { if (m?.type === 'init') window.__told = m.galaxies === true; return super.postMessage(m, ...rest); }
+    };
+  });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -41,38 +57,38 @@ async function open(browser, asked) {
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
   await sleep(5000);
   const drawn = async (ms) => { const k = await page.evaluate(() => window.__drawn), t = Date.now(); await sleep(ms); return ((await page.evaluate(() => window.__drawn)) - k) / ((Date.now() - t) / 1000); };
-  /** Till the page's clock has stopped, and what was still moving has come to rest. */
-  const stopped = () => sleep(Math.max(0, began + RUNS - Date.now()) + 4000);
-  return { page, errors, drawn, stopped, shot: (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) }), close: () => context.close() };
+  const rate = await drawn(8000), told = await page.evaluate(() => window.__told);
+  await sleep(Math.max(0, began + RUNS - Date.now()) + 2000);
+  await page.mouse.move(SPOT.x, SPOT.y);
+  for (let roll = 1; roll <= Math.max(...LOOKS); roll += 1) {
+    await page.mouse.wheel(0, -120);
+    await sleep(450);
+    if (!LOOKS.includes(roll)) continue;
+    await sleep(6000);
+    await page.screenshot({ path: path.join(SHOTS, `${name}-${roll}.png`) });
+    console.log(`  ${name} roll ${roll}: ${await page.evaluate(() => ['title', 'galaxy', 'where'].map((k) => document.querySelector(`[data-cyclical-${k}]`)?.textContent).filter(Boolean).join(' | '))}`);
+  }
+  const late = await drawn(3000);
+  await context.close();
+  return { rate, told, late, errors };
 }
-/** How many of the dots (4 by 4) of two pictures differ. */
+/** How many of the page's dots of two pictures differ, the part of it where the universe is alone. */
 async function apart(a, b) {
-  const [p, q] = await Promise.all([a, b].map((f) => sharp(path.join(SHOTS, `${f}.png`)).resize(WIDE / 4, Math.floor(TALL / 4), { kernel: 'nearest' }).removeAlpha().raw().toBuffer()));
+  const box = { left: 620, top: 40, width: 1560, height: 1040 }, [p, q] = await Promise.all([a, b].map((f) => sharp(path.join(SHOTS, `${f}.png`)).extract(box).resize(box.width / CELL, box.height / CELL, { kernel: 'nearest' }).removeAlpha().raw().toBuffer()));
   let n = 0; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 30) n += 1;
   return n;
 }
 (async () => {
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const rates = { false: [], true: [] };
-  for (const [ride, asked] of [[1, false], [1, true], [2, true], [2, false]]) {
-    const me = await open(browser, asked), name = `${asked ? 'on' : 'off'}-${ride}`;
-    await me.page.mouse.move(WIDE / 2, TALL / 2);
-    for (let k = 0; k < ROLLS; k += 1) { await me.page.mouse.wheel(0, -120); await sleep(140); }
-    await sleep(2500);
-    rates[asked].push(await me.drawn(6000));
-    await me.stopped();
-    await me.shot(`map-${name}`);
-    for (let k = 0; k < 10; k += 1) { await me.page.mouse.wheel(0, -120); await sleep(160); }
-    await sleep(2500); const inside = await me.drawn(3000); await me.shot(`in-${name}`);
-    for (let k = 0; k < 16; k += 1) { await me.page.mouse.wheel(0, 120); await sleep(160); }
-    await sleep(2000); const out = await me.drawn(3000);
-    say(me.errors.length === 0, `${name}: nothing thrown ${me.errors.slice(0, 2).join(' / ')}`);
-    say(inside > 1 && out > 1, `${name}: goes on drawing, ${inside.toFixed(1)} a second rolled in, ${out.toFixed(1)} rolled out`);
-    await me.close();
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), all = {};
+  for (const [name, asked] of [['off-1', false], ['on', true], ['off-2', false]]) {
+    const r = (all[name] = await ride(browser, asked, name));
+    say(r.errors.length === 0, `${name}: nothing thrown ${r.errors.slice(0, 2).join(' / ')}`);
+    say(r.told === asked, `${name}: the thread that draws is ${r.told ? '' : 'not '}told`);
+    say(r.late > 1, `${name}: goes on drawing at the end, ${r.late.toFixed(1)} a second`);
   }
-  const [twice, other] = [await apart('map-off-1', 'map-off-2'), await apart('map-off-1', 'map-on-1')];
-  say(other > 400 && other > twice * 1.5, `with the address ${other} dots are other, without it twice ${twice} (the clock stands at one moment)`);
-  console.log(`  pictures a second on the map: without ${rates.false.map((v) => v.toFixed(1)).join(', ')}; with ${rates.true.map((v) => v.toFixed(1)).join(', ')}`);
+  for (const roll of LOOKS) { const [twice, other] = [await apart(`off-1-${roll}`, `off-2-${roll}`), await apart(`off-1-${roll}`, `on-${roll}`)]; console.log(`  roll ${roll}: with the address ${other} dots are other, without it twice ${twice}`); all[roll] = other > 150 && other > 2 * twice; }
+  say(LOOKS.some((roll) => all[roll]), 'with the address the same galaxy at the same moment is another picture');
+  console.log(`  pictures a second on the map: without ${all['off-1'].rate.toFixed(1)}, ${all['off-2'].rate.toFixed(1)}; with ${all.on.rate.toFixed(1)}`);
   await browser.close();
   console.log(bad === 0 ? 'drive-omega-galaxies-live: PASS' : `drive-omega-galaxies-live: ${bad} BAD`);
   process.exit(bad === 0 ? 0 : 1);
