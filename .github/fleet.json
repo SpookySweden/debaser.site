@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":14,"keep":"Temp/shots/games","name":"node Temp/games/same.cjs 1/2","command":"node Temp/games/same.cjs 1/2"},{"id":"job-1","os":"ubuntu-latest","minutes":14,"keep":"Temp/shots/games","name":"node Temp/games/same.cjs 2/2","command":"node Temp/games/same.cjs 2/2"}]
