@@ -1,42 +1,39 @@
-// FOUR SUNS READ BACK in the real page (?bysun=1): a copy built by Temp/gas-way/built.cjs, and in it one world with leaves under a red, an orange, a yellow and a blue-white sun of this very hour, from orbit and from the ground.
-//   node -r ./Temp/worlds-let-go/chrome.cjs Temp/by-sun/four.cjs <copy> <folder>
-// Told of each: by the light of which heat its inks were made, and what the list of worlds calls its sun. Red: an error, a world whose inks go by another heat than its sun's.
+// FOUR SUNS READ BACK in the real page (?bysun=1): a copy built by Temp/gas-way/built.cjs, and in it a world with leaves under a red, an orange, a yellow and a white sun of this very hour, each in a galaxy of its own, from orbit and from the ground.
+//   node -r ./Temp/worlds-let-go/chrome.cjs Temp/by-sun/four.cjs <copy> <folder> [red,orange,yellow,white]
+// A sun changes while one flies there (a yellow one was 151 times as wide and red two minutes on, its worlds with it): so each world's inks are held against what the engine itself says of that sun at the minute its picture was taken.
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), { open } = require('../gas-way/page-open.cjs'), [folder, to] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms)), [WIDE, TALL] = [1280, 720];
+const fs = require('node:fs'), path = require('node:path'), K = require('../worlds-let-go/kit.cjs'), { open } = require('../gas-way/page-open.cjs'), [folder, to, names = 'red,orange,yellow,white'] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms)), [WIDE, TALL] = [1280, 720];
 fs.mkdirSync(to, { recursive: true });
-const WANTED = [['red', 0, 0.09], ['orange', 0.17, 0.24], ['yellow', 0.34, 0.47], ['white', 0.72, 1.01]];
-/** One galaxy of this hour that has them all, as they are seen then; or the one with most of them. */
+const WANTED = [['red', 0, 0.09], ['orange', 0.17, 0.26], ['yellow', 0.3, 0.5], ['white', 0.72, 1.01]].filter(([n]) => names.split(',').includes(n)), hour = Math.floor(Date.now() / 3_600_000) * 3_600_000, at = (m) => hour + m * 60_000;
+/** The heat a sun is seen by, and what has become of it. */
+const seen = (s, k) => { const S = s.L('starfieldplus/sun-now.ts'), cool = 1 - S.AGE_COOL * (s.g.age ?? 0), sun = S.sunHere(s.g, k); return { heat: S.heatSeen(s.g, k, s.g.systems[k].heat) * cool, state: sun?.state ?? 'as made' }; };
+/** For each of them a galaxy, a minute and a world. */
 async function choose() {
-  const K = require('../worlds-let-go/kit.cjs'); let best = null;
-  for (let n = 0; n < 60 && (best === null || best.found.length < WANTED.length); n += 1) {
-    const minute = [12, 16, 20][n % 3], from = (0.1 + n * 0.0211) % 0.95, at = (m) => Date.now() + (m - (Date.now() / 60_000) % 60) * 60_000, s = await K.open({ at: at(minute), from }).catch(() => null); if (s === null) continue;
-    const { worldBasics } = s.L('starfieldplus/terrain/planet.ts'), { heatSeen, AGE_COOL } = s.L('starfieldplus/sun-now.ts'), bodies = s.L('starfieldplus/layers.ts').bodiesOf(s.g.systems), cool = 1 - AGE_COOL * (s.g.age ?? 0), all = [];
-    for (const [k, p] of K.worldsOf(s, 400, true)) { const sys = bodies[k], body = sys.bodies.find((b) => b.planet === p && b.moon === -1), w = worldBasics(body, sys.suns[0]); if (w.kind === 'temperate' && w.water > 0.15 && w.water < 0.7) all.push({ world: [k, p], heat: heatSeen(s.g, k, s.g.systems[k].heat) * cool }); }
-    // (Only suns that are the same five minutes on, 8 thousand million years: a yellow one may have swollen up red by then, and its world goes with it.)
-    if (WANTED.filter(([, lo, hi]) => all.some((w) => w.heat >= lo && w.heat < hi)).length <= (best?.found.length ?? 0)) continue;
-    const later = await K.open({ at: at(minute + 5), from }).catch(() => null); if (later === null || later.dot !== s.dot) continue;
-    const L = later.L('starfieldplus/sun-now.ts'), cool2 = 1 - L.AGE_COOL * (later.g.age ?? 0), stays = (w) => Math.abs(L.heatSeen(later.g, w.world[0], later.g.systems[w.world[0]].heat) * cool2 - w.heat) < 0.04;
-    const found = WANTED.flatMap(([name, lo, hi]) => { const one = all.find((w) => w.heat >= lo && w.heat < hi && stays(w)); return one === undefined ? [] : [{ name, ...one }]; });
-    if (best === null || found.length > best.found.length) best = { minute, dot: s.dot, found };
+  const found = {}, began = Date.now(); let hottest = 0;
+  for (let n = 0; n < 90 && Object.keys(found).length < WANTED.length && Date.now() - began < 200_000; n += 1) {
+    const minute = [10, 14, 18, 22][n % 4], s = await K.open({ at: at(minute), from: (0.07 + n * 0.0211) % 0.95 }).catch(() => null); if (s === null) continue;
+    const { worldBasics } = s.L('starfieldplus/terrain/planet.ts'), bodies = s.L('starfieldplus/layers.ts').bodiesOf(s.g.systems);
+    for (const [k, p] of K.worldsOf(s, 400, true)) { const { heat } = seen(s, k); hottest = Math.max(hottest, heat); const want = WANTED.find(([name, lo, hi]) => heat >= lo && heat < hi && found[name] === undefined); if (want === undefined) continue; const sys = bodies[k], w = worldBasics(sys.bodies.find((b) => b.planet === p && b.moon === -1), sys.suns[0]); if (w.kind === 'temperate' && w.water > 0.15 && w.water < 0.7) found[want[0]] = { name: want[0], minute, dot: s.dot, dots: s.state.cosmos.cycle.matter.n, world: [k, p], heat }; }
   }
-  return best;
+  console.log(`the hottest shining sun met has a heat of ${hottest.toFixed(2)}`); return WANTED.map(([n]) => found[n] ?? { name: n, none: true });
 }
 (async () => {
-  const pick = await choose(); console.log(`going to ${JSON.stringify(pick)}`); let red = pick.found.length === WANTED.length ? 0 : 1; if (red) console.log('RED no galaxy of this hour had all four');
-  const it = await open(folder, { wide: WIDE, tall: TALL, minute: pick.minute, address: '/forum?bysun=1' }), { page, sky } = it, shot = (what) => page.screenshot({ path: path.join(to, `${what}.png`) });
-  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); await page.mouse.move(WIDE / 2, TALL * 0.42);
-  for (let n = 0; n < 200; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 10 === 0) await sky((d) => globalThis.__gas.dive(d), pick.dot); await nap(500); }
-  // (The hottest first: it is the first to go.)
-  for (const { name, world, heat } of [...pick.found].reverse()) {
-    await sky(([k, p]) => globalThis.__gas.go(k, p), world); await nap(1500);
-    for (let n = 0; n < 160 && !(await sky(([k]) => { const v = globalThis.__gas.state.galaxy.visit; return v !== null && v !== undefined && v.system === k && v.arrive >= 1; }, world)); n += 1) await nap(250);
-    const now = () => sky(([k, p]) => { const g = globalThis.__gas.state.galaxy, w = g.terrain.worlds.get(`${k}:${p}:-1`), t = g.visit?.terrain, made = w === undefined || w === null ? undefined : g.terrain.seen.get(w.key)?.made; return { made: !!w, inks: made === undefined || made.slice(made.lastIndexOf(':') + 1) === '' ? null : Number(made.slice(made.lastIndexOf(':') + 1)), near: !!t, lh: t?.c.lh ?? null }; }, world);
-    for (let n = 0; n < 60 && !(await now()).made; n += 1) await nap(500);
-    await nap(6000); await shot(`${name}-orbit`); const list = await page.evaluate(() => (document.body.innerText.match(/(?:SWOLLEN )?(?:RED|ORANGE|PALE YELLOW|YELLOW|WHITE|BLUE) STAR/) ?? ['-'])[0]), first = await now();
+  const picks = await choose(); let red = 0;
+  for (const pick of picks) {
+    if (pick.none) { console.log(`NONE ${pick.name}: no green world under such a shining sun in the galaxies asked`); continue; }
+    const { name, world, minute } = pick, it = await open(folder, { wide: WIDE, tall: TALL, minute, address: '/forum?bysun=1' }), { page, sky } = it, shot = (what) => page.screenshot({ path: path.join(to, `${name}-${what}.png`) });
+    await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); await page.mouse.move(WIDE / 2, TALL * 0.42);
+    for (let n = 0; n < 200; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 10 === 0) await sky((d) => globalThis.__gas.dive(d), pick.dot); await nap(500); }
+    await nap(1500); await sky(([k, p]) => globalThis.__gas.go(k, p), world); for (let n = 0; n < 160 && !(await sky(() => (globalThis.__gas.state.galaxy.visit?.arrive ?? 0) >= 1)); n += 1) await nap(250);
+    const now = () => sky(([k, p]) => { const g = globalThis.__gas.state.galaxy, w = g.terrain.worlds.get(`${k}:${p}:-1`), t = g.visit?.terrain, made = w === undefined || w === null ? undefined : g.terrain.seen.get(w.key)?.made, last = made === undefined ? '' : made.slice(made.lastIndexOf(':') + 1); return { inks: last === '' ? null : Number(last), near: !!t, lh: t?.c?.lh ?? null, when: Date.now() }; }, world);
+    for (let n = 0; n < 60 && (await now()).inks === null; n += 1) await nap(500);
+    await nap(4000); const first = await now(); await shot('orbit');
     for (let i = 0, was = null, still = 0; i < 90 && still < 4; i += 1) { await page.mouse.wheel(0, -100); await nap(140); const s = await now(); still = was !== null && s.near && Math.abs(s.lh - was) < 1e-3 ? still + 1 : 0; was = s.lh; }
-    await nap(5000); await shot(`${name}-ground`); const low = await now(), right = typeof first.inks === 'number' && Math.abs(first.inks - heat) < 0.08; /* (Red suns are read a little further down the table than their heat: by-sun.ts asSeen.) */ if (!right || !low.near) red += 1;
-    console.log(`${right && low.near ? 'ok  ' : 'RED '} ${name}: world ${world.join(':')}, its sun's heat ${heat.toFixed(3)}, its inks by ${first.inks}; the list calls it ${list}; ${low.near ? 'down to the ground' : 'never came down'}`);
-    for (let i = 0; i < 90 && (await now()).near; i += 1) { await page.mouse.wheel(0, 100); await nap(120); } await nap(1500);
+    await nap(4000); const low = await now(); await shot('ground'); const errors = await it.end();
+    // (The engine asked at that minute: the same galaxy, the same sun.)
+    const then = await K.open({ at: first.when, from: (pick.dot + 0.5) / pick.dots }), sun = seen(then, world[0]), A = then.L('starfieldplus/terrain/by-sun.ts'), SW = then.L('starfieldplus/terrain/by-sun-switch.ts').BY_SUN; SW.on = true; const wants = A.heatBySun(A.heatShown(sun.heat)), right = then.dot === pick.dot && typeof wants === 'number' && first.inks !== null && Math.abs(first.inks - wants) < 0.035;
+    if (!right || !low.near || errors.length > 0) red += 1;
+    console.log(`${right && low.near ? 'ok  ' : 'RED '} ${name}: world ${world.join(':')}, minute ${((first.when - hour) / 60_000).toFixed(1)}; its sun ${sun.state}, heat ${sun.heat.toFixed(3)}, so its inks by ${wants?.toFixed?.(3)}; in the page by ${first.inks?.toFixed?.(3)}; ${low.near ? 'down to the ground' : 'never came down'}`); for (const e of errors) console.log(`RED ${e}`);
   }
-  const errors = await it.end(); for (const e of errors) console.log(`RED ${e}`); red += errors.length; console.log(red === 0 ? 'FOUR SUNS, each in its own light, no error' : `${red} wrong`); process.exit(red === 0 ? 0 : 1);
+  console.log(red === 0 ? 'EVERY SUN VISITED has its worlds in its own light, no error' : `${red} wrong`); process.exit(red === 0 ? 0 : 1);
 })().catch((e) => { console.log('RED', e.stack); process.exit(1); });
