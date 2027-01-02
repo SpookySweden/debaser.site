@@ -192,7 +192,7 @@ async function openWindow(page, id) {
   console.log('1. drag to the music bar');
   const before = await barQueue(page);
   const carrying = await dragToBar(page, queueId, { shot: 'bar-drop-1-carrying.png' });
-  check(carrying.html && carrying.ghost !== null && /MUSIC BAR/.test(carrying.ghost), 'carried: the html is marked and the card words follow, naming the bar', JSON.stringify(carrying));
+  check(carrying.html && carrying.ghost !== null && /PERSONAL BAR/.test(carrying.ghost), 'carried: the html is marked and the card words follow, naming the bar', JSON.stringify(carrying));
   const prompt = await waitFor(() => promptNow(page), 12);
   check(prompt !== null && prompt.bar === 'music' && prompt.keys.join() === 'queue,play-now,cancel', 'the drop opens the prompt: QUEUE, PLAY NOW, CANCEL', JSON.stringify(prompt));
   check(prompt !== null && prompt.focus === 'queue', '+ QUEUE has the focus (Enter takes it)', prompt?.focus);
