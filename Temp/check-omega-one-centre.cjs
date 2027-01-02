@@ -80,6 +80,9 @@ const [cx, cy] = [coast.x[heaviest], coast.y[heaviest]];
 const far = (x, y) => D.apart(x, y, cx, cy);
 const minute = (m) => m / 60;
 
+/** How many of two long lists differ. (Never `deepEqual` for these: where they differ it writes the whole difference out, and a computer of GitHub's ran out of memory on it, twice.) */
+const differ = (a, b) => { let n = a.length === b.length ? 0 : Infinity; for (let i = 0; i < a.length && i < b.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
+
 claim('1 GROWS', () => {
   assert.equal(E.reachAt(TURN), 0);
   let was = 0;
@@ -131,18 +134,18 @@ claim('5 WEIGHT', () => {
 });
 claim('6 OFF', () => {
   assert.equal(as, false, 'the switch is on as the site is shipped');
-  const same = (a, b, what) => { for (const key of ['gooX', 'gooY', 'matterX', 'matterY', 'holeX', 'holeY']) assert.deepEqual(a[key], b[key], `${what}: ${key} differs`); };
+  const same = (a, b, what) => { for (const key of ['gooX', 'gooY', 'matterX', 'matterY', 'holeX', 'holeY']) assert.equal(differ(a[key], b[key]), 0, `${what}: ${key} differs`); };
   const ons = [0.3, 0.595, 0.6, null, null, 0.85, 0.93];
   ons.forEach((f, k) => { if (f !== null) same(offAt[k], at(f), `on, at ${(f * 60).toFixed(1)}`); });
   S.ONE_CENTRE.on = false;
   try {
     const again = R.makeCycle(0, N, { detail: 'low' });
-    assert.deepEqual(again.swallow, off.swallow);
+    assert.equal(differ(again.swallow, off.swallow), 0, 'other dates');
     assert.equal(D.centreAt(again, 0.7), null);
     assert.deepEqual(O.massPlace(again, 0.3, 0.2, 0.7), { x: 0.3, y: 0.2 });
     same(offAt[3], R.stateAt(again, 0.7), 'off, at 42');
   } finally { S.ONE_CENTRE.on = true; }
-  assert.notDeepEqual(offAt[3].matterX, at(0.7).matterX, 'on, at 42:00, nothing is elsewhere');
+  assert.ok(differ(offAt[3].matterX, at(0.7).matterX) > 1000, 'on, at 42:00, nothing is elsewhere');
   return 'switched off all is as without it; switched on it is so to the turn and from POINT B on';
 });
 claim('7 HOLES', () => {
