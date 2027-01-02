@@ -4,7 +4,7 @@ import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
-import { BY_HOLE, byEdgeOrHole, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
+import { BY_HOLE, byEdgeOrHole, holeDate, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
 import { fallMany, flowAt } from './ending';
 
 /**
@@ -295,6 +295,8 @@ export type Cycle = {
   swallow: Float32Array;
   /** The same for the goo, used only when the goo is swallowed. */
   gooOwner: Int16Array;
+  /** THE DRAWING OUT: when its hole has each dot, whatever the edge does: by this the map's copies behind go (`mass-draw.ts`). */
+  gooOwn?: Float32Array;
   gooSwallow: Float32Array;
   /** THE DRAWING IN (`drawing-in.ts`): whether a hole or the dark's edge takes each dot, and when the edge is at each hole (Infinity: never, as in every cycle before it). */
   by: Uint8Array;
@@ -878,6 +880,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooBy = new Uint8Array(gooSwallow.length);
+  const gooOwn = gooAtPointB === 'swallowed' && massFrom(n) ? new Float32Array(goo.n).fill(Infinity) : undefined;
   if (gooAtPointB === 'swallowed') {
     // The goo's hole is read from a coarse map of which hole pulls hardest at each cell's middle (the goo is drawn as
     // density, so a dot right on a border going to the other hole shows nothing), then its distance is measured exactly.
@@ -913,6 +916,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       else {
         const [date, how] = byEdgeOrHole(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
         gooSwallow[i] = date;
+        if (gooOwn !== undefined) gooOwn[i] = holeDate(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
         gooBy[i] = how;
       }
     }
@@ -937,6 +941,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     owner,
     swallow,
     gooOwner,
+    ...(gooOwn === undefined ? {} : { gooOwn }),
     gooSwallow,
     by,
     gooBy,

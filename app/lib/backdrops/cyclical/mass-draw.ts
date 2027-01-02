@@ -115,10 +115,22 @@ function rowsOf(now: Now, h: number): number {
 /** `own`: the layer was made here, and not long ago (not by the helper). `shown`: the moment it is of. */
 type Dust = { own: boolean; key: string; f: number; goes: number; shown: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
 const DUSTS = new WeakMap<Cycle, Dust>();
+/**
+ * Which grains of the map's copies are gone into a hole by now, and who has them (all: a hole, so that these and no others are left out). By each grain's own date and not by whoever has it first ON the map: there the edge takes the near side early, before
+ * its holes do, and the far side late. In a copy farther off the edge has come to neither, and where the near side of one stands beside the far side of the next, what was still full ended in a ruled line at what was long empty.
+ */
+let gone = { in: new Uint8Array(0), by: new Uint8Array(0) };
+function goneAt(cycle: Cycle, rails: RailState, f: number): { in: Uint8Array; by: Uint8Array } {
+  const own = cycle.gooOwn;
+  if (own === undefined) return { in: rails.gooIn, by: cycle.gooBy };
+  if (gone.in.length !== own.length) gone = { in: new Uint8Array(own.length), by: new Uint8Array(own.length).fill(BY_HOLE) };
+  for (let i = 0; i < own.length; i += 1) gone.in[i] = own[i] <= f ? 1 : 0;
+  return gone;
+}
 /** What is asked of the kernel for the dust at `now` (its falls are in `falls`): but for which of the grains. */
 function askOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number): Omit<DustAsk, 'part' | 'parts'> {
   return {
-    n: cycle.goo.n, rows, right: now.side === 1, w, h, x: rails.gooX, y: rails.gooY, in: rails.gooIn, by: cycle.gooBy, hole: BY_HOLE, falls,
+    n: cycle.goo.n, rows, right: now.side === 1, w, h, x: rails.gooX, y: rails.gooY, ...goneAt(cycle, rails, now.f), hole: BY_HOLE, falls,
     num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down, 0, ...copiesIn(now, w, h, 0, 0)],
   };
 }
@@ -175,11 +187,12 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   // (The first of its own after the helper's: all at once, or its last own layer would come up again, long out of date.)
   if (!dust.own) Object.assign(dust, { own: true, part: 0, parts: 1 });
   const { sum } = dust;
-  const { gooX, gooY, gooIn } = rails;
+  const { gooX, gooY } = rails;
+  const taken = goneAt(cycle, rails, now.f);
   const counted = dustBy({ ...askOf(cycle, rails, now, w, h, rows), part: dust.part, parts: dust.parts }, dust);
   if (!counted && dust.part === 0) sum.fill(0);
   if (!counted) for (let i = dust.part; i < goo.n; i += dust.parts) {
-    if (gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) continue;
+    if (taken.in[i] === 1 && taken.by[i] === BY_HOLE) continue;
     const from = massFar(now.side, gooX[i]);
     for (let row = -rows; row <= rows; row += 1) {
       const Y = gooY[i] - H / 2 + row * H;

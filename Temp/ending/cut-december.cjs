@@ -51,7 +51,7 @@ for (let i = 0; i < cycle.goo.n; i += 1) {
       const y = Math.floor(((Y * r) / X) * now.s + now.down);
       if (!(x >= 0 && x < W && y >= 0 && y < H)) continue;
       const at = y * W + (now.side === 1 ? x : W - 1 - x);
-      if (rails.gooIn[i] === 1 && cycle.gooBy[i] === law.BY_HOLE) { count.hole += 1; gone[at] = inks[(cycle.goo.owner?.[i] ?? cycle.gooOwner?.[i] ?? 0) % inks.length]; }
+      if (cycle.gooOwn !== undefined ? cycle.gooOwn[i] <= rails.f : rails.gooIn[i] === 1 && cycle.gooBy[i] === law.BY_HOLE) { count.hole += 1; gone[at] = inks[(cycle.goo.owner?.[i] ?? cycle.gooOwner?.[i] ?? 0) % inks.length]; }
       else { count.left += 1; left[at] = 0xffffffff; }
     }
   }
