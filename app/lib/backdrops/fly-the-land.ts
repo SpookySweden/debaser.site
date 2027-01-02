@@ -4,18 +4,18 @@ import type { World } from './starfieldplus/terrain/planet';
 import type { GlobeView } from './starfieldplus/terrain/globe';
 
 /**
- * FLY THE LAND (docs/lanes/fly-the-land/BRIEF.md): the one switch, and all of it that is there while it is off. With `?land=1` in the
- * address the page's worlds are drawn by `starfieldplus/terrain/round/` over the graphics card, in the page's own sky. Without it nobody
+ * FLY THE LAND (docs/lanes/fly-the-land/BRIEF.md): the one switch, and all of it that is there while it is off. With `?land=show` in the
+ * address (`?land=1` is any living world's by now: `land-living.ts`) the page's worlds are drawn by `starfieldplus/terrain/round/` over the graphics card, in the page's own sky. Without it nobody
  * makes a hand: nothing is fetched, nothing is made, and the page asks `LAND.hand === null` a few times a picture.
  *
- * `land=1`: with a real card. `land=soft`: with one the processor imitates too (slow; for the checks and films, whose machines have no other).
+ * `land=show`: with a real card. `land=soft`: with one the processor imitates too (slow; for the checks and films, whose machines have no other).
  */
 /** The hour of OMEGA's clock the page opens in with the key, always the same one: its suns alight, half an hour left of it. (The universe is another every hour, and in some none is.) */
 export const LAND_HOUR = 503.45;
 export type LandKey = 'card' | 'soft';
 export function landAsked(search: string): LandKey | null {
   const said = new URLSearchParams(search).get('land');
-  return said === '1' ? 'card' : said === 'soft' ? 'soft' : null;
+  return said === 'show' ? 'card' : said === 'soft' ? 'soft' : null;
 }
 
 /** What the page's thread asks, once it is there (`./fly-the-land-on.ts`). */

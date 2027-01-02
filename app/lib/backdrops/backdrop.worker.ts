@@ -8,7 +8,8 @@ import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
 import { LOOK_BACK } from './look-back-key';
 import { sendForLand } from './fly-the-land-send';
 import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
-import { watchForLand } from './land-for-all-send';
+import { watchForLand, watchLiving } from './land-for-all-send';
+import type { LivingKey } from './land-living';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -180,6 +181,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
       // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      else if (message.living !== undefined && message.engine === 'cyclical') watchLiving(message.living);
       else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
       else LAND_WATCH.now?.end();
       return;

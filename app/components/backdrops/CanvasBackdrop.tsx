@@ -6,6 +6,7 @@ import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { CYCLE_EPOCH, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
 import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
+import { livingAsked } from '../../lib/backdrops/land-living';
 import { AUTO_DOTS, autoDots, MAP_DOTS } from '../../lib/backdrops/cyclical/auto-near';
 import { dotsKept, dotsTold, keepDots, sameSize } from '../../lib/backdrops/cyclical/dots-kept';
 import type { Values } from '../../lib/backdrops/knobs';
@@ -251,8 +252,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (!rest.fresh(id)) return;
       setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
     };
-    // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
+    // FLY THE LAND: `?land=show` in the address, for OMEGA behind the page; and the new land on every living world (`?land=1`, or its switch).
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
+    const living = engine.id === 'cyclical' && !stage ? livingAsked(window.location.search) : null;
     // EVEN WHEEL, as it is shipped or by `?wheel=1` in the address; never for who asks for less motion. (Its thread is told with its first message.)
     const even = engine.id === 'cyclical' && !still && (WHEEL_SHIPPED || wheelAsked(window.location.search));
     if (engine.id === 'cyclical') EVEN_WHEEL.on = even;
@@ -331,7 +333,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(living === null ? {} : { living }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
