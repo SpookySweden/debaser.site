@@ -14,3 +14,5 @@ const told = (): boolean => { const own = globalThis as { landHasTrees?: boolean
 export const CROWNS_ON: boolean = CROWNS && (COUNTRY_ON || told());
 /** ...and there straw is straw close by too: its files say where a meadow is dry (`kind` 1), and without this a meadow went from gold to green where the fine ground begins. */
 export const STRAW_ON: boolean = told();
+/** ...and there trees and water are drawn by newer laws, to be seen there first: bark darker and greyer, a stem as stout as its height asks for, no one lean for all, finer clumps farther off; water that gives back the sky (`water-law.ts`), and crowns that cover a narrow brook. */
+export const LOOK_ON: boolean = told();

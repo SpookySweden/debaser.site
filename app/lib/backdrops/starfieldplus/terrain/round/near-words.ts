@@ -7,7 +7,7 @@ import { LIGHT_WORDS_NEAR } from './light-words';
 import { VEIL_FOR_CARD } from '../one-air';
 import { ACROSS, LEAN } from './call-up';
 import { TURN } from './fell';
-import { CROWNS_ON } from './crown-switch';
+import { CROWNS_ON, LOOK_ON } from './crown-switch';
 import { GREAT } from './great-switch';
 import { SINK } from './hand';
 import { drainedF, drainedV, drownedLeaf, drownedWood } from './lake-words';
@@ -130,7 +130,7 @@ void main() { vec4 aA = row(0), aB = row(1); { int n = int(iThing >> 24); aA.xyz
 const woodF = `${HEAD}${LIGHT}
 in vec3 vR; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; flat in int vKind; in float vAlong;
 void main() { airTo(vR); vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vAcross * vAcross))); float nl = max(0.0, dot(n, uSun)), px = length(vR) / uPx.x, g = told(0.12, px) > 0.0 ? told(0.12, px) * noise(vec2(vAcross * 2.0, vAlong / 0.16), 751) : 0.0;
-  const vec3 BARK[4] = vec3[4](vec3(0.36, 0.31, 0.27), vec3(0.44, 0.40, 0.29), vec3(0.47, 0.31, 0.22), vec3(0.42, 0.40, 0.38)); vec3 ink = mix(BARK[vKind], vec3(0.58, 0.55, 0.51), vDead) * (1.0 + 0.25 * g); sided(n); oC = vec4(inked(ink, nl > 0.0 ? nl * sunOn(vR, n * 0.03 + uSun * 0.03, uSun * 1.0) : 0.0, 0.6 * n.z, roofOver(inFrame(vR)).x), 1); }`;
+  ${LOOK_ON ? 'const vec3 BARK[4] = vec3[4](vec3(0.25, 0.225, 0.205), vec3(0.30, 0.28, 0.235), vec3(0.285, 0.235, 0.205), vec3(0.33, 0.32, 0.305));' : 'const vec3 BARK[4] = vec3[4](vec3(0.36, 0.31, 0.27), vec3(0.44, 0.40, 0.29), vec3(0.47, 0.31, 0.22), vec3(0.42, 0.40, 0.38));'} vec3 ink = mix(BARK[vKind], vec3(0.58, 0.55, 0.51), vDead) * (1.0 + 0.25 * g); sided(n); oC = vec4(inked(ink, nl > 0.0 ? nl * sunOn(vR, n * 0.03 + uSun * 0.03, uSun * 1.0) : 0.0, 0.6 * n.z, roofOver(inFrame(vR)).x), 1); }`;
 /** Leaves: far off only the lowest numbers are left, always the same ones, each as much broader as makes up for those that went. */
 const leafV = `${HEAD}${EYE}${TURN}uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; out vec3 vR; out float vTip; flat out uint vLeaf;
 const vec2 C[4] = vec2[4](vec2(0, -1), vec2(0.56, -0.1), vec2(-0.56, -0.1), vec2(0, 1));
