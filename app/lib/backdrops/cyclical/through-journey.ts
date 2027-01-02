@@ -372,7 +372,7 @@ export const throughEngine: Engine<OmegaState> = {
       if (way === undefined) return had;
     }
     const { n, f } = momentNow(values);
-    const moment = { id: THROUGH_AT, label: 'AT', value: n + f, most: Math.max(1, n + 1), quiet: true };
+    const moment: Reading = { id: THROUGH_AT, label: 'AT', value: n + f, most: Math.max(1, n + 1), quiet: true };
     if (way.at === 'back') return [...had, moment, { id: THROUGH_BACK, label: 'BACK', value: Math.min(100, 1 + (99 * way.q) / allBack(way)), most: 100, quiet: true }];
     const near = way.at === 'black' ? 0 : way.at === 'out' ? Math.min(99, 1 + (98 * way.q) / CROSSING.dot) : 100;
     return [...had, { id: THROUGH_LINE, label: 'LINE', value: THROUGH.line, most: 1, quiet: true }, moment, { id: THROUGH_NEAR, label: 'OUT', value: near, most: 100, quiet: true }];
