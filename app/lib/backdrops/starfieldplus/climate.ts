@@ -31,7 +31,7 @@ import { bodiesOf } from './layers';
 import { groundAt } from './closeup';
 import { planetFrame, turnBody, type Facing } from './turns';
 import { CLIMATE_FIRST, cloudsGiven, greatOf, skyShut, type Great } from './terrain/climate-first';
-import { beltsOf, BIOME, biomeAt, isSea, isSeaIce, meansSteps } from './terrain/biome';
+import { beltsOf, BIOME, biomeAt, isSea, isSeaIce, meansOf, meansSteps } from './terrain/biome';
 import { isKept } from './terrain/kept';
 import { sample, worldSteps } from './terrain/planet';
 import { ONE_TIME, yearAt, yearShare } from './world-pace';
@@ -179,21 +179,29 @@ const SEAS_A_STEP = 2;
 export function* seaSteps(body: Body, sun: { heat: number }): Generator<undefined, Known> {
   const world = yield* worldSteps(body, sun);
   // (Its year's warmth, which what lies on it goes by: in pieces, not all at the first asking.)
-  if (world.hasSea) yield* meansSteps(world);
+  if (world.hasSea || CLIMATE_FIRST.winds) yield* meansSteps(world);
   const ground = new Float32Array(CELLS);
+  let [sea, all] = [0, 0];
   for (let j = 0; j < LAT; j += 1) {
+    all += ROW_COS[j] * LON;
     for (let i = 0; i < LON; i += 1) {
       const lon = (i + 0.5) * D_LON;
       const [x, y, z] = [ROW_COS[j] * Math.cos(lon), -ROW_SIN[j], ROW_COS[j] * Math.sin(lon)];
       const h = world.hasSea ? sample(world, x, y, z, SEA_FOOTPRINT, false) : 1;
       const shows = h < 0 ? biomeAt(world, x, y, z, h, 0, 0.5, null, SEA_FOOTPRINT) : BIOME.ROCK;
       ground[j * LON + i] = isSea(shows) && (world.first !== undefined || !isSeaIce(shows)) ? 1 : LAND_WET;
+      if (isSea(shows)) sea += ROW_COS[j];
       // (What the ball shows is dearer to ask than its height: a quarter of a row a piece.)
       if ((i & 7) === 7) yield;
     }
   }
   const { first } = world;
-  if (first === undefined) return CLIMATE_FIRST.winds ? { ground, belted: true } : { ground };
+  if (first === undefined) {
+    if (!CLIMATE_FIRST.winds) return { ground };
+    // (A world of today's land: by the warmth it has and the sea it shows, frozen or not, the same law. One that always turns the same side to its sun has a sky of its own, `terrain/eye.ts`.)
+    const is = { global: meansOf(world).global, water: sea / all };
+    return body.locked === true ? { ground, belted: true } : { ground, belted: true, gives: cloudsGiven(is), shut: skyShut(is, world.thick) };
+  }
   const winds = CLIMATE_FIRST.winds ? { belted: true, gives: cloudsGiven(first), shut: skyShut(first, world.thick) } : {};
   const great = CLIMATE_FIRST.storm ? greatOf(first, { light: world.light, spin: world.spin, thick: world.thick, belts: beltsOf(world.spin) }, (row, col) => ground[row * LON + col] === 1) : undefined;
   return { ground, ...winds, ...(great === undefined ? {} : { great }) };
@@ -586,10 +594,15 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
   wet.set(nextWet);
   if (c.great !== undefined) layGreat(grid, c);
 }
+/**
+ * However much water there is, where air rises it sinks beside: a sky fills up softly and keeps its gaps (`most`), and only one that is shut for good is all cloud. (Cut off at all of it, whole seas lay under one sheet with nothing in it.)
+ */
+export const FILLS = { from: 0.4, most: 0.74 };
+const filled = (v: number): number => (v <= FILLS.from ? v : FILLS.from + (FILLS.most - FILLS.from) * (1 - Math.exp(-(v - FILLS.from) / (FILLS.most - FILLS.from))));
 /** What the weather would make of a middling world's water, as this world has it. */
 const clouded = (cover: number, c: Conditions): number => {
   const shut = c.shut ?? 0;
-  return shut + (1 - shut) * Math.min(1, cover * (c.gives ?? 1));
+  return shut + (1 - shut) * filled(cover * (c.gives ?? 1));
 };
 
 /**

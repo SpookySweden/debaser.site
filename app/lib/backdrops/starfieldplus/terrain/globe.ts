@@ -6117,10 +6117,15 @@ function asBright(hue: number, ink: number): number {
 const CLOUD_OUT = 0.15;
 /** CLIMATE FIRST: how far the map bends where the grid is read under the winds' law (cells; belts stay belts); from what cover on the sky shuts, and how fast. */
 const BENDS = 1.6;
-const SHUTS = 0.55;
-const SHUT_BY = 1.3;
+const SHUTS = 0.76;
+const SHUT_BY = 3;
 /** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
 const RAGGED = 0.3;
+/**
+ * ...and BROKEN CLOUD: where the air holds much water the great fronts don't run together (a sky keeps its gaps, `../climate.ts` `FILLS`), but between them stand small ones, in fields, torn, and thin veils: more of the sky is cloud, and it has as much edge for it
+ * as before. `from`, `full`: of the weather's cover; `level`, `more`: how high the map must stand for one, and how much less where there is much water; `small`: how many times smaller than the fronts; `thick`: how soon thin is thick.
+ */
+export const BROKEN = { from: 0.38, full: 0.7, level: 0.82, more: 0.34, small: 4, thick: 0.9 };
 /** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
 const LANES = 0.45;
 const LANE_WIDE = 0.06;
@@ -6207,7 +6212,15 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
     const lane = Math.abs(bend - 0.5) / LANE_WIDE;
     if (lane < 1 && cover > 0.35 && cover < 0.95 && more === 0) d -= LANES * (1 - lane) * Math.min(1, (cover - 0.35) * 5, (0.95 - cover) * 10);
   }
-  return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
+  d -= 0.72 - 0.42 * cover * 0.85;
+  // (Not in a great storm, whose air is all its own.)
+  if (winds && more === 0 && cover > BROKEN.from && d < BROKEN.thick) {
+    const t = Math.min(1, (cover - BROKEN.from) / (BROKEN.full - BROKEN.from));
+    const one = detailRead(detail, u * BROKEN.small + 61, mirror(vv * BROKEN.small));
+    const broken = ((one < 1 ? one : 1) - BROKEN.level + BROKEN.more * t * t * (3 - 2 * t)) * BROKEN.thick;
+    if (broken > d) d = broken;
+  }
+  return d - out * out * 1.4;
 }
 
 /**
