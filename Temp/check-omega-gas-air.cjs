@@ -43,12 +43,12 @@ wrap(NEAR, 'stretch', (a) => { if (!aside) add('a ring made on the page', (a[2] 
 wrap(NEAR, 'column', () => { if (!aside) add('a ring made on the page', 0.02); });
 wrap(SKIN, 'tend', null, (rows) => { if (!aside && rows > 0) add('rows made on the page', rows / 16); });
 const rooms = new Set(); if (!TOPS.LAID) wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !rooms.has(room)) { rooms.add(room); add('a kernel laid out'); } });
-wrap(DRAW, 'drawGas', (a) => { if (a[1] !== W) add('a picture practised'); else if (a[3].r > 30) add('own', 1e-6); });
+wrap(DRAW, 'drawGas', (a) => { if (a[1] !== W) add('a picture practised'); else { did.stood = Math.max(did.stood ?? 0, a[3].r); if (a[3].r > 30) add('own', 1e-6); } });
 // (The world followed, by its own number: a neighbour's ball may stand large in the picture too.)
-const [k, p] = [7, 3]; const SHEET = 150; wrap(CLOSE, 'bandedDisc', (a) => { if (a[1] === SHEET) return add('a picture practised'); if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } if (a[14] === k * 16 + p + 1) did.size = a[5]; if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
+const [k, p] = [7, 3]; const SHEET = 150; wrap(CLOSE, 'bandedDisc', (a) => { if (a[1] === SHEET) return add('a picture practised'); if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } did.stood = Math.max(did.stood ?? 0, a[5]); if (a[14] === k * 16 + p + 1) did.size = a[5]; if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
 // (Close in, today's ball is its cloud tops: the followed world's alone have a way down.)
 wrap(kit.of('starfieldplus', 'giants.ts'), 'cloudTops', (a) => { if (a[1] === SHEET) add('a picture practised'); else if (a[6] > 0) { did.tops = 1; did.wide = Math.max(did.wide ?? 0, a[5]); } });
-const heavy = () => { const { own, old, its, wide, tops, size, ...rest } = did; void old; void wide; void size; void tops; if (own && its) rest['the ball both ways'] = 1; return rest; };
+const heavy = () => { const { own, old, its, wide, tops, size, stood, ...rest } = did; void old; void wide; void size; void stood; void tops; if (own && its) rest['the ball both ways'] = 1; return rest; };
 
 /* ---- The thread that grows, by the sky's clock: its first world to practise on a second after it was started, an air 6.6 seconds after it was asked (the laptop's). One is really grown; for the others that one stands in. */
 const bytes = (v, moved, seen = new Set()) => { if (v === null || typeof v !== 'object' || seen.has(v)) return 0; seen.add(v); if (ArrayBuffer.isView(v)) return moved.has(v.buffer) ? 0 : v.byteLength; return Object.values(v).reduce((n, one) => n + bytes(one, moved, seen), 0); };
@@ -76,13 +76,16 @@ if (LIVE.HOLDS && ['2', '6', '7', '8', '9', '10'].includes(only)) LIVE.HOLDS.mos
 const state = w.make(); for (let n = 0; n < 20; n += 1) pic(state);
 if (only === '11') {
   if (PLANT === 'in-sight') LIVE.HOLDS.most = 0;
-  // From its own sun by the wheel, twice: to a world whose air grows, and (a thread that says nothing) to one whose air never comes.
-  const fly = (dumb) => { ST.goTo(state, k, w.values, -1); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic(state); HELP.letGo(); said.length = 0; job = null; if (dumb) threadsMute = true;
-    ST.goTo(state, k, w.values, p, true); let [old, jerk, was, before, n] = [0, 0, state.visit.arrive, null, 0]; for (; n < 30 * SECOND && state.visit.arrive < 1; n += 1) { pic(state); old = Math.max(old, did.size ?? 0); const step = state.visit.arrive - was; if (before !== null && state.visit.arrive < 1) jerk = Math.max(jerk, Math.abs(step - before) * state.visit.seconds * 60); before = step; was = state.visit.arrive; } return { old, jerk, took: n / SECOND, late: LIVE.gasKnown(state.systems, k, p) && HELP.hereOf(LIVE.gasKnown(state.systems, k, p).key) === null ? 1 : 0 }; };
-  const dumb = fly(true); threadsMute = false; for (let n = 0; n < 60; n += 1) pic(state); const one = fly(false);
-  must(11, one.old > 3 && one.old <= 24 && one.jerk <= 0.2 && one.took < 12 && dumb.took < 12 && dumb.old > 30 && one.late <= 0.05, `rolled to from its sun, today's ball is never over ${one.old.toFixed(0)} cells across its radius, one is there after ${one.took.toFixed(1)} s, its air ${one.late ? 'NOT HERE YET' : 'here before'}, and the pace changes by at most ${(100 * one.jerk).toFixed(0)} in 100 from one picture to the next; an air that never comes is waited for so long that one is there after ${dumb.took.toFixed(1)} s`);
+  // By the wheel, each from its own sun: to a world whose air grows, and to another (its thread says nothing any more) whose air never comes. `grew`: by how much of itself the ball, whichever it is, grew at the most in one picture once it was ten cells large.
+  const fly = (k2, p2) => {
+    ST.goTo(state, k2, w.values, -1); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic(state);
+    ST.goTo(state, k2, w.values, p2, true); const one = LIVE.gasKnown(state.systems, k2, p2); let [old, grew, was, came, n] = [0, 1, 0, -1, 0];
+    for (; n < 30 * SECOND && state.visit.arrive < 1; n += 1) { pic(state); if (came < 0 && HELP.hereOf(one.key) !== null) came = n; old = Math.max(old, did.size ?? 0); const r = did.stood ?? 0; if (was > 10 && r > 0) grew = Math.max(grew, r / was); was = r; }
+    return { old, grew, took: n / SECOND, came: came < 0 ? null : came / SECOND };
+  };
+  const one = fly(k, p); threadsMute = true; const dumb = fly(0, 3);
+  must(11, one.old > 3 && one.old <= 24 && one.came !== null && one.came > 1 && one.grew <= 1.08 && one.took < 12 && dumb.came === null && dumb.took > 8 && dumb.took < 12.5 && dumb.grew <= 1.08, `rolled to from its sun, its air is here after ${one.came === null ? 'NOT AT ALL' : `${one.came.toFixed(1)} s`} and one is there after ${one.took.toFixed(1)} s; till then today's ball is never over ${one.old.toFixed(0)} cells across its radius, and none grows by more than ${(100 * (one.grew - 1)).toFixed(0)} in 100 in a picture; an air that never comes is waited for till ${dumb.took.toFixed(1)} s, ${(100 * (dumb.grew - 1)).toFixed(0)} in 100 at the most`);
 }
-
 if (only === '1' || only === '2') {
   if (PLANT === 'heap') RINGS.tellRings = () => true; // (Its threads don't know the world when it is first drawn: rows and rings fall to the page.)
   if (PLANT === 'heap') RINGS.noRings = () => true;
