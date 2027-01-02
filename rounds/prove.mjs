@@ -49,7 +49,7 @@ if (make) cpSync(built, join(here, 'out', 'rounds.wasm'));
 /** A fresh instance each time, so that nothing of the first run is left in the second. */
 async function wasm(file) {
   const { start, set_input, advance, checksum } = (await WebAssembly.instantiate(readFileSync(file))).instance.exports;
-  start(trace.map, trace.seed, trace.frames[0].inputs.length);
+  start(trace.map, trace.seed, trace.frames[0].inputs.length, 1);
   return trace.frames.map(({ tick, inputs }) => {
     inputs.forEach((p, i) => set_input(i, p.move_x, p.move_y, p.aim, p.jump + 2 * p.shoot + 4 * p.block));
     advance();

@@ -4,10 +4,10 @@ import { useSyncExternalStore } from 'react';
 import { tidyName } from './try-people';
 
 /**
- * The door's two sketches, `?try=a` and `?try=b` (`?try=off` ends it). Nobody sees them without that word in the address.
+ * The door as a sketch, `?try=a` (`?try=b`, a second one once, leads to the same; `?try=off` ends it). Nobody sees it without that word in the address.
  * What is typed stays in this tab and is gone when it is closed: no account is made, nothing typed is sent to us.
  */
-export type Which = 'a' | 'b';
+export type Which = 'a';
 export type Picture = { src: string; /** A small one to choose by. */ small: string; /** A moving one's first picture, for a face among many. */ still?: string | null; moves: boolean; title: string; by: string };
 export type Song = { title: string; credit: string; cover: string | null; /** Half a minute of it. */ hear: string | null };
 export type Me = { name: string; dye: string; picture: Picture | null; words: string; song: Song | null; /** Has a way back from another device. */ kept: boolean };
@@ -43,11 +43,11 @@ function read(): Sketch {
   let found = NONE;
   try {
     const kept = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null') as Sketch | null;
-    if (kept?.which === 'a' || kept?.which === 'b') found = kept;
+    if (kept !== null && kept.which !== null) found = { ...kept, which: 'a' };
     const words = new URLSearchParams(window.location.search);
     const asked = NOT_OURS.test(window.location.pathname) || words.has('watch') ? null : words.get('try');
     if (asked === 'off') found = NONE;
-    else if ((asked === 'a' || asked === 'b') && asked !== found.which) found = { ...found, which: asked };
+    else if (asked === 'a' || asked === 'b') found = { ...found, which: 'a' };
     if (found.which === null) window.sessionStorage.removeItem(KEY);
     else window.sessionStorage.setItem(KEY, JSON.stringify(found));
   } catch {
@@ -92,7 +92,7 @@ export function askWho(what: string): Promise<boolean> {
 }
 export const forgetThen = () => setDoor({ ...door, then: null });
 export const useDoor = (): Door => useSyncExternalStore(subscribe, () => door, () => SHUT);
-/** Whether this tab shows one of the sketches. */
+/** Whether this tab shows the sketch. */
 export const sketchOn = (): boolean => typeof window !== 'undefined' && read().which !== null;
 
 export const useSketch = (): Sketch => useSyncExternalStore(subscribe, read, () => NONE);

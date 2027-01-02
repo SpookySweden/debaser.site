@@ -531,6 +531,9 @@ export type RowKey =
   | 'reach'
   | 'day'
   | 'round'
+  /** BODY EDITOR B9: `[ LET LOOSE ]`; `[ BLOW UP ]` and `[ REMOVE ]`. */
+  | 'rails'
+  | 'end'
   | 'gravity'
   | 'escape'
   /** Not a row: the `[ HOLD ]` key's word (BODY EDITOR B5). */
@@ -584,7 +587,7 @@ export type Unit = { word: string; per: number; plus?: number; what: string };
 export const AS_MADE = 'made';
 
 /** `link`: which of MASS, SIZE and DENSITY move together now (BODY EDITOR B6). `gone`: the card's body was swallowed or merged; no rows. `lone`: it belonged to no system, so RESET has nothing to bring back. */
-export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean; link?: string };
+export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean; link?: string; /** Why a sun is as it is, from its record (`why.ts`); shown at `?why=1`. */ why?: string };
 
 const GROUP_OF: Partial<Record<RowKey, Group>> = {
   speed: 'motion', heading: 'motion', climb: 'motion', distance: 'motion', stretch: 'motion', tilt: 'motion', year: 'motion', round: 'motion', spin: 'motion', day: 'motion', axis: 'motion',
@@ -651,7 +654,12 @@ const WORLD_TYPES = [
 ] as const;
 const CLASS_OPTIONS = STAR_CLASSES.map((c) => ({ value: c.value, label: c.value }));
 /** BODY EDITOR B9: the ORBIT row's one key, and the stretch under which its orbit reads ROUND. */
-const ROUND_KEY = [{ value: 'round', label: 'ROUND ORBIT' }] as const;
+const ROUND_KEY = [{ value: 'round', label: 'ROUND ORBIT' }, { value: 'stop', label: 'STOP' }] as const;
+const RAILS_KEY = [{ value: 'loose', label: 'LET LOOSE' }] as const;
+const END_WORLD = [{ value: 'nova', label: 'BLOW UP' }, { value: 'remove', label: 'REMOVE' }] as const;
+const END_SUN = [{ value: 'nova', label: 'BLOW UP' }] as const;
+/** How fast a sun that blows up throws its worlds out (`powers.ts`'s own nova: 7). */
+export const NOVA_KICK = 7;
 const ROUND_UNDER = 0.005;
 const SWITCH = [
   { value: 'off', label: 'OFF' },
@@ -1024,7 +1032,8 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(worked('year', b.role === 'moon' ? 'MONTH' : 'YEAR', 'WORKED OUT: ONCE ROUND; — WHEN IT IS LEAVING', 'YEARS', yearOf(state, b) * UNITS.yearsPerSecond));
     // BODY EDITOR B9: `[ ROUND ORBIT ]`, Universe Sandbox's Auto Orbit: a circle from where it stands now.
     const text = !closed ? 'LEAVING' : el.e < ROUND_UNDER ? 'ROUND' : 'STRETCHED';
-    rows.push({ key: 'round', label: 'ORBIT', tip: 'MAKES ITS ORBIT A CIRCLE FROM WHERE IT IS, AT THE SPEED THAT KEEPS IT THERE', unit: '', kind: 'key', value: 0, text, min: 0, max: 0, step: 0, options: ROUND_KEY, group: 'motion' });
+    rows.push({ key: 'round', label: 'ORBIT', tip: 'A CIRCLE FROM WHERE IT IS, OR NO ORBIT AT ALL', unit: '', kind: 'key', value: 0, text, min: 0, max: 0, step: 0, options: ROUND_KEY, group: 'motion' });
+    if (!b.loose) rows.push({ key: 'rails', label: 'ITS RAILS', tip: 'ON ITS RAILS IT KEEPS TO ITS ORBIT', unit: '', kind: 'key', value: 0, text: 'ON', min: 0, max: 0, step: 0, options: RAILS_KEY, group: 'motion' });
   }
   const world = b.role === 'planet' || b.role === 'moon';
   const asMade = madeList(state).find((r) => r.id === b.id);
@@ -1034,6 +1043,8 @@ export function rowsOf(state: EditState, id: string): Row[] {
     const moons = state.bodies.filter((m) => m.parent === b.id).length;
     rows.push({ key: 'moons', label: 'MOONS', tip: 'ADD ONE FURTHER OUT, OR TAKE AWAY THE OUTERMOST', unit: '', kind: 'count', value: moons, text: String(moons), min: 0, max: MOST_MOONS, step: 1, group: 'surface' });
   }
+  // BODY EDITOR B9: the end of it. (A sun is not taken away: its worlds would have nothing to go round and no card to say so.)
+  if (world || (b.role === 'sun' && b.type === 'star')) rows.push({ key: 'end', label: 'ENDS', tip: world ? 'IT IS GONE, AND ITS MOONS WITH IT' : 'IT THROWS ITS WORLDS OUT AND LEAVES A WHITE DWARF', unit: '', kind: 'key', value: 0, text: '', min: 0, max: 0, step: 0, options: world ? END_WORLD : END_SUN, group: 'body' });
   return dress(state, b, rows);
 }
 
@@ -1311,6 +1322,21 @@ function edit(state: EditState, id: string, key: RowKey, value: number | string 
   const parent = b.parent === null ? undefined : bodies.find((one) => one.id === b.parent);
   const number = typeof value === 'number' ? clamp(value, row) : Number.NaN;
   if (key === 'moons') return setMoons(next, b, Math.round(clamp(Number(value), row)));
+  if (key === 'end') {
+    if (b.role !== 'sun') return { ...next, bodies: bodies.filter((one) => one.id !== id && one.parent !== id) };
+    for (const c of bodies) {
+      if (c.parent !== id) continue;
+      const out = unit(sub(c, b));
+      [c.vx, c.vy, c.vz] = [c.vx + out.x * NOVA_KICK, c.vy + out.y * NOVA_KICK, c.vz + out.z * NOVA_KICK];
+      for (const moon of bodies) if (moon.parent === c.id) [moon.vx, moon.vy, moon.vz] = [moon.vx + out.x * NOVA_KICK, moon.vy + out.y * NOVA_KICK, moon.vz + out.z * NOVA_KICK];
+      loosen(c);
+    }
+    loosen(b);
+    byHand(state, id, 'type');
+    setType(state, b, 'dwarf');
+    state.book?.forced.add(id);
+    return next;
+  }
   const rails = keepsRails(state, b, key);
   if (key === 'mass' || key === 'radius' || key === 'density') {
     const [mass, kind] = [b.m, b.type];
@@ -1385,6 +1411,12 @@ function edit(state: EditState, id: string, key: RowKey, value: number | string 
       // BODY EDITOR B9: where it stands, moving round its parent at the speed of a circle there, the way it was going round
       // (in the plane of its motion now; with none to speak of, its system's). On its rails, the rail is that circle.
       if (parent === undefined) break;
+      if (value === 'stop') {
+        // (Standing still it is on no orbit: it falls.)
+        [b.vx, b.vy, b.vz] = [parent.vx, parent.vy, parent.vz];
+        loosen(b);
+        break;
+      }
       const r = sub(b, parent);
       const away = length(r);
       if (!(away > 0)) break;
