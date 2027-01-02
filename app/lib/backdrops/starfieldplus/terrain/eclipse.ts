@@ -121,7 +121,7 @@ export type Drawn = {
 };
 
 /** The net's cells, and what it holds of each of its places: how bright its ground and its sky are, and how much of the sky's light there has come the long way, from past the shadow's edge. */
-const NET = 4;
+let TOP = new Float64Array(0);
 let ground = new Float32Array(0), sky = new Float32Array(0), warm = new Float32Array(0);
 const lum = (c: number): number => (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
 const times = (c: number, k: number): number => pixel(Math.min(255, Math.round((c & 255) * k)), Math.min(255, Math.round(((c >>> 8) & 255) * k)), Math.min(255, Math.round(((c >>> 16) & 255) * k)));
@@ -132,7 +132,8 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
   const least = AIRLESS + (AIRLIT - AIRLESS) * clamp(d.thick / 0.5), within = d.thick > 0 ? clamp(d.skyIn * 1.6) : smooth(0.06, 0.02, far - 1);
   // (From space the eye has the whole lit world before it and does not open to the spot; under that world's sky it does.)
   const here = (1 + (Math.max(least, leftAt(e, ox, oy, oz)) - 1) * LEFT.day) ** within, dark = darkOf(here, least), dip = far > 1 ? -Math.sqrt(1 - 1 / (far * far)) : 0;
-  const wide = Math.floor((x1 - x0) / NET) + 2, tall = Math.floor((y1 - y0) / NET) + 2;
+  // (Under its sky one sees a small part of the world, and a wide net will do.)
+  const NET = d.skyIn > 0 ? 8 : 4, wide = Math.floor((x1 - x0) / NET) + 2, tall = Math.floor((y1 - y0) / NET) + 2;
   if (ground.length < wide * tall) [ground, sky, warm] = [new Float32Array(wide * tall), new Float32Array(wide * tall), new Float32Array(wide * tall)];
   const c0 = far * far - 1, overSky = d.skyIn > 0;
   let told = 0;
@@ -160,33 +161,49 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
     sky[s] = atMost(sky[s], eye);
     warm[s] = dark * dark * smooth(0.2, 0.5, sky[s]) * Math.exp(-((warm[s] / 0.13) ** 2));
   }
-  const cold = [1 - 0.1 * dark, 1, 1 + 0.16 * dark], grey = 0.35 * dark;
-  /** Little light has little colour, and that is bluish. */
-  const dimmed = (c: number, f: number): number => {
-    if (grey <= 0) return times(c, f);
-    const y = lum(c) * 255, of = (v: number, m: number): number => Math.min(255, Math.round((v + (y - v) * grey) * f * cold[m]));
-    return pixel(of(c & 255, 0), of((c >>> 8) & 255, 1), of((c >>> 16) & 255, 2));
-  };
-  const rim = (1 + d.airTop) ** 2;
+  // (Little light has little colour, and that is bluish: the more so the less there is. Whole numbers, of 256, for it is asked of every cell.)
+  const grey = Math.round(0.45 * dark * 256), [lessR, moreB] = [Math.round(0.13 * dark * 256), Math.round(0.2 * dark * 256)], [duskR, duskG, duskB] = [d.dusk & 255, (d.dusk >>> 8) & 255, (d.dusk >>> 16) & 255];
+  const rim = (1 + d.airTop) ** 2, stars = dark > 0.5 ? d.behind : null, each = 1 / NET;
+  if (TOP.length < width) TOP = new Float64Array(width);
+  if (d.skyline !== undefined) for (let x = x0; x <= x1; x += 1) TOP[x] = d.skyline(x);
+  const fx = k / r, ox3 = ox * cam[3] + oy * cam[4] + oz * cam[5];
   for (let y = y0; y <= y1; y += 1) {
-    const j = Math.floor((y - y0) / NET), fv = (y - y0) / NET - j, v = ((y + 0.5 - cy) / r) * k;
-    for (let x = x0; x <= x1; x += 1) {
-      const at = y * width + x, c = pixels[at];
-      const u = ((x + 0.5 - cx) / r) * k, dx = cam[9] + u * cam[3] + v * cam[6], dy = cam[10] + u * cam[4] + v * cam[7], dz = cam[11] + u * cam[5] + v * cam[8], b = ox * dx + oy * dy + oz * dz, dd = dx * dx + dy * dy + dz * dz;
-      const land = d.skyline === undefined ? b < 0 && b * b >= c0 * dd : y >= d.skyline(x);
-      if (!land && !overSky && (c === 0 || (far * far - (b * b) / dd) > rim)) continue;
-      const i = Math.floor((x - x0) / NET), fu = (x - x0) / NET - i, s = j * wide + i, net = land ? ground : sky;
-      const f = (net[s] * (1 - fu) + net[s + 1] * fu) * (1 - fv) + (net[s + wide] * (1 - fu) + net[s + wide + 1] * fu) * fv;
-      if (land || !overSky) { if (f < 0.998) pixels[at] = dimmed(c, f); continue; }
-      const red = (warm[s] * (1 - fu) + warm[s + 1] * fu) * (1 - fv) + (warm[s + wide] * (1 - fu) + warm[s + wide + 1] * fu) * fv;
-      let out = f < 0.998 ? dimmed(c, f) : c;
-      if (red > 0) out = mix(out, times(d.dusk, f), 0.8 * red);
-      // (The stars, where the sky has grown darker than they are.)
-      if (dark > 0.5 && f < 0.5 && d.behind !== null && d.clouded?.(x, y) !== true) {
-        const star = d.behind[at], much = smooth(0.5, 0.25, f) * 0.85;
-        if (star !== 0 && lum(star) * much > lum(out)) out = times(star, much);
+    const j = ((y - y0) / NET) | 0, fv = (y - y0) * each - j, v = (y + 0.5 - cy) * fx, row = j * wide, line = y * width;
+    const rx = cam[9] + v * cam[6], ry = cam[10] + v * cam[7], rz = cam[11] + v * cam[8], rb = ox * rx + oy * ry + oz * rz;
+    for (let i = 0; i < wide - 1; i += 1) {
+      const s = row + i, from = x0 + i * NET, to = Math.min(x1, from + NET - 1);
+      const g0 = ground[s] * (1 - fv) + ground[s + wide] * fv, g1 = (ground[s + 1] * (1 - fv) + ground[s + wide + 1] * fv - g0) * each, s0 = sky[s] * (1 - fv) + sky[s + wide] * fv, s1 = (sky[s + 1] * (1 - fv) + sky[s + wide + 1] * fv - s0) * each;
+      const w0 = warm[s] * (1 - fv) + warm[s + wide] * fv, w1 = (warm[s + 1] * (1 - fv) + warm[s + wide + 1] * fv - w0) * each;
+      for (let x = from; x <= to; x += 1) {
+        const at = line + x, c = pixels[at], q = x - from;
+        let land: boolean;
+        if (d.skyline !== undefined) land = y >= TOP[x];
+        else {
+          const u = (x + 0.5 - cx) * fx, b = rb + u * ox3, dx = rx + u * cam[3], dy = ry + u * cam[4], dz = rz + u * cam[5], dd = dx * dx + dy * dy + dz * dz;
+          land = b < 0 && b * b >= c0 * dd;
+          if (!land && !overSky && (c === 0 || far * far - (b * b) / dd > rim)) continue;
+        }
+        if (!land && d.skyline !== undefined && !overSky) continue;
+        const f = land ? g0 + g1 * q : s0 + s1 * q, F = (f * 256) | 0;
+        let a = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+        if (F < 256) {
+          if (grey > 0) {
+            const all = (77 * a + 151 * g + 28 * b) >> 8, lost = 256 - F, part = (grey * lost) >> 8, own = 256 - part;
+            a = (((a * own + all * part) >> 8) * (256 - ((lessR * lost) >> 8))) >> 8; g = (g * own + all * part) >> 8; b = (((b * own + all * part) >> 8) * (256 + ((moreB * lost) >> 8))) >> 8;
+          }
+          a = (a * F) >> 8; g = (g * F) >> 8; b = (b * F) >> 8; if (b > 255) b = 255;
+        }
+        if (!land && overSky) {
+          const red = ((w0 + w1 * q) * 205) | 0;
+          if (red > 0) { a += ((((duskR * F) >> 8) - a) * red) >> 8; g += ((((duskG * F) >> 8) - g) * red) >> 8; b += ((((duskB * F) >> 8) - b) * red) >> 8; }
+          // (The stars, where the sky has grown darker than they are.)
+          if (stars !== null && f < 0.5 && stars[at] !== 0 && d.clouded?.(x, y) !== true) {
+            const star = stars[at], much = smooth(0.5, 0.25, f) * 0.85;
+            if (lum(star) * much * 255 > 0.3 * a + 0.59 * g + 0.11 * b) { pixels[at] = times(star, much); continue; }
+          }
+        }
+        pixels[at] = (255 << 24) | (b << 16) | (g << 8) | a;
       }
-      pixels[at] = out;
     }
   }
   if (far - 1 < 0.2) e.forEach((sun, n) => { if (sun.before.length > 0) face(pixels, sun, d, d.inks[n] ?? d.white, here, eye, dark); });
@@ -217,8 +234,8 @@ function face(pixels: Uint32Array, sun: Faced, d: Drawn, ink: number, here: numb
     let [bright, air, hidden] = [0, 0, 0];
     const fine = away < Math.max(s.r, ...over.map((b) => b.r)) + 3 ? 9 : 1, all = fine * fine;
     for (let q = 0; q < all; q += 1) {
-      const [px, py] = [x + ((q % fine) + 0.5) / fine, y + (Math.floor(q / fine) + 0.5) / fine], out = Math.hypot(px - s.x, py - s.y) / s.r;
-      if (over.some((b) => Math.hypot(px - b.x, py - b.y) < b.r)) { if (out < 1) hidden += 1; continue; }
+      const [px, py] = [x + ((q % fine) + 0.5) / fine, y + (Math.floor(q / fine) + 0.5) / fine], out = Math.sqrt((px - s.x) ** 2 + (py - s.y) ** 2) / s.r;
+      if (over.some((b) => (px - b.x) ** 2 + (py - b.y) ** 2 < b.r * b.r)) { if (out < 1) hidden += 1; continue; }
       if (out < 1) bright += 1;
       else if (out < CORONA) air += corona(out) * (1 - (out / CORONA) ** 2);
     }
