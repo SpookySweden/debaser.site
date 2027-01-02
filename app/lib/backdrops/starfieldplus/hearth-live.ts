@@ -15,7 +15,7 @@ import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, re
 import { starInks } from '../seeing/looking';
 import { alongOf, formRows, readyForms, type Ran } from '../cyclical/form-map';
 import { LIVE_SIDE, WHOLE, YOUNG_MAPS, leansTo, thickOf, type Form } from '../cyclical/form-look';
-import { sharesOf, standOf, stood, type Shares, type Stand } from './hearth-suns';
+import { flown, sharesOf, standOf, stood, swarmOf, type Shares, type Stand, type Swarm } from './hearth-suns';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -77,7 +77,7 @@ type Look = {
   few: { readonly of: Float32Array; readonly map: Float32Array } | null;
   /** GALAXIES THAT LIVE: the maps of its own young gas and where its suns stand in them (null: not run yet), and for how many pictures they have been coming; each sun's shares, and for what its places are. */
   own: { readonly maps: (Float32Array | null)[]; readonly few: (Float32Array | null)[]; readonly lies: (Float32Array | null)[]; readonly stands: (Stand | null)[]; come: number } | null;
-  shares: Shares | null; stand: string;
+  shares: Shares | null; stand: string; swarm: Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null;
   dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; /** From one dress's to the next's they go over some pictures (`TURNS`): what they wore, how many have gone by, and between the two. */ turn: { readonly from: Sown; gone: number } | null; mid: Sown | null; mist: { gas: number; dust: number; glow: number } | null;
   /** How much of it the last picture had. */
   last: number;
@@ -94,7 +94,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, shares: null, stand: '', map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, shares: null, stand: '', swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -343,6 +343,19 @@ function standing(look: Look, form: Form | null | undefined, portrait: Portrait,
     if (lie !== null && own.stands[k] === null) own.stands[k] = standOf(shares, lie);
   });
   stood(shares, look.own?.stands ?? [], rag <= 0 ? look.own?.stands.length ?? 0 : alongOf(rag, look.own?.stands.length ?? 0), arms, look.dots.at);
+}
+/** The grains one flies among, as its young gas has those of them by now that its dots are too (null: where they always stood). */
+export function swarmNow(portrait: Portrait, form: Form | null): Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null {
+  const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
+  if (!GALAXIES_LIVE.on || form === null || field?.kind !== 'spiral') return null;
+  const look = LOOKS.get(field.seed);
+  const arms = Math.min(form.arms, 1 - form.round);
+  if (look === undefined || look.kind !== 'spiral' || (form.rag > 0 && look.own === null) || (form.rag <= 0 && form.size > 0.999 && arms > 0.999)) return null;
+  const unit = unitOf('spiral', portrait.radius);
+  if (look.swarm === null || look.swarm.of !== portrait.grains) look.swarm = swarmOf(portrait.grains, unit);
+  const lies = form.rag > 0 && look.own !== null ? look.own.lies : [];
+  flown(look.swarm, lies, alongOf(form.rag, lies.length), arms, unit * form.size);
+  return look.swarm;
 }
 /** What its dots wear with a dress (made with it, before it is worn). */
 function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait: Portrait, unit: number, palette: Palette): void {

@@ -35,8 +35,9 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
-import { hearthNow } from './hearth-live';
+import { hearthNow, swarmNow } from './hearth-live';
 import { bornGrains } from '../cyclical/form-field';
+import { bornIn } from './hearth-suns';
 import { formIn } from '../cyclical/form-look';
 import { glowIn } from '../cyclical/glow';
 import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
@@ -484,8 +485,10 @@ export function* drawBehind(f: OpenFrame) {
     const form = formIn(values);
     const own = portrait.field as { readonly kind?: 'dwarf' | 'spiral' | 'giant'; readonly seed: number } | undefined;
     const born = form === null || own?.kind === undefined ? null : bornGrains(portrait.grains, own.kind, own.seed, portrait.radius, form);
-    if (body > 0) drawBody(pixels, w, h, camera, portrait, {
-      ...(born === null ? {} : { born }),
+    // (Those of them that are its dots from outside stand where those do.)
+    const swarm = body > 0 ? swarmNow(portrait, form) : null;
+    if (body > 0) drawBody(pixels, w, h, camera, swarm === null ? portrait : { ...portrait, grains: swarm.grains }, {
+      ...(born === null && swarm === null ? {} : { born: swarm === null ? born ?? undefined : bornIn(swarm, born, form === null ? 1 : 1 - 0.6 * form.rag, portrait.grains.n) }),
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
       count: Math.round((1 - bandNow.share ** 2) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,

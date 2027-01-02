@@ -16,7 +16,7 @@ const TAU = 2 * Math.PI;
 /** So many rings its suns are told off in. */
 const BANDS = 24;
 const lot = (n: number, by: number): number => ((Math.imul(Math.imul(n + by, 0x9e3779b1) ^ (n >>> 3), 0x85ebca6b) >>> 12) & 0xfffff) / 0x100000;
-export function sharesOf({ n, at, onArm }: Dots): Shares {
+export function sharesOf({ n, at, onArm }: Pick<Dots, 'n' | 'at' | 'onArm'>): Shares {
   const row = (of: (i: number) => number): Float32Array => Float32Array.from({ length: n }, (_, i) => of(i));
   const far = row((i) => Math.sqrt(at[i * 3] ** 2 + at[i * 3 + 2] ** 2));
   const turn = row((i) => {
@@ -71,16 +71,16 @@ export function standOf({ sort, out, round }: Shares, lie: Float32Array): Stand 
 const GOES = 0.5;
 /**
  * The places themselves, into `at` (three numbers a sun; its height stays): the suns of a galaxy `along` the way from one of `stands` to the next (the grown one after the last; a stand not known yet is passed over), with so
- * much of its arms left.
+ * much of its arms left. (`from`, `to`: these of them alone.)
  */
-export function stood(shares: Shares, stands: readonly (Stand | null)[], along: number, arms: number, at: Float32Array): void {
+export function stood(shares: Shares, stands: readonly (Stand | null)[], along: number, arms: number, at: Float32Array, from = 0, to = shares.sort.length): void {
   const { sort, when, ends, far, turn } = shares;
   const last = stands.length;
   const first = Math.min(last, Math.floor(along));
   const grown: Stand = { far, turn };
   const [a, b] = [stands[first] ?? stands[first + 1] ?? grown, first + 1 >= last ? grown : stands[first + 1] ?? stands[first] ?? grown];
   const on = first >= last ? 0 : along - first;
-  for (let i = 0; i < sort.length; i += 1) {
+  for (let i = from; i < to; i += 1) {
     const t = Math.max(0, Math.min(1, (on - (1 - GOES) * when[i]) / GOES));
     const s = t * t * (3 - 2 * t);
     const off = b.turn[i] - a.turn[i];
@@ -90,4 +90,51 @@ export function stood(shares: Shares, stands: readonly (Stand | null)[], along: 
     at[i * 3] = r * Math.cos(th);
     at[i * 3 + 2] = r * Math.sin(th);
   }
+}
+
+/** The grains one flies among (`body.ts`), as its own young gas and its size have those of them that are seen from far outside: the same suns as its dots, so that rolled in or out they are in one place. */
+type Flown = { readonly n: number; readonly x: Float32Array; readonly z: Float32Array; readonly far?: Uint8Array };
+export type Swarm<G extends Flown> = { readonly of: G; readonly grains: G; readonly which: Uint32Array; readonly shares: Shares; readonly stands: (Stand | null)[]; readonly at: Float32Array; next: number; readonly born: { of: Uint32Array | null; much: number; bits: Uint32Array } };
+/** So many pictures for all of them to be brought on by: each goes a little way at a time, and no picture has them all to do. */
+const PARTS = 8;
+export function swarmOf<G extends Flown>(of: G, unit: number): Swarm<G> {
+  const { far } = of;
+  const which = Uint32Array.from({ length: of.n }, (_, i) => i).filter((i) => far !== undefined && far[i] > 0);
+  const at = new Float32Array(which.length * 3);
+  for (let k = 0; k < which.length; k += 1) [at[k * 3], at[k * 3 + 2]] = [of.x[which[k]] / unit, of.z[which[k]] / unit];
+  const shares = sharesOf({ n: which.length, at, onArm: Uint8Array.from(which, (i) => (far !== undefined && far[i] === 3 ? 1 : 0)) });
+  return { of, grains: { ...of, x: Float32Array.from(of.x), z: Float32Array.from(of.z) }, which, shares, stands: [], at, next: -1, born: { of: null, much: -1, bits: new Uint32Array(0) } };
+}
+/** Its grains brought on by a picture (`lies`: its young ages' tables; `unit`: the disc's own one, as small as it is). */
+export function flown<G extends Flown>(swarm: Swarm<G>, lies: readonly (Float32Array | null)[], along: number, arms: number, unit: number): G {
+  const { shares, stands, which, at, grains } = swarm;
+  let first = swarm.next < 0;
+  lies.forEach((lie, k) => {
+    if (lie === null || (stands[k] ?? null) !== null) return;
+    stands[k] = standOf(shares, lie);
+    first = true;
+  });
+  const wide = Math.ceil(which.length / PARTS);
+  const part = first ? 0 : swarm.next;
+  const [from, to] = first ? [0, which.length] : [part * wide, Math.min(which.length, (part + 1) * wide)];
+  stood(shares, Array.from({ length: lies.length }, (_, k) => stands[k] ?? null), along, arms, at, from, to);
+  for (let k = from; k < to; k += 1) {
+    grains.x[which[k]] = at[k * 3] * unit;
+    grains.z[which[k]] = at[k * 3 + 2] * unit;
+  }
+  swarm.next = (part + 1) % PARTS;
+  return grains;
+}
+/** Of a young one's grains those that are lit (`../cyclical/form-field.ts` bornGrains), but of the ones brought on so `much` of them, by a luck of their own: they stand where there is light. */
+export function bornIn({ which, shares, born }: Swarm<Flown>, bits: Uint32Array | null, much: number, n: number): Uint32Array {
+  const step = Math.round(much * 50) / 50;
+  if (born.of === bits && born.much === step && born.bits.length > 0) return born.bits;
+  const out = bits === null ? new Uint32Array((n + 31) >> 5).fill(0xffffffff) : Uint32Array.from(bits);
+  for (let k = 0; k < which.length; k += 1) {
+    const i = which[k];
+    if (shares.ends[k] < step) out[i >> 5] |= 1 << (i & 31);
+    else out[i >> 5] &= ~(1 << (i & 31));
+  }
+  Object.assign(born, { of: bits, much: step, bits: out });
+  return out;
 }
