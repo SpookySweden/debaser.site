@@ -797,6 +797,133 @@ async function fifth(browser) {
   await context.close();
 }
 
+/** Round 6: a book's page and the reader, EDIT LAYOUT, the door; then the phone, wish by wish. */
+async function sixth(browser) {
+  const open = async (options, who) => {
+    const context = await browser.newContext(options);
+    if (who === null) await context.addInitScript(() => localStorage.setItem('debaser.tour.v2', 'skipped'));
+    else await context.addInitScript(seed, who);
+    const page = await context.newPage();
+    page.on('pageerror', (error) => say(`PAGE ERROR ${short(error, 160)}`));
+    page.setDefaultTimeout(15_000);
+    return page;
+  };
+  const main = async (page, most = 360) => short(await page.locator('main').last().innerText(), most);
+  const keys = (page) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select, textarea')].filter((key) => key.getClientRects().length > 0).map((key) => (key.getAttribute('aria-label') ?? (key.textContent || key.getAttribute('placeholder')) ?? '').trim().slice(0, 30)).filter(Boolean).join(' | ').slice(0, 500));
+  const ALICE = '/media/book/books:OL138052W';
+  const desk = await open({ viewport: { width: 1440, height: 900 } }, ME);
+
+  await step(desk, 'MB02 a book and all its copies', async () => {
+    await go(desk, ALICE);
+    await desk.locator('[data-edition]').first().waitFor({ timeout: 60_000 });
+    await desk.locator('[data-edition]').first().scrollIntoViewIfNeeded();
+    return `${short(await desk.locator('[data-editions-count]').first().innerText(), 120)}; shown ${await desk.locator('[data-edition]').count()}; first: ${short(await desk.locator('[data-edition]').first().innerText(), 200)}`;
+  });
+  await step(desk, 'MB03 MARK AS READ, and READ has it', async () => {
+    await desk.getByRole('button', { name: /MARK AS READ/i }).first().click();
+    await desk.getByRole('button', { name: /NOT READ/i }).first().waitFor();
+    await go(desk, '/read');
+    await desk.waitForTimeout(4000);
+    const words = await main(desk, 2000);
+    must(/Alice/i.test(words), words.slice(0, 300));
+    return words.match(/.{0,80}Alice.{0,80}/i)?.[0] ?? '';
+  });
+  await step(desk, 'MB04 a copy opened in the reader', async () => {
+    await go(desk, ALICE);
+    await desk.locator('[data-edition]').first().waitFor({ timeout: 60_000 });
+    const key = desk.locator('main a, main button').filter({ hasText: /^\[ READ( GUTENBERG TEXT| IPFS COPY)? \]$/ }).first();
+    const what = `${await key.innerText()} ${await key.getAttribute('href')}`;
+    await key.click();
+    await desk.waitForTimeout(15_000);
+    return `${what} -> ${desk.url().replace(BASE, '')}: ${await main(desk, 260)}`;
+  });
+  await step(desk, 'S13 EDIT LAYOUT: a block added, saved, there after a reload', async () => {
+    await go(desk, `/profile/${ME}`);
+    await desk.waitForTimeout(2500);
+    await desk.getByRole('button', { name: /EDIT LAYOUT/i }).first().click();
+    await desk.locator('[data-profile-editor]').waitFor();
+    const count = () => desk.locator('[data-edit-block]').count();
+    const before = await count();
+    await desk.getByRole('button', { name: /\+ BLOCK/ }).click();
+    const offered = short(await desk.locator('[data-block-list]').innerText(), 240);
+    await desk.locator('[data-block-list] button').first().click();
+    await desk.waitForTimeout(800);
+    const added = await count();
+    await desk.getByRole('button', { name: /SAVE LAYOUT/ }).click();
+    await desk.waitForTimeout(2500);
+    await go(desk, `/profile/${ME}`);
+    await desk.waitForTimeout(2500);
+    await desk.getByRole('button', { name: /EDIT LAYOUT/i }).first().click();
+    await desk.waitForTimeout(1500);
+    const after = await count();
+    must(added === before + 1 && after === added, `${before}, ${added}, after the reload ${after}; offered ${offered}`);
+    return `${before} then ${added}, after the reload ${after}; offered: ${offered}`;
+  });
+  await desk.context().close();
+
+  const stranger = await open({ viewport: { width: 1440, height: 900 } }, null);
+  await step(stranger, 'DOOR1 signed out: LOG IN opens what', async () => {
+    await go(stranger, '/forum');
+    await stranger.waitForTimeout(3000);
+    await stranger.getByRole('button', { name: /LOG IN/ }).or(stranger.getByRole('link', { name: /LOG IN/ })).first().click();
+    await stranger.waitForTimeout(3500);
+    return `${stranger.url().replace(BASE, '')}; keys: ${(await keys(stranger)).slice(0, 420)}`;
+  });
+  await stranger.context().close();
+
+  const thumb = {
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+    extraHTTPHeaders: { 'Sec-CH-UA-Mobile': '?1' },
+  };
+  const lost = await open(thumb, null);
+  await step(lost, 'DOOR1 phone, signed out, the plain address', async () => {
+    await go(lost, '/');
+    await lost.waitForTimeout(5000);
+    return `${lost.url().replace(BASE, '')}; ${short(await text(lost), 220)}; keys: ${(await keys(lost)).slice(0, 260)}`;
+  });
+  await lost.context().close();
+
+  const phone = await open(thumb, ME);
+  await step(phone, 'phone: a post and it stands on the board', async () => {
+    await go(phone, '/forum');
+    await phone.locator('[data-phone-new-post]').waitFor({ timeout: 60_000 });
+    await phone.locator('[data-phone-new-post]').tap();
+    await phone.getByPlaceholder('Write the post...').fill('Written on the phone by the walk.');
+    await phone.locator('input[type="text"]:visible, input:not([type]):visible').last().fill('From the phone');
+    await phone.getByRole('button', { name: /FILE POST/ }).tap();
+    await phone.getByText('From the phone').first().waitFor();
+    return `${phone.url().replace(BASE, '')}; the post stands there`;
+  });
+  await step(phone, 'PM1 phone MEDIA, the plain address: what one meets, and a press', async () => {
+    await go(phone, '/media');
+    await phone.waitForTimeout(8000);
+    const first = `${phone.url().replace(BASE, '')}: ${short(await text(phone), 200)}; keys: ${(await keys(phone)).slice(0, 260)}`;
+    await phone.getByRole('button', { name: /LISTEN/ }).or(phone.getByRole('link', { name: /LISTEN/ })).first().tap().catch(() => undefined);
+    await phone.waitForTimeout(6000);
+    return `${first} // after LISTEN: ${short(await text(phone), 200)}`;
+  });
+  await step(phone, 'PR1 phone: ROOM, the plain address', async () => {
+    await go(phone, '/stream');
+    await phone.waitForTimeout(6000);
+    return `${phone.url().replace(BASE, '')}: ${short(await text(phone), 260)}; keys: ${(await keys(phone)).slice(0, 260)}`;
+  });
+  await step(phone, 'DISC4 the record turned over', async () => {
+    await go(phone, '/');
+    await phone.locator('[data-disc-flip]').waitFor({ timeout: 60_000 });
+    await phone.waitForTimeout(2500);
+    const side = () => phone.locator('nav[aria-label^="The record"]').getAttribute('aria-label');
+    const look = () => phone.locator('.disc-root').evaluate((node) => getComputedStyle(node).getPropertyValue('--disc-on') || node.getAttribute('style'));
+    const before = [await side(), short(await look(), 60)];
+    await phone.locator('[data-disc-flip]').tap();
+    await phone.waitForTimeout(2500);
+    const after = [await side(), short(await look(), 60)];
+    must(before[0] !== after[0], `still ${before[0]}`);
+    return `${before.join(' ')} -> ${after.join(' ')}`;
+  });
+  await phone.context().close();
+}
+
 (async () => {
   writeTones();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -807,6 +934,7 @@ async function fifth(browser) {
     if (ONLY === '' || ONLY === 'third') await third(browser);
     if (ONLY === '' || ONLY === 'fourth') await fourth(browser);
     if (ONLY === '' || ONLY === 'fifth') await fifth(browser);
+    if (ONLY === '' || ONLY === 'sixth') await sixth(browser);
   } finally {
     await browser.close().catch(() => undefined);
     fs.rmSync(TONES, { recursive: true, force: true });
