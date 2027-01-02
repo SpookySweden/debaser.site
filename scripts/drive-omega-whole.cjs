@@ -31,7 +31,12 @@ async function placesIn(picture) {
   const inner = all.filter((p) => p.off < 0.6).sort((a, b) => a.lit - b.lit);
   const rim = all.filter((p) => p.off > 0.9 && p.off < 1.05).sort((a, b) => b.lit - a.lit);
   const spot = (p) => [p.x, p.y];
-  return { knot: spot(inner.at(-1)), thread: spot(inner[Math.floor(inner.length * 0.8)]), hollow: spot([...inner].sort((a, b) => a.wide - b.wide)[0]), rim: spot(rim[0]) };
+  // (Each well apart from the ones before it.)
+  const apart = (list, ...from) => list.filter((p) => from.every((q) => Math.hypot(p.x - q.x, p.y - q.y) > info.height * 0.16));
+  const knot = inner.at(-1);
+  const hollow = apart([...inner].sort((a, b) => a.wide - b.wide), knot)[0];
+  const rest = apart(inner, knot, hollow);
+  return { knot: spot(knot), thread: spot(rest[Math.floor(rest.length * 0.85)]), hollow: spot(hollow), rim: spot(rim[0]) };
 }
 
 async function main() {
