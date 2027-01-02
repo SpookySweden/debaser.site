@@ -1,0 +1,121 @@
+{
+ "small-young": {
+  "nth": 0,
+  "sun": 2,
+  "name": "PHODAN-14",
+  "run": 77,
+  "minute": 20.025
+ },
+ "small-old": {
+  "nth": 0,
+  "sun": 15,
+  "name": "BELUM-6",
+  "run": 618,
+  "minute": 41.5
+ },
+ "orange-young": {
+  "nth": 0,
+  "sun": 0,
+  "name": "KELBEL KELKEL",
+  "run": 77,
+  "minute": 26.975
+ },
+ "orange-old": {
+  "nth": 0,
+  "sun": 274,
+  "name": "KELCY-43",
+  "run": 493,
+  "minute": 43.725
+ },
+ "ours-young": {
+  "nth": 0,
+  "sun": 226,
+  "name": "KEL-53",
+  "run": 58,
+  "minute": 22
+ },
+ "ours-middle": {
+  "nth": 23,
+  "sun": 38,
+  "name": "TOVNAR LUXOS",
+  "run": 15,
+  "minute": 33.125
+ },
+ "yellow-white": {
+  "nth": 0,
+  "sun": 96,
+  "name": "DRA-91",
+  "run": 26,
+  "minute": 29.25
+ },
+ "white": {
+  "nth": 46,
+  "sun": 107,
+  "name": "TOVTOV-58",
+  "run": 7,
+  "minute": 36.475
+ },
+ "patches": {
+  "nth": 0,
+  "sun": 94,
+  "name": "YU KORQUO",
+  "run": 7,
+  "minute": 19.375
+ },
+ "giant": {
+  "nth": 0,
+  "sun": 212,
+  "name": "DAN-56",
+  "run": 0,
+  "minute": 27
+ },
+ "ember": {
+  "nth": 23,
+  "sun": 280,
+  "name": "EN ZEVEX",
+  "run": 783,
+  "minute": 37.375
+ },
+ "pulled": {
+  "nth": 23,
+  "sun": 78,
+  "name": "OS-62",
+  "run": 538,
+  "minute": 39.35
+ },
+ "rainbow-bands": {
+  "nth": 0,
+  "sun": 45,
+  "name": "GAL-38",
+  "run": 735,
+  "minute": 38.575
+ },
+ "rainbow-lands": {
+  "nth": 46,
+  "sun": 62,
+  "name": "DRANAR KORIRI",
+  "run": 623,
+  "minute": 41.375
+ },
+ "rainbow-old": {
+  "nth": 23,
+  "sun": 116,
+  "name": "VEX-20",
+  "run": 639,
+  "minute": 40.975
+ },
+ "thrown": {
+  "nth": 23,
+  "sun": 267,
+  "name": "TOVGAL-1",
+  "run": 2,
+  "minute": 29.75
+ },
+ "blue": {
+  "nth": 23,
+  "sun": 250,
+  "name": "RAYU-85",
+  "run": 18,
+  "minute": 18.5
+ }
+}

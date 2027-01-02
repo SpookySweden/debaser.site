@@ -57,7 +57,7 @@ function load(root = ROOT, name = 'now', plant = null, lay = [], only = null) {
   else for (const f of ['sim', 'dive', 'cycle', 'rails', 'fate', 'places', 'looks', 'galaxies', 'structure', 'field', 'layout']) go(path.join(base, 'cyclical', `${f}.ts`));
   if (only === null) for (const f of ['book', 'book-held', 'sparkle', 'suns-hookup']) if (fs.existsSync(path.join(base, 'cyclical', `${f}.ts`))) go(path.join(base, 'cyclical', `${f}.ts`));
   if (only === null) go(path.join(base, 'starfieldplus', 'def.ts'));
-  for (const f of ['giant', 'shellnear', 'sun-end']) if (fs.existsSync(path.join(base, 'starfieldplus', `${f}.ts`))) go(path.join(base, 'starfieldplus', `${f}.ts`));
+  for (const f of ['giant', 'shellnear', 'sun-end', ...(only === null ? ['sun-face-open'] : [])]) if (fs.existsSync(path.join(base, 'starfieldplus', `${f}.ts`))) go(path.join(base, 'starfieldplus', `${f}.ts`));
   if (!planted) throw new Error(`nothing loads ${plant[0]}`);
   const at = (f) => require(path.join(OUT, `${f}.js`));
   // (Its switch is off till Luke has said yes: here it is on, but in a tree loaded as `off`, `today` or `before`.)
