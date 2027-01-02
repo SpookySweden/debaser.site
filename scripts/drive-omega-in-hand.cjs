@@ -2,7 +2,7 @@
 /**
  * ONE PICTURE IN HAND (`app/lib/backdrops/in-hand.ts`) in a real browser, beside the page as it is, by turns. Nothing live.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built [--at 3950:34] [--window 2400x1292] [--seconds 20] [--rounds 3] [--warm 16] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built [--at 3950:34] [--window 2400x1292] [--seconds 20] [--rounds 3] [--warm 16] [--ways off,beat,on] [--gpu]
  *
  * Counted for both ways alike: the moment each picture is put on the canvas, taken in the thread that puts it there (a few lines of ours before the site's own scripts), beside the screen's even grid of beats (found from `requestAnimationFrame`'s times;
  * the page itself misses some, and those count too: the screen doesn't wait for it). A beat has something new if a picture was put since the last one. (The page's own word of it comes a moment later, and with one in hand that falls right on a beat: counted by it, one beat was empty and the next had two.)
@@ -129,7 +129,16 @@ async function main() {
     if (!hand) has.forEach((one, k) => { if (one !== null) return; const from = r.beats[k], asked = r.steps.filter((s) => s.at <= from + 3).pop()?.at ?? 0; if (asked < from - 3 && r.puts.some((p) => p > asked && p <= from + 3)) skipped += 1; });
     // (How long the thread is at a picture: from the page's asking to its word that it is done.)
     const takes = r.steps.map((s) => { const done = (hand ? r.made : r.shown.map((p) => p.at)).find((m) => m > s.at); return done === undefined ? null : done - s.at; }).filter((v) => v !== null);
+    // Turning: an arrow key again and again, as it is held.
+    await take();
+    for (let n = 0; n < 50; n += 1) {
+      await page.keyboard.press(n < 25 ? 'ArrowRight' : 'ArrowLeft');
+      await sleep(110);
+    }
+    const v = await take(), round = grid(v.beats, v.beats[0], v.beats[v.beats.length - 1]), turned = perBeat(round.beats, v.puts.map((put) => ({ at: put })), round.period);
+    const turning = { beats: turned.length, empty: turned.filter((one) => one === null).length };
     // A hand that stops and starts.
+    await sleep(1500);
     await take();
     const over = [];
     for (let n = 0; n < 8; n += 1) {
@@ -170,9 +179,9 @@ async function main() {
       const seen = put === undefined ? undefined : q.beats.find((b) => b >= put);
       if (seen !== undefined) answers.push(seen - roll.at);
     }
-    return { late, many, heard, skipped, takes, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
+    return { late, many, heard, skipped, takes, turning, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
-  const WAYS = ['off', 'beat', 'on'], threw = { off: [], beat: [], on: [] };
+  const WAYS = opt('--ways', 'off,beat,on').split(','), threw = { off: [], beat: [], on: [] };
   // (One page at a time, and nothing else open: in a browser without a window no page is ever hidden, and every sky that is open is worked out.)
   for (let n = 0; n < ROUNDS; n += 1)
     for (const way of n % 2 ? [...WAYS].reverse() : WAYS) {
@@ -183,16 +192,17 @@ async function main() {
       threw[way].push(...one.errors);
       await one.context.close();
       all[way].push(r);
-      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures, the thread at each ${at(r.takes, 0.5).toFixed(1)} ms, one in twenty ${at(r.takes, 0.95).toFixed(1)}; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
+      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures, the thread at each ${at(r.takes, 0.5).toFixed(1)} ms, one in twenty ${at(r.takes, 0.95).toFixed(1)}; turning ${r.turning.empty} of ${r.turning.beats} with nothing new; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
     }
-  const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), [off, beat, on] = WAYS.map((way) => (100 * sum(way, 'late')) / sum(way, 'many')), [a, mid, b] = WAYS.map((way) => at(all[way].flatMap((r) => r.answers), 0.5));
-  console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}: beats with nothing new ${off.toFixed(1)} in 100 today, ${beat.toFixed(1)} with the beat mended, ${on.toFixed(1)} with one in hand; of today's ${sum('off', 'late')}, ${sum('off', 'skipped')} with the thread free; the first answer ${a.toFixed(0)}, ${mid.toFixed(0)}, ${b.toFixed(0)} ms; a hand that stops and starts, empty or jumped ${WAYS.map((way) => all[way].reduce((t, r) => t + r.starts.empty + r.starts.jumps, 0)).join(', ')}`);
+  const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), share = (way) => (100 * sum(way, 'late')) / sum(way, 'many'), answer = (way) => at(all[way].flatMap((r) => r.answers), 0.5), named = { off: 'today', beat: 'the beat mended', on: 'one in hand' };
+  for (const way of WAYS) { const takes = all[way].flatMap((r) => r.takes); console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}, ${named[way]}: at rest ${share(way).toFixed(1)} beats in 100 with nothing new, turning ${((100 * all[way].reduce((t, r) => t + r.turning.empty, 0)) / all[way].reduce((t, r) => t + r.turning.beats, 0)).toFixed(1)}, a hand that stops and starts ${((100 * all[way].reduce((t, r) => t + r.starts.empty, 0)) / all[way].reduce((t, r) => t + r.starts.beats, 0)).toFixed(1)} and ${all[way].reduce((t, r) => t + r.starts.jumps, 0)} jumps; the thread at a picture ${at(takes, 0.5).toFixed(1)} ms, one in twenty ${at(takes, 0.95).toFixed(1)}; the first answer ${answer(way).toFixed(0)} ms`); }
+  const both = WAYS.includes('on') && WAYS.includes('off'), off = both ? share('off') : 0, on = both ? share('on') : 0, a = both ? answer('off') : 0, b = both ? answer('on') : 0;
   const bad = (way) => all[way].reduce((t, r) => t + r.starts.empty + r.starts.jumps, 0);
-  if (bad('on') > bad('off') + 4) wrong.push(`a hand that stops and starts: ${bad('on')} beats empty or jumped, without one in hand ${bad('off')}`);
-  if (!all.on[0].shower) wrong.push('with ?hand=1 there is no thread that shows');
-  if (all.off[0].shower) wrong.push('without ?hand=1 there is one too');
-  if (sum('off', 'late') >= 30 && on > off / 2) wrong.push(`late beats are not halved: ${off.toFixed(1)} to ${on.toFixed(1)} in 100`);
+  if (both && bad('on') > bad('off') + 4) wrong.push(`a hand that stops and starts: ${bad('on')} beats empty or jumped, without one in hand ${bad('off')}`);
+  if (both && !all.on[0].shower) wrong.push('with ?hand=1 there is no thread that shows');
+  if (both && all.off[0].shower) wrong.push('without ?hand=1 there is one too');
+  if (both && sum('off', 'late') >= 30 && on > off / 2) wrong.push(`late beats are not halved: ${off.toFixed(1)} to ${on.toFixed(1)} in 100`);
   if (b > a + 4) wrong.push(`the hand is answered later: ${a.toFixed(0)} to ${b.toFixed(0)} ms`);
   for (const way of WAYS) if (threw[way].length) wrong.push(`${way}: the page threw: ${[...new Set(threw[way])].slice(0, 3).join(' | ')}`);
   await browser.close();
