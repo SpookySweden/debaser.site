@@ -9,6 +9,7 @@ let at = 0; for (let slot = Math.floor((from - CYCLE_EPOCH) / own.S.REALM.slot);
 console.log(`PULSE of universe ${N}: ${((at - from) / 1000).toFixed(1)} s after minute ${M}, at minute ${(M + (at - from) / 10000).toFixed(1)}`);
 let red = 0;
 const ride = (...more) => { const run = spawnSync(process.execPath, ['scripts/drive-omega-in-hand.cjs', '--base', opt('--base'), '--gpu', '--ways', 'off', '--rounds', opt('--rounds', '2'), '--at', `${N}:${M}`, '--window', '2560x1440', ...more], { stdio: 'inherit' }); red = red || run.status; };
-for (const detail of ['auto', 'high']) ride('--detail', detail, '--remembered', '--warm', '8', '--pulse', '--pulse-at', String(at - from));
-for (const detail of ['auto', 'high']) ride('--detail', detail, '--warm', '20', '--seconds', '20');
+// (AUTO as it opens on this computer: nothing remembered from a slower one, and no waiting for dots that never grow here. Fifteen minutes are the most a speed test has there.)
+if (!process.argv.includes('--rest-only')) for (const detail of opt('--pulse-on', 'auto').split(',')) ride('--detail', detail, '--as-opened', '--warm', '8', '--pulse', '--pulse-at', String(at - from));
+for (const detail of ['auto', 'high']) ride('--detail', detail, '--as-opened', '--warm', '20', '--seconds', '20');
 process.exit(red ?? 1);
