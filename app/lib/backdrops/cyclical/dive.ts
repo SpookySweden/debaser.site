@@ -76,7 +76,8 @@ import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, s
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
 import { cardLive, copyLive, drawGoes, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, leftEmpty, letCameraGo, letTry, openEdit, pasteLive, resetLive, standFrom, tryLive, undoLive, type EditLive } from './edit-live';
 import { keepRails } from './keep-rails';
-import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
+import { CARD_OVER } from './edit-ahead';
+import { CARD_AT, readCardAt, EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
 import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
@@ -118,7 +119,7 @@ import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
 import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
-import { aloneValues, clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, noSoup, ownSun, rollsOut, standBefore, type DeviceSky } from './device-live';
+import { aloneValues, clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, noSoup, ownSun, rollsOut, seatsIn, standBefore, type DeviceSky } from './device-live';
 import { DEVICE_WORD } from './device-switch';
 
 /**
@@ -941,7 +942,7 @@ const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
 /** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
 function skyPin(galaxy: StarState, seed: number): number {
   const { sb } = galaxy;
-  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : [], sb.how, WHOLE, sb.moving);
+  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
   let same = top === sb.pinTop;
   for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
   if (!same) {
@@ -2059,6 +2060,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (takeShow(state, action)) return;
   // (The page's word on the dots: no touch either.)
   if (action.startsWith(DOTS_TOLD)) return tellDots(action === dotsTold(true));
+  // (Nor is where its EDIT card stands.)
+  if (action.startsWith(CARD_AT)) return void (CARD_OVER.at = readCardAt(action));
   // THE CHART asked for in the address (`?chart=1`, `chart.ts`): on from here for this tab. The map it is drawn on is asked for just after.
   if (action === CHART_ON) {
     CHART.on = true;

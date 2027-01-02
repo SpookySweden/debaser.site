@@ -118,18 +118,19 @@ async function byPC(list, out) {
   clearTimeout(hangs); clearTimeout(begins);
   if (code !== 0) say('the gaming PC did not make them (said above)');
 }
+/** Where a run was, by its own address: the fleet has more than one place, and its files are kept where it ran. */
+const ranAt = (url) => { const [, repo, id] = /github\.com\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)/.exec(url) ?? []; return id === undefined ? null : { repo, id }; };
 /** GitHub's computers, by the fleet: four of them, three side by side on each; the files fetched slowly. */
 async function byGitHub(list, out) {
   const four = [0, 1, 2, 3].map((k) => list.filter((_, i) => i % 4 === k)).filter((part) => part.length > 0), result = path.join(out, 'run.json');
   const minutes = Math.ceil((four[0].length / 3) * 1.6) + 6;
-  const r = spawnSync(process.execPath, ['scripts/fleet.cjs', 'TABLES', '--single', '--no-main', '--minutes', String(minutes), '--keep', 'Temp/omega-tables', '--result', result, '--', ...four.map((part) => `node Temp/TRUE-WEB/many.cjs --n ${part.join(',')} --out Temp/omega-tables --at-once 3`)], { cwd: ROOT, stdio: 'inherit', windowsHide: true });
-  const run = fs.existsSync(result) ? /runs\/(\d+)/.exec(JSON.parse(fs.readFileSync(result, 'utf8')).url)?.[1] : undefined;
-  if (run === undefined) return say(`GitHub did not make them (${r.status})`);
-  const repo = /github\.com[:/](.+?)(?:\.git)?$/.exec(git('remote', 'get-url', 'origin'))[1];
-  for (const line of execFileSync('gh', ['api', `repos/${repo}/actions/runs/${run}/artifacts`, '--jq', '.artifacts[] | "\\(.id) \\(.name)"'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean)) {
+  const r = spawnSync(process.execPath, ['scripts/fleet.cjs', 'TABLES', '--where', 'origin', '--single', '--no-main', '--minutes', String(minutes), '--keep', 'Temp/omega-tables', '--result', result, '--', ...four.map((part) => `node Temp/TRUE-WEB/many.cjs --n ${part.join(',')} --out Temp/omega-tables --at-once 3`)], { cwd: ROOT, stdio: 'inherit', windowsHide: true });
+  const run = fs.existsSync(result) ? ranAt(JSON.parse(fs.readFileSync(result, 'utf8')).url) : null;
+  if (run === null) return say(`GitHub did not make them (${r.status})`);
+  for (const line of execFileSync('gh', ['api', `repos/${run.repo}/actions/runs/${run.id}/artifacts`, '--jq', '.artifacts[] | "\\(.id) \\(.name)"'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean)) {
     if (playing()) return say('a match has begun: the rest stays at GitHub');
     const [id, name] = line.split(' '), zip = path.join(out, `${name}.zip`);
-    await slowly(['api', `repos/${repo}/actions/artifacts/${id}/zip`], zip);
+    await slowly(['api', `repos/${run.repo}/actions/artifacts/${id}/zip`], zip);
     spawnSync(process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'unzip', process.platform === 'win32' ? ['-xf', zip, '-C', out] : ['-oq', zip, '-d', out], { windowsHide: true });
     fs.rmSync(zip, { force: true });
   }
@@ -167,7 +168,9 @@ async function main() {
     const out = path.join(ROOT, 'Temp', 'omega-tables', `${process.pid}-${where}`), began = Date.now();
     fs.mkdirSync(out, { recursive: true });
     say(`${need.length} to be made: ${where}`);
-    if (where === 'pc') await byPC(need, out); else if (where === 'github') await byGitHub(need, out); else { say(`no such place: ${where}`); return 2; }
+    if (where !== 'pc' && where !== 'github') { say(`no such place: ${where}`); return 2; }
+    // (What goes wrong at a place is that place's alone: what came from it is still looked through, and the old ones are still cleared.)
+    try { await (where === 'pc' ? byPC : byGitHub)(need, out); } catch (error) { say(`${where}: ${String(error.message).split('\n')[0]}`); }
     const came = put(out, need);
     if (came < need.length) places.shift();
     say(`${came} put there, ${Math.round((Date.now() - began) / 1000)} s (${where})`);
@@ -178,5 +181,5 @@ async function main() {
   say(less.length ? `STILL MISSING: ${less.join(', ')}` : 'all there');
   return less.length ? 1 : 0;
 }
-module.exports = { matchFile, playing, wanted, wrongWith, mine, put, clear };
+module.exports = { ranAt, matchFile, playing, wanted, wrongWith, mine, put, clear };
 if (require.main === module) main().then((code) => { process.exitCode = code; }).catch((error) => { say(`broke off: ${error.message}`); process.exitCode = 1; });
