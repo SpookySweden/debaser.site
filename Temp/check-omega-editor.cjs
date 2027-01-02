@@ -25,7 +25,7 @@ const PLANTS = {
   'heavy before big': ['edit-model.ts', "  for (let n = 0; n < 4 && (differs(", "  for (let n = 4; n < 4 && (differs(", /PASTE/],
   'all of them free': ['edit-live.ts', '  keepOrbits(live);\n  live.taken = true;', '  live.taken = true;', /ONE FREE/],
   'kept worlds meet': ['powers.ts', '      if (onRailsWith(a, b) || onRailsWith(b, a)) continue;\n', '', /ONE FREE/],
-  'a grown sun loses them': ['keep-rails.ts', '      if (orbit === null) {', '      if (orbit !== undefined) {', /ONE FREE/],
+  'a grown sun loses them': ['keep-rails.ts', '      if (orbit === null && (at', '      if (orbit === null || (at', /ONE FREE/],
   'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
   'the path forgets the others': ['edit-ahead.ts', '      if (d2 < o.r * o.r) hit = o.b;', '', /AHEAD/],
@@ -275,12 +275,17 @@ function run(plant) {
     sun.m = weighed;
     step(1);
     // In other systems too, where orbits lie close: a world thrown out of each, and ten seconds on every other one is there.
+    // (And those six whose nearest world comes nearest to touching its sun.)
+    const nearest = (j) => Math.min(...sky.systems[j].planets.map((o) => (o.a * (1 - o.e)) / (sky.systems[j].radius + o.radius)));
     let counted = 0;
-    for (const one of airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && a.k !== k && sky.systems[a.k].planets.length >= 3).slice(0, 8)) {
+    for (const one of airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && a.k !== k && sky.systems[a.k].planets.length >= 3).slice(0, 8).concat(airy.filter((a) => sky.systems[a.k].planets.length >= 3).sort((a, b) => nearest(a.k) - nearest(b.k)).slice(0, 6))) {
       const l = openOn(one.k, `s${one.k}p${one.p}`);
       set(l, 'speed', 400);
       if (!l.taken) continue;
-      step(600);
+      // (On the way its sun swallows a little something, as suns do.)
+      step(200);
+      l.bound.get(`s${one.k}`).m *= 1.003;
+      step(400);
       const there = sky.systems[one.k].planets.filter((_, q) => q !== one.p && l.bound.get(`s${one.k}p${q}`)?.alive && l.bound.get(`s${one.k}p${q}`).rail !== undefined).length;
       assert.equal(there, sky.systems[one.k].planets.length - 1, `system ${one.k}: ${there} of ${sky.systems[one.k].planets.length - 1} others left`);
       counted += there;

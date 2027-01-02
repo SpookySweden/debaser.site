@@ -29,6 +29,7 @@ for (let k = 0; k < sky.systems.length && done < 45; k += 1) {
   const last = new Map();
   events = [];
   step(600, (i) => {
+    if (i === 200) { const sun = live.bound.get(`s${k}`); if (sun) sun.m *= 1.003; }
     for (const q of names) {
       const f = live.bound.get(`s${k}p${q}`);
       if (f === undefined || last.get(q)?.gone) continue;

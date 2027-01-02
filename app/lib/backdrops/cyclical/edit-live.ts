@@ -382,7 +382,7 @@ function keepOrbits(live: EditLive): void {
     if (f === undefined) continue;
     const round = b.parent === null ? undefined : live.bound.get(b.parent);
     if (b.loose || b.orbit === null || round === undefined || f.kind !== PLANET) letGo(f);
-    else if (f.rail !== b.orbit || f.railM !== f.m || f.railBy !== round.m) keepOn(f, b.orbit, live.es.time, round.m);
+    else if (f.rail !== b.orbit || f.railM !== f.m || f.railBy !== round.m) keepOn(f, b.orbit, live.es.time, round);
   }
 }
 
@@ -822,14 +822,14 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean, all = false
           put(to, galaxy, o.b, at, v);
           const again = to.bound.get(one) as Free;
           if (o.look !== undefined) again.look = o.look;
-          if (o.rail !== undefined) keepOn(again, o.rail, to.es.time, p.m);
+          if (o.rail !== undefined) keepOn(again, o.rail, to.es.time, p);
           bodies.push(o.b);
           if (o.held) linkMoon(sb, to.bound.get(one) as Free, { planet: p, system: [...to.bound.values()], k: to.k });
           continue;
         }
         const f = to.bound.get(one);
         if (f !== undefined && o.rail !== undefined && p !== undefined && (one === id || all || f.rail !== undefined)) {
-          keepOn(f, o.rail, to.es.time, p.m);
+          keepOn(f, o.rail, to.es.time, p);
           Object.assign(f, { railM: o.railM, railBy: o.railBy });
         } else if (f !== undefined && one === id) letGo(f);
         if (f !== undefined && all && one !== id) Object.assign(f, { vx: v.x, vy: v.y, vz: v.z });

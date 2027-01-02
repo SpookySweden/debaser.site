@@ -60,11 +60,12 @@ export type Free = {
   part?: { k: number; p: number; m: number };
   /** ...and what was set of how it looks since (its AIR, RINGS, TYPE, SPIN, AXIS): a new one each time, so a rewind's copy has the old. */
   look?: Look;
-  /** Kept on its own orbit round what it goes round while another body of its system flies free (`cyclical/keep-rails.ts`): the orbit, the system's time on it, and what it and that one weighed then. */
+  /** Kept on its own orbit round what it goes round while another body of its system flies free (`cyclical/keep-rails.ts`): the orbit, the system's time on it, what it and that one weighed then, and which that is (its `id`: a rewind's copy has the same). */
   rail?: Orbit;
   railAt?: number;
   railM?: number;
   railBy?: number;
+  railOf?: number;
 };
 
 /** CRASH MARKS (X1): one of the two that met: a free body, or a railed sun (`system`, `body` null) or planet. */
@@ -569,9 +570,9 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
   }
 }
 
-/** Whether `a`, kept on its orbit (`cyclical/keep-rails.ts`), never meets `b`: another of its system kept so, or what it goes round. On the system's own rails nothing meets either; whatever flies free, and a hole, still does. */
+/** Whether `a`, kept on its orbit (`cyclical/keep-rails.ts`), never meets `b`: another kept so, or what it goes round. On the system's own rails nothing meets either; whatever flies free, and a hole, still does. */
 const onRailsWith = (a: Free, b: Free): boolean =>
-  a.rail !== undefined && a.part !== undefined && b.part !== undefined && a.part.k === b.part.k && b.kind !== HOLE && (b.rail !== undefined || (a.part.m >= 0 ? b.part.m < 0 && b.part.p === a.part.p : b.part.p < 0));
+  a.rail !== undefined && b.kind !== HOLE && (b.rail !== undefined || (b.id !== undefined && b.id === a.railOf));
 
 /** Where every sun is now, worked out once a step for the test of system against system. */
 const centres = new Float64Array(MOST_SYSTEMS * 3);
