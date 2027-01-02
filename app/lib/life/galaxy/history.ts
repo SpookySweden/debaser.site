@@ -126,7 +126,7 @@ function living(s: State): void {
     f.room += room;
     const green = bears(s, k, f.know) * shareOf(s, k);
     s.room[k] = room;
-    f.food += green + s.realm.bare[k] * f.know * FOOD.domes - (s.realm.green[k] > 0 ? 0 : s.numbers[k] * FOOD.carried);
+    f.food += green + s.realm.bare[k] * f.know * FOOD.domes - (s.realm.green[k] > 0 ? 0 : s.numbers[k] * FOOD.carried + FOOD.keep * (1 + Math.min(3, reachOf(s, f).years[k] / WAR.supply)));
     for (const w of s.works[k]) if (s.out.works[w].kind !== 'mark') f.food += f.know * (s.out.works[w].kind === 'ring' ? WORKS.ring.food : WORKS.swarm.food);
     const load = (s.numbers[k] + (y >= 0 ? s.folk[y].young : 0)) / Math.max(0.05, s.realm.green[k] + s.realm.bare[k] * f.know);
     s.ground[k] = load > GROUND.easy ? Math.max(GROUND.least, s.ground[k] - CENTURIES * GROUND.tires * (load - GROUND.easy)) : Math.min(1, s.ground[k] + CENTURIES * GROUND.heals * (1 - load / GROUND.easy));
@@ -427,7 +427,7 @@ function nearer(s: State, c: number, to: number, than: number, own: ReadonlySet<
 function endings(s: State): void {
   for (const f of [...s.live]) {
     for (const k of [...f.suns]) {
-      if (s.numbers[k] >= 0.004 || f.seat === k) continue;
+      if (s.numbers[k] >= (s.realm.green[k] > 0 ? 0.004 : FOOD.fewest) || f.seat === k) continue;
       setHolder(s, k, null, because(s, f.hunger >= 0 ? 'starved' : 'faded', { who: f.id, sun: k, because: f.hunger }));
     }
     const some = f.within >= 0 ? f.young : f.suns.reduce((n, k) => n + s.numbers[k], 0);

@@ -34,8 +34,8 @@ export const LIGHT_YEARS_A_UNIT = 23;
 
 /** ROOM of worlds nobody could live on bare: rocky ones under domes, giants' skies (each times what its people know). */
 export const ROOM = { rocky: 0.16, giant: 0.1, moon: 0.03, /** A green world holds this much more for a people that knows all: it is food that runs short, not ground to stand on. */ built: 1.2 } as const;
-/** FOOD a green world bears for each part of its room, more with knowing; domes grow a little of their own, and who lives where nothing green grows is fed from elsewhere: that costs so much more a head (`carried`). */
-export const FOOD = { bare: 1.05, known: 0.75, domes: 0.2, carried: 0.35 } as const;
+/** FOOD a green world bears for each part of its room, more with knowing; domes grow a little of their own, and who lives where nothing green grows is fed from elsewhere: that costs so much more a head (`carried`), and the domes and the ships on the way must be kept up whoever lives there (`keep`, more with the years from home). Fewer than `fewest` cannot keep a dome at all. */
+export const FOOD = { bare: 1.05, known: 0.75, domes: 0.2, carried: 0.35, keep: 0.06, fewest: 0.015 } as const;
 /** GROWTH a century, and how fast the hungry die; a people with nothing left to reach for has fewer children. */
 export const GROW = { most: 0.1, from: 0.9, starve: 0.05, listless: 0.25 } as const;
 /** KNOWING, 0 to 1: a century's gain; what it takes to leave one's world; learning from those one deals with. */

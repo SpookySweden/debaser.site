@@ -341,11 +341,12 @@ function atHome(s: State, f: Folk, des: number, crowd: number, options: Choice[]
     const edge = f.suns.filter((k) => k !== f.home && !through.has(k) && s.numbers[k] < 0.6).reduce((a, b) => (a < 0 || worth(s, f, b) * 900 - home.years[b] < worth(s, f, a) * 900 - home.years[a] ? b : a), -1);
     if (edge >= 0) {
       // (Who is short of room gives up none.)
+      const burden = isShort(f) && s.realm.green[edge] <= 0 ? 0.7 : 0;
       const idle = clamp01(1.15 - f.ahead * 1.6) * (1.2 - 0.5 * f.heart) * clamp01((CROWD.plain + 0.1 - crowd) / 0.15);
       options.push({
-        kind: 'leave', on: edge, score: score(CHOICE.leave, [Math.max(idle, des * 0.8), 1 - far(Math.min(2_400, home.years[edge])) * 0.5]),
+        kind: 'leave', on: edge, score: score(CHOICE.leave, [Math.max(idle, des * 0.8, burden), 1 - far(Math.min(2_400, home.years[edge])) * 0.5]),
         do: () => {
-          const ev = because(s, des * 0.8 > idle ? 'drew-in' : 'nothing-left', { who: f.id, sun: edge, much: Math.max(idle, des), because: des * 0.8 > idle ? f.hunger : -1 });
+          const ev = because(s, Math.max(des * 0.8, burden) > idle ? 'drew-in' : 'nothing-left', { who: f.id, sun: edge, much: Math.max(idle, des, burden), because: Math.max(des * 0.8, burden) > idle ? hungerOf(s, f) : -1 });
           f.tried.set(TRIED.left + edge, s.year);
           s.numbers[f.home] += s.numbers[edge] * 0.5;
           setHolder(s, edge, null, ev);
