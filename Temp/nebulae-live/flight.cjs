@@ -53,7 +53,8 @@ function moment() {
   page.on('worker', (w) => w.evaluate(shift, by).then(() => w.evaluate(() => void (globalThis.__debaserDriveSeen = {}))).catch(() => {}));
   const seen = async () => { for (const w of page.workers()) { const v = await w.evaluate(() => globalThis.__debaserDriveSeen?.nebulae ?? null).catch(() => null); if (v !== null) return v; } return null; };
   const drawn = async (n) => { const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k, was + n, { polling: 30, timeout: 15000 }); };
-  const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+  /** The sky by itself. */
+  const shot = async (name) => { const t = await page.addStyleTag({ content: 'body * { visibility: hidden !important; } .backdrop-canvas { visibility: visible !important; }' }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); await t.evaluate((e) => e.remove()); };
   await page.goto(`${BASE}/forum?nebulae=1`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 30000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 8000 }).catch(() => console.log('the gate stays up'));
@@ -61,12 +62,15 @@ function moment() {
   await sleep(1500);
   const words = () => page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? ''), now = () => { S.cyclicalEngine.step(cosmos, VALUES, ENV); cosmos.root.cam = { ...cosmos.root.camTo }; return S.dotAt(cosmos, dot, ENV); };
   console.log(`${gone()} s: the web; cycle ${cycle}, minute ${minute.toFixed(0)}; ${await words()}`);
-  while (cosmos.root.camTo.z < 12) { const p = now(); await page.mouse.move(p.x * CELL, p.y * CELL); await drawn(2); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...ENV, pointer: { ...p, down: false } }); await sleep(700); }
-  await sleep(1200);
+  while (cosmos.root.camTo.z < 12) { const p = now(); await page.mouse.move(p.x * CELL, p.y * CELL); await drawn(3); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...ENV, pointer: { ...p, down: false } }); await sleep(1200); }
+  await sleep(1500);
   const p = now();
   await page.mouse.click(p.x * CELL, p.y * CELL);
-  await sleep(4000);
+  await sleep(5000);
   for (let k = 0; k < 3 && (await words()).endsWith('COSMOS'); k += 1) { await page.mouse.click(WIDE / 2, TALL / 2); for (let n = 0; n < 60 && (await words()).endsWith('COSMOS'); n += 1) await sleep(50); }
+  const corner = (await page.evaluate(() => document.body.innerText)).split('\n').find((l) => /LY ACROSS/.test(l)) ?? 'no galaxy';
+  console.log(`${gone()} s: ${corner}`);
+  if (!/SPIRAL/.test(corner)) { await shot('0-galaxy'); throw new Error('not into the spiral'); }
   let v = null;
   for (let k = 0; k < 100 && !(v?.most && v.bytes > 0); k += 1) { await sleep(100); v = await seen(); }
   console.log(`${gone()} s: ${await words()}; near clouds ${v?.met ? 'ON' : 'OFF'}; ${JSON.stringify(v?.most ?? null)}`);
