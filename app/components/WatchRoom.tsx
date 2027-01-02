@@ -1785,9 +1785,14 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     setFallingBack(true);
     void pressCard(next).catch(() => setFallingBack(false));
   };
+  /** That something was passed over is said for a few seconds: it takes its lines from the talk, and what is on now is another thing. */
+  const sayForAMoment = (note: string) => {
+    setNotice(note);
+    window.setTimeout(() => setNotice((now) => (now === note ? null : now)), FALLBACK_NOTE_MS);
+  };
   const moveToFallBack = useEffectEvent(() => {
     setFallingBack(false);
-    setNotice(`SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
+    sayForAMoment(`SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
     moveOn(true);
   });
   const waitingNow = upcoming(read.queue).length;
@@ -1799,7 +1804,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const skipDead = useEffectEvent(() => {
     if (upcoming(read.queue).length === 0) return;
     if (seriesStopped()) return;
-    setNotice(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
+    sayForAMoment(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
     moveOn(true);
   });
   useEffect(() => {
