@@ -31,7 +31,7 @@ export const CROSSING = {
   /** The hour at the edge's distance `at` (a logarithm) is `by`, a share of the cycle, and how it goes there; later than `till` no roll takes it. */
   hour: { at: 11.16, by: 0.03, power: 4.9, till: 0.036 },
   /** At the edge all the light there is stands at one's back, in one small round: so the eye looks away from the ball at first, and between these distances turns round to it. */
-  turns: { from: 6, to: 10.8 },
+  turns: { from: 7.2, to: 11.2 },
   /** From here on the ball closes by itself, and by there it has. */
   closes: 0.036, closed: 0.048,
   /** Steps the map takes to come up at home; and steps after which, if nobody could be set beside the centre, it is the map as ever. */

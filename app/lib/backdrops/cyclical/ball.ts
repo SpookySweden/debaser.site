@@ -91,4 +91,4 @@ export function seenAt({ edge, come }: Ball, from: number): number {
 export const blackOf = ({ edge }: Ball): number => (1 - Math.cos(edge)) / 2;
 /** The ball the opening's sky is drawn with (`opening-inside.ts`), its middle where the opening comes from; null, as everywhere but in the crossing: none. `look`: how far the eye is turned away from it (radians; half a turn: it has it at its back).
  * `fine`: so far past the edge (radians) the sky is aimed cell by cell; farther out the bend is so even that a net of every eighth will do. */
-export const BALL: { by: Ball | null; look: number; fine: number } = { by: null, look: 0, fine: 0.2 };
+export const BALL: { by: Ball | null; look: number; fine: number } = { by: null, look: 0, fine: 0.12 };

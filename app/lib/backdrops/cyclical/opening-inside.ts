@@ -222,35 +222,79 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
   return aimed.at;
 }
 
-/** The cells on the ball and close about it, one by one: there the sky is drawn out too fast for a net. (The same places as the net's, from each cell's own way.) */
+/** For each row of the ball's `come`: where what is met there belongs, still `short` of its place. (The way round is kept as it is counted, over a half turn and under nought: so it can be read between the rows.) */
+const belongs = { ball: null as Ball | null, short: 0, at: new Float64Array(0) };
+function belongsNow(ball: Ball, short: number): Float64Array {
+  if (belongs.ball === ball && belongs.short === short) return belongs.at;
+  const { come } = ball;
+  if (belongs.at.length !== come.length) belongs.at = new Float64Array(come.length);
+  for (let i = 0; i < come.length; i += 1) {
+    const own = wrap(come[i], TAU);
+    const at = Math.abs(own);
+    let is = at;
+    for (let k = 0; k < 5; k += 1) is = at + short * Math.sin(is);
+    belongs.at[i] = come[i] + Math.sign(own) * (is - at);
+  }
+  Object.assign(belongs, { ball, short });
+  return belongs.at;
+}
+/**
+ * The cells on the ball and close about it, one by one: there the sky is drawn out too fast for a net. (The same places as the net's, from each cell's own way. All in plain numbers: it is asked for most of the picture, and for
+ * every picture while one rolls.)
+ */
 function aimPast(ball: Ball, { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz }: Eye, w: number, h: number, atX: number, atY: number, from: Vec3, short: number): void {
   if (aimed.dark.length !== w * h) aimed.dark = new Uint8Array(w * h);
   const { at: out, dark } = aimed;
   dark.fill(0);
   const { luck, dither } = lucks;
+  const table = belongsNow(ball, short);
+  const rows = table.length - 1;
   const by = PW / HALF_TURN;
-  const [black, close] = [Math.cos(ball.edge), Math.cos(Math.min(Math.PI, ball.edge + BALL.fine))];
-  for (let r = 0, c = 0; r < h; r += 1) for (let i = 0; i < w; i += 1, c += 1) {
-    const right = (i + 0.5 - w / 2) / focal;
+  const { edge } = ball;
+  const per = (rows * rows) / (Math.PI - edge);
+  const black = Math.cos(edge);
+  const close = Math.cos(Math.min(Math.PI, edge + BALL.fine));
+  const { x: ax, y: ay, z: az } = from;
+  for (let r = 0, c = 0; r < h; r += 1) {
     const up = (h / 2 - r - 0.5) / focal;
-    const [x, y, z] = [fx + rx * right + ux * up, fy + ry * right + uy * up, fz + rz * right + uz * up];
-    const l = 1 / Math.sqrt(x * x + y * y + z * z);
-    const near = (x * from.x + y * from.y + z * from.z) * l;
-    if (near < close) continue;
-    if (near > black) {
-      dark[c] = 1;
-      out[c] = 0;
-      continue;
+    const [sx, sy, sz] = [fx + ux * up, fy + uy * up, fz + uz * up];
+    for (let i = 0; i < w; i += 1, c += 1) {
+      const right = (i + 0.5 - w / 2) / focal;
+      const x = sx + rx * right;
+      const y = sy + ry * right;
+      const z = sz + rz * right;
+      const l = 1 / Math.sqrt(x * x + y * y + z * z);
+      const near = (x * ax + y * ay + z * az) * l;
+      if (near < close) continue;
+      if (near > black) {
+        dark[c] = 1;
+        out[c] = 0;
+        continue;
+      }
+      const row = Math.sqrt(Math.max(0, Math.acos(near) - edge) * per);
+      const k = row >= rows ? rows - 1 : row | 0;
+      const turn = table[k] + (table[k + 1] - table[k]) * (row - k);
+      // (Out from the ball's middle, the way the cell lies: so far round.)
+      const side = Math.sin(turn) / Math.sqrt(Math.max(1e-12, 1 - near * near));
+      const back = Math.cos(turn) - near * side;
+      const ox = x * l * side + ax * back;
+      const oy = y * l * side + ay * back;
+      const oz = z * l * side + az * back;
+      const own = luck[c];
+      const high = oy < 0 ? -oy : oy;
+      const t = high <= 0.62 ? 0 : high >= 0.86 ? 1 : (high - 0.62) / 0.24;
+      let gx: number;
+      let gy: number;
+      if (own < t * t * (3 - 2 * t)) {
+        const round = (Math.acos(high > 1 ? 1 : high) / (Math.sqrt(ox * ox + oz * oz) + 1e-9)) * by;
+        gx = atX + ox * round - 0.5 + (oy < 0 ? PW / 2 : 0) + own;
+        gy = atY + oz * round - 0.4 + dither[c];
+      } else {
+        gx = atX + Math.atan2(ox, oz) * by - 0.5 + own;
+        gy = atY - Math.asin(oy > 1 ? 1 : oy < -1 ? -1 : oy) * by - 0.4 + dither[c];
+      }
+      out[c] = ((gy | 0) % PH) * PW + ((gx | 0) % PW);
     }
-    const own = belongsAt(pastBall(ball, { x: x * l, y: y * l, z: z * l }, from), from, short);
-    const flat = Math.hypot(own.x, own.z);
-    const lift = Math.atan2(own.y, flat);
-    const cap = ease(clamp01((Math.abs(own.y) / Math.hypot(flat, own.y) - 0.62) / 0.24));
-    const over = luck[c] < cap;
-    const round = (Math.PI / 2 - Math.abs(lift)) / (flat + 1e-9);
-    const gx = (over ? atX + own.x * round * by - 0.5 + (lift < 0 ? PW / 2 : 0) : atX + Math.atan2(own.x, own.z) * by - 0.5) + luck[c];
-    const gy = (over ? atY + own.z * round * by - 0.4 : atY - lift * by - 0.4) + dither[c];
-    out[c] = ((gy | 0) % PH) * PW + ((gx | 0) % PW);
   }
 }
 
@@ -336,6 +380,8 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
 function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ramp: Uint32Array, flight: number, from: Vec3, short: number): void {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
   const ball = BALL.by;
+  // (Close to a black ball all the sky is pressed into a small round, and its streaks are as fine.)
+  const thin = ball === null ? 1 : Math.min(1, (Math.PI - ball.edge) / (Math.PI / 2));
   const seen = (way: Vec3): [number, number] | null => {
     const d = ball === null ? way : metAt(ball, way, from);
     const depth = d.x * fx + d.y * fy + d.z * fz;
@@ -360,7 +406,7 @@ function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ra
     OPENING_WORK.streaks += 1;
     const steps = Math.min(600, Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))));
     // (One cell far off, broader as it comes by; where it ends its area's own light has come up, and it goes into it dot by dot.)
-    const broad = q * turn < 0.06 ? 1 : q * turn < 0.2 ? 2 : one.luck < 0.4 ? 4 : 3;
+    const broad = (q * turn < 0.06 ? 1 : q * turn < 0.2 ? 2 : one.luck < 0.4 ? 4 : 3) * thin;
     const left = 1 - clamp01((u - 0.72) / 0.28);
     for (let n = 0; n <= steps; n += 1) {
       const t = n / steps;

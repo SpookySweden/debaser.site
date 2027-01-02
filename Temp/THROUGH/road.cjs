@@ -8,13 +8,14 @@ const clock = () => { const s = Math.floor(c.hour().f * 3600); return `${Math.fl
 const shot = (label) => { const px = c.draw(), black = px.reduce((a, v) => a + (v === 0xff000000 ? 1 : 0), 0) / px.length, way = c.way(), file = path.join(out, `${name}-${String(items.length).padStart(2, '0')}.png`); png(file, px, c.w, c.h, 2, 0); items.push(`${label} ${clock()}=${file}`); console.log(label, clock(), way.at, 'q', way.q.toFixed(2), 'half-widths', c.J.radiiAt(way.q).toFixed(2), 'black', (100 * black).toFixed(1), 'inside', way.inside, 'line', c.T.THROUGH.line, c.state.rung); };
 c.step(5); c.rest(60); shot('BLACK');
 const costs = [];
+const PARTS = process.argv.includes('--quick');
 const ms = () => Number(process.hrtime.bigint()) / 1e6;
 const timed = (act) => { const t = ms(); act(); costs.push([c.way().q, ms() - t]); };
 if (line > 0) {
   for (let k = 1; k <= 30 && c.way().at !== 'past'; k += 1) {
     c.act('wheel-out');
     for (let j = 0; j < 10; j += 1) { c.step(1); timed(() => c.draw()); }
-    if ([1, 3, 6, 9, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24].includes(k)) shot(`ROLL ${k}`);
+    if (!PARTS && [1, 3, 6, 9, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24].includes(k)) shot(`ROLL ${k}`);
   }
   c.rest(60); shot('AFTER');
   const after = [];

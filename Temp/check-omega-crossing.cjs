@@ -25,7 +25,7 @@ const PLANTS = {
   'home at the tab\'s own hour': ['through-journey.ts', '  PINNED.by = null;\n', '', /HOME/],
   'the other line\'s things kept': ['through-journey.ts', '  state.cosmos.cycle = { ...state.cosmos.cycle };\n', '', /HOME/],
   'a ball in the line below': ['through-journey.ts', '|| THROUGH.line < 0)) way.at', ')) way.at', /BELOW/],
-  'a net too wide': ['ball.ts', 'fine: 0.2 };', 'fine: 0.01 };', /NET/],
+  'a net too wide': ['ball.ts', 'fine: 0.12 };', 'fine: 0.004 };', /NET/],
   'the ball left on': ['ball.ts', '= { by: null, look: 0,', '= { by: ballAt(6), look: 0,', /OFF/],
 };
 const plant = PLANTS[process.env.CROSSING_PLANT ?? ''];
