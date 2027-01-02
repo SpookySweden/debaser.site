@@ -150,7 +150,9 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
     const first = twice.px.slice(), was = ids(), { ws, hs } = map.LAST.ask;
     const words = () => [...was.values()].slice(0, 12).map(({ discs: [[x, y]] }) => e.V.surveyEngine.probe(twice.state, x, y, e.values({ minutes: 10 }), twice.env));
     const said = words();
-    twice.go(m);
+    // (Drawn again, and no step between: the same moment.)
+    twice.px.fill(0);
+    e.V.surveyEngine.render(twice.state, e.values({ minutes: 10 }), twice.px, e.palette, twice.env);
     const second = twice.px, is = ids(), ring = new Uint8Array(W2 * H2);
     assert.deepEqual([...is].map(([id, one]) => [id, one.discs]), [...was].map(([id, one]) => [id, one.discs]), `universe ${n}, minute ${m}: a hole stands elsewhere, or is another size, in the second drawing`);
     assert.deepEqual(words(), said, `universe ${n}, minute ${m}: another word is said of a hole`);
@@ -166,7 +168,7 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
       for (const [from, to] of [[a, b], [b, a]]) for (const [x, y] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); assert.ok(far <= most, `universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells): a dot ${far.toFixed(1)} cells from any of the other drawing, where a step is ${(pace * step).toFixed(1)}`); }
     }
     let other = 0;
-    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another, and no tiny ring's`); }
+    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another (${(first[k] >>> 0).toString(16)}, then ${(second[k] >>> 0).toString(16)}), and no tiny ring's`); }
     seen.cells += other; seen.pictures += 1;
     // A tenth of a second later: once, twice, and who comes then (and has two pictures of it, as anybody has a moment after).
     const later = m + TENTH, [p, q] = [once, twice].map((one) => { one.go(m + TENTH / 2); return one.go(later).slice(); }), anew = at(2, later).px;
