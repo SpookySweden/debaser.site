@@ -29,7 +29,7 @@ const LIVING: ReadonlyMap<number, 'grass' | 'straw' | 'moss' | 'marsh' | 'broad'
   [BIOME.GRASS, 'grass'], [BIOME.SAVANNA, 'straw'], [BIOME.FOREST, 'broad'], [BIOME.JUNGLE, 'broad'], [BIOME.BOREAL, 'needle'], [BIOME.WETLAND, 'marsh'], [BIOME.TUNDRA, 'moss'],
 ]);
 /** Open water, ice and snow, and their rows. (Ice under a red sun stays a cold grey beside its rosy snow: lit as any white thing is, the two and the rock were one pink.) */
-const WATER: ReadonlyMap<number, 'sea' | 'deep' | 'ice' | 'snow'> = new Map([[BIOME.SEA, 'sea'], [BIOME.DEEP, 'deep'], [BIOME.BRINE_DEEP, 'sea'], [BIOME.SEA_ICE, 'ice'], [BIOME.ICE, 'ice'], [BIOME.SNOW, 'snow']]);
+const WATER: ReadonlyMap<number, 'sea' | 'deep' | 'ice' | 'snow'> = new Map([[BIOME.SEA, 'sea'], [BIOME.DEEP, 'deep'], [BIOME.SEA_ICE, 'ice'], [BIOME.ICE, 'ice'], [BIOME.SNOW, 'snow']]);
 /** The colour ice has under a sun of such heat. */
 export const iceUnder = (heat: number): number => pixel(...(litBy(heat).ice as [number, number, number]));
 /** What makes its own light: no sun colours it. */
@@ -43,16 +43,20 @@ export const LEAST = 0.15;
 
 /** How much of its light the open sea loses under the reddest sun. */
 const SWALLOWS = 0.64;
+/** ...and how much is left of it under a sun of such heat. */
+const swallowed = (heat: number): number => 1 - SWALLOWS * Math.min(1, Math.max(0, (0.22 - heat) / 0.12));
 
 /** The ink of a kind of ground, `ink` under our sun, under one of such heat. */
 export function kindUnder(kind: number, ink: number, heat: number): number {
   if (OWN_LIGHT.has(kind)) return ink;
   // (The shallows are the sea seen thin: half way in hue from it to fresh water, as light as they were. Each channel by itself made the globe's teal a swamp's green under a red sun.)
-  if (kind === BIOME.SHELF || kind === BIOME.BRINE) {
-    const L = litBy(heat), to = pixel(...([0, 1, 2].map((c) => Math.round((L.sea[c] + L.fresh[c]) / 2)) as [number, number, number]));
+  if (kind === BIOME.SHELF || kind === BIOME.BRINE || kind === BIOME.BRINE_DEEP) {
+    // (The deep last water of a fallen sea is that sea's own hue, and dark as it is.)
+    const L = litBy(heat), deep = kind === BIOME.BRINE_DEEP, to = deep ? pixel(...(L.sea as [number, number, number])) : pixel(...([0, 1, 2].map((c) => Math.round((L.sea[c] + L.fresh[c]) / 2)) as [number, number, number]));
     // (A third of its colour goes: seen thin over sand, not deep.)
-    const grey = Math.round(light(to)), thin = mix(to, pixel(grey, grey, grey), 0.36);
-    return mix(ink, shade(thin, light(ink) / Math.max(1, light(thin))), leafWins(heat));
+    const grey = Math.round(light(to)), thin = deep ? to : mix(to, pixel(grey, grey, grey), 0.36);
+    const water = mix(ink, shade(thin, light(ink) / Math.max(1, light(thin))), leafWins(heat));
+    return deep ? shade(water, swallowed(heat)) : water;
   }
   const row = LIVING.get(kind) ?? WATER.get(kind);
   if (row === undefined) return litBySun(ink, heat) as number;
@@ -60,7 +64,7 @@ export function kindUnder(kind: number, ink: number, heat: number): number {
   const by = (c: number): number => (now[c] === ours[c] ? (ink >>> (c * 8)) & 255 : Math.round(un((lin((ink >>> (c * 8)) & 255) * lin(now[c])) / Math.max(1e-4, lin(ours[c])))));
   const out = pixel(by(0), by(1), by(2));
   // (Water swallows red light within a few metres, and a red sun has little else to give: its open sea is nearly black. In the table's own wine it was the colour of its meadows, and no coast could be seen.)
-  if (kind === BIOME.SEA || kind === BIOME.DEEP || kind === BIOME.BRINE_DEEP) return shade(out, 1 - SWALLOWS * Math.min(1, Math.max(0, (0.22 - heat) / 0.12)));
+  if (kind === BIOME.SEA || kind === BIOME.DEEP) return shade(out, swallowed(heat));
   if (!LIVING.has(kind)) return out;
   // (As light as that makes it, in the table's own hue: the globe's greens are stronger than the table's, and some green was left in a wood under a red sun.)
   const own = pixel(...(now as [number, number, number])), leaf = mix(out, shade(own, light(out) / Math.max(1, light(own))), turned(heat));
