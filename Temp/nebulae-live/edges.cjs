@@ -20,7 +20,7 @@ const stand = (p) => {
     const ground = (q) => ((q & 0xffffff) === 0 ? p.env.ground : q), mine = Uint32Array.from(p.px, ground), truth = Uint32Array.from(truthOf(p), ground), e = p.eyeAt(), [E, T] = [edges(mine), edges(truth)], [all, hit] = by(T, E), [its, right] = by(E, T);
     let d = 0;
     for (let k = 0; k < W * H; k += 1) d += Math.abs((mine[k] & 255) - (truth[k] & 255)) + Math.abs(((mine[k] >>> 8) & 255) - ((truth[k] >>> 8) & 255)) + Math.abs(((mine[k] >>> 16) & 255) - ((truth[k] >>> 16) & 255));
-    console.log(`EDGE cloud ${opt.galaxy ?? 0} ${law.padEnd(6)} ${Math.hypot(e.x, e.y, e.z).toFixed(2)} off, ${s} s: of the truth's ${all} edges ${((100 * hit) / Math.max(1, all)).toFixed(0)}%, of its own ${its} false ${(100 - (100 * right) / Math.max(1, its)).toFixed(0)}%, off the truth ${(d / (W * H * 3)).toFixed(1)}   ${p.Y.STANDS_NOW(p.it.name)}`);
+    console.log(`EDGE cloud ${opt.galaxy ?? 0} ${law.padEnd(6)} ${Math.hypot(e.x, e.y, e.z).toFixed(2)} off, ${s} s: of the truth's ${all} edges ${((100 * hit) / Math.max(1, all)).toFixed(0)}%, of its own ${its} false ${(100 - (100 * right) / Math.max(1, its)).toFixed(0)}%, off the truth ${(d / (W * H * 3)).toFixed(1)}   ${p.Y.STANDS_NOW(p.it.name)} had ${p.Y.stagesNow(p.it.name)}`);
     if (s === after[after.length - 1] || s === 2) cards.push(mine);
     if (s === after[after.length - 1]) cards.push(truth);
   }
