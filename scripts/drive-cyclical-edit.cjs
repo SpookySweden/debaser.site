@@ -292,7 +292,7 @@ async function main() {
       const read = async () => ({ mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) });
       const like = (was) => async () => { const now = await read(); return Object.keys(was).every((k) => Math.abs(now[k] - was[k]) <= 0.004 * was[k]); };
       assert.equal(await undo.isDisabled(), true, 'nothing changed: [ UNDO ] is off');
-      assert.equal(await key('[ PASTE ]').count(), 0, 'nothing copied: no [ PASTE ]');
+      assert.equal(await page.locator('[data-inspect-paste]').count(), 0, 'nothing copied: no [ PASTE ]');
       const made = await read();
       await typeIn('mass', '*1.2');
       const heavy = await read();
@@ -323,12 +323,12 @@ async function main() {
       await shot('b8-hole-undone');
       console.log('  ok  a sun made a BLACK HOLE, and [ UNDO ] brings all of it back');
       await key('[ COPY ]').click();
-      await key('[ PASTE ]').waitFor({ timeout: 5000 });
-      await typeIn('mass', '*3');
+      await page.locator('[data-inspect-paste]').waitFor({ timeout: 5000 });
+      await typeIn('mass', '*1.3');
       const big = await read();
-      assert.ok(big.mass > made.mass * 2.8, 'three times as heavy');
+      assert.ok(big.mass > made.mass * 1.28, 'a third heavier');
       await picture('b8-card-paste');
-      await key('[ PASTE ]').click();
+      await page.locator('[data-inspect-paste]').click();
       await until(like(made), '[ PASTE ]: as it was when it was copied');
       await undo.click();
       await until(like(big), 'one [ UNDO ] takes the whole paste back');

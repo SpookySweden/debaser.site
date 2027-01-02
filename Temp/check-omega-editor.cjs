@@ -57,7 +57,9 @@ function run(plant) {
   const claim = (name, f) => { said.push(`ok   ${name}: ${f()}`); };
   const named = (name, f) => { try { claim(name, f); } catch (error) { throw new Error(`${name}: ${error.message.split('\n').slice(0, 3).join(' ')}`); } };
 
-  const airy = all((b, planet) => b.kind === 'rocky' && b.air > 0.02 && planet.moons.length > 0);
+  // (One of each system: what is done to one is not seen in another.)
+  const airy = all((b, planet) => b.kind === 'rocky' && b.air > 0 && planet.moons.length > 0).filter((a, n, list) => list.findIndex((c) => c.k === a.k) === n);
+  assert.ok(airy.length >= 12, `${airy.length} rocky worlds with air and a moon`);
   named('RAILS', () => {
     const { k, p } = airy[0];
     const live = openOn(k, `s${k}p${p}`);

@@ -281,8 +281,8 @@ export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo,
             [ COPY ]
           </button>
           {copied !== undefined && (
-            <button type="button" className={PLATE} disabled={onPaste === undefined} onClick={onPaste} {...explain(`MAKES THIS BODY LIKE ${copied}`, onPaste === undefined ? 'NOT THIS ONE: A SUN CAN NOT BE MADE OF ROCK, ICE OR METAL' : 'IT STAYS WHERE IT IS, ON ITS OWN ORBIT')}>
-              [ PASTE ] <span className="text-ink-quiet">{copied}</span>
+            <button type="button" className={PLATE} disabled={onPaste === undefined} data-inspect-paste="" onClick={onPaste} {...explain(`MAKES THIS BODY LIKE ${copied}`, onPaste === undefined ? 'NOT THIS ONE: A SUN CAN NOT BE MADE OF ROCK, ICE OR METAL' : 'IT STAYS WHERE IT IS, ON ITS OWN ORBIT')}>
+              [ PASTE {copied} ]
             </button>
           )}
         </div>
