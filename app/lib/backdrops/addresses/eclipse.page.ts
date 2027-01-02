@@ -16,15 +16,17 @@ const wordsOf = (next: NextSaid | null, since: number): string => {
 export const eclipse: PageHalf = {
   key: 'eclipse',
   live: ({ say }) => {
-    let [next, at]: [NextSaid | null, number] = [null, 0];
-    const clock = setInterval(say, 5000);
+    // (Two plain words, never `let [a, b] = [...]` set again as a pair: the builder's shrinker put the first values in their places, and no browser would read the page's own file.)
+    let next: NextSaid | null = null;
+    let at = 0;
     return {
       hear: (what) => {
-        [next, at] = [what as NextSaid, performance.now()];
+        next = what as NextSaid;
+        at = performance.now();
         say();
       },
       words: () => wordsOf(next, (performance.now() - at) / 1000),
-      close: () => clearInterval(clock),
+      close: () => undefined,
     };
   },
 };
