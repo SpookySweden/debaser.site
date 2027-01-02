@@ -209,6 +209,7 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- **ROUNDS** (2027-01-02; `rounds/README.md`): the first playable, at `/arcade/rounds`, linked from nowhere. One player and the moving alone, in plain shapes, on 15 of the game's maps. Waits on the answer to "Does it move like ROUNDS?". No recording of the real game has been compared. Next: gun, block and score (built, not shown), online, cards, art and sound, the arcade. After a change in `rounds/`, `public/rounds/rounds.wasm` has to be built anew (top of `rounds/prove.mjs`); the site's build doesn't do it.
 - THE WHOLE MAP AT REST (LIVE 2027-01-01, b79dedce): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before. Same cells.
   Since 2027-01-02 DETAIL AUTO on the map goes by beats missed (over a tenth through 15 seconds), not by 8 ms a picture: a computer that keeps up keeps every galaxy (7c742265). One that doesn't first gets dots one size larger, once, with every
   galaxy kept (f5dc5b26), and its browser remembers it for a week by the window's size (49e2c8b3); only what is late even so loses galaxies, and WHAT IS REAL says both. DETAIL HIGH is never touched. The galaxy under the mouse is found at once (a33e8b94).

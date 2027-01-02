@@ -173,6 +173,10 @@ drive-contained.cjs
 -------------------
     node Temp/run-mock-drive.cjs scripts/drive-contained.cjs [--built] [--only a,b]   one piece of the page made to break: the rest stays up, and it is written down
 
+drive-rounds.cjs
+----------------
+    node Temp/run-mock-drive.cjs scripts/drive-rounds.cjs     ROUNDS with real keys: it stands, runs, jumps (`rounds/README.md`)
+
 drive-watch-in-room.cjs
 -----------------------
     node scripts/drive-watch-in-room.cjs --base http://localhost:3001 --mock        on the dev-mock server, one person
