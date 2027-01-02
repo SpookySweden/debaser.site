@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|listen|looklisten|sideways|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|listen|looklisten|reader|sideways|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
  * look   a picture of each state
  * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
  * read   the same for READ: news, essays, books, old papers, FIND, the reader and back
  * lookread  a picture of each state of READ; books and papers come from the libraries themselves, through this site's own route
  * listen  the same for LISTEN: a touch plays, it plays on by itself, music videos and their filter, chapters, go on, FIND
  * looklisten  a picture of each state of LISTEN; the lists come from the Internet Archive, through this site's own route
+ * reader  a book opened from BOOKS: the reader's own keys stand where they are from the start, as its name and its pages come
  * sideways  a finger going sideways: from list to list, from what plays to the next; and where it must not
  * feel   frames while it moves, the processor slowed four times (on a built site: --built)
  * play   the first film for real, muted: how many touches on its picture until its clock runs (at home only)
@@ -17,6 +18,7 @@ const { chromium } = require('playwright-core');
 const { existsSync, mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+const { testEpub } = require('./made-up-epub.cjs');
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
@@ -27,7 +29,7 @@ const THEME = opt('--theme', 'dark');
 const [WIDTH, HEIGHT] = opt('--size', '390x844').split('x').map(Number);
 // (Recorded with the site's own public answers; not in the repository. Made up where they are missing, and always for `hold`.)
 const KEPT = join(__dirname, '..', 'Temp/way-answers');
-const ANSWERS = !['hold', 'read', 'listen', 'sideways'].includes(PART) && existsSync(KEPT) ? KEPT : '';
+const ANSWERS = !['hold', 'read', 'listen', 'reader', 'sideways'].includes(PART) && existsSync(KEPT) ? KEPT : '';
 const OUT = join(__dirname, '..', 'Temp/shots/media-way');
 mkdirSync(OUT, { recursive: true });
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -65,7 +67,11 @@ function silence(seconds) {
 }
 function shelfOf(url) {
   const of = url.searchParams.get('of');
-  if (['songs', 'radio', 'aloud'].includes(of)) return JSON.stringify({ items: range(10 * Number(url.searchParams.get('page') ?? 1), 24, (n) => sound(n, of)), next: '2', problem: null });
+  if (['songs', 'radio', 'aloud'].includes(of)) {
+    const items = range(10 * Number(url.searchParams.get('page') ?? 1), 24, (n) => sound(n, of));
+    // (Blues are the same songs the other way round: two lists that overlap.)
+    return JSON.stringify({ items: url.searchParams.get('sort') === 'blues' ? items.reverse() : items, next: '2', problem: null });
+  }
   const page = Number(url.searchParams.get('page') ?? 1);
   const from = 100 * page + [...(url.searchParams.get('sort') ?? '')].length;
   return JSON.stringify({ items: of === 'books' ? range(from, 24, book) : range(from, 11, (n) => paper(n, url.searchParams.get('day') ?? '1935-03-01')), next: of !== 'day' && page < 3 ? String(page + 1) : null, problem: null });
@@ -690,6 +696,25 @@ async function sideways(browser) {
   ok('on the line of how far it is, it stays this song', (await name()) === 'Song Number 12');
   await page.goBack();
   await sleep(500);
+  // Another list with the same songs in it, the other way round: what comes next is the next of the list one sees, by every way there is.
+  await page.locator('.way-slide button', { hasText: 'Blues' }).tap();
+  await page.waitForFunction(() => /33/.test(document.querySelector('.way-sound b')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => undefined);
+  await sleep(300);
+  await page.locator('.way-sound > button').nth(2).tap();
+  await runs('songs-31/0');
+  await page.locator('.way-now button[aria-label="Next"]').tap();
+  ok('two lists with the same songs: NEXT is the next of the one he sees', await runs('songs-30/0'), JSON.stringify(await playing(page)));
+  await page.locator('.way-now-name').tap();
+  await sleep(600);
+  await after(0.8);
+  ok('a finger going sideways brings that one too', (await runs('songs-29/0')) && (await name()) === 'Song Number 29', await name());
+  await page.evaluate(() => { const on = window.__sounds.find((each) => !each.paused); on.currentTime = on.duration - 0.4; });
+  const went = await runs('songs-28/0');
+  await sleep(300);
+  const state = await page.locator('.way-hear [role="status"]').textContent();
+  ok('and so does the end of the song: it plays, and says so', went && (await name()) === 'Song Number 28' && state === 'Playing', `${await name()}: ${state}`);
+  await page.goBack();
+  await sleep(500);
   await after();
   ok('MUSIC, sideways: RADIO', (await on()) === 'RADIO', await on());
   await page.waitForSelector('.way-sounds[data-large] .way-sound', { timeout: 5000 });
@@ -730,6 +755,59 @@ async function sideways(browser) {
   await sleep(300);
   ok('for who wants nothing to move: nothing does, and it turns', rests === '' && (await q.page.locator('.way-parts [aria-pressed="true"]').textContent()) === 'OLD PAPERS', rests);
   await q.context.close();
+}
+
+async function reader(browser) {
+  const p = await phone(browser);
+  const { page, errors, shot } = p;
+  // The book's name comes after a while, its pages after longer, as in life.
+  await page.route(/\/api\/web\/book\/info/, async (route) => {
+    await sleep(700);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { ...book(100), title: 'The Extraordinary and Most Surprising Adventures of a Person With a Very Long Name' } }) }).catch(() => undefined);
+  });
+  await page.route(/\/api\/web\/book\/epub/, async (route) => {
+    await sleep(2200);
+    await route.fulfill({ status: 200, contentType: 'application/epub+zip', body: testEpub('A Made Up Book') }).catch(() => undefined);
+  });
+  // Where every key of the reader stands, in every frame there is one.
+  await page.evaluate(() => {
+    window.__keys = new Map();
+    window.__went = [];
+    const from = performance.now();
+    const look = () => {
+      for (const each of document.querySelectorAll('.disc-reader header :is(button, h1), .disc-reader footer :is(button, input)')) {
+        const box = each.getBoundingClientRect();
+        if (box.width === 0) continue;
+        const name = (each.getAttribute('aria-label') ?? each.textContent ?? '').replace(/\d+/g, '').trim() || each.nodeName;
+        const key = each.nodeName === 'H1' ? 'its name' : name;
+        // (Within the reader: the page it stands on comes in from the side.)
+        const root = document.querySelector('.disc-reader').getBoundingClientRect();
+        const now = [Math.round(box.left - root.left), Math.round(box.top - root.top), Math.round(box.width), Math.round(box.height)];
+        const was = window.__keys.get(key);
+        if (was !== undefined && was.some((one, n) => Math.abs(one - now[n]) > 1)) window.__went.push(`${Math.round(performance.now() - from)} ms ${key} ${was} > ${now}`);
+        window.__keys.set(key, now);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.locator('.way-doors > button').nth(1).tap();
+  await part(page, 'BOOKS');
+  await page.waitForSelector('.way-book', { timeout: 5000 });
+  await page.locator('.way-book .way-opens').first().tap();
+  await page.waitForSelector('.disc-reader header button', { timeout: 30000 });
+  await sleep(300);
+  await shot('b1-comes');
+  const ready = await page.waitForFunction(() => document.querySelector('.disc-reader footer button')?.disabled === false, null, { timeout: 20000 }).then(() => true, () => false);
+  await sleep(1500);
+  await shot('b2-there');
+  const { keys, went } = await page.evaluate(() => ({ keys: [...window.__keys].map(([name, at]) => `${name} ${at}`), went: window.__went }));
+  ok('the book is there', ready, page.url());
+  ok('its keys stand still from the start', keys.length >= 8 && went.length === 0, went.length === 0 ? `${keys.length} keys` : went.slice(0, 14).join(' | '));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.disc-reader :is(header, footer) button')].map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
+  ok('every key 44 px', small.length === 0, JSON.stringify(small));
+  ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
+  await p.context.close();
 }
 
 async function looklisten(browser) {
@@ -872,7 +950,7 @@ async function play(browser) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
-  await { look, hold, read, lookread, listen, looklisten, sideways, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
+  await { look, hold, read, lookread, listen, looklisten, reader, sideways, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
   await browser.close();
   console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
   process.exit(bad === 0 ? 0 : 1);
