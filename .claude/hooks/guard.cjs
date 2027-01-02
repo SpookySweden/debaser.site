@@ -162,10 +162,16 @@ function pre(input) {
 // - Reuse: tsc runs incrementally with its own build-info file per folder in the system temp folder, never in the repo
 //   (tsconfig's default file sits in the repo root and verify's typecheck rewrites it). A missing or unreadable file
 //   means a full run; a run that fails with no error line is retried once from scratch, never taken as a pass.
+// - One at a time (Luke, 2027-01-02, "you have my yes"): eight sessions whose turns ended together ran the same check of the
+//   same folder eight times (7 GB, SERVER at 100 per cent). Now whoever finds one running waits for ITS answer and takes it,
+//   if the files are still the ones it was about; else it runs its own. No check is taken from anybody: a wait that runs out
+//   says "not judged" aloud, as a check cut off at the time limit does.
 
 const FOLDER_KEY = crypto.createHash('sha1').update(ROOT).digest('hex');
 const TYPECHECK_CACHE = path.join(os.tmpdir(), 'debaser-typecheck', `${FOLDER_KEY}.json`);
 const TS_BUILD_INFO = path.join(os.tmpdir(), 'debaser-typecheck', `${FOLDER_KEY}.tsbuildinfo`);
+const TYPECHECK_LOCK = path.join(os.tmpdir(), 'debaser-typecheck', `${FOLDER_KEY}.lock`);
+const TSC_LIMIT = Number(process.env.GUARD_TSC_TIMEOUT_MS) || 170000;
 const CODE_NAME = /\.(ts|tsx|mts|cts)\b|\b(tsconfig|package|package-lock)\.json\b/i;
 const CODE_COMMAND = /\bgit\s+(?:-C\s+\S+\s+)?(checkout|switch|restore|pull|merge|rebase|reset|stash|apply|cherry-pick|am|revert)\b|\bnpm\s+(i|install|ci|uninstall|un|remove|rm|update|up|add)\b/i;
 
@@ -253,7 +259,7 @@ function typecheck() {
       // Same as `npm run typecheck`, incremental from this folder's own build-info file in the system temp folder;
       // called through node because this machine cannot spawn .cmd shims.
       fs.mkdirSync(path.dirname(TS_BUILD_INFO), { recursive: true });
-      execFileSync(process.execPath, [tsc, '--noEmit', '--incremental', '--tsBuildInfoFile', TS_BUILD_INFO], { cwd: ROOT, stdio: 'pipe', timeout: Number(process.env.GUARD_TSC_TIMEOUT_MS) || 170000 });
+      execFileSync(process.execPath, [tsc, '--noEmit', '--incremental', '--tsBuildInfoFile', TS_BUILD_INFO], { cwd: ROOT, stdio: 'pipe', timeout: TSC_LIMIT });
       return { ok: true, out: '' };
     } catch (err) {
       // Ended at the time limit (or killed): not a run that exited by itself.
@@ -330,29 +336,85 @@ function dirtyFiles() {
   }
 }
 
+/** The answer kept for just these files, or null. */
+function keptFor(stamp) {
+  try {
+    const kept = JSON.parse(fs.readFileSync(TYPECHECK_CACHE, 'utf8'));
+    return kept.stamp === stamp ? kept : null;
+  } catch {
+    return null; // nothing kept yet, or another session is writing it
+  }
+}
+
+/** Takes the folder's one turn: true when it is ours. A holder that is gone, or older than any check may be, is passed over. */
+function takeTurn() {
+  fs.mkdirSync(path.dirname(TYPECHECK_LOCK), { recursive: true });
+  for (let go = 0; go < 2; go += 1) {
+    try {
+      fs.writeFileSync(TYPECHECK_LOCK, String(process.pid), { flag: 'wx' });
+      return true;
+    } catch (err) {
+      if (err.code !== 'EEXIST') return true; // no lock to be had here at all: the check still runs
+    }
+    try {
+      const holder = Number(fs.readFileSync(TYPECHECK_LOCK, 'utf8')), age = Date.now() - fs.statSync(TYPECHECK_LOCK).mtimeMs;
+      let alive = holder > 0;
+      if (alive) try { process.kill(holder, 0); } catch (err) { alive = err.code === 'EPERM'; }
+      // Just made and not yet written (no number in it): its maker is about to write it.
+      if (age < TSC_LIMIT * 2 + 10000 && (alive || (!(holder > 0) && age < 2000))) return false;
+      fs.rmSync(TYPECHECK_LOCK, { force: true });
+    } catch {
+      // let go of in this very moment: once more
+    }
+  }
+  return false;
+}
+
+function giveTurnBack() {
+  try {
+    if (Number(fs.readFileSync(TYPECHECK_LOCK, 'utf8')) === process.pid) fs.rmSync(TYPECHECK_LOCK, { force: true });
+  } catch {
+    // gone already
+  }
+}
+
+/** One check for all who ask about the same files at once: `{ stamp, ok, out, cutOff }`. */
+function sharedTypecheck(first) {
+  const until = Date.now() + TSC_LIMIT - 5000;
+  let stamp = first;
+  for (;;) {
+    if (takeTurn()) {
+      try {
+        // The files may have changed while we waited, and the one before us may just have answered for them.
+        if (stamp !== first || Date.now() > until - TSC_LIMIT + 6000) stamp = sourceStamp();
+        const kept = keptFor(stamp);
+        if (kept !== null) return kept;
+        const result = { stamp, ...typecheck() };
+        // A run that failed without a single error line (a timeout, tsc missing) is not kept: the next turn tries again.
+        if (result.ok || errorsIn(result.out).length > 0) {
+          try {
+            fs.writeFileSync(TYPECHECK_CACHE, JSON.stringify(result));
+          } catch {
+            // not kept: the next turn runs it again
+          }
+        }
+        return result;
+      } finally {
+        giveTurnBack();
+      }
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+    const kept = keptFor(stamp);
+    if (kept !== null) return kept;
+    if (Date.now() > until) return { stamp, ok: false, out: '', cutOff: true };
+  }
+}
+
 function stop(input) {
   // Skip: a turn that touched no code runs no typecheck (a second stop in a row always runs, so a turn sent back stays honest).
   if (!input.stop_hook_active && turnTouchedCode(input.transcript_path) === false) process.exit(0);
   const stamp = sourceStamp();
-  let result = null;
-  try {
-    const kept = JSON.parse(fs.readFileSync(TYPECHECK_CACHE, 'utf8'));
-    if (kept.stamp === stamp) result = kept;
-  } catch {
-    // nothing kept yet, or another session was writing it
-  }
-  if (result === null) {
-    result = typecheck();
-    // A run that failed without a single error line (a timeout, tsc missing) is not kept: the next turn tries again.
-    if (result.ok || errorsIn(result.out).length > 0) {
-      try {
-        fs.mkdirSync(path.dirname(TYPECHECK_CACHE), { recursive: true });
-        fs.writeFileSync(TYPECHECK_CACHE, JSON.stringify({ stamp, ...result }));
-      } catch {
-        // not kept: the next turn runs it again
-      }
-    }
-  }
+  const result = keptFor(stamp) ?? sharedTypecheck(stamp);
   if (result.ok) process.exit(0);
   // Cut off at the time limit before a single error line: not judged, so nothing to fix and no send-back (Luke, 2026-12-02).
   if (result.cutOff && errorsIn(result.out).length === 0) {
