@@ -1,7 +1,7 @@
 /*
  * THE SITE WALK, FOR REAL: the site used as somebody uses it, on practice data, at desktop and phone size. Every step says what was
  * pressed and what was seen, takes a picture, and the walk goes on after a step that fails.
- *   node Temp/run-mock-drive.cjs Temp/site-walk/walk.cjs [--only desktop|phone]
+ *   node Temp/run-mock-drive.cjs Temp/site-walk/walk.cjs [--only desktop|phone|daily]
  * Out: Temp/shots/site-walk/<nn>-<name>.png and steps.txt (STEP nn WORKS|BROKEN <what> :: <what was seen>); names.txt: the keys on each page.
  * The songs are quiet tones written here and taken away at the end. Nothing outside is asked but what the pages ask by themselves.
  */
@@ -280,12 +280,179 @@ async function phone(browser) {
   await context.close();
 }
 
+/** Round 2: what round 1 pressed by a wrong name, and the questions it left open. */
+async function daily(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(seed, ME);
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(short(error, 160)));
+  page.setDefaultTimeout(15_000);
+  const board = () => go(page, '/forum', 'button:has-text("+ NEW POST")');
+  const win = (name) => page.locator(`[data-dock-window="${name}"]`).last();
+
+  await step(page, 'a new post', async () => {
+    await board();
+    await page.getByRole('button', { name: '+ NEW POST' }).first().click();
+    const body = page.getByLabel('Comment body').first();
+    await body.waitFor();
+    const form = page.locator('[role="dialog"], form').filter({ has: body }).last();
+    await form.locator('input[type="text"]:visible, input:not([type]):visible').first().fill('The walk was here');
+    await body.fill('A post made by the walk, with a word nobody else uses: quibblewort.');
+    await page.getByRole('button', { name: /FILE POST/ }).first().click();
+    await page.getByText('The walk was here').first().waitFor();
+    return 'the post stands on the board';
+  });
+  await step(page, 'open the post and reply', async () => {
+    await page.getByText('The walk was here').first().click();
+    await page.waitForTimeout(1200);
+    const box = page.getByLabel('Comment body').last();
+    if (!(await box.isVisible().catch(() => false))) await page.getByRole('button', { name: /REPLY|COMMENT/i }).first().click();
+    await box.fill('A reply from the walk.');
+    await page.getByRole('button', { name: /FILE (COMMENT|REPLY)|^\[? ?(REPLY|COMMENT|POST|SEND)/i }).last().click();
+    await page.getByText('A reply from the walk.').first().waitFor();
+    return 'the reply stands under it';
+  });
+  await step(page, 'reload: post and reply are still there', async () => {
+    await board();
+    await page.getByText('The walk was here').first().click();
+    await page.getByText('A reply from the walk.').first().waitFor();
+    return 'both there';
+  });
+  await step(page, 'SEARCH finds the post and goes to it', async () => {
+    await board();
+    await page.locator('[data-search-key]').first().click();
+    await page.locator('#site-search-box').first().fill('quibblewort');
+    const hit = page.locator('[data-site-search] a', { hasText: /The walk was here/i }).first();
+    await hit.waitFor({ timeout: 20_000 });
+    await hit.click();
+    await page.waitForTimeout(1500);
+    return `${page.url().replace(BASE, '')}; the post's words on screen: ${await page.getByText('quibblewort').first().isVisible()}`;
+  });
+  await step(page, 'COMMS: write a line to everybody', async () => {
+    await go(page, '/comms');
+    const box = page.locator('#comms-page-body');
+    await box.waitFor({ timeout: 60_000 });
+    await box.fill('hello from the walk');
+    await box.press('Enter');
+    await page.getByText('hello from the walk').first().waitFor();
+    return short(await page.locator('main').last().innerText(), 200);
+  });
+  await step(page, 'a letter made and opened', async () => {
+    await go(page, `/profile/${ME}`);
+    await page.locator('[data-new-letter-key]').first().click();
+    await page.locator('#new-letter-name').fill('A letter from the walk');
+    await page.getByRole('button', { name: /MAKE LETTER/i }).first().click();
+    await page.waitForTimeout(2500);
+    return `${page.url().replace(BASE, '')}: ${short(await page.locator('[role="dialog"], [data-dock-window]').last().innerText(), 200)}`;
+  });
+  await step(page, 'EDIT PROFILE: about me, saved, seen on the profile', async () => {
+    await go(page, `/profile/${ME}`);
+    await page.getByRole('button', { name: /EDIT PROFILE/i }).first().click();
+    await page.waitForTimeout(1200);
+    const about = page.locator('textarea:visible').first();
+    await about.fill('Walks the site.');
+    await page.getByRole('button', { name: /SAVE|APPLY|DONE/i }).first().click();
+    await page.waitForTimeout(1500);
+    await go(page, `/profile/${ME}`);
+    return must(/Walks the site/i.test(await text(page)), 'the words are not on the profile after a reload') && 'the words stand on the profile after a reload';
+  });
+  for (const [what, name] of [['a song', 'recording'], ['a video', 'PeerTube video'], ['a podcast', 'podcast episode']]) {
+    await step(page, `MEDIA: play ${what}`, async () => {
+      await go(page, '/media', 'li[data-view]');
+      const card = page.locator('li[data-view]', { hasText: name }).first();
+      await card.scrollIntoViewIfNeeded();
+      await card.locator('button[data-thumb-play]').first().click();
+      const seen = [];
+      for (let n = 0; n < 8; n += 1) {
+        await page.waitForTimeout(1000);
+        seen.push(JSON.stringify(await sound(page)));
+      }
+      const outside = page.frames().slice(1).map((frame) => frame.url()).filter((url) => url.startsWith('http')).map((url) => new URL(url).host);
+      const bar = short(await page.locator('[data-tour="music"], [data-foot-strip]').first().innerText().catch(() => ''), 140);
+      must(outside.length > 0 || /"playing":true/.test(seen.at(-1)), `nothing plays; the bar says: ${bar}; ${seen.at(-1)}`);
+      return `frames from ${outside.join(', ') || 'none'}; ${seen.at(-1)}; the bar: ${bar}`;
+    });
+  }
+  await step(page, 'MEDIA: search by typing', async () => {
+    await go(page, '/media', 'li[data-view]');
+    const box = page.locator('form[aria-label="Search media"] input').first();
+    await box.fill('mock');
+    await box.press('Enter');
+    await page.waitForTimeout(6000);
+    return `${page.url().replace(BASE, '')}: ${await page.locator('li[data-view]').count()} cards`;
+  });
+  await step(page, 'WATCH LATER: two saved, the newest first', async () => {
+    await go(page, '/media', 'li[data-view]');
+    const titles = [];
+    for (const n of [0, 1]) {
+      const card = page.locator('li[data-view]').nth(n);
+      titles.push(short(await card.locator('p[id^="web-row-"], h3, a').first().innerText(), 20));
+      await card.getByRole('button', { name: /^More for/ }).first().click();
+      await page.waitForTimeout(600);
+      await page.getByRole('button', { name: /WATCH LATER/i }).filter({ hasNotText: 'what you saved' }).last().click();
+      await page.waitForTimeout(900);
+      await page.keyboard.press('Escape');
+    }
+    await page.getByRole('button', { name: /^Watch Later/ }).first().click();
+    await page.waitForTimeout(2500);
+    return `saved ${titles.join(' then ')}; shown: ${short(await page.locator('main').last().innerText(), 420)}`;
+  });
+  await step(page, 'QUEUE: two queued, then dragged into another order', async () => {
+    await go(page, '/media', 'li[data-view]');
+    for (const n of [0, 1, 2]) {
+      await page.locator('li[data-view]').nth(n).getByRole('button', { name: /^Add / }).first().click();
+      await page.waitForTimeout(900);
+      const queue = page.getByRole('button', { name: /QUEUE/i }).filter({ hasText: /\+ ?QUEUE|ADD TO QUEUE/i }).last();
+      if (await queue.isVisible().catch(() => false)) await queue.click();
+      await page.waitForTimeout(700);
+    }
+    await page.locator('[data-bar-queue]').first().click();
+    await page.waitForTimeout(1500);
+    return `the bar says ${await page.locator('[data-bar-queue]').first().getAttribute('data-bar-queue')}; ${short(await page.locator('[data-dock-window]').last().innerText(), 320)}`;
+  });
+  await step(page, 'ROOM: open it, and say something', async () => {
+    await board();
+    const open = async () => (await win('stream').isVisible().catch(() => false));
+    if (!(await open())) await page.locator('[data-dock-key="room"]').first().click();
+    await page.waitForTimeout(3000);
+    must(await open(), 'no room window after pressing ROOM');
+    let box = page.getByPlaceholder('Say something...').first();
+    if (!(await box.isVisible().catch(() => false))) await win('stream').getByRole('button', { name: /CHAT/ }).first().click();
+    await box.fill('chat from the walk');
+    await box.press('Enter');
+    await page.getByText('chat from the walk').first().waitFor();
+    return short(await win('stream').innerText(), 260);
+  });
+  await step(page, 'one song alone: does it call me streaming', async () => {
+    await board();
+    await page.locator('[data-bar-key="play"]').first().click().catch(() => undefined);
+    await page.waitForTimeout(3000);
+    const words = await text(page);
+    return `IS STREAMING on the page: ${/IS STREAMING/.test(words)}; GO LIVE pressed: no; rooms: ${short(await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[]}').rooms.map((room) => [room.origin, room.privacy, room.isPublic, room.endedAt === null]))), 200)}`;
+  });
+  await step(page, 'a wrong address', async () => {
+    const answer = await page.goto(`${BASE}/no-such-page`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(3000);
+    const words = short(await text(page), 400);
+    return `${answer.status()}: ${words}`;
+  });
+  await step(page, 'STREAM opens', async () => {
+    await go(page, '/stream');
+    await page.waitForTimeout(3000);
+    return short(await page.locator('main').last().innerText(), 300);
+  });
+  say(`PAGE ERRORS daily: ${problems.length === 0 ? 'none' : [...new Set(problems)].join(' || ')}`);
+  await context.close();
+}
+
 (async () => {
   writeTones();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   try {
-    if (ONLY !== 'phone') await desktop(browser);
-    if (ONLY !== 'desktop') await phone(browser);
+    if (ONLY === '' || ONLY === 'desktop') await desktop(browser);
+    if (ONLY === '' || ONLY === 'phone') await phone(browser);
+    if (ONLY === '' || ONLY === 'daily') await daily(browser);
   } finally {
     await browser.close().catch(() => undefined);
     fs.rmSync(TONES, { recursive: true, force: true });
