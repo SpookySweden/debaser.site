@@ -5,7 +5,7 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-device-key.cjs --built [--shots Temp/shots]
  *
  *   1 without the address SANDBOX has no such key   2 with it SANDBOX opens with its row   3 FIND ONE, PROTECT: a name, an energy, its clock   4 SEE IT OUTLAST THE END: 45 seconds later another universe, and one is within still
- *   5 the page loaded again: it is kept   6 OUTSIDE and INSIDE   7 LOOK AHEAD   8 LET GO, asked twice   9 no page error, and the sky never fell back to the page
+ *   5 the page loaded again: it is kept   6 OUTSIDE and INSIDE   7 LOOK AHEAD   8 LET IT IN, asked twice; and forgotten   9 FIND ONE at a moment without suns   10 no page error, and the sky never fell back to the page
  */
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright-core');
@@ -19,12 +19,17 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] }), errors = [];
   let red = 0;
   const claim = async (name, body) => { try { console.log(`ok  ${name}: ${await body()}`); } catch (error) { red += 1; console.log(`RED ${name}: ${String(error.message).split('\n')[0]}`); } };
-  const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }), by = MOMENT - Date.now(), late = `;{ const real = Date.now.bind(Date); Date.now = () => real() + ${by}; }\n`;
+  const contextAt = async (moment) => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }), by = moment - Date.now(), late = `;{ const real = Date.now.bind(Date); Date.now = () => real() + ${by}; }\n`;
   await context.addInitScript(`${late}localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'medium', cell: 4, colours: 'true' })); localStorage.setItem('debaser.site.theme.v3', 'signal');`);
   // (The sky's thread has a clock of its own: moved on the same way. In the page itself this must not be done twice.)
   await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;if (typeof document === 'undefined' && !self.__late) { self.__late = true; ${late} }\n${await answer.text()}` }); });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
-  const open = async (search) => {
+  return context;
+  };
+  const context = await contextAt(MOMENT);
+  const open = async (search, context_ = context) => {
+    const context = context_;
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`${search}: ${error}`));
     page.on('console', (message) => { if (/sky's thread/.test(message.text())) errors.push(message.text()); });
@@ -100,16 +105,34 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
     assert.match(now.ahead ?? '', /IF NOBODY TOUCHED IT/);
     return now.ahead.replace(/\s+/g, ' ');
   });
-  await claim('8 let go', async () => {
+  await claim('8 let in, and forgotten', async () => {
     await press(page, 'device-let-go');
     await sleep(500);
     assert.equal((await read(page)).state, 'sealed', 'gone at the first press');
     await press(page, 'device-let-go');
-    const now = await until(page, (r) => r.state === 'none');
-    assert.equal(now.state, 'none', JSON.stringify(now));
-    return now.word;
+    const now = await until(page, (r) => r.state === 'open');
+    await sleep(4000);
+    await shot(page, '8-let-in');
+    assert.equal(now.state, 'open', JSON.stringify(now));
+    const says = (await read(page)).says;
+    await press(page, 'device-let-go');
+    await sleep(300);
+    await press(page, 'device-let-go');
+    assert.equal((await until(page, (r) => r.state === 'none')).state, 'none');
+    return `${now.word}; ${says}`;
   });
-  await claim('9 nothing broke', () => { assert.deepEqual(errors, []); return 'no page error'; });
+  await claim('9 found at a moment without suns', async () => {
+    const late = await open('?device=1', await contextAt(MOMENT + 0.52 * 600_000));
+    await press(late, 'device-find');
+    await sleep(7000);
+    await shot(late, '9-found-late');
+    const { word } = await read(late);
+    assert.match(word, /THE STRIP WENT TO MINUTE 4/);
+    await press(late, 'device-seal');
+    assert.equal((await until(late, (r) => r.state === 'sealed')).state, 'sealed');
+    return word;
+  });
+  await claim('10 nothing broke', () => { assert.deepEqual(errors, []); return 'no page error'; });
   await browser.close();
   console.log(red ? 'RED' : 'GREEN');
   process.exit(red ? 1 : 0);

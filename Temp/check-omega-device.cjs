@@ -20,6 +20,10 @@ const PLANTS = {
   'its sun by the clock out there, while its galaxy stands': [7, SKY, 'd.alone ? d.book : readAt(d.book, own, f)', 'd.book'],
   'still on the map': [8, SKY, '    sb.how[held.k] = GONE;\n', ''],
   'the next universe without it': [9, DIVE, 'const systems = laidHere(seed, made);', 'const systems = made;'],
+  'there before it was let in': [11, SKY, '    if (k !== held.k || state.seed !== held.seed || f >= held.sealed) [galaxy.sb.how[k], galaxy.agedDwarf[k]] = [GONE, 0];\n', ''],
+  'its first self gone with it': [11, SKY, 'f < held.sealed - 1e-9 || ', ''],
+  'let in, and its place still empty': [11, SKY, "(held.state === 'open' && held.into === held.n && held.to?.seed", "(false && held.to?.seed"],
+  'an early moment that costs nothing': [11, SKY, 'own: ownAt(held, moment), at: moment, rate: 1,', 'own: ownAt(held, moment), at: moment, rate: 0.001,'],
   'no opening to be seen from within': [6, SKY, '  PLACE_OF.set(galaxy, d.place);\n', ''],
 };
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
@@ -189,6 +193,35 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
     const grown = [0, 1].map(() => { const one = fresh(); const t = one.begin(0.4, N + 1); const laid = one.V.layDown(t, JSON.parse(JSON.stringify(held)), held.place); return JSON.stringify([laid.seed, laid.k, laid.systems]); });
     ok(grown[0] === grown[1] && grown[0].length > 1e5, `worked out twice from the record alone it is the same, number for number (${grown[0].length} letters)`);
   }
+}
+if (asked(11)) {
+  // LET IN: in its own universe after it was sealed, before, and in the next one.
+  const { state, held: from } = (() => { const one = s.sealed(); return { state: one.state, held: one.said.device }; })();
+  const at = (t, seed, n, f, device) => { s.clock.now = s.moment(n, f); const one = s.begin(f, n); s.tell(one, device); let dot = -1; const { matter } = one.cosmos.cycle; for (let i = 0; i < matter.n && dot < 0; i += 1) if (s.G.galaxySeed(0, n, matter, i) === seed) dot = i; O.dive(one, dot, s.values, s.env); s.step(one, 300); return one; };
+  const sunAt = (one, k) => s.M.sunHere(one.galaxy, k);
+  s.go(state, N, 0.45, 400);
+  const later = s.ask(state, X.DEVICE_SAYS.open)?.device;
+  ok(later?.state === 'open' && later.to.slot === from.k && later.to.seed === from.seed && state.rung === 'galaxy' && !state.device.inside && state.galaxy.sb.how[from.k] !== 1, 'let in after it was sealed it is in its own place again, and one is there still');
+  const own = L.ownAt(from, s.moment(N, 0.45));
+  const [gone, back] = [at(s, from.seed, N, 0.43, later), at(s, from.seed, N, 0.5, later)];
+  ok(gone.galaxy.sb.how[from.k] === 1 && back.galaxy.sb.how[from.k] !== 1, 'between the two its place is empty, and from then on it is there, for whoever comes by hand');
+  const aged = L.ownAt(later, s.clock.now) - own;
+  ok(near(aged, (s.clock.now - s.moment(N, 0.45)) / 600_000, 1e-6) && near(sunAt(back, from.k)?.old ?? -1, s.M.sunNow(L.bookFor(from, null), from.k, own + aged, s.M.newSunNow()).old, 1e-6), `and its sun has aged by that universe's time since (${aged.toFixed(4)} of a cycle)`);
+  const two = s.begin(0.34);
+  s.tell(two, from);
+  const early = s.ask(two, X.DEVICE_SAYS.open)?.device;
+  s.step(two, 200);
+  const g = two.galaxy;
+  ok(early?.state === 'open' && early.to.slot !== from.k && g.systems[early.to.slot].name === from.name && g.sb.how[early.to.slot] !== 1 && g.sb.how[from.k] !== 1, `let in before it was sealed there are two of it: ${g?.systems[early?.to.slot]?.name} and its first self`);
+  ok(near(L.yearsLeft(later, L.ownAt(later, s.moment(N, 0.5))) - L.yearsLeft(early, L.ownAt(early, s.moment(N, 0.5))), (0.11 * 1) * 1e11, 1e9), 'and the earlier, the more of its sun has burnt by any moment after');
+  const next = s.begin(0.4, N + 1);
+  s.tell(next, from);
+  const over = s.ask(next, X.DEVICE_SAYS.open)?.device;
+  s.step(next, 200);
+  const was = s.G.enterGalaxy(from.seed).systems[from.k], is = next.galaxy?.systems[over?.to.slot];
+  ok(over?.into === N + 1 && is !== undefined && is.planets.length === was.planets.length && is.planets.every((p, n) => p.a === was.planets[n].a && p.radius === was.planets[n].radius) && next.galaxy.visit?.system === over.to.slot, 'in the next universe it stands as it was, not as its pattern would grow: the shell brought it through, size and all');
+  const before = at(s, over.to.seed, N + 1, 0.38, over);
+  ok(before.galaxy.sb.how[over.to.slot] === 1, 'and not before it was let in');
 }
 if (asked(10)) {
   const plain = s.begin();
