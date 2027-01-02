@@ -8,8 +8,8 @@ import { momentOf, notesOf, type Taken } from '../../lib/video-notes/book';
 import { INKS, type Drawing, type Stroke } from '../../lib/video-notes/drawing';
 import { keepNote, keepPutOn, notebook, openNotebook, readAgain, subscribeToNotebook } from '../../lib/video-notes/store';
 import { useAuth } from '../AuthProvider';
-import { atLift } from './at-lift';
 import { NOTE_KEY, NOTE_KEY_MAIN } from './keys';
+import LiftKey from './LiftKey';
 import NotesPage, { DrawingKeys, type View } from './NotesPage';
 import type { Draft } from './NoteField';
 import Sheet, { type Line } from './Sheet';
@@ -156,15 +156,15 @@ export default function VideoNotes() {
       <div ref={keys} role="group" aria-label="Notes on this video" className="frame fixed z-float flex w-max max-w-full flex-wrap items-center gap-1 bg-paper px-1 font-mono text-ink" data-video-notes-keys>
         {pen === null ? null : (
           <>
-            <button type="button" {...atLift(() => lay(true))} className={NOTE_KEY_MAIN} data-video-drawing-done {...explain('Keeps this drawing at its moment of the video; with nothing drawn it only closes the sheet.', 'In this browser only. If the video ran before, it goes on.')}>
+            <LiftKey onAct={() => lay(true)} className={NOTE_KEY_MAIN} data-video-drawing-done explainProps={explain('Keeps this drawing at its moment of the video; with nothing drawn it only closes the sheet.', 'In this browser only. If the video ran before, it goes on.')}>
               [ DONE ]
-            </button>
-            <button type="button" disabled={pen.strokes.length === 0} {...atLift(undo)} className={NOTE_KEY} data-video-drawing-undo {...explain('Takes away the last line you drew.')}>
+            </LiftKey>
+            <LiftKey disabled={pen.strokes.length === 0} onAct={undo} className={NOTE_KEY} data-video-drawing-undo explainProps={explain('Takes away the last line you drew.')}>
               [ UNDO ]
-            </button>
-            <button type="button" {...atLift(() => lay(false))} className={NOTE_KEY} data-video-drawing-cancel {...explain('Throws this drawing away and closes the sheet.', 'If the video ran before, it goes on.')}>
+            </LiftKey>
+            <LiftKey onAct={() => lay(false)} className={NOTE_KEY} data-video-drawing-cancel explainProps={explain('Throws this drawing away and closes the sheet.', 'If the video ran before, it goes on.')}>
               [ CANCEL ]
-            </button>
+            </LiftKey>
           </>
         )}
         {begun === null || pen !== null ? null : (
@@ -172,9 +172,9 @@ export default function VideoNotes() {
             <button type="button" onClick={write} className={NOTE_KEY} data-video-note-new {...explain('Opens a field for a note at this moment of the video.', 'The video waits while you write, where its player can be paused from here.')}>
               [ WRITE ]
             </button>
-            <button type="button" onPointerDown={ready} {...atLift(draw)} className={NOTE_KEY} data-video-draw {...explain('Lays a clear sheet over the picture, to draw on with a finger, a pen or the mouse.', 'The video waits meanwhile. The drawing comes back when the video runs over this moment again.')}>
+            <LiftKey onPointerDown={ready} onAct={draw} className={NOTE_KEY} data-video-draw explainProps={explain('Lays a clear sheet over the picture, to draw on with a finger, a pen or the mouse.', 'The video waits meanwhile. The drawing comes back when the video runs over this moment again.')}>
               [ DRAW ]
-            </button>
+            </LiftKey>
           </>
         )}
         <button
@@ -194,10 +194,10 @@ export default function VideoNotes() {
         <div ref={more} role="group" aria-label={pen !== null ? 'Ink' : 'The drawing over the picture'} className="frame fixed z-float flex w-max max-w-full flex-wrap items-center gap-1 bg-paper px-1 font-mono text-ink" data-video-notes-more>
           {pen !== null ? (
             INKS.map(({ name, dye }, n) => (
-              <button key={name} type="button" aria-pressed={pen.ink === n} {...atLift(() => setPen({ ...pen, ink: n }))} className={`${NOTE_KEY} flex items-center gap-1 aria-pressed:bg-ink! aria-pressed:text-paper!`} data-video-drawing-ink={n} {...explain(`Draws the next lines in ${name.toLowerCase()}.`)}>
+              <LiftKey key={name} aria-pressed={pen.ink === n} onAct={() => setPen({ ...pen, ink: n })} className={`${NOTE_KEY} flex items-center gap-1 aria-pressed:bg-ink! aria-pressed:text-paper!`} data-video-drawing-ink={n} explainProps={explain(`Draws the next lines in ${name.toLowerCase()}.`)}>
                 <span aria-hidden="true" className="h-6 w-6 border-line border-ink-plate" style={{ background: `var(${dye})` }} />
                 {name}
-              </button>
+              </LiftKey>
             ))
           ) : (
             <DrawingKeys onPutAway={passing.putAway} />
