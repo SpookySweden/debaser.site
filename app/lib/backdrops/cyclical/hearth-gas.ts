@@ -297,7 +297,8 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
     if (age < 0.05) put(spark, X[i], Z[i], (1 - age / 0.05) * (0.06 + 8.5 * l3 * l3 * l3 * lot * lot));
     put(mid, X[i], Z[i], expOf(-age / 0.9));
   }
-  soft(gas, 1);
+  // (A young one's gas falls into knots a square wide, and near by one saw the square.)
+  soft(gas, young === null ? 1 : 3);
   soft(blue, 2);
   soft(spark, 1);
   soft(mid, 5);
@@ -319,7 +320,9 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
   for (let q = 0; q < map.length; q += MAPS) {
     map[q + 4] = pressed(map[q + 4], KNOT.gas * thick);
     map[q + 2] = pressed(map[q + 2], KNOT.light * lit);
-    map[q + 3] = pressed(map[q + 3], KNOT.births * fires);
+    // (Births to a higher power: a few sharp points where the gas is pressed most, and not a round patch each.)
+    const fire = pressed(map[q + 3], KNOT.births * fires) / Math.max(1e-9, KNOT.births * fires);
+    map[q + 3] = fire * Math.sqrt(fire);
   }
   evened(map, 'spiral');
   for (let q = 0; q < map.length; q += MAPS) {

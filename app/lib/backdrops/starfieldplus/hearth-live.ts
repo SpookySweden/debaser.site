@@ -560,7 +560,7 @@ function* readying(look: Look, state: StarState, portrait: Portrait, unit: numbe
   const { grains } = portrait;
   const tints = new Uint32Array(grains.n);
   for (let from = 0; from < grains.n; from += 3000) {
-    tinted(look, like, grains, unit, tints, from, Math.min(grains.n, from + 3000));
+    tinted(look, like, grains, unit * sizeOf(formed), tints, from, Math.min(grains.n, from + 3000));
     yield;
   }
   look.tints = tints;
