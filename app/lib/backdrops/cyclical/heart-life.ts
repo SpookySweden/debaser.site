@@ -14,9 +14,9 @@ import { newForm, type HeartLife } from './form-look';
  */
 export const HEART_LIFE = {
   /** It blazes from so much falling in on, and wholly at the second (1: the most there can be). ESTIMATES: real hearts blaze for about a hundredth part of a galaxy's life; here it is longer, or nobody would meet one. */
-  blazes: [0.45, 0.68] as const,
+  blazes: [0.84, 0.97] as const,
   /** How long a blaze takes to clear the middle, and how long the gas takes to come back (shares of the cycle). ESTIMATES. */
-  blows: 0.012,
+  blows: 0.005,
   fills: 0.035,
   /** How far back is asked, in how many steps. */
   back: 0.12,
@@ -33,7 +33,7 @@ function falling(life: Life, f: number): number {
   if (f < life.ignite) return 0;
   const { rag } = formInto(THEN, life, f);
   const gas = gasAt((f - life.ignite) / Math.max(1e-6, life.tau));
-  return 4 * rag * (1 - rag) * Math.min(1, 1.6 * Math.sqrt(gas));
+  return 4 * rag * (1 - rag) * Math.min(1, 2.4 * Math.sqrt(gas));
 }
 export function heartAt(life: Life, f: number): HeartLife {
   if (life.kind !== 'spiral') return { feeds: 0, blaze: 0, clear: 0 };
@@ -46,5 +46,5 @@ export function heartAt(life: Life, f: number): HeartLife {
     const long = Math.min(step, f - at);
     clear = (clear + (1 - clear) * (1 - Math.exp((-long * ease(blazes[0], blazes[1], falling(life, at + long / 2))) / blows))) * Math.exp(-long / fills);
   }
-  return { feeds: ease(0.02, blazes[0], now), blaze: ease(blazes[0], blazes[1], now), clear: Math.min(1, 1.25 * clear) };
+  return { feeds: ease(0.02, 0.7, now), blaze: ease(blazes[0], blazes[1], now), clear: Math.min(1, 1.25 * clear) };
 }

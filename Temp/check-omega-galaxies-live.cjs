@@ -29,7 +29,7 @@ const PLANTS = {
   leaps: [SUNS, '[known(first), known(first + 1)]', '[first > 0 && !stands[first] ? grown : known(first), known(first + 1)]', '7'],
   armed: [SUNS, '(1 - arms) * (ends[i] - 0.5)', '0 * (ends[i] - 0.5)', '7'],
   always: [HEART, '4 * rag * (1 - rag)', '0.9', '8'],
-  starved: [HEART, 'Math.min(1, 1.6 * Math.sqrt(gas))', '1', '8'],
+  starved: [HEART, 'Math.min(1, 2.4 * Math.sqrt(gas))', '1', '8'],
   hollow: [HEART, '* Math.exp(-long / fills)', '* 1', '8'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
 };
