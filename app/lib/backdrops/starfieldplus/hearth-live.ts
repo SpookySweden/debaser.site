@@ -204,12 +204,16 @@ let formedSheet: Float32Array | null = null;
 function mapFor({ map, formed }: Pick<Fit, 'map' | 'formed'>, n: number, from: number, to: number): Float32Array {
   if (formed === undefined || formed === null) return map;
   const sheet = n === SIDE ? (formedSheet ??= new Float32Array(SIDE * SIDE * MAPS)) : new Float32Array(n * n * MAPS);
-  formRows(map, n, formed.seed, formed.form, sheet, from, to, n === SIDE ? formed.ran : formed.few);
+  // (At its full size, all of the maps: it is drawn as small as it is, `sizeOf`. Made small in them, it had a quarter of their places and was soft.)
+  formRows(map, n, formed.seed, { ...formed.form, size: 1 }, sheet, from, to, n === SIDE ? formed.ran : formed.few);
   return sheet;
 }
+/** GALAXIES THAT LIVE: how large it is by now, against its full size, as it is drawn (a giant, which is only its heart, and one that doesn't live: whole). */
+const sizeOf = (formed: { readonly form: Form } | null | undefined): number => (formed === undefined || formed === null ? 1 : formed.form.size);
 /** A shape in the steps a dress is made anew at: a fortieth. */
 const fortieth = (v: number): number => Math.round(v * 40) / 40;
-function formStep(look: Look, ask: HearthAsk): Formed | null {
+/** `goesOn`: the picture's first asking, by which its own young gas comes on; else it only looks. */
+function formStep(look: Look, ask: HearthAsk, goesOn = true): Formed | null {
   const { form } = ask;
   // (A giant has no disc; a dwarf's maps are lumps as they are: it only grows.)
   if (!GALAXIES_LIVE.on || form === undefined || form === null || look.kind === 'giant') return null;
@@ -217,6 +221,7 @@ function formStep(look: Look, ask: HearthAsk): Formed | null {
   if (of.size === 1 && of.rag === 0 && of.arms === 1 && of.round === 0) return null;
   // (Its own young gas runs while it is lumps; it comes over the dealt ones in some steps, and once it is a disc it is let go: some four megabytes.)
   const { own } = look;
+  if (!goesOn) return { seed: look.seed, form: of, ran: null, few: null };
   if (of.rag === 0) look.own = null;
   else if (own === null) {
     if (!youngAsked(look.seed)) askYoung(look.seed, (maps) => void (look.own = { maps, few: maps.map(fewer), come: look.last === 0 ? OWN_COMES : 0 }));
@@ -296,25 +301,27 @@ function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait
   look.suns ??= of.in === null ? sunInks(palette) : leftInks(of.in.inks.left);
   let own = look.sown.get(d);
   if (own === undefined) look.sown.set(d, (own = newSown(look.dots.n)));
-  sow(look.dots, d, BOX, look.suns, age, of.left.glow, look.kind === 'dwarf', own, unbornIn(of.formed), of.formed === undefined || of.formed === null ? 1 : of.formed.form.arms);
+  // (Its suns stand where they stand: a small one's light is asked for there.)
+  const size = sizeOf(of.formed);
+  sow(look.dots, d, BOX * size, look.suns, age, of.left.glow, look.kind === 'dwarf', own, unbornIn(of.formed), of.formed === undefined || of.formed === null ? 1 : of.formed.form.arms);
   // (What the glow loses as it goes, by every fourth place of the maps: the same dress with all of it, and with less; and the heart's. By a dress's own step of the glow it would jump with each new dress.)
   if (look.few?.of !== of.map) look.few = { of: of.map, map: fewer(of.map) };
   const less = Math.min(0.8, of.left.glow);
   const [whole, dim] = [1, less].map((glow, k) => {
     const left = { ...of.left, glow };
     const small = mapFor({ map: (look.few as { readonly map: Float32Array }).map, formed: of.formed }, FEW, 0, FEW);
-    return lightOf(of.in === null ? dress(small, FEW, of.slant, of.inks, left, FULL[k]) : dressIn(of.in.way, small, FEW, of.slant, of.in.inks, left, of.in.middle, FULL[k]), BOX, of.slant);
+    return lightOf(of.in === null ? dress(small, FEW, of.slant, of.inks, left, FULL[k]) : dressIn(of.in.way, small, FEW, of.slant, of.in.inks, left, of.in.middle, FULL[k]), BOX * size, of.slant);
   });
   own.lost = Math.max(0, whole - dim) / (1 - less);
   if (of.in !== null || look.kind !== 'spiral') return;
   const [all, some] = [1, HEART_KEEPS].map((much) => heartOn(heartTable(of.inks, 'disc', much), of.slant));
-  own.lost += Math.max(0, all - some);
+  own.lost += Math.max(0, all - some) * size * size;
 }
 
 /** DOTS AND GLOW: a spiral's heart keeps so much of its light whatever it has lost: it is a crowd of suns. */
 const HEART_KEEPS = 0.35;
 /** GALAXIES THAT LIVE: its heart is what has sunk to its middle: three parts in ten while it is lumps (the bench's own), and more with every meeting. */
-const heartBy = (formed: { readonly form: Form } | null): number => (formed === null ? 1 : (1 - 0.7 * formed.form.rag) * formed.form.size ** 2 * (1 + 0.8 * formed.form.round));
+const heartBy = (formed: { readonly form: Form } | null): number => (formed === null ? 1 : (1 - 0.7 * formed.form.rag) * (1 + 0.8 * formed.form.round));
 /** Its inks and the light in its middle, for its age and the way it is seen in. */
 function inked(look: Look, wants: string, age: number, gas: number, much: number, ask: HearthAsk, glow = 1, heart = 1): void {
   if (look.inks !== null && look.inked === wants) return;
@@ -652,16 +659,17 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
+  const own = unit * sizeOf(formStep(look, ask, false));
   const share = dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
   return {
     by,
     body: bodyLeft(by),
     clouds: cloudsLeft(by),
     shines: dwarf ? 1 : lifted(by),
-    tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
+    tints: by < 1 ? tintsOf(look, portrait.grains, own) : null,
     last: () => undefined,
     draw() {
-      drawDisc(pixels, w, h, seen, unit, look.dress, look.heart, share, ask.ground);
+      drawDisc(pixels, w, h, seen, own, look.dress, look.heart, share, ask.ground);
       if (share > 0) drawSuns(pixels, w, h, seen, unit, look, share, ask.ground, ask.palette);
     },
   };
@@ -700,7 +708,7 @@ export function drawLens(state: StarState, portrait: Portrait, camera: Camera, p
   if (look.kind === 'giant') {
     if (look.heart !== null) drawDisc(pixels, w, h, camera, unit, null, look.heart, 1, ask.ground);
   } else {
-    drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, 1, ask.ground);
+    drawDisc(pixels, w, h, camera, unit * sizeOf(formStep(look, ask, false)), look.dress, look.heart, 1, ask.ground);
     // (DOTS AND GLOW: what is left of a galaxy is in its suns, so they are dots here too.)
     if (ask.way === 'left' && look.mist !== null) drawSuns(pixels, w, h, camera, unit, look, 1, ask.ground, ask.palette);
   }
