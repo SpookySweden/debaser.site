@@ -997,7 +997,7 @@ async function record(browser) {
     await sleep(900);
     ok(`${door}: from the record, MEDIA asks what one wants to do`, asks && new URL(page.url()).search === '', page.url());
     if (door === 'WATCH') await shot('r0-doors');
-    await page.locator('.way-doors > button', { hasText: door }).tap();
+    await page.locator('.way-doors > button', { has: page.getByText(door, { exact: true }) }).tap();
     await page.waitForSelector(`${UP} .way:not(.way-doors)`, { timeout: 15000 });
     await sleep(900);
     const [came, steps] = await goes(page);
