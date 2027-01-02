@@ -293,11 +293,18 @@ const TURNS = 4;
  * GALAXIES THAT LIVE: what of a young one's light is a glow whatever its dust: gas round suns just born shines by itself (that is what the rose and the pale blue of it are), and while it is lumps nearly all its suns are just born.
  */
 const SHINES = 0.85;
+/**
+ * ...and its arms stay lit longer than its light as a whole does: with less gas suns are born only where it is still pressed, and that is in the arms, so there it thins later. The share of a whole one's young light its arms show
+ * is its own share to this power (while it has arms; with none, its own share). An ESTIMATE, by the bench's grown one.
+ */
+const ARMS_LIT = 0.5;
+const youngIn = (look: Look, ask: HearthAsk): number => (GALAXIES_LIVE.on && look.kind === 'spiral' && ask.form ? Math.max(0, ask.young) ** (1 - (1 - ARMS_LIT) * ask.form.arms) : ask.young);
 /** How much of everything a dress is made with, in steps of a fiftieth. (With a glow the young suns go by half steps: it takes from them too, and where both fell at once a birth leapt by a tenth.) */
 function leftNow(look: Look, ask: HearthAsk): Left {
   const { mist } = look;
-  const young = fiftieth(ask.young);
-  return mist === null ? { gas: fiftieth(ask.gas), young } : { gas: fiftieth(Math.min(1, COLD * mist.gas)), young: Math.round(ask.young * 100) / 100, dust: fiftieth(mist.dust), glow: fiftieth(mist.glow + (1 - mist.glow) * (GALAXIES_LIVE.on && ask.form ? SHINES * (look.kind === 'spiral' ? ask.form.rag : 0) : 0)) };
+  const lit = youngIn(look, ask);
+  const young = fiftieth(lit);
+  return mist === null ? { gas: fiftieth(ask.gas), young } : { gas: fiftieth(Math.min(1, COLD * mist.gas)), young: Math.round(lit * 100) / 100, dust: fiftieth(mist.dust), glow: fiftieth(mist.glow + (1 - mist.glow) * (GALAXIES_LIVE.on && ask.form ? SHINES * (look.kind === 'spiral' ? ask.form.rag : 0) : 0)) };
 }
 /** A galaxy's maps by every fourth place, and a dress for them. */
 const FEW = SIDE / 4;
@@ -319,7 +326,7 @@ function heartOn({ a, reach, flat }: Heart, slant: number): number {
   return s * Math.PI * (reach / many ** 2) ** 2 * Math.sqrt(down + (1 - down) / (flat * flat));
 }
 /** GALAXIES THAT LIVE: how many of a spiral's suns are seen one by one whatever its glow is (as if that share of it were gone): fewer while it is lumps, for fewer are born; never next to none. ESTIMATES, by eye. */
-const SUNS = { young: 0.22, grown: 0.4 } as const;
+const SUNS = { young: 0.22, grown: 0.34 } as const;
 /** How much of its suns is there: while it is lumps, as much as of its own young gas they stand on. */
 const thereIn = (look: Look, formed: Fit['formed']): number => (look.kind !== 'spiral' || formed === undefined || formed === null || formed.form.rag <= 0 ? 1 : Math.max(formed.ran?.share ?? 0, 1 - 4 * formed.form.rag));
 /** Its suns brought to where they stand by now: in steps too small to see, for it goes on for minutes. */
