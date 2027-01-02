@@ -270,7 +270,7 @@ function laySheet({ sheet, maps = 0, w, h, eye: { at, cosTurn: ct, sinTurn: st, 
     const [x, y] = [its.x[i] - off[0] - (faces ? 0 : at[0]), its.y[i] - off[1] - (faces ? 0 : at[1])];
     const Z = faces ? 0 : -at[2] * ct - x * st;
     const away = faces ? far : far + Z * cp + y * sp;
-    if (away < SCALE.passed) continue;
+    if (away < LAW.passed * far) continue;
     const g = (per * far) / away;
     const [X, Y] = [w / 2 + (faces ? x : x * ct - at[2] * st) * g, h / 2 + (faces ? y : y * cp - Z * sp) * g];
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;

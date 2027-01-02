@@ -18,6 +18,7 @@ import type { Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
 import { drawnByCard, endDrawer, newDrawer, type Drawer } from './whole-drawer';
 import { fogAt, layFog } from './whole-fog';
+import { usedTo } from './whole-ink';
 import { gainAt } from './whole-laws';
 import { sliceRound } from './whole-near';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
@@ -39,8 +40,6 @@ const PACE = {
   most: 0.05, soft: 0.09,
   /** Steps for the whole way home by W; how a turn let go of glides on, and how fast at most. */
   home: 66, glide: 0.94, spin: 0.05,
-  /** Still on its way: so far the map gives. */
-  gives: Math.log(1.06),
   /** The slice has opened to all of it by so many times the map's width. Till there one may roll back to the map; from there on one is on the road. */
   opens: Math.log(1.9),
   /** The processor's points are enough to go in so far (map widths across the window). */
@@ -103,8 +102,8 @@ const inHour = (minute: number): boolean => minute >= SEEN.web && minute < SEEN.
 const matterNow = ({ bodies: { here, cloth } }: Out, n: number): { off: readonly [number, number] } | null => (cloth?.n === n ? cloth : here?.n === n ? here : null);
 /** Whether there is something to stand outside of: the web's own hours need the body of this universe, the others the map's picture alone. */
 const stands = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || !(out.bodies.failed && out.bodies.asked === state.cosmos.n);
-/** Whether all that is to be seen now is here. */
-const readyNow = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || matterNow(out, state.cosmos.n) !== null;
+/** Whether all that is to be seen now is here, and somebody to draw it: the cloth wants the card. */
+const readyNow = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || out.bodies.here?.n === state.cosmos.n || (out.bodies.cloth?.n === state.cosmos.n && out.drawer?.state === 'card');
 
 export function chartOf(state: OmegaState, env: EngineEnv): Chart {
   const { x0, y0, bw, bh } = fitBox(env.w, env.h, env.solids);
@@ -284,10 +283,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   // (While the whole map stands OMEGA's own step isn't taken, and with it the wheel's clock would stand: `survey.ts`.)
   if (EVEN_WHEEL.on && past && charted(state)) wheelStep();
   omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
-  // (Who draws is found out first: the card takes the cloth itself, the processor points. The address asks for it, so it is fetched at once, and is there by the time one has rolled so far.)
+  // (The card takes the cloth itself, the processor points. Most have a card, and it takes seconds to make ready: so the cloth is fetched meanwhile, and points only where it turns out that there is none.)
   out.drawer ??= newDrawer();
   const ask = (): void => {
-    if (out.drawer !== null && out.drawer.state !== 'looks') askBody(out.bodies, state.cosmos.n, out.drawer.state === 'card' ? 'cloth' : 'points');
+    askBody(out.bodies, state.cosmos.n, out.drawer?.state === 'none' ? 'points' : 'cloth');
   };
   if (out.bodies.asked < 0 && out.rests <= PACE.rests) ask();
   if (!charted(state) || !stands(state, out)) {
@@ -310,7 +309,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;
   const was = Math.log(out.road.wide);
   const to = Math.max(least, Math.min(all, out.to));
-  const goal = ready || onRoad ? to : Math.min(Math.max(was, map + PACE.gives), map + PACE.gives * (1 - Math.exp(-(to - map) / PACE.gives / 2)));
+  // (Still on its way: the map stands as it is, whole, and once all is here one goes on by oneself.)
+  const goal = ready || onRoad ? to : was;
   let now: number;
   // (It counts how NEAR one is, so the way out has the sign turned. Null: no roll sent it there.)
   const by = EVEN_WHEEL.on && !still ? glide(out, 'near', -was, -goal, PACE.most * 60) : null;
@@ -380,11 +380,14 @@ const DARK = [3, 7, 5] as const;
 const websAt = (open: number): number => ease(open / 0.3);
 const mapsAt = (open: number): number => 1 - ease((open - 0.06) / 0.4);
 const layerAt = (open: number): number => VIEW.thin * (2 / VIEW.thin) ** ease((open - 0.3) / 0.7);
+/** In the map of a place the threads its galaxies lie on go on beneath it, and are gone by twice as near as where the road ends: by then the galaxies are things of their own, and the card has no more of them. */
+const threadsAt = (wide: number): number => 1 - ease(Math.log(ROAD.least / wide) / Math.LN2);
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const out = OUTS.get(state);
   if (out === undefined || out.road === null) return omegaDoor.render(state, values, pixels, palette, env);
   const { visit } = out;
-  if (visit !== null && (visit.shown >= 1 || out.drawer?.state !== 'card')) return omegaDoor.render(state, values, pixels, palette, env);
+  const threads = visit === null ? 1 : state.rung === 'cosmos' ? threadsAt(out.road.wide) : 0;
+  if (visit !== null && ((visit.shown >= 1 && threads <= 0) || out.drawer?.state !== 'card')) return omegaDoor.render(state, values, pixels, palette, env);
   const { w, h } = env;
   const { road, open } = out;
   const still = env.still === true;
@@ -419,18 +422,20 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const sheet = maps > 0 ? out.sheet : null;
   const burns = { lit: litAt(state), left: rails.potentialLeft };
   if (visit !== null && cloth?.n === n && out.drawer !== null) {
-    // (As the map opened: the web's own picture of the place as dots on its plane, in the one picture, while the light of the threads goes; square to the eye, which does not turn meanwhile.)
+    // (As the map opened: the web's own picture of the place as dots on its plane, over its threads, in the one picture; square to the eye, which does not turn meanwhile.)
     const drawn = visit.sheet?.w === w && visit.sheet.h === h ? visit.sheet.pixels : new Uint32Array(w * h);
     drawn.fill(0);
-    omegaDoor.render(state, values, drawn, palette, { ...env, pointer: null });
+    omegaDoor.render(state, values, drawn, palette, visit.shown >= 1 ? env : { ...env, pointer: null });
     visit.sheet = sheetOf(drawn, { x: 0, y: 0, per: perOf(state, env, state.cosmos.root.cam.z) }, w, h, env.ground ?? 0);
     const facing = { its: visit.sheet, off: [0, 0], faces: true };
     const near = ease(visit.shown);
-    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, light: light * left * (1 - ease((visit.shown - 0.3) / 0.7)), sheet: facing, maps: near })) return;
+    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, gain: usedTo(road.wide), light: light * left * threads, sheet: facing, maps: near })) return;
+    // (The card was taken away this very moment.)
+    return omegaDoor.render(state, values, pixels, palette, env);
   }
-  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
+  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
-  laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
   if (fog <= 0) return;
   // (The map's picture of this very moment: what the fog's skin wears. It is boiling, so it is drawn for every picture.)
   if (out.skin.length !== w * h) out.skin = new Uint32Array(w * h);
