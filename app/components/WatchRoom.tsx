@@ -1,13 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type MouseEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import Link from 'next/link';
 import { followState, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
 import { radioState, subscribeToRadio } from '../lib/audio/radio';
-import { AUTO_FILED_BODY, autoThreadTitle, threadDomId } from '../lib/forum/anchors';
-import { webAnchor } from '../lib/web/bridges';
-import { useForum } from './ForumProvider';
+import { threadDomId } from '../lib/forum/anchors';
 import { useCatalogue } from '../lib/media/catalogue';
 import type { MediaItem } from '../lib/media/types';
 import { ASCII_EMOTICONS } from '../lib/comms/ascii-emoticons';
@@ -15,7 +13,7 @@ import { FIELD_TIGHT, KEY_FOCUS, PLATE, PLATE_LINK, PLATE_MAIN, PLATE_ON_BLACK, 
 import { twoBarsHere } from '../lib/ui/bar-layout';
 import { useNow } from '../lib/ui/use-now';
 import { chatImageUrl, type ImageResult, type ImageSearchKind } from '../lib/watch/chat-images';
-import { forgetGuestReturn, guestReturnDraft, keepGuestReturn } from '../lib/watch/guest-return';
+import { forgetGuestReturn, guestReturnDraft } from '../lib/watch/guest-return';
 import { createEmbed, isEmbedKind } from '../lib/watch/embeds';
 import { liveJump, twitchOf } from '../lib/watch/links';
 import { loadLiveNow } from '../lib/web/everywhere-client';
@@ -27,7 +25,7 @@ import { lookClass, lookForRoom } from '../lib/cytube/looks';
 import { setOpenRoomLook } from '../lib/cytube/room-look';
 import { saveLookChoice, useLookChoice } from '../lib/cytube/use-looks';
 import { afterFile, blankPrefill, blankStart, screenIsBlank, type BlankKey } from '../lib/watch/blank-screen';
-import { getWatchRepository, repositoryFor, type OwnDeviceLine } from '../lib/watch/repository';
+import { repositoryFor, type OwnDeviceLine } from '../lib/watch/repository';
 import { WRITE_FAULTS, writeAgain } from '../lib/watch/write-again';
 import { OWN_ASK_AFTER_MS, OWN_VOLUME_SAY_MS } from '../lib/watch/own-devices';
 import { playbackRole, takesSoundFrom, type DeviceMode } from '../lib/watch/own-device-modes';
@@ -44,7 +42,6 @@ import { isSongLink, songLink, trackForSong } from '../lib/watch/songs';
 import { comeHome, forgetCarried, isCarriedSong, wasCarried } from '../lib/watch/go-live-carry';
 import { isPictureLink, pictureHost } from '../lib/watch/pictures';
 import { chatPicture } from '../lib/watch/chat-picture';
-import { noteAddedHere } from '../lib/watch/outside-pictures';
 import QueuedPicture from './QueuedPicture';
 import { useWebTrack, webTrackNow } from '../lib/web/web-track-lookup';
 
@@ -53,6 +50,7 @@ import {
   ROOM_BAR,
   ROOM_BAR_ASLEEP,
   ROOM_BAR_OVER,
+  ROOM_BAR_THIN,
   ROOM_BAR_PLACE,
   ROOM_PICTURE_KEYS,
   ROOM_COG,
@@ -156,7 +154,8 @@ import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { useRoomGuest } from '../lib/watch/use-room-guest';
 import { useAuth } from './AuthProvider';
 import GuestWindow from './GuestWindow';
-import { useRoomIdentity } from './use-room-identity';
+import type { RoomPieces } from './phone/rooms/seat/room-pieces';
+import { useRoomSay } from './use-room-say';
 import { barrGate, barredSrcs, subscribeToBarrs } from '../lib/audio/barrs';
 import { readRoomSound, saveRoomSound } from '../lib/watch/room-sound';
 import { useMusicPlayer } from './MusicPlayerProvider';
@@ -266,6 +265,8 @@ type WatchRoomProps = {
   pictureHidden?: boolean;
   /** `[ PIP ]`: folds the room with its picture floating. */
   onFloatPicture: () => void;
+  /** Lays the room's pieces out another way: the phone's own (phone/rooms/seat). Everything the room does stays here. */
+  Seat?: ComponentType<RoomPieces>;
 };
 
 /**
@@ -281,7 +282,7 @@ type WatchRoomProps = {
  * and jumps (off by more than two seconds) or nudges its speed (a little off). A browser that refuses to
  * start the sound gets one key, `[ ▶ JOIN PLAYBACK ]`, rather than playing on silently out of step.
  */
-export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats, pictureHidden = false, onFloatPicture }: WatchRoomProps) {
+export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats, pictureHidden = false, onFloatPicture, Seat }: WatchRoomProps) {
   const { user } = useAuth();
   const catalogue = useCatalogue();
   const player = useMusicPlayer();
@@ -2195,7 +2196,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const canvasAudio = song !== null;
   // A visitor's own room has no canvas (it is shared through the site, and their room never leaves this browser): the
   // song's cover is their screen instead.
-  const screen = useScreenView(roomId, canvasAudio && !visitorRoom);
+  // On the phone a song has its name there, and the board is asked for (Seat's MORE).
+  const screen = useScreenView(roomId, canvasAudio && !visitorRoom && Seat === undefined);
   // Remote controlling fullscreen (REMOTE: THE PC, THE SERVER, Remote Desktop): no player bar over the foot of the picture,
   // nor the pointer hiding with it (Luke, 2026-11-22: "when remote controlling in the room on fullscreen, we dont need the
   // player bar at the bottom of the screen"). Keys still go to the remote; Esc (held, while it has the keyboard) and the
@@ -2215,7 +2217,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // A player that keeps a bar of its own at the picture's foot (another site's, or a server's whose bar is showing) gets no
   // strip of ours on top of it (Luke, 2026-12-25: one bar); ours under the picture has the keys.
   const ownBarOnPicture = link !== null && link.kind === 'embed' && jellyfin?.barHidden !== true;
-  const pictureBarOn = keysInPicture && !ownBarOnPicture && !fullscreen && !remoteFull && !blank && song === null && !pictureOn && !(needsPress && live);
+  const pictureBarOn = keysInPicture && Seat === undefined && !ownBarOnPicture && !fullscreen && !remoteFull && !blank && song === null && !pictureOn && !(needsPress && live);
   const pictureBarAwake = useIdleBar(pictureBox, pictureBarRef, pictureBarOn);
 
   // The keys, each drawn in whichever of the two bars is showing them.
@@ -2487,7 +2489,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     // only on it): then it stands under the picture, and never on it: two bars must not be stacked.
     <div
       ref={barRef}
-      className={`${ROOM_BAR} ${fullscreen && !ownBarOnPicture ? ROOM_BAR_OVER : ''} ${barAwake ? '' : ROOM_BAR_ASLEEP}`}
+      className={`${ROOM_BAR} ${fullscreen && !ownBarOnPicture ? ROOM_BAR_OVER : ''} ${barAwake ? '' : ROOM_BAR_ASLEEP} ${ownBarOnPicture && !barAwake ? ROOM_BAR_THIN : ''}`}
       data-watch-bar="shown"
       data-watch-bar-awake={fullscreen ? (barAwake ? 'awake' : 'asleep') : undefined}
     >
@@ -2560,7 +2562,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   ) : null;
 
   /** On a desktop the picture takes the column's height; on a phone (and in fullscreen there) its own shape. */
-  const pictureFit = fullscreen || pictureFloats ? 'h-full w-full' : ROOM_PICTURE_FIT;
+  const pictureFit = fullscreen || pictureFloats || Seat !== undefined ? 'h-full w-full' : ROOM_PICTURE_FIT;
   /** Fullscreen, a video is its own shape with the background round it; a song's cover, a held picture and the blank screen fill the box as before. */
   const videoFit = dressed ? 'stage-fit' : pictureFit;
   const ownShape = fileShape !== null && fileShape.file === (src ?? null) ? fileShape.shape : WIDE;
@@ -2626,15 +2628,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     crowned: crownedIds,
   };
 
-  const stage = (
-    <div className={ROOM_STAGE}>
-      {/* The picture with its bar under it: the two go fullscreen together. */}
-      {/* Fullscreen, the pointer goes with the bar and the top keys while it is still, as most players do (ROOMBARS). */}
-      <div ref={stageRef} className={`${ROOM_SCREEN} ${look === null ? '' : `frame ${lookLines} ${NO_FRAME_FULLSCREEN}`} ${pointerAway ? 'cursor-none' : ''}`} data-room-top-awake={staged ? (topAwake ? 'awake' : 'asleep') : undefined}>
-      {/* Floating, the box leaves the folded window's invisible frame by staying in it: `visible` and `fixed`. Its top is kept for
-          its title strip, deeper on a phone where the strip's keys are the tap size, so nothing sits over the picture (2026-11-08). */}
+  // Floating, the box leaves the folded window's invisible frame by staying in it: `visible` and `fixed`. Its top is kept for
+  // its title strip, deeper on a phone where the strip's keys are the tap size, so nothing sits over the picture (2026-11-08).
+  const picture = (
       <div ref={pictureBox} onDoubleClick={fullOnDoublePress} {...(pictureFloats ? floatDrag.picture : {})} className={`${pictureFloats ? `fixed visible frame bg-ink-plate pt-10 max-sm:pt-14 [&:fullscreen]:pt-0 ${NO_FRAME_FULLSCREEN} select-none` : 'relative'} ${ROOM_PICTURE_BOX} ${dressed ? 'stage-surround' : ''}`} data-room-picture={pictureFloats ? 'floating' : 'in-room'} data-backdrop-press={dressed ? '' : undefined} data-companion-avoid={pictureFloats ? '' : undefined}>
-        {blank ? (
+        {blank && Seat !== undefined ? null : blank ? (
           <BlankScreen
             fit={pictureFit}
             onPick={(key) => openQueue(key)}
@@ -2853,7 +2851,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         {visitorRoom ? null : <RoomCanvas roomId={roomId} context={canvasContext} visible={screen === 'canvas'} />}
         {/* The owner's own PC screen (SPEC-screens.md, phase 3): drawn, and connected, only while it is the chosen view. */}
         {screen === 'screen' ? <RoomScreen roomId={roomId} audio={canvasAudio && !visitorRoom} /> : null}
-        {keysOnTitle ? null : (
+        {keysOnTitle || Seat !== undefined ? null : (
           <RoomCornerKeys box={pictureBox}>
             <VisualiserToggle roomId={roomId} audio={canvasAudio} />
             {visitorRoom ? null : <CanvasToggle roomId={roomId} audio={canvasAudio} />}
@@ -2869,9 +2867,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         {/* `[ BKG ]`, in the corner of whatever is fullscreen: on or off, it is the way to the other. */}
         {staged ? <StageKey /> : null}
       </div>
-      {playerBar}
-      </div>
+  );
 
+  /** What the room has to say under its picture. */
+  const notes = (
+    <>
       {notice === null ? null : <p className="w-fit bg-acid px-1 text-label font-bold text-ink-plate" role="status">{notice}</p>}
       {silentEntry !== null && silentEntry === entryId && movesRoom && entry?.series != null ? (
         <div className="flex flex-wrap items-center gap-2" data-room-silent>
@@ -2893,9 +2893,21 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           {fault}
         </p>
       )}
-      {room.forumThreadId === null && live && announced ? (
+      {room.forumThreadId === null && live && announced && Seat === undefined ? (
         <p className="w-fit bg-bubble-pale px-1 text-label font-bold text-ink-bar">NOT ON THE BOARD</p>
       ) : null}
+    </>
+  );
+
+  const stage = (
+    <div className={ROOM_STAGE}>
+      {/* The picture with its bar under it: the two go fullscreen together. */}
+      {/* Fullscreen, the pointer goes with the bar and the top keys while it is still, as most players do (ROOMBARS). */}
+      <div ref={stageRef} className={`${ROOM_SCREEN} ${look === null ? '' : `frame ${lookLines} ${NO_FRAME_FULLSCREEN}`} ${pointerAway ? 'cursor-none' : ''}`} data-room-top-awake={staged ? (topAwake ? 'awake' : 'asleep') : undefined}>
+        {picture}
+        {playerBar}
+      </div>
+      {notes}
     </div>
   );
 
@@ -3020,6 +3032,54 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // who is watching with what is on and what is next, newswire-style, the width of the chat; then the chat.
   /** The room's cog: the host's, a crowned person's, and a signed-out visitor's own room's (its END ROOM, and LOG IN for going live). */
   const hasCog = (user !== null && mayEditRoom(room, read.crowns, user.id, live)) || (visitorRoom && mainRoomHost);
+  /** What the room opens over the page: the queue, who one is, one's devices, its settings. */
+  const windows = (
+    <>
+      {queueOpen ? (
+        <StreamQueueWindow
+          read={read}
+          itemsById={itemsById}
+          live={live}
+          userId={me?.id ?? null}
+          members={members}
+          nowLive={stageLive}
+          onClose={() => setQueueOpen(false)}
+          prefill={queuePrefill}
+          inRoom
+          look={look}
+        />
+      ) : null}
+      {naming && user === null ? <GuestWindow onNamed={() => setNaming(false)} onClose={() => setNaming(false)} /> : null}
+      {devicesOpen && devicesKeyOn && myDeviceId !== null ? (
+        <RoomDevicesWindow
+          thisName={ownDevices.name}
+          heldBy={ownDevices.book.heldMuted === null ? undefined : ownDevices.book.heldMuted.by}
+          rows={ownDevices.here.map((device) => ({ deviceId: device.deviceId, name: device.name, mode: ownDevices.book.devices[device.deviceId]?.mode ?? null, muted: device.held }))}
+          hosting={accountHosts}
+          hostName={hostName}
+          keepers={Object.fromEntries(ownDevices.here.map((device) => [device.deviceId, ownDevices.book.devices[device.deviceId]?.keeper === myDeviceId]))}
+          onMode={chooseDeviceMode}
+          onMute={ownDevices.muteDevice}
+          onRename={ownDevices.rename}
+          onUnholdSelf={ownDevices.unholdSelf}
+          onClose={() => setDevicesOpen(false)}
+        />
+      ) : null}
+      {settingsOpen && visitorRoom && mainRoomHost ? (
+        <VisitorRoomSettings room={room} onLeft={onLeft} onClose={closeSettings} />
+      ) : settingsOpen && user !== null && mayEditRoom(room, read.crowns, user.id, live) ? (
+        <RoomSettingsWindow
+          room={room}
+          userId={user.id}
+          look={look}
+          onClose={closeSettings}
+          liveSection={mainRoomHost ? <MainRoomLiveSection room={room} hostName={hostName} /> : undefined}
+          endSection={mainRoomHost ? <MainRoomEndSection room={room} onLeft={onLeft} /> : undefined}
+          askedLive={askedLive}
+        />
+      ) : null}
+    </>
+  );
   const side = (
     // Folded by [ CHAT ] it is only hidden, never taken out: what is typed stays, and the windows it opens (QUEUE, the cog,
     // DEVICES) are drawn over the page. QUEUE is on the music bar, and the cog moves to the title line while it is folded.
@@ -3071,51 +3131,109 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           folded={chatFolded}
         />
       )}
-      {queueOpen ? (
-        <StreamQueueWindow
-          read={read}
-          itemsById={itemsById}
-          live={live}
-          userId={me?.id ?? null}
-          members={members}
-          nowLive={stageLive}
-          onClose={() => setQueueOpen(false)}
-          prefill={queuePrefill}
-          inRoom
-          look={look}
-        />
-      ) : null}
-      {naming && user === null ? <GuestWindow onNamed={() => setNaming(false)} onClose={() => setNaming(false)} /> : null}
-      {devicesOpen && devicesKeyOn && myDeviceId !== null ? (
-        <RoomDevicesWindow
-          thisName={ownDevices.name}
-          heldBy={ownDevices.book.heldMuted === null ? undefined : ownDevices.book.heldMuted.by}
-          rows={ownDevices.here.map((device) => ({ deviceId: device.deviceId, name: device.name, mode: ownDevices.book.devices[device.deviceId]?.mode ?? null, muted: device.held }))}
-          hosting={accountHosts}
-          hostName={hostName}
-          keepers={Object.fromEntries(ownDevices.here.map((device) => [device.deviceId, ownDevices.book.devices[device.deviceId]?.keeper === myDeviceId]))}
-          onMode={chooseDeviceMode}
-          onMute={ownDevices.muteDevice}
-          onRename={ownDevices.rename}
-          onUnholdSelf={ownDevices.unholdSelf}
-          onClose={() => setDevicesOpen(false)}
-        />
-      ) : null}
-      {settingsOpen && visitorRoom && mainRoomHost ? (
-        <VisitorRoomSettings room={room} onLeft={onLeft} onClose={closeSettings} />
-      ) : settingsOpen && user !== null && mayEditRoom(room, read.crowns, user.id, live) ? (
-        <RoomSettingsWindow
-          room={room}
-          userId={user.id}
-          look={look}
-          onClose={closeSettings}
-          liveSection={mainRoomHost ? <MainRoomLiveSection room={room} hostName={hostName} /> : undefined}
-          endSection={mainRoomHost ? <MainRoomEndSection room={room} onLeft={onLeft} /> : undefined}
-          askedLive={askedLive}
-        />
-      ) : null}
+      {windows}
     </div>
   );
+
+  /** That it is over, or the question before its host goes. */
+  const endings = (
+    <>
+      {ended ? (
+        <p className="text-label font-bold text-ink" role="status">
+          {music ? 'THIS ROOM IS CLOSED.' : room.endedAt === null ? 'THIS STREAM WENT QUIET.' : 'STREAM ENDED.'}{' '}
+          {room.forumThreadId === null ? null : (
+            <Link href={`/forum#${threadDomId(room.forumThreadId)}`} className="key px-1 py-1 text-label" {...explain('Goes to this room\'s record on the forum.', 'What played and what was said, kept after the room ends.')}>
+              [ READ THE RECORD ]
+            </Link>
+          )}
+        </p>
+      ) : null}
+
+      {closing && accountHosts && live && !myOtherTab && !music ? (
+        <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label="Leave the stream">
+          <span className="text-label font-bold text-ink">{heir !== null ? `LEAVE? ${heir.name.toUpperCase()} WILL HOST.` : 'NOBODY ELSE IS HERE. END THE STREAM?'}</span>
+          {heir !== null ? (
+            <button type="button" disabled={leaving} className={PLATE} {...explain('Leaves the stream and hands it on: someone else becomes the host and it carries on.', 'The room keeps going without you.')} onClick={() => void leave('handover')}>
+              [ LEAVE ]
+            </button>
+          ) : null}
+          <button type="button" disabled={leaving} className={PLATE} {...explain('Ends the stream for everybody as you leave.', 'Everyone is sent out; the record stays on the forum.', "CAN'T BE UNDONE.")} onClick={() => void leave('end')}>
+            [ END STREAM ]
+          </button>
+          <button type="button" disabled={leaving} className={PLATE} {...explain('Stays in the stream: nothing changes.', 'Closes this question.')} onClick={onStay}>
+            [ STAY ]
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (Seat !== undefined)
+    return (
+      <>
+        {musicBarPart}
+        <Seat
+          read={read}
+          live={live}
+          blank={blank}
+          mine={accountHosts}
+          visitorRoom={visitorRoom}
+          entry={entry}
+          item={item}
+          videoRef={videoRef}
+          stageRef={stageRef}
+          picture={picture}
+          fullBar={fullscreen ? playerBar : null}
+          notes={notes}
+          windows={windows}
+          endings={
+            <>
+              {endings}
+              <CanvasSaveAsk roomId={roomId} reason="close" />
+            </>
+          }
+          title={blank ? null : (entryTitle ?? null)}
+          titleOf={(row) => withSeries(row, row.link?.title ?? (row.mediaItemId === null ? undefined : itemsById.get(row.mediaItemId)?.title) ?? 'A FILE')}
+          time={{ has: hasTransport, now: clock.seconds, of: duration, paused: clock.paused, live: stageLive, held: pictureOn }}
+          steers={steersHere}
+          moves={movesRoom}
+          needsPress={needsPress && live && !linkDead}
+          onToggle={() => {
+            const video = videoRef.current;
+            if (video === null) return;
+            takeLead();
+            if (video.paused) void video.play().catch(refusedPlay);
+            else video.pause();
+          }}
+          onSeek={(seconds) => {
+            const video = videoRef.current;
+            takeLead();
+            if (video !== null) video.currentTime = seconds;
+          }}
+          onNext={waiting.length === 0 && !pictureOn && !officialOn && !stageLive ? null : () => moveOn(true)}
+          onStart={startRow}
+          onPlayForAll={serverOn && movesRoom ? playServerForAll : null}
+          onFull={toggleFullscreen}
+          sound={speakerKey === null ? null : { quiet: silent, set: turnMuted }}
+          waiting={waiting}
+          members={members}
+          hostName={hostName}
+          openQueue={() => openQueue()}
+          openSettings={hasCog ? () => setSettingsOpen(true) : null}
+          askLive={mainRoomHost ? askLive : null}
+          openDevices={devicesKeyOn ? openDevices : null}
+          devicesHold={devicesHold === null ? null : devicesHoldNotice()}
+          subtitles={{ source: officialOn ? null : subtitleSource, play: entryId, seriesId: subtitleSeries, burnedIn: burnedInSubtitles(subtitleTitle), inPlayer: link !== null && link.kind === 'embed' && !archiveRead.waiting }}
+          quality={qualitySource}
+          loop={movesRoom ? { on: player.roomLoop, set: player.setRoomLoop } : null}
+          playOn={movesRoom && entry?.series != null ? { on: playOn, set: setSeriesPlaysOn } : null}
+          screen={screen}
+          keys={{ end: endKey, server: <ServerBarKey source={jellyfin} />, screen: <ScreenToggle roomId={roomId} audio={false} />, seen: visitorRoom ? null : <SeenTogether roomId={roomId} /> }}
+          outOfStep={live && officialOn && !archiveRead.waiting && entryId !== null ? (serverOn ? 'server' : 'site') : null}
+          picks={upCards === null ? null : <UpNextCards state={upCards} keyKind={upKey} onPress={pressCard} auto={{ leads: amHost, ranOutAt: upNextRanOutAt(upCards.endedId) }} />}
+        />
+      </>
+    );
 
   return (
     <div className={ROOM_ROOT}>
@@ -3150,34 +3268,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             cogTarget,
           )
         : null}
-      {ended ? (
-        <p className="text-label font-bold text-ink" role="status">
-          {music ? 'THIS ROOM IS CLOSED.' : room.endedAt === null ? 'THIS STREAM WENT QUIET.' : 'STREAM ENDED.'}{' '}
-          {room.forumThreadId === null ? null : (
-            <Link href={`/forum#${threadDomId(room.forumThreadId)}`} className="key px-1 py-1 text-label" {...explain('Goes to this room\'s record on the forum.', 'What played and what was said, kept after the room ends.')}>
-              [ READ THE RECORD ]
-            </Link>
-          )}
-        </p>
-      ) : null}
-
-      {closing && accountHosts && live && !myOtherTab && !music ? (
-        <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label="Leave the stream">
-          <span className="text-label font-bold text-ink">{heir !== null ? `LEAVE? ${heir.name.toUpperCase()} WILL HOST.` : 'NOBODY ELSE IS HERE. END THE STREAM?'}</span>
-          {heir !== null ? (
-            <button type="button" disabled={leaving} className={PLATE} {...explain('Leaves the stream and hands it on: someone else becomes the host and it carries on.', 'The room keeps going without you.')} onClick={() => void leave('handover')}>
-              [ LEAVE ]
-            </button>
-          ) : null}
-          <button type="button" disabled={leaving} className={PLATE} {...explain('Ends the stream for everybody as you leave.', 'Everyone is sent out; the record stays on the forum.', "CAN'T BE UNDONE.")} onClick={() => void leave('end')}>
-            [ END STREAM ]
-          </button>
-          <button type="button" disabled={leaving} className={PLATE} {...explain('Stays in the stream: nothing changes.', 'Closes this question.')} onClick={onStay}>
-            [ STAY ]
-          </button>
-        </div>
-      ) : null}
-
+      {endings}
       <CanvasSaveAsk roomId={roomId} reason="close" />
 
       {/* One tree at every width, so the video element is never rebuilt when the layout changes (a phone
@@ -3224,21 +3315,13 @@ function ChatPanel({
   /** Folded away by `[ CHAT ]` on the title line: drawn, but out of sight. */
   folded: boolean;
 }) {
-  const identity = useRoomIdentity();
-  const repository = getWatchRepository();
-  const forum = useForum();
+  const { identity, asking, setAsking, busy, error, send } = useRoomSay({ read, item, videoRef });
   const [draft, setDraft] = useState(() => guestReturnDraft(read.room.id));
-  /** The window that asks who is speaking (SPEC-guests.md). What was typed stays in the box behind it. */
-  const [asking, setAsking] = useState(false);
-  // Logged in from that window: there is nothing left to ask.
-  if (asking && identity?.kind === 'account') setAsking(false);
   // What came back with this box has been put in it; an account has nothing more to come back to.
   const speakerKind = identity?.kind ?? null;
   useEffect(() => {
     if (speakerKind === 'account' || speakerKind === null) forgetGuestReturn();
   }, [speakerKind]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [shelf, setShelf] = useState<ShelfTab | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -3356,53 +3439,6 @@ function ChatPanel({
   }, [putAway, inSight, seen, newest, read.room.id]);
   useEffect(() => setRoomChatNew(unseen), [unseen]);
   useEffect(() => () => setRoomChatNew(0), []);
-
-  /**
-   * Room chat on DISCUSS (SPEC-room-chat-discuss.md): said over a MEDIA or KINO result, the line shows on that result's DISCUSS
-   * page, and the first one files its forum thread when nobody has commented yet, so it is on the board (credited to the site,
-   * as every thread an item files). An account's line only: a guest can't start a board thread. A thread somebody else filed
-   * a moment before is not an error.
-   */
-  function fileDiscussThread(speakerId: string) {
-    const entry = read.queue.find((candidate) => candidate.id === read.room.currentEntryId);
-    if (identity?.kind !== 'account' || identity.id !== speakerId || read.room.chatOnDiscuss === false) return;
-    if (entry === undefined || typeof entry.webRef !== 'string' || entry.webRef.length === 0) return;
-    const anchor = webAnchor({ id: entry.webRef, title: entry.link?.title ?? entry.webRef });
-    if (forum.threadForAnchor(anchor) !== undefined) return;
-    void forum.createThread({ title: autoThreadTitle(anchor), body: AUTO_FILED_BODY, anchor }).catch(() => undefined);
-  }
-
-  async function send(body: string, speaker: { id: string; label: string; named: boolean } | null = identity) {
-    if (body.trim().length === 0) return false;
-    if (speaker === null || !speaker.named) {
-      keepGuestReturn(read.room.id, body);
-      setAsking(true);
-      return false;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const message = await repository.sendMessage({
-        roomId: read.room.id,
-        queueEntryId: read.room.currentEntryId,
-        mediaItemId: item?.id ?? null,
-        author: { id: speaker.id, label: speaker.label },
-        body,
-        mediaSeconds: videoRef.current?.currentTime ?? 0,
-      });
-      // An outside picture you sent shows for you at once, as one you pasted into a queue does (`outside-pictures.ts`).
-      const picture = chatPicture(body, false);
-      if (picture !== null && picture.outside) noteAddedHere(picture.url);
-      applyLocalChange(read.room.id, { kind: 'message', message });
-      fileDiscussThread(speaker.id);
-      return true;
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'THE MESSAGE WAS NOT SENT.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className={ROOM_SIDE_BODY}>
@@ -3525,7 +3561,7 @@ function ChatPanel({
   );
 }
 
-type ShelfTab = 'emote' | ImageSearchKind;
+export type ShelfTab = 'emote' | ImageSearchKind;
 
 const SHELF_TABS: { tab: ShelfTab; label: string }[] = [
   { tab: 'emote', label: 'EMOTES' },
@@ -3539,7 +3575,7 @@ const SHELF_TABS: { tab: ShelfTab; label: string }[] = [
  * (images) through the server (`/api/watch/images`). A picked picture is sent at once as its link, which every
  * chat line that is one picture link draws as the picture (lib/watch/chat-images.ts).
  */
-function ChatShelf({
+export function ChatShelf({
   tab,
   onTab,
   emotesOnly,
@@ -3696,7 +3732,7 @@ function messageAuthor(message: WatchMessage) {
  * chat (`roomId`), any other picture address is drawn as a picture too (ROOMSYNC: "rather than sending the text of the
  * url"), by the queue's own rules for an outside picture: covered with SHOW unless this viewer said otherwise.
  */
-function MessageBody({ message, roomId = null, viewerGuest = true }: { message: WatchMessage; roomId?: string | null; viewerGuest?: boolean }) {
+export function MessageBody({ message, roomId = null, viewerGuest = true }: { message: WatchMessage; roomId?: string | null; viewerGuest?: boolean }) {
   const body = message.body;
   // Pictures are for accounts (SPEC-guests.md). The database writes a guest's name, so a guest's line always says so, however it is spelled.
   const guest = isGuestLabel(message.authorLabel);
@@ -3878,7 +3914,7 @@ function OfficialEmbedStage({
 
   // What this player does and doesn't share is said once in the chat (`notInStepNote`), never over or under the picture (Luke, 2026-11-08).
   return (
-    <div className={`flex flex-col ${fit}`} style={shaped ? (stageStyle(WIDE) as CSSProperties) : undefined} data-backdrop-solid={shaped ? '' : undefined}>
+    <div className={`flex flex-col ${fit} ${shaped ? 'stage-guessed' : ''}`} style={shaped ? (stageStyle(WIDE) as CSSProperties) : undefined} data-backdrop-solid={shaped ? '' : undefined}>
       <iframe
         ref={frameRef}
         src={url}

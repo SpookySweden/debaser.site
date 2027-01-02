@@ -1,4 +1,5 @@
 import { HOME } from './home-switch';
+import { lineWord } from './through-switch';
 import { actAt, ACTS, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
 import { drawnFrom } from './drawing-in';
@@ -53,6 +54,14 @@ export function strip(value: number | null, cells = STRIP_CELLS): string {
   return '■'.repeat(lit) + '·'.repeat(cells - lit);
 }
 
+/** ENTROPY's own bar, as long as `strip`'s, in two shades: `■` for what is hidden in the dark, `□` for what is only spent, `■■□··`. */
+export function entropyStrip(value: number | null, hidden: number | null, cells = STRIP_CELLS): string {
+  if (value === null || hidden === null) return strip(value, cells);
+  const lit = Math.min(cells, Math.max(0, Math.round((value / 100) * cells)));
+  const dark = Math.min(lit, Math.max(0, Math.round((hidden / 100) * cells)));
+  return '■'.repeat(dark) + '□'.repeat(lit - dark) + '·'.repeat(cells - lit);
+}
+
 /** Minutes and seconds (hours too past the hour: CYCLE goes to 3 hours). */
 function clockOf(ms: number): string {
   const all = Math.max(0, Math.floor(ms / 1000));
@@ -91,12 +100,13 @@ export function readoutAt(
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
-    return { id, label, short, bar: other ? NO_MEASURE : strip(value), value };
+    const bar = id === 'entropy' ? entropyStrip(value, meters?.find((m) => m.id === 'hidden')?.value ?? null) : strip(value);
+    return { id, label, short, bar: other ? NO_MEASURE : bar, value };
   });
   const bars = strips.map((s) => `${s.short} ${s.bar}`);
   const last = bars[bars.length - 1];
   return {
-    title: `CYCLICAL OMEGA · CYCLE ${n} · ${actAt(f).name}`,
+    title: `CYCLICAL OMEGA · CYCLE ${n}${lineWord()} · ${actAt(f).name}`,
     clock,
     age,
     strips,
@@ -106,7 +116,7 @@ export function readoutAt(
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
             const pane = cycleAt(nowMs, minutes, inStep ? 0 : i / panes);
-            return `CYCLE ${pane.n} · ${actAt(pane.f).name}`;
+            return `CYCLE ${pane.n}${lineWord()} · ${actAt(pane.f).name}`;
           })
         : [],
   };

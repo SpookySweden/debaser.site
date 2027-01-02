@@ -2,6 +2,7 @@
 
 import { allActions, keyLabel, keyOf, type Action } from '../../lib/animate/actions';
 import { getEngine } from '../../lib/animate/engine';
+import { BROWSER_SAVED, serverWords } from '../../lib/animate/server-keeper';
 import { updateSettings, useStudio } from '../../lib/animate/store';
 import { AnimatePanelFrame } from './AnimatePanels';
 import { explain } from '../../lib/ui/explain';
@@ -126,6 +127,7 @@ const menuWords = (action: Action): [string, string] =>
 export default function AnimateMenu() {
   const name = useStudio((state) => state.project.name);
   const saveState = useStudio((state) => state.saveState);
+  const onServer = serverWords(useStudio((state) => state.serverState), useStudio((state) => state.serverKeptAt));
   const fileDirty = useStudio((state) => state.fileDirty);
   const zoomPercent = useStudio((state) => state.zoomPercent);
   const pixel = useStudio((state) => state.project.pixel !== undefined);
@@ -145,7 +147,8 @@ export default function AnimateMenu() {
           onChange={(event) => engine.tweak((project) => ({ ...project, name: event.target.value }))}
           className="frame w-56 max-w-full bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
         />
-        <span role="status">{saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : 'SAVING SOON'}</span>
+        <span role="status">{saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? BROWSER_SAVED : 'SAVING SOON'}</span>
+        {onServer !== '' && <span data-animate-menu-server>{onServer}</span>}
         <span>{pixel ? `SHEET ${zoomPercent / 100}X` : `SHEET ${zoomPercent}%`}</span>
         <span>{`INTERFACE ${Math.round(uiScale * 100)}%`}</span>
       </div>

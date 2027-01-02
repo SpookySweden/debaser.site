@@ -52,7 +52,7 @@ let put = 0;
 /** An engine at a stage, the law on (or off), this run's fault in it. */
 function at(stage, { on = true, root = K.ROOT } = {}) {
   const ways = stage === 'way', plants = PLANT === null || root !== K.ROOT ? [] : [PLANTS[PLANT].slice(0, 3)];
-  const me = K.place(root, stage, { ways, plants, before: (L) => { L(LAW).EVEN_WHEEL.on = on; /* (ONE BLACK HOLE off on both sides: what is held to main's pictures here is of another switch.) */ require('./no-hitch/kit.cjs').holesOff(L); } });
+  const me = K.place(root, stage, { ways, plants, before: (L) => { L(LAW).EVEN_WHEEL.on = on; /* (ONE BLACK HOLE off on both sides: what is held to main's pictures here is of another switch.) */ require('./no-hitch/kit.cjs').holesOff(L); /* (And so for the web's one grid.) */ if (!on) require('./no-hitch/kit.cjs').gridOff(L); } });
   put += plants.length;
   return me;
 }

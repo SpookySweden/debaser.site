@@ -20,7 +20,10 @@ import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
-import { BY_EDGE, massFrom } from './drawing-in';
+import { BY_EDGE, centreAt, massFrom } from './drawing-in';
+import { nearerAt, slidAt } from './ending';
+import { drawGreatDark, inGreatDark } from './ending-draw';
+import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
@@ -386,6 +389,8 @@ export type CyclicalState = {
 
 /** See `CyclicalState.root`. */
 export type Root = {
+  /** THE ONE CENTRE: the whole map, moved by nobody yet: it goes along as the resting view does (`slideView`). */
+  slides?: boolean;
   /** WHOLE draws its chart through it now, the map drawn out (`survey.ts`). */
   charted?: boolean;
   sandbox: Sandbox;
@@ -639,6 +644,7 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
   if (k === 1) {
     const was = followed(state, env);
     stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));
+    slideView(state);
     // (After the step: the spread of the moment it moved to.)
     if (was !== null) follow(state, was);
     floorCam(root, spreadOf(state));
@@ -810,7 +816,7 @@ const comeOf = (cycle: Cycle & HolePlaces, f: number, k: number): number => smoo
 export const grownOf = (cycle: Cycle & HolePlaces, f: number, k: number): number => heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n) * comeOf(cycle, f, k);
 /** The holes there are, the biggest first by what is drawn of them now: one just born takes no other's place among those that bend the sky. */
 /** Whether hole `k` is on the map now: born, and not gone into the dark. */
-const stands = (cycle: Cycle & HolePlaces, rails: RailState, k: number): boolean => rails.holeMass[k] > 0 && holeThere(cycle, rails.f, k) > 0;
+const stands = (cycle: Cycle & HolePlaces, rails: RailState, k: number): boolean => rails.holeMass[k] > 0 && holeThere(cycle, rails.f, k) > 0 && !inGreatDark(cycle, rails, k);
 function bornBySize(cycle: Cycle & HolePlaces, rails: RailState): number[] {
   const size = Array.from(rails.holeMass, (mass, k) => (mass > 0 ? mass * grownOf(cycle, rails.f, k) : 0));
   const born: number[] = [];
@@ -870,6 +876,19 @@ function layAllHeld(state: CyclicalState, pixels: Uint32Array, held: Held, givin
   }
   HELD.ink = null;
   c.n = 0;
+}
+/** THE ONE CENTRE: its dark, and what is left along it of the holes that went in. (What goes into it is laid with the web, under the holes, which bend it: `renderPane`.) */
+function drawTheEnding(state: CyclicalState, pixels: Uint32Array, w: number, h: number, low: View): void {
+  const { cycle, rails } = state;
+  if (centreAt(cycle, rails.f) === null) return;
+  const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  // (The whole map repeats its border rows, and there a hole's second copy gives way to the picture without holes, `Round`: the dark is on that one as well, or it would have bites out of it.)
+  const bare = state.root.round?.bare;
+  for (const on of bare !== undefined && bare.length === pixels.length ? [bare, pixels] : [pixels]) {
+    drawGreatDark(on, w, h, low, cycle, rails);
+    // (Outside the dark, and along it: laid after it, so that a swelling beside it hides none.)
+    paintRecords(on, w, h, low, cycle, rails, floor);
+  }
 }
 /** Hole `k` as it is seen: one with another, it stands where they stand together, and only the heaviest of them is asked for (null: not this one). */
 function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass: number } | null {
@@ -2040,9 +2059,10 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const pairs = pairsAt(state);
   const behinds = smudge === 0 ? behindHoles : null;
+  const banded = smudge === 0 ? BANDED : null;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     // (What the edge has taken is there a moment longer, a dotted stroke.)
-    if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip || (atHoles !== null && atHoles[i] === 1)) continue;
+    if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip || (atHoles !== null && atHoles[i] === 1) || (banded !== null && banded[i] === 1)) continue;
     let fx = rails.matterX[i] * s - ox;
     let fy = rails.matterY[i] * s - oy;
     // GALAXIES MEET: where the pass has it; the lighter one, once the two are one, not at all.
@@ -2125,9 +2145,13 @@ export const topInk = (state: CyclicalState): number => mix(state.matterLut[(POT
 /** THE DRAWING IN (`rim-look.ts`): how galaxy `i` stands as the edge of the dark comes for it, and an ink of its with the light it has then. */
 const RIM_NOW: { of: Cycle | null; f: number; band: Band | null } = { of: null, f: -1, band: null };
 function bandNow({ cycle, rails }: CyclicalState): Band | null {
+  // (THE ONE CENTRE has a way in of its own while every galaxy is a cell: `ending-band.ts`.)
+  if (BY_CELLS.is && centreAt(cycle, rails.f) !== null) return null;
   if (RIM_NOW.of !== cycle || RIM_NOW.f !== rails.f) Object.assign(RIM_NOW, { of: cycle, f: rails.f, band: bandAt(cycle, rails.f) });
   return RIM_NOW.band;
 }
+/** Whether the pane being drawn shows every galaxy as one cell. */
+const BY_CELLS = { is: false };
 export const goingNow = (state: CyclicalState, i: number): Going => goingOf(state.cycle, bandNow(state), i, state.rails.f);
 const dimmed = (state: CyclicalState, ink: number, going: Going): number => (going.light === 1 ? ink : mix(state.ground === 0 ? pixel(0, 0, 0) : state.ground, ink, going.light));
 /** UV1b: the frame's moment, and whether the sparkle is held still; and the last blue ones of the cycle being drawn (`of`), or null. */
@@ -2611,6 +2635,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     HELD.crowd.n = 0;
   }
   const held = holding;
+  BY_CELLS.is = view.z < ZOOM.smudgeFrom;
+  gatherBand(cycle, rails);
   try {
     drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   } finally {
@@ -2618,6 +2644,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     atHoles = null;
     holding = null;
   }
+  if (BY_CELLS.is && BANDED !== null) paintBand(pixels, w, h, view, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground, (i) => inkOf(state, i, null));
   if (holes !== null && held === null) for (const { i, part } of giving) {
     let [x, y] = [rails.matterX[i] * view.s - view.ox, rails.matterY[i] * view.s - view.oy];
     if (view.free) [x, y] = [fold(x, view.ws), fold(y, view.hs)];
@@ -2649,6 +2676,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
     pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
+    drawTheEnding(state, pixels, w, h, low);
     if (SEEING.layer !== 'weight') return;
     weighLight(pixels, w, palette, state.ground);
     return;
@@ -2713,6 +2741,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
+  drawTheEnding(state, pixels, w, h, low);
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main && !dropsHidden) {
     const real = CYCLICAL_CLOCK.now();
@@ -2817,12 +2846,20 @@ function whereReadings(state: CyclicalState): Reading[] {
   return out;
 }
 
+/** How much of all matter nothing can be seen of any more, 0 to 1: inside a hole or behind the edge. (The rest of ENTROPY is only burned out.) */
+function hiddenShare(inside: Uint8Array): number {
+  let n = 0;
+  for (let i = 0; i < inside.length; i += 1) n += inside[i];
+  return inside.length === 0 ? 0 : n / inside.length;
+}
+
 export function cyclicalMeters(state: CyclicalState): Reading[] {
   const rails = state.rails;
   return [
     { id: 'entropy', label: 'ENTROPY', value: Math.round(rails.entropy * 100), most: 100 },
     { id: 'potential', label: 'POTENTIAL', value: Math.round(rails.potentialLeft * 100), most: 100 },
     { id: 'friction', label: 'FRICTION', value: Math.round(rails.frictionNow * 100), most: 100 },
+    { id: 'hidden', label: 'HIDDEN', value: Math.round(hiddenShare(rails.matterIn) * 100), most: 100, quiet: true },
     { id: 'cycle', label: 'CYCLE', value: state.n, most: Math.max(1, state.n) },
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
@@ -3003,6 +3040,43 @@ export function follow(state: CyclicalState, was: Followed): void {
   root.camTo = moved(root.camTo);
 }
 
+/** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
+const SLID = new WeakMap<Root, number>();
+/** A camera on its way to (`x`, `y`): there at once, or an eighth of the way. */
+function slidTo(cam: Cam, x: number, y: number, now: boolean): Cam {
+  const dx = nearOn(x - cam.x, W);
+  const dy = nearOn(y - cam.y, H);
+  const part = now || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
+  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
+}
+function slideView({ root, cycle, rails }: CyclicalState): void {
+  const centre = centreAt(cycle, rails.f);
+  if (centre === null && !SLID.has(root)) return;
+  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? openCam(mapSpread(cycle.n, rails.f)).z) * 1.004) return;
+  if (centre === null) {
+    SLID.delete(root);
+    // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
+    const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
+    const z = root.slides === true ? root.camTo.z : openCam(mapSpread(cycle.n, rails.f)).z;
+    root.cam = { ...root.cam, x, y: HOME_CAM.y, z };
+    root.camTo = { ...root.camTo, x, y: HOME_CAM.y, z };
+    return;
+  }
+  // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
+  const by = slidAt(rails.f, centre.x, centre.y, root.slides === true);
+  const fresh = !SLID.has(root);
+  const open = openCam(mapSpread(cycle.n, rails.f)).z;
+  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? open) * 0.996;
+  const z = rests ? open * nearerAt(rails.f) : open;
+  SLID.set(root, z);
+  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
+  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
+  if (rests) {
+    root.cam.z = z;
+    root.camTo.z = z;
+  }
+}
+
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
 function floorCam(root: Root, k: number): void {
   const least = 1 / k;
@@ -3019,6 +3093,7 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
   root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
   root.roamed = true;
+  root.slides = false;
 }
 
 /**

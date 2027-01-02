@@ -345,7 +345,7 @@ check('/media goes on only when the phone screen honours every word of its addre
   assert.equal(ask('/media', { search: '?home=youtube' }), '/m/media?home=youtube');
   assert.equal(ask('/media', { search: '?home=YouTube' }), '/m/media?home=YouTube');
   // Words that open something the phone does not draw yet: the desktop page, whoever asks.
-  for (const search of ['?watch=new&media=m1', '?q=x&watch=abc&join=s1', '?art=1', '?home=other', '?home=', '?list=recommended', '?list=discover', '?music=vanity', '?room=r1', '?join=r1', '?history=1', '?media=m1', '?new=1', '?prelive=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop', '?letter=l1&layout=desktop']) {
+  for (const search of ['?watch=new&media=m1', '?art=1', '?home=other', '?home=', '?list=recommended', '?list=discover', '?music=vanity', '?room=r1', '?join=', '?history=1', '?media=m1', '?new=1', '?prelive=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop', '?letter=l1&layout=desktop']) {
     assert.equal(ask('/media', { search }), null, search);
     assert.equal(ask('/media', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
@@ -354,7 +354,7 @@ check('/media goes on only when the phone screen honours every word of its addre
 check('/stream goes on only plain or on its ROOMS tab (step 6); every other tab and a window the phone lacks stays on the desktop', () => {
   assert.equal(ask('/stream'), '/m/stream');
   assert.equal(ask('/stream', { search: '?tab=live' }), '/m/stream?tab=live');
-  for (const search of ['?tab=canvases', '?tab=about', '?tab=', '?join=r1', '?watch=abc&join=s1', '?room=r1', '?tab=live&join=r1', '?music=vanity', '?layout=desktop']) {
+  for (const search of ['?tab=canvases', '?tab=about', '?tab=', '?join=', '?room=r1', '?music=vanity', '?layout=desktop']) {
     assert.equal(ask('/stream', { search }), null, search);
     assert.equal(ask('/stream', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
@@ -370,7 +370,7 @@ check('/forum goes on as the board (its four tabs, tags, all six sorts; steps 8a
   for (const search of ['?view=gallery', '?view=streams', '?view=activity', '?sort=replies', '?sort=title', '?sort=tags', '?view=gallery&tags=lore&sort=replies', '?view=activity&sort=top&t=week']) {
     assert.equal(ask('/forum', { search }), `/m/forum${search}`, search);
   }
-  for (const search of ['?music=vanity', '?history=1', '?watch=new&media=m1', '?watch=abc&join=s1', '?view=wall', '?view=', '?sort=random', '?view=gallery&x=1', '?tags=lore&x=1', '?layout=desktop', '?invite=i&layout=desktop']) {
+  for (const search of ['?music=vanity', '?history=1', '?watch=new&media=m1', '?join=', '?view=wall', '?view=', '?sort=random', '?view=gallery&x=1', '?tags=lore&x=1', '?layout=desktop', '?invite=i&layout=desktop']) {
     assert.equal(ask('/forum', { search }), null, search);
     assert.equal(ask('/forum', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
@@ -391,6 +391,12 @@ check('a window opened from an address goes to its own phone screen, from any fo
     ['?challenge=u1', '/m/arcade?challenge=u1&game=tic-tac-toe'],
     ['?watch=r1', '/m/room/r1'],
     ['?watch=a%20b', '/m/room/a%20b'],
+    // A room's own link (2027-01-02), whatever other window word stands beside it: the room is never lost to the other.
+    ['?join=s1', '/m/room/join?join=s1'],
+    ['?watch=r1&join=s1', '/m/room/join?join=s1'],
+    ['?join=s1&letter=l1', '/m/room/join?join=s1'],
+    ['?invite=i1&join=s1&utm_source=x', '/m/room/join?join=s1'],
+    ['?join=a%26b', '/m/room/join?join=a%26b'],
     ['?music=1', '/m/music?tab=mine'],
     ['?music=mine', '/m/music?tab=mine'],
     ['?queues=1', '/m/music?tab=queue'],
@@ -410,11 +416,11 @@ check('a window opened from an address goes to its own phone screen, from any fo
       assert.equal(ask(pathname, { search: `${search}&layout=desktop` }), null, `${pathname}${search}: one visit on the desktop`);
     }
   }
-  // A room not on yet, a private room's link and VANITY are not on the phone: the page's own rule decides (/forum keeps
+  // A room not on yet and VANITY are not on the phone: the page's own rule decides (/forum keeps
   // the desktop board, as before).
-  for (const search of ['?watch=new&media=m1', '?watch=r1&join=s1', '?music=vanity']) assert.equal(ask('/forum', { search }), null, search);
+  for (const search of ['?watch=new&media=m1', '?music=vanity']) assert.equal(ask('/forum', { search }), null, search);
   // ...and with another window word beside them (code review, 2026-12-06): the room is never lost to the other window.
-  for (const search of ['?watch=r1&join=s1&search=1', '?watch=new&media=m1&music=1', '?join=s1&letter=l1', '?invite=i1&join=s1']) assert.equal(ask('/forum', { search }), null, search);
+  for (const search of ['?watch=new&media=m1&music=1']) assert.equal(ask('/forum', { search }), null, search);
   // Already on the phone, or not a page: left alone.
   assert.equal(ask('/m/forum', { search: '?letter=l1', choice: 'phone' }), null, '/m/forum?letter=l1');
   assert.equal(ask('/api/x', { search: '?letter=l1', choice: 'phone' }), null, '/api/x?letter=l1');

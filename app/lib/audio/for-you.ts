@@ -12,7 +12,8 @@ import type { VanitySong, VanityTrack } from './vanity';
  *   - barred songs are never picked, in any row;
  *   - the faces are the people adding most to a pick, at most three, then `+n`;
  *   - the "why this?" line names the kind of closeness that weighed most for that pick;
- *   - the reader is never one of their own faces.
+ *   - the reader is never one of their own faces;
+ *   - a project that owns folders of the archive (`projects/folders.ts`) is picked like an artist, by the folder its songs are FILED in.
  */
 
 export type Reason = 'replies' | 'messages' | 'together' | 'visits';
@@ -41,6 +42,8 @@ export type ForYou<T extends VanityTrack = VanityTrack> = {
   songs: Pick<T>[];
   artists: Pick<T>[];
   albums: Pick<T>[];
+  /** Projects of the site that own folders of the archive. */
+  projects: Pick<T>[];
   onRepeat: VanitySong<T>[];
   orbits: Orbit<T>[];
   /** Every song with a score, best first: what PLAY FOR YOU draws from (never a barred song). */
@@ -139,6 +142,8 @@ export function forYou<T extends VanityTrack>(input: {
   mine: ReadonlyMap<string, number>;
   barred: ReadonlySet<string>;
   selfId: string | null;
+  /** The project that owns a folder, or null; without it there are no projects. */
+  projectOf?: (folderPath: string | null | undefined) => { id: string; title: string } | null;
 }): ForYou<T> {
   const { mine, barred, selfId } = input;
   const songs = input.songs.filter((song) => !barred.has(song.track.src));
@@ -179,6 +184,12 @@ export function forYou<T extends VanityTrack>(input: {
     (song) => [song.album ?? '', song.artist],
   );
 
+  const projectOf = input.projectOf ?? (() => null);
+  const projects = grouped(
+    (song) => projectOf(song.track.folderPath)?.id ?? null,
+    (song) => [projectOf(song.track.folderPath)?.title ?? '', ''],
+  );
+
   const onRepeat = songs
     .filter((song) => (mine.get(song.track.src) ?? 0) >= REPEAT_FROM)
     .sort((a, b) => (mine.get(b.track.src) ?? 0) - (mine.get(a.track.src) ?? 0) || a.track.title.localeCompare(b.track.title))
@@ -202,11 +213,11 @@ export function forYou<T extends VanityTrack>(input: {
         .map((entry) => entry.song),
     }));
 
-  return { songs: songPicks, artists, albums, onRepeat, orbits, pool };
+  return { songs: songPicks, artists, albums, projects, onRepeat, orbits, pool };
 }
 
 export function isEmpty(picks: ForYou): boolean {
-  return picks.songs.length + picks.artists.length + picks.albums.length + picks.onRepeat.length + picks.orbits.length === 0;
+  return picks.songs.length + picks.artists.length + picks.albums.length + picks.projects.length + picks.onRepeat.length + picks.orbits.length === 0;
 }
 
 /**

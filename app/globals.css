@@ -463,6 +463,11 @@ html[data-omega-show] .cyclical-label {
   user-select: none;
 }
 
+/* THE WHOLE (`OmegaWhole.tsx`): past the map the line about the map, along the top, is out of sight. */
+html[data-omega-whole] .backdrop-canvas ~ p {
+  visibility: hidden;
+}
+
 .cyclical-ruler-tick {
   position: absolute;
   right: 0;
@@ -1148,6 +1153,15 @@ html[data-sandbox] .home-arrival {
   width: calc(var(--stage-wide) * var(--stage-grow-x, 1));
   height: calc(var(--stage-wide) / var(--stage-ratio) * var(--stage-grow-y, 1));
   clip-path: inset(var(--stage-trim-y, 0%) var(--stage-trim-x, 0%));
+}
+
+/* Another site's player is taken to be 16:9 only by guess. Where the box is just a little wider than that (our bar under it
+   is what makes it so), the player has the whole width: no strips at the sides, and a wider film is drawn larger by it. */
+@container (min-aspect-ratio: 16/9) and (max-aspect-ratio: 19/10) {
+  .stage-fit.stage-guessed {
+    width: 100%;
+    height: 100%;
+  }
 }
 
 /* A fish: put in place by the loop, out of sight until it has been. */
