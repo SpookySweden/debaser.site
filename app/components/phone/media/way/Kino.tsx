@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Decades from './Decades';
 import GoOn from './GoOn';
 import Pic from './Pic';
@@ -17,7 +17,7 @@ const KINDS: Readonly<Record<Part, string>> = { movies: 'Films', shows: 'Series'
 
 /** Films and series: covers one flips through, then each with its name, its facts and what it is about. Any touch plays. */
 export default function Kino({ today, word, setWord, play }: { today: number; word: string | null; setWord: (word: string | null) => void; play: Play }) {
-  const [part, setPart] = useState<Part>('movies');
+  const [part, setPart] = useHeld<Part>('kino:part', 'movies');
   const [years, setYears] = useHeld('kino:years', false);
   const list = useList(`kino:${part}`, (page, signal) => askFilms(part, '', page, signal), true);
   const things = useSteady(`kino:${part}`, list.things, false);

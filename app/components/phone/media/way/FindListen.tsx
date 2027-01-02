@@ -40,6 +40,7 @@ export default function FindListen({ part, today, hearing, play, onPressed }: { 
   const busy = coming || list.busy || (part === 'music' && sieve === 'all' && clips.busy);
   const empty = part === 'music' ? (sieve === 'songs' || found.music.length > 0 ? found.music.length === 0 : videos.length === 0) : found[part].length === 0;
   const nothing = part === 'music' && sieve === 'videos' ? videos.length === 0 : empty;
+  const others = ORDER.filter((each) => each !== part && found[each].length > 0);
   return (
     <section className="way-find" aria-label="Find something to hear">
       <FindLine asked={ASKED[part]} typed={typed} onTyped={setTyped} />
@@ -48,7 +49,9 @@ export default function FindListen({ part, today, hearing, play, onPressed }: { 
         <p role="status" className="sr-only">
           {words === '' ? '' : busy ? 'Looking' : `${found[part].length + (part === 'music' ? videos.length : 0)} found`}
         </p>
-        {words === '' && !coming ? null : busy || nothing ? (
+        {words === '' && !coming ? null : !busy && nothing && list.failed === null && others.length > 0 ? (
+          <p className="way-find-not">Nothing in {NAMES[part].toLowerCase()}, but here:</p>
+        ) : busy || nothing ? (
           <Waiting busy={busy} failed={list.failed ?? `Nothing in ${NAMES[part].toLowerCase()} by “${words}”.`} again={list.again} />
         ) : part === 'music' ? (
           <SongsAndVideos sounds={found.music} videos={videos} sieve={sieve} today={today} hearing={hearing} play={play} />
@@ -62,7 +65,7 @@ export default function FindListen({ part, today, hearing, play, onPressed }: { 
         ) : null}
         {busy || words === ''
           ? null
-          : ORDER.filter((each) => each !== part && found[each].length > 0).map((each) => (
+          : others.map((each) => (
               <section key={each} aria-label={NAMES[each]}>
                 <h3>{NAMES[each]}</h3>
                 {rows(found[each].slice(0, FEW))}

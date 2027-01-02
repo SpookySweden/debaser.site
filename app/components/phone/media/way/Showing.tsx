@@ -1,29 +1,48 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { announceCardBox } from '../../../../lib/phone/media/video-dock';
 import { registerBox } from '../../../../lib/ui/floating-player';
-import { nextEpisode } from './kept';
+import { episodeBefore, nextEpisode } from './kept';
 import Pic from './Pic';
 import { playIdOf, PLAYERS, usePlaying, type Now } from './player';
+import Sideways, { noMore, type Aside, type Way } from './Sideways';
 import { factsOf, type Watch } from './things';
 
 /** So many episodes stand there at once: enough for most seasons, and a series of hundreds does not fill the page. */
 const EPISODES = 24;
 
+/** What is nearest to a thing in the list it stood in: the words they share, else who made it, else the list as it goes on. */
+function nearOf(thing: Watch, among: readonly Watch[]): Watch[] {
+  const at = among.findIndex((each) => each.id === thing.id);
+  const rest = [...among.slice(at + 1), ...among.slice(0, Math.max(0, at))].filter((each) => each.id !== thing.id);
+  const near = (other: Watch) => other.words.filter((word) => thing.words.includes(word)).length * 2 + (other.maker !== undefined && other.maker === thing.maker ? 3 : 0);
+  return rest.map((each, n) => ({ each, n, near: near(each) })).sort((a, b) => b.near - a.near || a.n - b.n).map((each) => each.each);
+}
+
 /**
  * A thing being watched: it runs at the top the moment it is touched, and under it stands what it is, which episode, and what is
  * like it. The list one came from lies untouched behind it.
  */
-export default function Showing({ now, near, today, onChange, onWord }: { now: Now; near: readonly Watch[]; today: number; onChange: (next: Now) => void; onWord: ((word: string) => void) | null }) {
+export default function Showing({ now, among, today, onChange, onWord }: { now: Now; /** The list it was touched in. */ among: readonly Watch[]; today: number; onChange: (next: Now) => void; onWord: ((word: string) => void) | null }) {
   const { thing } = now;
   const box = useRef<HTMLDivElement>(null);
   const id = playIdOf(now);
   const state = usePlaying(now);
   const film = thing.kind !== 'video' && thing.tmdb !== undefined;
+  const near = useMemo(() => nearOf(thing, among), [thing, among]);
   const [season, setSeason] = useState(now.season ?? 1);
   // The block of episodes one is in; EARLIER and LATER turn it.
   const [block, setBlock] = useState(() => Math.floor(((now.episode ?? 1) - 1) / EPISODES));
+  const under = useRef<HTMLDivElement>(null);
+  // (Another one, or another episode: its own season, and from its top.)
+  const [was, setWas] = useState(id);
+  if (was !== id) {
+    setWas(id);
+    setSeason(now.season ?? 1);
+    setBlock(Math.floor(((now.episode ?? 1) - 1) / EPISODES));
+  }
+  useLayoutEffect(() => under.current?.scrollTo({ top: 0, behavior: 'instant' }), [thing.id]);
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;
@@ -37,11 +56,21 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
   const seasons = thing.seasons ?? [];
   const episodes = seasons.find((each) => each.season === season)?.episodes ?? 0;
   const next = thing.kind === 'show' ? nextEpisode(thing, now.season, now.episode) : null;
+  /** Sideways: a series by its episodes, all else by the list it was touched in. */
+  const aim = (way: Way): Aside => {
+    if (thing.kind === 'show') {
+      const to = way === 1 ? next : episodeBefore(thing, now.season, now.episode);
+      return to === null ? noMore(way) : { name: `Season ${to.season}, episode ${to.episode}`, go: () => onChange({ ...now, ...to, from: 0 }) };
+    }
+    const at = among.findIndex((each) => each.id === thing.id);
+    const to = at < 0 ? among[0] : among[at + way];
+    return to === undefined ? noMore(way) : { name: to.title, go: () => onChange(firstOf(to, now.player)) };
+  };
 
   return (
     <section className="way-show" aria-label={`Watching ${thing.title}`}>
       <div ref={box} className="way-show-box" />
-      <div className="way-show-under">
+      <div ref={under} className="way-show-under">
         {/* (Its room is there from the start: what comes or goes here moves nothing.) */}
         <p className="way-show-says" role="status" data-stands={state === 'stands' || undefined}>
           {state === 'stands' ? 'Press ▶ in the picture.' : state === 'runs' ? '' : 'It is starting…'}
@@ -126,6 +155,7 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
           </>
         ) : null}
       </div>
+      <Sideways slides={under} within=".way-show" aim={aim} />
     </section>
   );
 }
