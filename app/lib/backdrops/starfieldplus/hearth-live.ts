@@ -1024,7 +1024,8 @@ function wayMapOf(look: Look, hold: boolean): Float32Array | null {
   const side = sideOf(map);
   if (formed === null && side === SIDE) return map;
   const { wayMap: has } = look;
-  const name = formName(formed);
+  // (Its size is no part of the sheet, which is always made whole: so by a size alone it is not made again.)
+  const name = formed === null ? '' : formName({ ...formed, form: { ...formed.form, size: 1 } });
   if (has !== null && has.of === map && (has.name === name || hold)) return has.map;
   let it = look.wayMaking;
   if (it === null || it.of !== map || it.name !== name) it = look.wayMaking = { of: map, name, formed, map: new Float32Array(SIDE * SIDE * MAPS), row: 0 };
