@@ -20,7 +20,7 @@ const PLANTS = {
   ahead: [KEPT, 'one.at <= now && ', '', '2'],
   many: [KEPT, '.slice(-KEPT.most)', '', '3'],
   twice: [KEPT, 'notes(now).filter((one) => one.size !== size)', 'notes(now)', '3'],
-  nonsense: [KEPT, 'if (!Array.isArray(list)) return [];', '', '4'],
+  nonsense: [KEPT, '    // (A browser that keeps nothing: judged at every visit, as before.)\n    return [];', '    throw new Error();', '4'],
   deaf: [DIVE, 'return tellDots(action === dotsTold(true));', 'return;', '5'],
   near: [DIVE, 'AUTO.dots ? MAP_DOTS : 1', '1', '5'],
 };
@@ -61,11 +61,12 @@ const claims = {
   },
   4() {
     fresh(); D.keepDots(2400, 1292, NOW); const key = [...box.keys()][0];
-    for (const text of ['{"size":"15x8","at":1}', '[null, 3, {"size": 4}]', 'not json', '7']) { box.set(key, text); assert.ok(!D.dotsKept(2400, 1292, NOW), `${text} is believed`); D.keepDots(2400, 1292, NOW); assert.ok(D.dotsKept(2400, 1292, NOW), `after ${text} nothing can be kept`); }
-    broken = true; assert.ok(!D.dotsKept(2400, 1292, NOW)); D.keepDots(2400, 1292, NOW); broken = false;
+    assert.doesNotThrow(() => D.dotsKept(1, 1, NOW)); for (const text of ['{"size":"15x8","at":1}', '[null, 3, {"size": 4}]', 'not json', '7']) { box.set(key, text); assert.ok(!D.dotsKept(2400, 1292, NOW), `${text} is believed`); D.keepDots(2400, 1292, NOW); assert.ok(D.dotsKept(2400, 1292, NOW), `after ${text} nothing can be kept`); }
+    broken = true; assert.doesNotThrow(() => { assert.ok(!D.dotsKept(2400, 1292, NOW)); D.keepDots(2400, 1292, NOW); }, 'a browser that keeps nothing throws'); broken = false;
     return 'nonsense and a locked browser: as if nothing were known';
   },
   5() {
+    delete globalThis.window;
     const N = own.lib('cyclical/auto-near.ts'), { dotsTold } = D, env = { w: 600, h: 323, pointer: null, solids: [], random: L.random(7), ground: 0 }, values = { ...own.values({ minutes: 10 }), detail: 'auto', cell: N.COMES };
     own.clock.now = own.moment(3950, 0.5, 10);
     const E = own.V.surveyEngine, state = E.init(env, values), says = () => E.meters(state, values, env).find((one) => one.id === N.AUTO_DOTS)?.value;
