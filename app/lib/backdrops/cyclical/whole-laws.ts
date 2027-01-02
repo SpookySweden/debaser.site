@@ -53,11 +53,19 @@ export function mixed(a: number, b: number): number {
 }
 /** A piece's own number: its place in the lattice, and its universe's. */
 export const keyOf = (x: number, y: number, z: number, n: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(n, 0x5bd1e995)) >>> 0;
-/** How far each next point of a thread's row steps along it, of 2 ** 32: the one that fills a line most evenly. */
-export const STRIDE = 0x9e3779b9;
+/**
+ * WHERE A THREAD'S POINTS LIE ALONG IT, of 2 ** 24: evenly, 2 ** `level` of them, and as one comes nearer the next ones halfway between, all coming in together by a fraction. None ever moves: who is there at one level is there at every finer one. So they lie in order, and
+ * the card can leave out the stretches nobody sees. `begins`: the thread's own number in this piece; `i`: under 2 ** level those that are there, from there on the ones that come in.
+ */
+export const levelOfRow = (many: number): number => 31 - Math.clz32(Math.max(1, Math.floor(many)));
+export function alongOf(begins: number, i: number, level: number): number {
+  const step = 24 - level;
+  const comes = i >>> level;
+  return (((i & ((1 << level) - 1)) << step) | (((begins >>> 8) + (comes > 0 ? 1 << (step - 1) : 0)) & ((1 << step) - 1))) >>> 0;
+}
 /** What is asked of `mixed`. For a piece: 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old, and three more (`whole-lives.ts`). For a column of them and a thread of it: its number, its two places in the column,
- * its greatness. For a piece and a way and a thread: where its row begins; and from `own` on, two to a point: where that lies while there is no thread. */
-export const ASKS = { part: 3, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, own: 20000, points: 8192 } as const;
+ * its greatness. For a piece and a way and a thread: where its row begins. And for a point of it, by its place along: where it lies while there is no thread; from `long` on, how far the dark draws it long. */
+export const ASKS = { part: 3, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, /** (beyond every place along a thread) */ long: 0x1000000 } as const;
 /** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (255: no piece is there.) */
 export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 255 : x, way === 1 ? 255 : y, way === 2 ? 255 : z, n + way);
 /** Of 2 ** 32, a share that both can count with exactly. */
@@ -93,7 +101,7 @@ export const pointsOf = (long: number, per: number, gap: number, away: number, f
 export const toldAt = (g: number, gap: number): number => ease((Math.log2(g * gap) - LAW.told) / LAW.telling);
 /** How many of a column's threads have room on the picture, a broken number: by who lies beside, before and behind them. `root`: TABLES.root of how thick matter lies; `drawn`: how far the thread is drawn out there, against its first length. */
 export const roomFor = (root: number, g: number, away: number, drawn: number, gap: number): number => (g * gap * gap * Math.min(3, Math.max(0.3, drawn))) / (3 * LAW.stand * away * root);
-/** How many points a thread has in one piece. `few`: of the piece's points its share, while nothing is told apart; `run`: its length there in cells. */
+/** How many points a thread has in one piece, a broken number. `few`: of the piece's points its share, while nothing is told apart; `run`: its length there in cells. */
 export const rowOf = (few: number, run: number, told: number): number => Math.max(0.02, Math.min(LAW.row, few + (Math.max(1, run / LAW.step) - few) * told));
 /** Where between the four dots along it a thread lies at `x`, and which way it goes: straight while nobody can tell, and a smooth bend as one comes nearer. */
 export function bendOf(x: number, told: number): readonly [number, number, number, number, number, number, number, number] {
