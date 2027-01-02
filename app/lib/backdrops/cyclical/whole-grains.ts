@@ -71,7 +71,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   const scale = per * far;
   const mass = massOf(gap);
   const own = new Float32Array(8 * 5);
-  const corner = (X: number, Y: number, Z: number, c: number): number => (((Z + (c >> 2)) % side) * side + ((Y + ((c >> 1) & 1)) % side)) * side + ((X + (c & 1)) % side);
+  const corner = (X: number, Y: number, Z: number, c: number): number => (((Z + (c >> 2) + side) % side) * side + ((Y + ((c >> 1) & 1) + side) % side)) * side + ((X + (c & 1) + side) % side);
   const q = new Float32Array(5);
   const goes = new Float32Array(3);
   const four = new Int32Array(16);
@@ -160,18 +160,16 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let way = 0; way < 3; way += 1) {
       const column = columnOf(X, Y, Z, n, way);
       const mine = keyOf(X, Y, Z, n + way);
-      const [along, across, up] = [ways[1 << way], ways[1 << ((way + 1) % 3)], ways[1 << ((way + 2) % 3)]];
-      const at = [X, Y, Z][way];
       for (let s = 0; s < Math.min(LAW.threads, Math.max(1, most)); s += 1) {
         const rank = s + shareOf(mixed(column, ASKS.rank + s));
         if (wholly && most < rank) break;
         const [p, r] = [shareOf(mixed(column, ASKS.across + s)), shareOf(mixed(column, ASKS.along + s))];
-        // Its sixteen dots: four to each of four steps along it. (At the body's end, or where a dot is missing: the nearest there is.)
-        for (let j = 0; j < 4; j += 1) {
-          const to = first + (j - 1) * along;
-          const there = at + j - 1 >= 0 && at + j - 1 < side && which[to] >= 0 && which[to + across] >= 0 && which[to + up] >= 0 && which[to + across + up] >= 0;
-          const from = there ? to : first + (j < 2 ? 0 : along);
-          for (let c = 0; c < 4; c += 1) four[j * 4 + c] = which[from + (c & 1 ? across : 0) + (c & 2 ? up : 0)] * 5;
+        // Its sixteen dots: four to each of four steps along it, round the box. (Where it is torn by that, far from what one looks at, or a dot is missing: the nearest there is.)
+        for (let j = 0; j < 4; j += 1) for (let c = 0; c < 4; c += 1) {
+          const dot = (step: number): number => which[corner(X + (way === 0 ? step : 0), Y + (way === 1 ? step : 0), Z + (way === 2 ? step : 0), ((c & 1) << ((way + 1) % 3)) | ((c >> 1) << ((way + 2) % 3)))] * 5;
+          const inner = dot(j < 2 ? 0 : 1);
+          const its = dot(j - 1);
+          four[j * 4 + c] = its >= 0 && Math.hypot(now[its] - now[inner], now[its + 1] - now[inner + 1], now[its + 2] - now[inner + 2]) <= LAW.torn ? its : inner;
         }
         const ends = [1, 2].map((j) => [0, 1, 2].map((k) => now[four[j * 4] + k] * (1 - p) * (1 - r) + now[four[j * 4 + 1] + k] * p * (1 - r) + now[four[j * 4 + 2] + k] * (1 - p) * r + now[four[j * 4 + 3] + k] * p * r));
         const many = rowOf(few, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]) * g0, told);

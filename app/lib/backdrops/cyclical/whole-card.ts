@@ -3,6 +3,7 @@ import { betweenOf, type GrainAsk } from './whole-grains';
 import { BAYER, DOTS, DOUBLINGS, FINE, inksAt, LEVELS, LITS, NEARS, SCALE, shadesAt, STEP, WARM } from './whole-ink';
 import { ALL, ASKS, EACH, ease, LAW, massOf, STRIDE, TABLES, tablesOf } from './whole-laws';
 import type { Matter } from './whole-matter';
+import { BODY } from './whole-points';
 import type { Sheet } from './whole-paint';
 
 /**
@@ -22,7 +23,7 @@ const TOGETHER = 64 / PART;
 export const CELL = 12;
 
 const HEAD = `
-struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, late: f32, s1: u32, s2: u32 };
+struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, late: f32, gain: f32, spare: f32 };
 @group(0) @binding(0) var<uniform> u: U;
 fn clamp01(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn ease(x: f32) -> f32 { let t = clamp01(x); return t * t * (3.0 - 2.0 * t); }
@@ -38,7 +39,7 @@ fn hi(v: u32) -> f32 { return f32(i32(v) >> 16u); }
 @compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= u.count) { return; }
   let a = dots[u.k * u.count + i]; let b = dots[(u.k + 1u) * u.count + i]; let h = home[i];
-  let began = (vec3f(f32(h & 255u), f32((h >> 8u) & 255u), f32((h >> 16u) & 255u)) + 0.25) * u.gap - 1.0 - u.at;
+  let from0 = (vec3f(f32(h & 255u), f32((h >> 8u) & 255u), f32((h >> 16u) & 255u)) + 0.25) * u.gap - 1.0 - u.at; let began = from0 - 2.0 * floor(from0 * 0.5 + 0.5);
   let p = began + mix(vec3f(lo(a.x), hi(a.x), lo(a.y)), vec3f(lo(b.x), hi(b.x), lo(b.y)), u.f) * u.step;
   let Z = p.z * u.turn.x - p.x * u.turn.y; let ta = f32((a.y >> 16u) & 255u); let tb = f32((b.y >> 16u) & 255u);
   let e = vec3f(p.x * u.turn.x + p.z * u.turn.y, p.y * u.turn.z - Z * u.turn.w, u.far + Z * u.turn.z + p.y * u.turn.w);
@@ -57,14 +58,19 @@ struct Thread { mine: u32, begins: u32, s: u32, rank: f32, p: f32, r: f32, told:
 fn keyOf(c: vec3u, n: u32) -> u32 { return (c.x * 73856093u) ^ (c.y * 19349663u) ^ (c.z * 83492791u) ^ (n * 0x5bd1e995u); }
 fn cornerOf(piece: u32) -> vec3u { return vec3u(piece & 255u, (piece >> 8u) & 255u, (piece >> 16u) & 255u); }
 fn axis(way: u32) -> vec3i { return vec3i(select(0, 1, way == 0u), select(0, 1, way == 1u), select(0, 1, way == 2u)); }
-fn slotAt(v: vec3i) -> u32 { return which[u32((v.z * i32(u.side) + v.y) * i32(u.side) + v.x)]; }
+/* (the box closes on itself) */
+fn slotAt(v: vec3i) -> u32 { let s = i32(u.side); let w = (v + s) % s; return which[u32((w.z * s + w.y) * s + w.x)]; }
+/* how much of the piece there is: the round cut is ours, about what one looks at (thereOf), a byte */
+fn hereOf(piece: u32) -> f32 {
+  let d = (vec3f(cornerOf(piece)) + 0.75) * u.gap - 1.0 - u.at; let p = d - 2.0 * floor(d * 0.5 + 0.5); let uneven = ${f(BODY.waves)} * (sin(5.1 * p.x + 1.3) * sin(4.3 * p.y + 0.4) + sin(4.7 * p.z + 2.1) * sin(5.6 * p.x + 0.9));
+  return floor(255.0 * (1.0 - ease((length(p) + uneven - ${f(BODY.full)}) / ${f(BODY.none - BODY.full)})) + 0.5);
+}
 fn placeOf(d: vec4u) -> vec3f { return bitcast<vec3f>(d.xyz); }
 fn whatOf(d: vec4u) -> vec2f { return vec2f(f32(d.w >> 16u) / 128.0, f32(d.w & 255u)); }
-/* one of the sixteen; at the body's end, or where a dot is missing, the nearest there is */
+/* one of the sixteen, round the box; where it is torn by that, or a dot is missing, the nearest there is */
 fn sixteen(piece: u32, way: u32, slot: u32) {
-  let corner = vec3i(cornerOf(piece)); let along = axis(way); let across = axis((way + 1u) % 3u); let up = axis((way + 2u) % 3u); let j = i32(slot / 4u); let c = slot % 4u; var its = corner + along * (j - 1);
-  if (j == 0 || j == 3) { let at = dot(its, along); var whole = at >= 0 && at < i32(u.side); if (whole) { whole = max(max(slotAt(its), slotAt(its + across)), max(slotAt(its + up), slotAt(its + across + up))) != 0xffffffffu; } if (!whole) { its = corner + along * select(1, 0, j < 2); } }
-  let d = now[slotAt(its + across * i32(c & 1u) + up * i32(c >> 1u))]; D[b0 + slot] = placeOf(d); E[b0 + slot] = whatOf(d);
+  let corner = vec3i(cornerOf(piece)); let along = axis(way); let across = axis((way + 1u) % 3u); let up = axis((way + 2u) % 3u); let j = i32(slot / 4u); let c = slot % 4u; let side = corner + across * i32(c & 1u) + up * i32(c >> 1u);
+  var d = now[slotAt(side + along * select(1, 0, j < 2))]; if (j == 0 || j == 3) { let its = slotAt(side + along * (j - 1)); if (its != 0xffffffffu) { let outer = now[its]; if (distance(placeOf(outer), placeOf(d)) <= ${f(LAW.torn)}) { d = outer; } } } D[b0 + slot] = placeOf(d); E[b0 + slot] = whatOf(d);
 }
 fn toldAt(g: f32) -> f32 { return ease((log2(g * u.gap) - ${f(LAW.told)}) / ${f(LAW.telling)}); }
 fn roomFor(thick: u32, g: f32, away: f32, drawn: f32) -> f32 { return g * u.gap * u.gap * clamp(drawn, 0.3, 3.0) / (${f(3 * LAW.stand)} * away * T[${TABLES.root}u + thick]); }
@@ -77,7 +83,7 @@ fn threadOf(piece: u32, way: u32, s: u32) -> Thread {
   let column = columnOf(piece, way); let mine = keyOf(cornerOf(piece), u.n + way); let p = share(mixed(column, ${ASKS.across}u + s)); let r = share(mixed(column, ${ASKS.along}u + s)); let told = toldAt(g); let few = pointsOf(long, g, away) / 3.0;
   let run = distance(mix(mix(D[b0 + 8u], D[b0 + 9u], p), mix(D[b0 + 10u], D[b0 + 11u], p), r), mix(mix(D[b0 + 4u], D[b0 + 5u], p), mix(D[b0 + 6u], D[b0 + 7u], p), r)) * g;
   let many = clamp(few + (max(1.0, run / ${f(LAW.step)}) - few) * told, 0.02, ${f(LAW.row)}); let begins = mixed(mine, ${ASKS.luck}u + s);
-  return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins), u.mass * f32(piece >> 24u) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]));
+  return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins), u.mass * hereOf(piece) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]));
 }
 /* how much of a thing there is in the layer about the map's sheet */
 fn inLayer(q: vec3f) -> f32 { if (u.layer >= ${f(ALL)}) { return 1.0; } let z = u.zAt + ((q.z - u.far) * u.turn.z - q.y * u.turn.w) * u.turn.x + q.x * u.turn.y; return max(0.0, 1.0 - abs(z) / u.layer); }
@@ -118,7 +124,7 @@ fn galaxy(key: u32, m: u32) {
   atomicAdd(&cells[o + 4], u32(f32(ink & 255u) * lit + 0.5)); atomicAdd(&cells[o + 5], u32(f32((ink >> 8u) & 255u) * lit + 0.5)); atomicAdd(&cells[o + 6], u32(f32((ink >> 16u) & 255u) * lit + 0.5));
 }
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= arrayLength(&pieces)) { return; } let piece = pieces[id.x]; let corner = vec3i(cornerOf(piece)); var thin = 255.0;
+  if (id.x >= arrayLength(&pieces)) { return; } let piece = pieces[id.x]; let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0;
   for (var c = 0u; c < 8u; c++) { let d = now[slotAt(corner + vec3i(i32(c & 1u), i32((c >> 1u) & 1u), i32(c >> 2u)))]; P[c] = placeOf(d); Q[c] = whatOf(d); thin = min(thin, Q[c].x); }
   let long = max(max(distance(P[1], P[0]), distance(P[2], P[0])), max(distance(P[4], P[0]), distance(P[7], P[0]))); let middle = (P[0].z + P[7].z) * 0.5; let nearest = ${f(LAW.passed)} * u.far; if (long > ${f(LAW.torn)} || middle + long < nearest) { return; }
   let close = max(middle - long, nearest); let wide = long * u.scale / close; let g = u.scale / max(middle, nearest); let at = u.size * 0.5 + (P[0].xy + P[7].xy) * 0.5 * g;
@@ -131,12 +137,12 @@ fn galaxy(key: u32, m: u32) {
       if (wholly && most < rankOf(column, s)) { break; } let h = threadOf(piece, way, s); if (h.many < 1.0 && h.many <= h.luck) { continue; }
       let n = u32(ceil(max(1.0, h.many))); atomicAdd(&listed[1], n);
       if (n <= ${ATONCE}u) { if (!fetched && h.told > 0.0) { fetched = true; for (var k = 0u; k < 4u; k++) { sixteen(piece, way, k); sixteen(piece, way, 12u + k); } } for (var i = 0u; i < n; i++) { point(h, i); } }
-      else { let parts = (n + ${PART - 1}u) / ${PART}u; let first = atomicAdd(&listed[0], parts); for (var i = 0u; i < parts; i++) { if (first + i < ${LIST}u) { list[first + i] = vec2u(id.x | (way << 20u) | (s << 22u), i * ${PART}u); } } }
+      else { let parts = (n + ${PART - 1}u) / ${PART}u; let first = atomicAdd(&listed[0], parts); for (var i = 0u; i < parts; i++) { if (first + i < ${LIST}u) { list[first + i] = vec2u(id.x | (way << 21u) | (s << 23u), i * ${PART}u); } } }
     }
   }
   /* (a whole piece none of whose galaxies can stand clear: not asked one by one) */
   if (u.dots <= 0.0 || clear(u32(thin), u.scale / close, close) <= 0.0) { return; } let key = keyOf(vec3u(corner), u.n);
-  let mine = (u32(${f(EACH)} * u.mass) * (piece >> 24u) / 255u + (mixed(key, ${ASKS.part}u) & 0xffffu)) >> 16u; for (var m = 0u; m < mine; m++) { galaxy(key, m); }
+  let mine = (u32(${f(EACH)} * u.mass) * u32(here) / 255u + (mixed(key, ${ASKS.part}u) & 0xffffu)) >> 16u; for (var m = 0u; m < mine; m++) { galaxy(key, m); }
 }`;
 const ROOM = `
 @group(0) @binding(0) var<storage, read> listed: array<u32>; @group(0) @binding(1) var<storage, read_write> much: array<u32>;
@@ -146,9 +152,9 @@ const LAY = `${LAYS('workgroup', TOGETHER)}
 @group(0) @binding(7) var<storage, read> listed: array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(workgroup_id) id: vec3u, @builtin(local_invocation_index) k: u32) {
   let first = (id.y * 256u + id.x) * ${TOGETHER}u; let all = min(listed[0], ${LIST}u); let i = first + k / ${PART}u; b0 = (k / ${PART}u) * 16u;
-  if (i < all) { let its = list[i].x; sixteen(pieces[its & 0xfffffu], (its >> 20u) & 3u, k % 16u); }
+  if (i < all) { let its = list[i].x; sixteen(pieces[its & 0x1fffffu], (its >> 21u) & 3u, k % 16u); }
   workgroupBarrier();
-  if (i >= all) { return; } let its = list[i]; let h = threadOf(pieces[its.x & 0xfffffu], (its.x >> 20u) & 3u, its.x >> 22u); let n = its.y + k % ${PART}u; if (f32(n) < h.many) { point(h, n); }
+  if (i >= all) { return; } let its = list[i]; let h = threadOf(pieces[its.x & 0x1fffffu], (its.x >> 21u) & 3u, its.x >> 23u); let n = its.y + k % ${PART}u; if (f32(n) < h.many) { point(h, n); }
 }`;
 /** The map's own dots (`laySheet`). */
 const SHEET = `${HEAD}
@@ -170,7 +176,7 @@ fn byteOf(sum: u32, units: f32) -> i32 { return i32(min(255.0, f32(sum) * 256.0 
   let w = vec2i(u.size); let p = vec2i(id.xy); if (p.x >= w.x || p.y >= w.y) { return; } let n = p.y * w.x + p.x; let o = n * ${CELL}; let l = cells[o]; let ground = vec3u(u.ground); var c = ground;
   if (l > 0u) {
     /* (broken numbers: of 25 heavy cells the sum can be over 32 bits) */ var s = 0.0; for (var y = max(p.y - 2, 0); y <= min(p.y + 2, w.y - 1); y++) { for (var x = max(p.x - 2, 0); x <= min(p.x + 2, w.x - 1); x++) { s += f32(cells[(y * w.x + x) * ${CELL}]); } }
-    let units = f32(l); let own = level(units); let about = level(s * 0.04); let fine = clamp(((i32(T[own]) - i32(T[about])) * ${FINE}) >> 2u, 0, 4096);
+    let units = f32(l); let own = level(units * u.gain); let about = level(s * 0.04 * u.gain); let fine = clamp(((i32(T[own]) - i32(T[about])) * ${FINE}) >> 2u, 0, 4096);
     let part = min(4096, i32(T[own + 1u]) + ((i32(T[own + 2u]) * fine) >> 12u)); var B = BAYER; let shade = u32(T[${T.shades}u + u32(min(${SCALE.tones}, (part * ${SCALE.tones} + B[(p.y & 3) * 4 + (p.x & 3)]) >> 12u))]);
     let near = (byteOf(cells[o + 3], units) * ${NEARS - 1} + 127) / 255; let step = clamp((i32(T[own + 3u]) + ((${WARM.heat} * byteOf(cells[o + 1], units)) >> 8u) - ((${WARM.cold} * byteOf(cells[o + 2], units)) >> 8u) + 32) >> 6u, 0, 256);
     let ink = u32(T[${T.ink}u + u32(near * 257 + step)]); let own3 = (vec3u(ink & 255u, (ink >> 8u) & 255u, (ink >> 16u) & 255u) * shade) >> vec3u(8u); let bare = (255u - max(max(own3.x, own3.y), own3.z)) * 257u;
@@ -284,7 +290,7 @@ export class WholeCard {
     new Uint32Array(this.words).set([its.count, its.side, k, its.n], 16);
     new Float32Array(this.words, 80).set([...ask.ground, ask.noDots ? 0 : 1, ask.layer ?? ALL, light, at[2], ask.maps ?? 0]);
     new Uint32Array(this.words, 112).set([ask.sheet?.its.count ?? 0]);
-    new Float32Array(this.words, 116).set([ease((0.34 - ask.left) / 0.29)]);
+    new Float32Array(this.words, 116).set([ease((0.34 - ask.left) / 0.29), ask.gain ?? 1]);
     queue.writeBuffer(this.fixed.u, 0, new Uint8Array(this.words));
   }
   /** The map's own dots to the card, whenever it has been drawn anew. */
