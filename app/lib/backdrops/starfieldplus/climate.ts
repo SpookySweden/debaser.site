@@ -31,7 +31,7 @@ import { bodiesOf } from './layers';
 import { groundAt } from './closeup';
 import { planetFrame, turnBody, type Facing } from './turns';
 import { CLIMATE_FIRST, cloudsGiven, greatOf, skyShut, type Great } from './terrain/climate-first';
-import { beltsOf } from './terrain/biome';
+import { beltsOf, BIOME, biomeAt, isSea, isSeaIce, meansSteps } from './terrain/biome';
 import { isKept } from './terrain/kept';
 import { sample, worldSteps } from './terrain/planet';
 import { ONE_TIME, yearAt, yearShare } from './world-pace';
@@ -172,16 +172,25 @@ const LAND_WET = 0.3;
 /** Pieces of this work a step of the sky may do (each well under a millisecond). */
 const SEAS_A_STEP = 2;
 
-/** Whether a world's height at each cell of the grid lies under its sea, as the ball lays the grid (its first row at the north). */
+/**
+ * Where a world has open water, at each cell of the grid, as the ball lays the grid (its first row at the north). Asked of what the ball itself shows there (`biomeAt`), so there is one sea: what has dried up (THE SEAS THAT SHRINK) or lies under ice gives
+ * no more than land. (A world made by its causes gives little where it is cold by itself, `gives`: its frozen sea stays a sea here.)
+ */
 export function* seaSteps(body: Body, sun: { heat: number }): Generator<undefined, Known> {
   const world = yield* worldSteps(body, sun);
+  // (Its year's warmth, which what lies on it goes by: in pieces, not all at the first asking.)
+  if (world.hasSea) yield* meansSteps(world);
   const ground = new Float32Array(CELLS);
   for (let j = 0; j < LAT; j += 1) {
     for (let i = 0; i < LON; i += 1) {
       const lon = (i + 0.5) * D_LON;
-      ground[j * LON + i] = world.hasSea && sample(world, ROW_COS[j] * Math.cos(lon), -ROW_SIN[j], ROW_COS[j] * Math.sin(lon), SEA_FOOTPRINT, false) < 0 ? 1 : LAND_WET;
+      const [x, y, z] = [ROW_COS[j] * Math.cos(lon), -ROW_SIN[j], ROW_COS[j] * Math.sin(lon)];
+      const h = world.hasSea ? sample(world, x, y, z, SEA_FOOTPRINT, false) : 1;
+      const shows = h < 0 ? biomeAt(world, x, y, z, h, 0, 0.5, null, SEA_FOOTPRINT) : BIOME.ROCK;
+      ground[j * LON + i] = isSea(shows) && (world.first !== undefined || !isSeaIce(shows)) ? 1 : LAND_WET;
+      // (What the ball shows is dearer to ask than its height: a quarter of a row a piece.)
+      if ((i & 7) === 7) yield;
     }
-    if ((j & 1) === 1) yield;
   }
   const { first } = world;
   if (first === undefined) return CLIMATE_FIRST.winds ? { ground, belted: true } : { ground };

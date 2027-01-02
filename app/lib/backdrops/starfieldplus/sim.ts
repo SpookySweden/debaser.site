@@ -23,7 +23,7 @@ import { type StarState, num } from './state';
 import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
 import { practise } from './terrain';
-import { gasAhead } from './gas/live';
+import { gasAhead, goesIn } from './gas/live';
 import { SEEING } from '../seeing/layers';
 import { lensNow, lensOver, wholeFrom } from './hearth-lens';
 import { hearthSeen } from './hearth-live';
@@ -119,7 +119,8 @@ function* drawStars(state: StarState, values: Values, pixels: Uint32Array, palet
 function* drawStages(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv | undefined, seenIn: ReturnType<typeof lensNow>): Steps<void> {
   // (SOFT LANDING: the ground's drawing practised out of sight, on the way to a world: `terrain/globe.ts`.)
   const { visit } = state;
-  if (visit !== null && state.features.terrain) practise(state.terrain, palette, state.w, state.h, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
+  // (Not on the way INTO A GAS WORLD: it has no ground, and it has enough of its own to make ready. It stays to be done on the way to the next that has.)
+  if (visit !== null && state.features.terrain && !(visit.planet >= 0 && goesIn(state, visit.system, visit.planet))) practise(state.terrain, palette, state.w, state.h, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
   // (INTO A GAS WORLD: its air ordered as one sets off. Off, nothing.)
   gasAhead(state);
   const open = openFrame(state, values, pixels, palette, env);

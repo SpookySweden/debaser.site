@@ -54,10 +54,12 @@ export function dyedBy(look: GasLook, ink: Rgb): GasLook {
   const light = (c: Rgb): number => c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15, own = Math.max(1, light(ink)), lift = Math.min(1.5, Math.max(0.8, ((0.65 * own) / light(look.belt)) ** 0.35));
   const part = (c: Rgb, takes: number): Rgb => {
     const bright = Math.min(235, light(c) * lift), full = Math.max(ink[0], ink[1], ink[2]) * (bright / own), pale = full > 250 ? (250 - bright) / (full - bright) : 1;
-    return [0, 1, 2].map((n) => c[n] + (bright + ((ink[n] * bright) / own - bright) * pale - c[n]) * takes) as unknown as Rgb;
+    const at = (n: 0 | 1 | 2): number => c[n] + (bright + ((ink[n] * bright) / own - bright) * pale - c[n]) * takes;
+    // (Written out: made by `map` such a list was of one kind to the browser at first and of another later, and the drawer's quick code was thrown away for it.)
+    return [at(0), at(1), at(2)];
   };
   const out = { ...look } as { -readonly [K in keyof GasLook]: GasLook[K] };
-  for (const name of Object.keys(TAKES) as (keyof typeof TAKES)[]) if (look.kind !== 'hot' || name !== 'deep') out[name] = part(look[name], TAKES[name]);
+  for (const name of Object.keys(TAKES) as (keyof typeof TAKES)[]) out[name] = part(look[name], look.kind !== 'hot' || name !== 'deep' ? TAKES[name] : 0);
   return out;
 }
 
