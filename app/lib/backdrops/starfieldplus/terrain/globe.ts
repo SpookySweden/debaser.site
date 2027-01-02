@@ -27,6 +27,7 @@ import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BY_SUN } from './by-sun-switch';
 import { heatBySun, litBySun, whiteBySun } from './by-sun';
+import { type Eclipse, shade } from './eclipse';
 import { BELTS, BIOME, BIOMES, beltsOf, isSea, isSeaIce, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
@@ -479,6 +480,8 @@ export type GlobeView = {
   fovHalf?: number;
   /** GRAND part 6: its own sun's disc on the screen (cells), already drawn: it shows through the air by day. */
   sunDisc?: { x: number; y: number; r: number };
+  /** A TRUE ECLIPSE (eclipse.ts): its suns and what stands before them, where any shadow falls on this world now; none: no shadow does. */
+  eclipse?: Eclipse;
   /** SECOND SUNS: its other sun (`two.ts`): its light, and where it and any other stand in the picture, already drawn. None: a world of one sun. */
   second?: SecondSun;
   /** SECOND SUNS 4: what lights its night: its moons and whatever else is bright there, each where it is, up or not (`nightlight.ts`). */
@@ -2317,6 +2320,8 @@ export function dropDrawer(ts: TerrainState, key?: string): void {
 
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
+  const hidden = warming ? undefined : now.eclipse;
+  const sunBehind = hidden === undefined || now.camera === undefined ? null : pixels.slice();
   const frame = ts.frame;
   // (A WORLD FROM AFAR: with that key, whoever draws a world near says how it looks from afar.)
   if (LAND.hand !== null && !warming && LAND.hand.afar(w, now, pixels, width, height)) return { cells: 0, baked: 0, tiles: 0, wanted: 0, deepest: 0, near: false };
@@ -5941,6 +5946,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (two) twoRow(bj);
     if (darkens) darkRow(bj);
     if (evening) warmRow(bj);
+  }
+  // A TRUE ECLIPSE: the whole of it in what light the shadow leaves.
+  if (hidden !== undefined) {
+    const eyeAt = viaCam ? CE : Float64Array.of(0, 0, -(persp ? D : 1000), 1, 0, 0, 0, 1, 0, 0, 0, 1);
+    shade(pixels, hidden, {
+      cam: eyeAt, k: viaCam ? camK : persp ? kp : 1 / Math.sqrt(1000 * 1000 - 1), cx, cy, r, width, height, x0, y0, x1, y1, thick, airTop: reach - 1, skyIn, dusk, white, inks: [v.sun, ...(v.second?.suns ?? []).map((o) => o.ink)], behind: sunBehind,
+      ...(rayOn ? { skyline: (x: number): number => { const at = Math.min(GW - 2, Math.floor((x - x0) / SN)); const [a, b] = [raySky[at], raySky[at + 1]]; return (a === Infinity ? b : b === Infinity ? a : a + (b - a) * ((x - x0) / SN - at)) + y0; } } : {}),
+      ...(deck === null ? {} : { clouded: (x: number, y: number): boolean => sDeck[Math.round((y - y0) / SN) * GW + Math.round((x - x0) / SN)] >= DECK_LEAST }),
+    });
   }
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
   if (!warming) sendMore(wt, now.clock, frame);

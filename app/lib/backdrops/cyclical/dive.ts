@@ -89,6 +89,7 @@ import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { clickedTo, goIn, goingIn, wheelMeansGo } from './click-go';
 import { drawMeetMarks, inMeeting, lensOf, MEET, passOf, railsSeen, riding } from './pair-map';
+import { eclipseWorld } from './next-eclipse';
 import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, yearsAt } from './cosmology';
@@ -2880,6 +2881,9 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
   state.ghost = undefined;
   state.go = undefined;
   goLetGo(galaxy);
+  // (A TRUE ECLIPSE: into orbit round that world, as by its name in the list.)
+  const darkens = eclipseWorld(key);
+  if (darkens !== null) return goTo(galaxy, darkens.k, galaxyValues(state, values), darkens.p);
   const log = CRASHES_OF.get(galaxy);
   const rec = c.soon || log === undefined ? undefined : log.records.find((r) => `c${r.n}` === key);
   const ring = state.rewind;
