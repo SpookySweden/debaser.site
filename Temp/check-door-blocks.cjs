@@ -63,7 +63,7 @@ const ODD = [
   { id: 'room', kind: 'room', x: 0, y: 0, w: 12, h: 14 },
   { id: 'textbox-2', kind: 'textbox', x: 5, y: 41, w: 7, h: 12, text: { title: 'KEEP', words: 'these words' } },
 ];
-const PAGES = [DEFAULT_PROFILE_LAYOUT, ODD, ...Array.from({ length: 400 }, made)];
+const PAGES = [A.UNARRANGED, DEFAULT_PROFILE_LAYOUT, ODD, ...Array.from({ length: 400 }, made)];
 const ids = (layout) => readingOrder(layout).map((block) => block.id);
 const bodyIds = (layout) => A.underHead(layout).map((block) => block.id);
 const matter = (layout) => JSON.stringify([...layout].sort((a, b) => a.id.localeCompare(b.id)).map(({ x, y, ...rest }) => (void x, void y, rest)));
@@ -71,6 +71,11 @@ const holds = (layout, what) => { const said = checkLayout(layout); assert.ok(sa
 const headOf = (layout) => JSON.stringify(layout.filter((block) => A.HEAD.includes(block.kind)).sort((a, b) => a.id.localeCompare(b.id)));
 
 test('the pages to try are good ones to begin with', () => PAGES.forEach((page, n) => holds(page, `page ${n}`)));
+test('a page nobody arranged has every block the older one begins with, and no hole at its top', () => {
+  assert.deepEqual(A.UNARRANGED.map((block) => block.kind).sort(), DEFAULT_PROFILE_LAYOUT.map((block) => block.kind).sort());
+  const under = A.underHead(A.seated(A.UNARRANGED));
+  assert.deepEqual(under.filter((block) => block.y === 0).map((block) => block.kind), ['bio', 'comments']);
+});
 const SEATED = PAGES.map((page) => A.seated(page));
 test('seating a page under its head loses nothing, and keeps the order of the rest', () => {
   PAGES.forEach((page, n) => {

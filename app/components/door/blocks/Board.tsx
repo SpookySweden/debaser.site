@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { add, before, canAdd, put, resize, seated, sizeOf, step, takeOff, underHead } from '../../../lib/door/arrange';
+import { UNARRANGED, add, before, canAdd, put, resize, seated, sizeOf, step, takeOff, underHead } from '../../../lib/door/arrange';
 import type { Picture } from '../../../lib/door/try-store';
-import { DEFAULT_PROFILE_LAYOUT, layoutRows, withBoxWords, withFramePicture, withShowcasePicks, type ProfileBlockKind, type ProfileLayout, type ProfileLayoutBlock } from '../../../lib/profile/layout';
+import { layoutRows, withBoxWords, withFramePicture, withShowcasePicks, type ProfileBlockKind, type ProfileLayout, type ProfileLayoutBlock } from '../../../lib/profile/layout';
 import { explain } from '../../../lib/ui/explain';
 import DoorSheet from '../DoorSheet';
 import { dyeOf } from '../Face';
@@ -37,7 +37,7 @@ export type BoardProps = {
 };
 
 /** The page's own arrangement as this page draws it. */
-const drawn = (layout: ProfileLayout | null) => seated(layout ?? DEFAULT_PROFILE_LAYOUT);
+const drawn = (layout: ProfileLayout | null) => seated(layout ?? UNARRANGED);
 
 /**
  * The blocks under the head of a person's page. On one's own page a touch on a block chooses it: then it can be written in, carried,

@@ -12,6 +12,24 @@ export const HEAD: readonly ProfileBlockKind[] = ['name', 'picture', 'song'];
 export const isHead = (block: ProfileLayoutBlock): boolean => HEAD.includes(block.kind);
 const WIDE = PROFILE_GRID.columns;
 
+/**
+ * How a page stands here that nobody has arranged: every block the older page begins with, close together under the head, what people
+ * mostly have first. (The older page's own beginning leaves room beside its small picture and its song, which are not there here.)
+ */
+export const UNARRANGED: ProfileLayout = [
+  { id: 'name', kind: 'name', x: 0, y: 0, w: 7, h: 4 },
+  { id: 'picture', kind: 'picture', x: 0, y: 4, w: 3, h: 8 },
+  { id: 'song', kind: 'song', x: 3, y: 4, w: 5, h: 8 },
+  { id: 'bio', kind: 'bio', x: 0, y: 12, w: 6, h: 5 },
+  { id: 'comments', kind: 'comments', x: 7, y: 12, w: 5, h: 5 },
+  { id: 'board', kind: 'board', x: 0, y: 18, w: 6, h: 4 },
+  { id: 'tags', kind: 'tags', x: 7, y: 18, w: 5, h: 4 },
+  { id: 'wire', kind: 'wire', x: 0, y: 23, w: 12, h: 1 },
+  { id: 'letters', kind: 'letters', x: 0, y: 25, w: 6, h: 4 },
+  { id: 'playlists', kind: 'playlists', x: 7, y: 25, w: 5, h: 4 },
+  { id: 'room', kind: 'room', x: 0, y: 30, w: 12, h: 9 },
+];
+
 const meet = (a: ProfileLayoutBlock, b: ProfileLayoutBlock) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const orderOf = (layout: ProfileLayout) => readingOrder(layout).map((block) => block.id);
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((each, at) => each === b[at]);

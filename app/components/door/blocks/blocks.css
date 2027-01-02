@@ -24,6 +24,11 @@
   --z-index-popout: var(--z-index-overlay);
 }
 
+/* (The way to one's own page stays over somebody else's blocks.) */
+.door-root:has(.door-blocks) .door-me {
+  z-index: calc(var(--z-index-overlay) + 1);
+}
+
 :root:has(.door-blocks) [data-popout-window] {
   --text-label: var(--text-heading);
   --text-key: var(--text-heading);

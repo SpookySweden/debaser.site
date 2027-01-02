@@ -345,6 +345,9 @@ const PARTS = {
     await look(wide.page, 'desk');
     await wide.page.evaluate(() => document.querySelector('[data-blocks-grid]').scrollIntoView());
     await sleep(500);
+    const first = await wide.page.evaluate(() => { const grid = document.querySelector('[data-blocks-grid]').getBoundingClientRect(); const seen = [...document.querySelectorAll('[data-block-id]')].filter((each) => each.checkVisibility()).map((each) => each.getBoundingClientRect()); return { left: Math.min(...seen.map((each) => each.x)) - grid.x, top: Math.min(...seen.map((each) => each.y)) - grid.y }; });
+    ok('a page nobody arranged begins at its top left', first.left < 4 && first.top < 60, JSON.stringify(first));
+    ok('the way to one’s own page lies over the blocks', await wide.page.evaluate(() => { const box = document.querySelector('[data-door-me]').getBoundingClientRect(); return [4, box.width / 2, box.width - 4].every((x) => document.elementFromPoint(box.x + x, box.y + box.height / 2)?.closest('[data-door-me]') !== null); }));
     await look(wide.page, 'desk-blocks');
     await wide.context.close();
     const mine = await phone(browser, 'real', { 'drive-c': { song: song('/drive-audio/song-1.wav') } });
