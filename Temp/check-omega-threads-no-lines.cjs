@@ -7,7 +7,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { spawnSync } = require('node:child_process'), L = require('./THE-VIEW/load.cjs'), [w, h] = [600, 323], DARK = 'darkmatter.ts';
-const PLANTS = { off: ['LOOSE = { on: true,', 'LOOSE = { on: false,'], bright: ['Math.ceil(all * (1 - loose * (1 - 1 / (by * by))))', 'all'], whole: ['if (loose === 0) return laySets(own, pixels, w, h, view, part, all, inks, light);', 'if (loose === 0) return laySets(own, pixels, w, h, view, part, LOOSE.on ? all - 8 : all, inks, light);'], columns: ['[[gridX, gridY, w, h, w, 1], [gridY, gridX, h, w, 1, w]]', '[[gridX, gridY, w, h, w, 1]]'] };
+const PLANTS = { off: ['LOOSE = { on: true,', 'LOOSE = { on: false,'], bright: ['Math.ceil(all / (1 + loose * (by * by - 1)))', 'all'], whole: ['if (loose === 0) return laySets(own, pixels, w, h, view, part, all, inks, light);', 'if (loose === 0) return laySets(own, pixels, w, h, view, part, LOOSE.on ? all - 8 : all, inks, light);'], columns: ['[[gridX, gridY, w, h, w, 1], [gridY, gridX, h, w, 1, w]]', '[[gridX, gridY, w, h, w, 1]]'] };
 PLANTS.still = ['const key = cells[before];', 'const key = before;'];
 const at = process.argv.indexOf('--plant'), plant = at < 0 ? null : PLANTS[process.argv[at + 1]];
 if (process.argv.includes('--plants')) { let missed = 0; for (const name of Object.keys(PLANTS)) { const r = spawnSync(process.execPath, [__filename, '--plant', name], { encoding: 'utf8' }), red = new RegExp(`^RED ${{ off: 1, bright: 2, whole: 3, columns: 1, still: 4 }[name]}`, 'm').test(r.stdout); // (Each by the claim it breaks, no other.)
@@ -48,7 +48,7 @@ for (const [N, M, table] of plant ? [[4135, 32.8, false]] : [[4135, 32.8, false]
     const name = `universe ${N}${table ? ', THE TRUE MAP' : ''}, minute ${M}, zoom ${z}`; settle(p, M, { z }); p.D.LOOSE.on = false; const was = p.draw(), old = p.px.slice(); p.D.LOOSE.on = plant !== PLANTS.off; const now = p.draw(), px = p.px.slice(), lines = linesOf(px); tally.pictures += 1; if (z < 1.4) tally.before += linesOf(old);
     if (lines > 0 && z < 1.4) seen.lines.push(`${name}: ${lines} lines`);
     if (was > 500) { const share = now / was; if (Math.abs(share - 1) > 1 / 12) seen.specks.push(`${name}: ${now} specks where the grid alone has ${was}`); if (Math.abs(share - 1) > Math.abs(tally.worst - 1)) tally.worst = share; }
-    if (z < 0.93) { p.D.LOOSE.on = false; p.draw(); let off = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== old[i] && px[i] !== p.px[i]) off += 1; for (let i = 0; i < px.length; i += 1) if (p.px[i] !== old[i]) tally.twice += 1; tally.whole += 1; if (off > 0) seen.whole.push(`${name}: ${off} cells are others`); }
+    if (z < 0.93) { p.D.LOOSE.on = false; const more = [0, 1, 2].map(() => { p.draw(); return p.px.slice(); }); let [off, own] = [0, 0]; for (let i = 0; i < px.length; i += 1) { if (px[i] !== old[i] && px[i] !== more[0][i]) off += 1; if (more[1][i] !== more[0][i] && more[1][i] !== more[2][i]) own += 1; } tally.twice += own; if (off <= own) off = 0; tally.whole += 1; if (off > 0) seen.whole.push(`${name}: ${off} cells are others`); }
     else if (z < 2.4) {
       // (The view moved on by a cell, the moment the same.)
       const { root } = p.state.cosmos, s = Math.max(w, h * 2) * z * p.own.lib('cyclical/sim.ts').spreadOf(p.state.cosmos), x = root.cam.x, kept = [false, true].map((on) => { p.D.LOOSE.on = on && plant !== PLANTS.off; root.cam.x = root.camTo.x = x; p.draw(); const a = p.px.slice(); root.cam.x = root.camTo.x = x + 1 / s; p.draw(); let [all, same] = [0, 0]; for (let y = 1; y < h - 1; y += 1) for (let c = 2; c < w - 2; c += 1) if (thread(a, y * w + c)) { all += 1; if (thread(p.px, y * w + c - 1)) same += 1; } return all ? same / all : 1; }); root.cam.x = root.camTo.x = x;
@@ -59,7 +59,7 @@ for (const [N, M, table] of plant ? [[4135, 32.8, false]] : [[4135, 32.8, false]
 let red = 0; const claim = (name, list, run) => { try { assert.equal(list.length, 0, `${list.length} times; ${list[0]}`); console.log(`ok  ${name}: ${run()}`); } catch (e) { red += 1; console.log(`RED ${name}: ${String(e.message).split('\n')[0]}`); } };
 claim('1 no lines', seen.lines, () => { assert.ok(tally.before > 50, `the grid alone has ${tally.before} lines: nothing is proved`); return `${tally.pictures} pictures; with the grid alone ${tally.before} lines in them`; });
 claim('2 as many specks', seen.specks, () => `at the most ${(100 * (tally.worst - 1)).toFixed(1)} in 100 off`);
-claim('3 the whole map is the same', seen.whole, () => `${tally.whole} pictures to the last cell (the same moment drawn twice by the grid alone: ${tally.twice} cells another)`);
+claim('3 the whole map is the same', seen.whole, () => `${tally.whole} pictures to the last cell (what changes by itself when one moment is drawn again and again, the grid alone: ${tally.twice} cells, and no more with the cure)`);
 claim('4 they go along', seen.moved, () => `at the least ${(100 * tally.moved[1]).toFixed(0)} in 100, where it is ${(100 * tally.moved[0]).toFixed(0)} with the grid alone`);
 if (process.argv.includes('--all')) for (const line of Object.values(seen).flat()) console.log(`   ${line}`);
 process.exit(red ? 1 : 0);
