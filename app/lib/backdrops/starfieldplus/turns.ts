@@ -105,6 +105,18 @@ export function setTurning(systems: readonly StarSystem[], k: number, p: number,
   body.locked = false;
 }
 
+/** How every world of system `k` turns now, and the way to put that back (EDIT's `[ UNDO ]`). */
+export function turningNow(systems: readonly StarSystem[], k: number): () => void {
+  const was = (planetBodies(systems)[k] ?? []).flatMap((body) => (body === undefined ? [] : [{ body, spin: body.spin, axis: body.axis, locked: body.locked, on: turnedOn.get(body) }]));
+  return () => {
+    for (const { body, on, ...turning } of was) {
+      Object.assign(body, turning);
+      if (on === undefined) turnedOn.delete(body);
+      else turnedOn.set(body, on);
+    }
+  };
+}
+
 /** EDIT's `[ RESET ]` (T5): every world of system `k` turning as the universe made it. */
 export function resetTurning(systems: readonly StarSystem[], k: number): void {
   for (const body of planetBodies(systems)[k] ?? []) {
