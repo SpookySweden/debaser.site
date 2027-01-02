@@ -272,7 +272,8 @@ function claims(e, only, say) {
       counts.push(climb(lit));
       lights.push(climb(light));
       claim(9, lights.at(-1) >= 12, `cycle ${n} at ${m}:00: the light climbs over ${lights.at(-1)} cells`);
-      claim(9, counts.at(-1) >= 8, `cycle ${n} at ${m}:00: the count of lit cells climbs over ${counts.at(-1)}`);
+      // (The count goes by which specks happen to be lit: 436 at 42:00 has 7, 8 or 9 as the web's grid is a hundredth wider or narrower, measured on nine grids, 2 January 2027; the light there has 29 to 31 on all. So it is asked of a cycle's three moments together. A sharp rim has 4 to 7 at every moment.)
+      if (m === 44) { const three = counts.slice(-3).reduce((x, y) => x + y) / 3; claim(9, three >= 8, `cycle ${n}: the count of lit cells climbs over ${three.toFixed(1)}, its three moments together`); }
       claim(9, uneven >= 0.25, `cycle ${n} at ${m}:00: the rim differs by ${uneven.toFixed(2)} of its mean`);
     }
     const mean = counts.reduce((x, y) => x + y) / counts.length;

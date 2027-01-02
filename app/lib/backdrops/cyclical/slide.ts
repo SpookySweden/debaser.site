@@ -7,26 +7,35 @@ import { SLIDE } from './slide-kernel';
 
 /** A set as `darkmatter.ts` has it: its cells, inks and lucks; `pair`: which of the older set's each is the same speck as (-1: none), `taken`: which of those are somebody's. */
 type Set = { readonly n: number; readonly wide: number; readonly tall: number; readonly x: Int16Array; readonly y: Int16Array; readonly luck: Uint8Array; readonly ink: Uint8Array; readonly pair: Int32Array | null; readonly taken: Uint8Array | null };
-/** How each speck slides: from `x`, `y`, and how far (`dx`, `dy`); `late`: its luck if it has no twin (-1: it has one). `gone`: those of the older set with no twin. */
-export type Ways = { readonly x: Int16Array; readonly dx: Int16Array; readonly y: Int16Array; readonly dy: Int16Array; readonly late: Int16Array; readonly gone: Int32Array };
-/** Only for two sets on one grid (nearly always): there every place on the way is a whole 256th. */
+/** How each speck slides: from `x`, `y`, and how far (`dx`, `dy`); `late`: its luck if it has no twin (-1: it has one). `gone`: those of the older set with no twin. `fine`: in how many parts of a cell all this is said (1: in cells). */
+export type Ways = { readonly x: Int16Array; readonly dx: Int16Array; readonly y: Int16Array; readonly dy: Int16Array; readonly late: Int16Array; readonly gone: Int32Array; readonly fine: number };
+/**
+ * For two sets on one grid (nearly always) in whole cells. Between two grids (the web goes from one rung of its ladder to the next) a speck starts somewhere between two cells of the new one: there all is said in parts of a cell, a power of two of
+ * them, as many as a list of small numbers holds. Null: the grid is too wide for any.
+ */
 export function waysOf(now: Set, was: Set): Ways | null {
-  if (was.wide !== now.wide || was.tall !== now.tall || now.pair === null || now.taken === null) return null;
-  const { n, wide, tall, pair, taken } = now;
+  if (now.pair === null || now.taken === null) return null;
+  const { n, pair, taken } = now;
+  const same = was.wide === now.wide && was.tall === now.tall;
+  let fine = same ? 1 : 16;
+  while (fine > 1 && Math.max(now.wide, now.tall) * fine > 0x7fff) fine /= 2;
+  if (!same && fine === 1) return null;
+  const [wide, tall] = [now.wide * fine, now.tall * fine];
+  const [rx, ry] = [now.wide / was.wide, now.tall / was.tall];
   const [x, dx, y, dy, late] = [0, 1, 2, 3, 4].map(() => new Int16Array(n));
   for (let i = 0; i < n; i += 1) {
     const j = pair[i];
     if (j < 0) {
-      x[i] = now.x[i];
-      y[i] = now.y[i];
+      x[i] = now.x[i] * fine;
+      y[i] = now.y[i] * fine;
       late[i] = now.luck[i];
       continue;
     }
     late[i] = -1;
-    x[i] = was.x[j];
-    y[i] = was.y[j];
-    const across = now.x[i] - was.x[j];
-    const down = now.y[i] - was.y[j];
+    x[i] = same ? was.x[j] : Math.round(((was.x[j] + 0.5) * rx - 0.5) * fine);
+    y[i] = same ? was.y[j] : Math.round(((was.y[j] + 0.5) * ry - 0.5) * fine);
+    const across = now.x[i] * fine - x[i];
+    const down = now.y[i] * fine - y[i];
     dx[i] = across > wide / 2 ? across - wide : across < -wide / 2 ? across + wide : across;
     dy[i] = down > tall / 2 ? down - tall : down < -tall / 2 ? down + tall : down;
   }
@@ -34,13 +43,13 @@ export function waysOf(now: Set, was: Set): Ways | null {
   for (let j = 0; j < was.n; j += 1) many += 1 - taken[j];
   const gone = new Int32Array(many);
   for (let j = 0, k = 0; j < was.n; j += 1) if (taken[j] === 0) gone[k++] = j;
-  return { x, dx, y, dy, late, gone };
+  return { x, dx, y, dy, late, gone, fine };
 }
 
 /** The ways of a set with none before it (the first of a sky, which may stand for many seconds): every speck where it is. */
 export function standing(now: Set): Ways {
   const { n } = now;
-  return { x: now.x.slice(0, n), dx: new Int16Array(n), y: now.y.slice(0, n), dy: new Int16Array(n), late: new Int16Array(n).fill(-1), gone: new Int32Array(0) };
+  return { x: now.x.slice(0, n), dx: new Int16Array(n), y: now.y.slice(0, n), dy: new Int16Array(n), late: new Int16Array(n).fill(-1), gone: new Int32Array(0), fine: 1 };
 }
 
 /** The screen a set is seen on: `by` cells of it to one of the set's, from (`ox`, `oy`), the whole of it `ws` by `hs` round. */
@@ -52,7 +61,12 @@ export const SLIDING = { kernel: true, last: '' };
  * Every speck of the set, `part` 256ths of its way, on the cell it is over if none is there: `no` says where one may not be (a spare row above and below), `lit` its ink's look. How many were drawn.
  * Of two that come to one cell the first in the set has it.
  */
-export function slideAll(pixels: Uint32Array, mark: Uint8Array, no: Uint8Array, lit: Uint32Array, laid: Set, ways: Ways, part: number, share: number, seen: Seen): number {
+export function slideAll(pixels: Uint32Array, mark: Uint8Array, no: Uint8Array, lit: Uint32Array, set: Set, ways: Ways, part: number, share: number, screen: Seen): number {
+  const { fine } = ways;
+  // (Said in parts of a cell: the same screen, to a grid of that many more, each of its cells so much smaller; a speck still lies in the middle of its own.)
+  const laid = fine === 1 ? set : { ...set, wide: set.wide * fine, tall: set.tall * fine };
+  const off = 0.5 * screen.by * (1 - 1 / fine);
+  const seen = fine === 1 ? screen : { ...screen, by: screen.by / fine, ox: screen.ox - off, oy: screen.oy - off };
   if (SLIDING.kernel) {
     const drawn = byKernel(pixels, mark, no, lit, laid, ways, part, share, seen);
     SLIDING.last = 'kernel';
