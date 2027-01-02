@@ -3228,7 +3228,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           playOn={movesRoom && entry?.series != null ? { on: playOn, set: setSeriesPlaysOn } : null}
           screen={screen}
           keys={{ end: endKey, server: <ServerBarKey source={jellyfin} />, screen: <ScreenToggle roomId={roomId} audio={false} />, seen: visitorRoom ? null : <SeenTogether roomId={roomId} /> }}
-          stepNote={live && officialOn && !archiveRead.waiting && entryId !== null ? notInStepNote(serverOn) : null}
+          outOfStep={live && officialOn && !archiveRead.waiting && entryId !== null ? (serverOn ? 'server' : 'site') : null}
           picks={upCards === null ? null : <UpNextCards state={upCards} keyKind={upKey} onPress={pressCard} auto={{ leads: amHost, ranOutAt: upNextRanOutAt(upCards.endedId) }} />}
         />
       </>

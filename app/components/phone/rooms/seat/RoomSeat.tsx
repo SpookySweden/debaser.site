@@ -186,7 +186,7 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
   const clocked = entry !== undefined && room.time.has && !room.time.live;
 
   return (
-    <div ref={seat} className="rt-room rt-b" data-phone-room={roomId} data-room-seat data-rt-playing={(!blank && !room.time.paused) || undefined} data-rt-open={typeof open === 'string' ? open : open === null ? undefined : 'person'}>
+    <div ref={seat} className="rt-room rt-b" data-phone-room={roomId} data-room-seat data-rt-playing={(!blank && !room.time.paused) || undefined} data-rt-song={entry?.link?.kind === 'audio' || undefined} data-rt-open={typeof open === 'string' ? open : open === null ? undefined : 'person'}>
       <div className="rt-top">
         <h2 className="rt-title">{name}</h2>
         <p className="rt-people" data-rt-people>
@@ -260,7 +260,11 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
           {room.endings}
         </div>
         {read.room.topic === null ? null : <p className="rt-facts">{read.room.topic}</p>}
-        {room.stepNote === null ? null : <p className="rt-facts rt-step">{room.stepNote}</p>}
+        {room.outOfStep === null ? null : (
+          <p className="rt-facts rt-step" data-watch-not-in-step>
+            {room.outOfStep === 'server' ? 'PLAY FOR ALL starts it from the top for everybody.' : 'Everybody touches play on this one.'} Holding it and skipping are each person’s own here.
+          </p>
+        )}
         {visitorRoom ? (
           <p className="rt-facts rt-alone">
             This room is kept in this phone&apos;s browser. Nobody else can see it.{' '}

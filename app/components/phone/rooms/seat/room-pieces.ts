@@ -64,8 +64,8 @@ export type RoomPieces = {
   screen: ScreenView;
   /** Keys that draw themselves, as the desktop's room has them; most of them nothing, for most people. */
   keys: { end: ReactNode; server: ReactNode; screen: ReactNode; seen: ReactNode };
-  /** A player the room can't keep in step: what that means. */
-  stepNote: string | null;
+  /** A player the room can't keep in step: a friend's server's, which the host starts for everybody, or another site's. */
+  outOfStep: 'server' | 'site' | null;
   /** UP NEXT's picks, when the queue has run out. */
   picks: ReactNode;
 };

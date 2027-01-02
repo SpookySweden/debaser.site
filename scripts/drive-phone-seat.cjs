@@ -209,7 +209,7 @@ const PARTS = {
     ok('one touch and one can write', (await until(() => page.evaluate(() => document.activeElement?.hasAttribute('data-rt-field')), 3000)) === true);
     await keyboard(page, UP, true);
     const stands = await onPicture(page);
-    ok('with the keyboard up nothing lies on the picture', stands.on === '', stands.on);
+    ok('with the keyboard up the picture is as wide as the phone, and nothing lies on it', stands.on === '' && stands.w === large.w, `${stands.w}x${stands.h} ${stands.on}`);
     ok('nothing stands beside the field while nothing is written', (await page.locator('[data-rt-pin], [data-rt-send]').count()) === 0);
     await page.fill('[data-rt-field]', 'L');
     const pin = await page.locator('[data-rt-pin]').innerText();

@@ -403,6 +403,16 @@
   scroll-snap-type: y proximity;
 }
 
+/* While one writes nothing pulls the page: the keyboard has just changed it. */
+.disc-page:has(.rt-b[data-rt-open='say']) {
+  scroll-snap-type: none;
+}
+
+/* The song that is on has its PAUSE under its own name. */
+.disc-root:has(.rt-b[data-rt-song]) .disc-word-song {
+  display: none;
+}
+
 .rt-b .rt-top {
   scroll-snap-align: start;
   scroll-margin-top: var(--disc-head, 0px);
