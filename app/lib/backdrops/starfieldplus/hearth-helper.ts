@@ -50,6 +50,14 @@ export const youngAsked = (seed: number, young: number, quick: boolean): boolean
 export const askYoung = (seed: number, young: number, quick: boolean, then: (map: Float32Array, lie: Float32Array) => void): void => ask(keyOf(seed, young, quick), quick ? { seed, young, quick } : { seed, young }, ({ map, lie }) => map !== null && lie !== undefined && then(map, lie));
 /** Asks for spiral `seed`'s maps; `then` hears of it once. (Twice failed, it is not asked again: the smooth ones stay.) */
 export const askGas = (seed: number, then: (map: Float32Array) => void, fine: 'small' | 'whole' | null = null): void => ask(seed, fine === null ? { seed } : { seed, fine }, ({ map }) => map !== null && then(map));
+/** GALAXIES THAT LIVE: what was asked of the helper last, which is what it works at; and a young age asked for before, and wanted now, put there again: else it lay under all that had been pointed at since. */
+let last = -1;
+export function hurryYoung(seed: number, young: number, quick: boolean): void {
+  const key = keyOf(seed, young, quick);
+  if (worker === null || last === key || !out.has(key)) return;
+  last = key;
+  worker.postMessage(quick ? { seed, young, quick } : { seed, young });
+}
 function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
   if (failed >= 2 || out.has(key)) return;
   if (hearthThread.start === null) {
@@ -76,6 +84,7 @@ function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
     }
     if (out.size >= MOST) out.delete(out.keys().next().value as number);
     out.set(key, then);
+    last = key;
     worker.postMessage(what);
     rest();
   } catch {

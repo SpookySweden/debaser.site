@@ -89,7 +89,17 @@ async function ride(browser, asked, name) {
   console.log(`  ${name}: ${found === null ? 'no young spiral found' : found.said}`);
   let whole = false, arrived = 0;
   if (found !== null) {
-    await page.mouse.click(found.x, found.y);
+    // (The map turns by itself: where the galaxy is by now is looked for about where it was, and clicked at once.)
+    let hit = false;
+    for (const [dx, dy] of [[0, 0], [0, -12], [12, 0], [0, 12], [-12, 0], [12, -12], [-12, 12], [12, 12], [-12, -12]]) {
+      await page.mouse.move(found.x + dx, found.y + dy);
+      await sleep(700);
+      if (!/GALAXY · SPIRAL/.test(await label())) continue;
+      await page.mouse.click(found.x + dx, found.y + dy);
+      hit = true;
+      break;
+    }
+    console.log(`  ${name}: ${hit ? 'clicked with its label up' : 'it had gone from under the pointer'}`);
     await sleep(5000);
     await shot('flown');
     // In by the wheel till the page says one is in a galaxy, then to where it fills a good part of the window.

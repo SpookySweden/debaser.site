@@ -9,7 +9,7 @@
  */
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, finer, sideOf, unitOf, withSuns } from '../cyclical/hearth-map';
-import { askGas, askYoung, gasAsked, gasIdle, youngAsked } from './hearth-helper';
+import { askGas, askYoung, gasAsked, gasIdle, hurryYoung, youngAsked } from './hearth-helper';
 import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
@@ -132,9 +132,13 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
   look.dots ??= dotsOf(grains, unitOf(kind, radius));
 }
 
+/** From so few lumps on a young one begins to wear its grown gas (the last of its young ages goes over to it). */
+const GROWN_FROM = 0.34;
 /** Spiral `seed` is being made ahead: its gas may run. */
-export function hearthAhead(kind: Kind, seed: number): void {
+export function hearthAhead(kind: Kind, seed: number, rag = 1): void {
   if (!HEARTH.on || kind !== 'spiral') return;
+  // (GALAXIES THAT LIVE: while it is lumps there is nothing of its grown gas to see, and the helper has its young gas to run.)
+  if (GALAXIES_LIVE.on && rag >= GROWN_FROM) return;
   const look = lookOf(kind, seed);
   if (look.gas === null && !gasAsked(seed)) askGas(seed, (map) => void (look.gas = map), look.side === SIDE ? null : 'small');
 }
@@ -259,11 +263,21 @@ const noRun = (come: number): Run => ({ maps: Array.from({ length: YOUNG_MAPS },
  * those one might go to, so only when the helper has nothing else to do. Whether it is there already (or none is needed).
  */
 export function gasSoon(seed: number, rag: number, perhaps: boolean): boolean {
-  if (!HEARTH.on || !GALAXIES_LIVE.on || rag <= 0) return true;
+  if (!HEARTH.on || !GALAXIES_LIVE.on) return true;
   const known = LOOKS.get(seed);
+  // (Near enough to grown, its grown gas too: `hearthAhead`.)
+  if (rag < GROWN_FROM && (known?.gas ?? null) === null && !gasAsked(seed) && (!perhaps || gasIdle())) {
+    hearthAhead('spiral', seed, rag);
+    return false;
+  }
+  if (rag <= 0) return (known?.gas ?? null) !== null;
   const wants = agesOf(rag).find((k) => (known?.own?.quick.maps[k] ?? null) === null && (known?.own?.whole.maps[k] ?? null) === null);
   if (wants === undefined) return true;
-  if (youngAsked(seed, wants, true) || (perhaps && !gasIdle())) return false;
+  if (youngAsked(seed, wants, true)) {
+    if (!perhaps) hurryYoung(seed, wants, true);
+    return false;
+  }
+  if (perhaps && !gasIdle()) return false;
   askYoung(seed, wants, true, (map, lie) => held(lookOf('spiral', seed), wants, true, map, lie));
   return false;
 }
@@ -297,6 +311,8 @@ function youngAhead(look: Look, rag: number, still: boolean): void {
   const small = needs.find((k) => lacks(own?.quick, k) && lacks(own?.whole, k));
   const wants = small ?? [...needs, after].find((k) => k < YOUNG_MAPS && lacks(own?.whole, k));
   const quick = small !== undefined;
+  // (Asked for from the map, it may lie under what has been pointed at since.)
+  if (wants !== undefined) hurryYoung(look.seed, wants, quick);
   if (wants !== undefined && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) askYoung(look.seed, wants, quick, (map, lie) => held(look, wants, quick, map, lie));
   if (own === null) return;
   for (const [run, most] of [[own.quick, QUICK_COMES], [own.whole, OWN_COMES]] as const) if (run.come < most && needs.every((k) => run.maps[k] !== null)) run.come = still || look.last === 0 ? most : run.come + 1;
@@ -491,11 +507,11 @@ function readied(look: Look, camera: Camera, clock: number, unit: number, state:
   const wants = `${way === 'natural' ? (glow === undefined ? `${age}` : `${age}|${glow}`) : `${age}|${way}|${gas}`}${formName(formed)}`;
   if (look.kind === 'giant') inked(look, wants, age, gas, 1, ask, glow);
   if (look.kind === 'giant') return;
-  if (look.kind === 'spiral' && look.gas === null) hearthAhead(look.kind, look.seed);
+  if (look.kind === 'spiral' && look.gas === null) hearthAhead(look.kind, look.seed, ask.form?.rag ?? 0);
   // (The gas's maps, with the suns' light in them; as they came they are not needed any more.)
   if (look.gas !== null && look.lit === null) look.gas = look.lit = withSuns(look.gas, unit, state.systems);
   // (GALAXIES THAT LIVE: once the small run's maps are on it, and it is near enough to grown to wear them, the whole run's come over them as those came.)
-  if (look.side !== SIDE && !look.whole && look.lit !== null && look.map === look.lit && (ask.form?.rag ?? 0) < 0.34 && !gasAsked(look.seed) && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) {
+  if (look.side !== SIDE && !look.whole && look.lit !== null && look.map === look.lit && (ask.form?.rag ?? 0) < GROWN_FROM && !gasAsked(look.seed) && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) {
     look.whole = true;
     askGas(look.seed, (map) => void Object.assign(look, { gas: map, lit: null }), 'whole');
   }
@@ -796,7 +812,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     if (kept !== undefined) kept.last = 0;
     // (GALAXIES THAT LIVE: a young one's gas is asked for from the first picture among its suns, or it is not there yet when one rolls out.)
     if (kept !== undefined && field.kind === 'spiral' && form !== null && form !== undefined && fortieth(form.rag) > 0) youngAhead(kept, fortieth(form.rag), ask.still);
-    else hearthAhead(field.kind, field.seed);
+    if (kept !== undefined && field.kind === 'spiral' && kept.gas === null && GALAXIES_LIVE.on) hearthAhead('spiral', field.seed, form?.rag ?? 0);
+    else hearthAhead(field.kind, field.seed, form?.rag ?? 0);
     // (Motion off, there is no picture after this one to be ready for. And only NATURAL is made ready: another way of seeing has inks and a middle of its own, and would be left with these.)
     if (kept !== undefined && kept.kind !== 'giant' && !ask.still && (ask.way ?? 'natural') === 'natural' && kept.way === 'natural') {
       const needs = kept.lit ?? kept.gas ?? kept.map;

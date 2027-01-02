@@ -381,12 +381,14 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
  */
 const SOON = { zoom: 10, few: 4 } as const;
 function gasAhead(cosmos: CyclicalState, going: number, idx: Int32Array, cols: { readonly x: Float32Array; readonly y: Float32Array; readonly seed: Float64Array }, n: number, px: number, py: number, env: EngineEnv): void {
-  const young = (dot: number): number => (specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)).kind === 'spiral' ? formNow(cosmos, dot).rag : 0);
-  if (going >= 0) gasSoon(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, going), young(going), false);
+  const young = (dot: number): number => (specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)).kind === 'spiral' ? formNow(cosmos, dot).rag : -1);
+  // (The one clicked, whether or not the rest of it is made already.)
+  const to = going >= 0 ? going : clickedTo(cosmos.root);
+  if (to >= 0 && to < cosmos.cycle.matter.n && cosmos.rails.matterIn[to] !== 1 && young(to) >= 0) gasSoon(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, to), young(to), false);
   if (env.still === true || cosmos.root.camTo.z < SOON.zoom) return;
   const near = Array.from({ length: n }, (_, k) => k).sort((a, b) => (cols.x[a] - px) ** 2 + (cols.y[a] - py) ** 2 - (cols.x[b] - px) ** 2 - (cols.y[b] - py) ** 2).slice(0, SOON.few);
   // (One at a time: the nearest that hasn't its own yet.)
-  for (const k of near) if (cosmos.rails.matterIn[idx[k]] !== 1 && !gasSoon(cols.seed[k], young(idx[k]), true)) return;
+  for (const k of near) if (cosmos.rails.matterIn[idx[k]] !== 1 && young(idx[k]) >= 0 && !gasSoon(cols.seed[k], young(idx[k]), true)) return;
 }
 /** The galaxy a click chose, while it is still to be made (once it is, the one under the pointer has its turn again); -1: none. */
 function clickedAhead(cosmos: CyclicalState): number {
