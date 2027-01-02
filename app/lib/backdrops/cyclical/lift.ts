@@ -155,8 +155,10 @@ export function zoomOf(height: number, lift: number): number {
 /** The light a galaxy is drawn at, times its own: its own zoom against the one the view is at, and its fade as it goes by. */
 export function lightOf(zoom: number, seen: number): number {
   const [least, most] = LIFT.light;
-  return Math.min(most, Math.max(least, Math.sqrt(zoom / seen))) * (1 - smooth((zoom - LIFT.fade) / (LIFT.gone - LIFT.fade)));
+  return Math.min(most, Math.max(least, Math.sqrt(zoom / seen))) * passing(zoom);
 }
+/** How much of a galaxy there is as it goes by the view, or comes past it from behind: all of it (1) up to `fade`, none at `gone`. */
+export const passing = (zoom: number): number => 1 - smooth((zoom - LIFT.fade) / (LIFT.gone - LIFT.fade));
 
 /** A view of the web: the screen in cells, the camera's place over the map, its height, and the zoom it reads (`lightOf`). */
 /** `k`: GL6b's spread (`spreadAt`), the places drawn that much further apart, the sizes (`zoom`) not; 1 when left out. */

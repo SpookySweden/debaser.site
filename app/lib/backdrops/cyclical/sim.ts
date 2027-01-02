@@ -19,7 +19,7 @@ import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH, type SeedStage } from './cosmology';
-import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
+import { heightOf, LIFT, liftsOf, newLifted, openAt, passing, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
@@ -915,12 +915,18 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
   const open = view.z >= ZOOM.smudgeFrom ? openAt(height) : 0;
   const lifts = open > 0 ? liftsOf(cycle).lift : null;
   const zoomAt = (i: number): number => (lifts === null ? view.z : zoomOf(height, lifts[i]) || low.z * 4);
+  const sizeAt = (i: number, zoom: number): number => (traits.length > i ? smudgeRadius(zoom, traits[i]) * longOf(zoom) * 0.7 : 0.6);
   return {
-    ...(lifts === null ? {} : { deep: (i: number) => Math.min(4, zoomAt(i) / low.z) }),
+    ...(lifts === null ? {} : {
+      depth: (i: number, left: number) => {
+        const zoom = zoomOf(height, LIFT.floor + (lifts[i] - LIFT.floor) * left);
+        return zoom === 0 ? null : { nearer: zoom / low.z, size: sizeAt(i, zoom), light: passing(zoom) };
+      },
+    }),
     w, h, f, minutes: state.minutes, ground, s: low.s, flat: null, of: cycle,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
     disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, f, k),
-    ink: (i) => (then === null ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, then)), size: (i) => (traits.length > i ? smudgeRadius(zoomAt(i), traits[i]) * longOf(zoomAt(i)) * 0.7 : 0.6),
+    ink: (i) => (then === null ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, then)), size: (i) => sizeAt(i, zoomAt(i)),
     one: (i) => flags !== null && (then === null ? flags[i] !== 0 && oneWith(state, i) !== i : oneWithAt(state, i, then)),
     // (Shown once but filling the picture, the map still has its holes at either border: every copy that shows is drawn, so none leaves at one side to come in at the other.)
     ...(low.free || (low.s * W >= w && low.s * H >= h) ? { ws: low.s * W, hs: low.s * H } : { ws: 0, hs: 0 }), near: view.z >= ZOOM.smudgeFrom,

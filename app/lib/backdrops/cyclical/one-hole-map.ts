@@ -284,6 +284,8 @@ export function mealsOf(cycle: Cycle): Meals {
 /** How many galaxies in a hundredth of a cycle make a hole throw some of them out again, and throw the most. */
 export const FEAST = { from: 7, full: 20 };
 
+/** A galaxy at a depth: how many times as far from the picture's middle it is seen as it would be as deep as the holes; how large, in cells (left out: as the web has it); how much of it there is, as it goes by the eye. */
+type Depth = { readonly nearer: number; readonly size?: number; readonly light: number };
 /** So many seconds the web's drawing of a near galaxy takes to give way to its own stars, one by one. */
 const TAKES = 0.5;
 const cameOver = (since: number, seconds: number): number => Math.min(1, (since * seconds) / TAKES);
@@ -335,8 +337,8 @@ export type HolesAsk = {
   ws: number; hs: number;
   /** Galaxies are near enough to have a shape: one gives way to its own stars little by little (`TAKES`). */
   near?: boolean;
-  /** The map is open in depth: how many times as far from the picture's middle a galaxy is seen as it would be at its hole's own depth (and `size` is as it is seen there). */
-  deep?: (i: number) => number;
+  /** The map is open in depth: how a galaxy is seen with so much of its way down to its hole's own depth still before it (`left`: 1, where the web has it). Null: it is behind the eye. */
+  depth?: (i: number, left: number) => Depth | null;
   /** The edge of the dark's hold on a body: where it is drawn and how it is pulled (`mass-draw.ts`). Null: it is not to be drawn. */
   edge?: (body: Body, at: { x: number; y: number }, r: number) => { x: number; y: number; r: number; near: number; bend: number; pull: Hole['pull']; still: boolean; shown: number } | null;
   /** THE SHARED PULSE (`sim.ts` REALM): how much brighter every ring burns in this picture, 0 to 1. Not of `look`: what is kept of the rings is kept unlit, and lit as it is laid, so that all burn on the same frame. */
@@ -557,14 +559,19 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       }
       const dx = fell[q * 2] * ux;
       const dy = fell[q * 2 + 1] * uy;
-      const size = ask.size(i);
-      // (It is where it was seen as its fall began: at its own depth. Once it is in the ring that no longer counts, and is not asked for.)
-      const as = ask.deep === undefined || f - t > FALL * 0.5 ? 1 : ask.deep(i);
-      const [mx, my] = as === 1 ? NOT_MOVED : [(own.x + own.hx + dx - ask.w / 2) * (as - 1), (own.y + own.hy + dy - ask.h / 2) * (as - 1)];
+      const wideAs = ask.size(i);
+      // (Its depth falls with it, from where the web has it as its fall begins to the hole's own: so it is seen where it was, and what hung behind the eye is not there until it comes past that, near and at the side and faint. `left`: how much of its
+      // way down there still is, by the same law as its stars' (`keep`, `starsOf`), which lessens what is given here once more. Once it is in the ring that no longer counts, and is not asked for.)
+      const left = Math.max(0.02, 1 - soft(((f - t) / FALL + 1) * 1.15));
+      const deep = ask.depth === undefined || f - t > FALL * 0.5 ? LOWEST : ask.depth(i, left);
+      if (deep === null) continue;
+      const more = (deep.nearer - 1) / left;
+      const size = deep.size ?? wideAs;
+      const [mx, my] = more === 0 ? NOT_MOVED : [(own.x + own.hx + dx - ask.w / 2) * more, (own.y + own.hy + dy - ask.h / 2) * more];
       // (Nor what never comes nearer to the picture than where it began.)
       if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + Math.abs(mx) + Math.abs(my) + size + wide) continue;
-      const stars = Math.max(own1 + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
-      const comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
+      const stars = Math.max(own1 + 1, Math.min(STARS.most, each + 3 * Math.max(0, wideAs * wideAs - 1)));
+      const comes = ask.near === true ? Math.min(cameOver(f - t + FALL, seconds), deep.light) : 1;
       if (fast && comes >= 1 && i + 1 < SAME.ids) {
         add(i + 1, t * seconds, dx, dy, beam[q], stars, own1, size, mx, my);
         continue;
@@ -630,6 +637,8 @@ function fromFarthest(cycle: Cycle & HolePlaces, { f, cell, size }: HolesAsk, bo
   return most;
 }
 const NOT_MOVED: readonly [number, number] = [0, 0];
+/** As deep as the holes. */
+const LOWEST: Depth = { nearer: 1, light: 1 };
 /** From this half width on, in cells, a ring has all its light. */
 const LEAST_RING = 0.5;
 /** Whether a picture `w` by `h` has a cell in the strip either way along a hole's axis where its beams can be: as far out and as wide as `thrown` ever puts a grain, and a cell more. */
