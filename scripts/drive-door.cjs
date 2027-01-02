@@ -605,8 +605,9 @@ const PARTS = {
     }
     // A page somebody was sent: it can be read first.
     await go('/m/disc/thread/mock-thread-1?try=real');
-    await sleep(2500);
-    ok('a page somebody was sent can be read', !(await standing(page)) && (await page.locator('[data-door-folded]').count()) === 1);
+    const fold = (await until(async () => (await page.locator('[data-door-folded]').count()) === 1, 30000)) === true;
+    ok('a page somebody was sent can be read', fold && !(await standing(page)), `${page.url()} folded ${fold}, standing ${await standing(page)}`);
+    await look(page, 'sent');
     await go('/m/disc/media');
     await sleep(2000);
     ok('MEDIA by its address asks nothing', !(await standing(page)));
