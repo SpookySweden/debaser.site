@@ -2,7 +2,7 @@
 /**
  * CYCLICAL OMEGA's EDIT card and saved scenes in a real browser (SPEC-starfield-3 pushes 5 and 7), at 1366 x 768.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>]
+ *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>] [--only undo: the sun's card, and UNDO, COPY and PASTE on it]
  *
  * On a local dev server on mock data only (it signs nobody in; nothing may reach the live database):
  *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
@@ -285,6 +285,61 @@ async function main() {
       console.log(`  ok  MASS dragged on a sun: ${was.mass} -> ${now.mass} SUNS, SIZE ${was.radius} -> ${now.radius}, ${was.kelvin} -> ${now.kelvin} K; [ AS MADE ] puts all three back`);
     };
 
+    /** BODY EDITOR B8 on the sun's card: a change taken back by the key and by CTRL + Z, also one that set the system loose; the sun copied, changed and made itself again. */
+    const theUndo = async () => {
+      const key = (text) => page.locator('[data-inspect-card] button', { hasText: text });
+      const undo = key('[ UNDO ]');
+      const read = async () => ({ mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) });
+      const like = (was) => async () => { const now = await read(); return Object.keys(was).every((k) => Math.abs(now[k] - was[k]) <= 0.004 * was[k]); };
+      assert.equal(await undo.isDisabled(), true, 'nothing changed: [ UNDO ] is off');
+      assert.equal(await page.locator('[data-inspect-paste]').count(), 0, 'nothing copied: no [ PASTE ]');
+      const made = await read();
+      await typeIn('mass', '*1.2');
+      const heavy = await read();
+      assert.ok(Math.abs(heavy.mass / made.mass - 1.2) < 0.02, `a fifth heavier (${made.mass} -> ${heavy.mass})`);
+      await typeIn('kelvin', '9000');
+      await until(async () => num(await rowText('kelvin')) === 9000, 'SURFACE set');
+      await shot('b8-changed');
+      await picture('b8-card-changed');
+      assert.equal(await undo.isDisabled(), false, '[ UNDO ] is on');
+      assert.match((await undo.getAttribute('data-explain-why')) ?? '', /SURFACE OF /, 'and says what it takes back');
+      await undo.click();
+      await until(like(heavy), `[ UNDO ]: SURFACE back, still heavier (${JSON.stringify(heavy)})`);
+      assert.match((await page.locator('[data-inspect-said]').innerText()).trim(), /^SURFACE OF .+ PUT BACK$/, 'and it says so');
+      await picture('b8-card-undone');
+      await page.keyboard.press('Control+z');
+      await until(like(made), `CTRL + Z: as made (${JSON.stringify(made)})`);
+      await until(async () => undo.isDisabled(), 'nothing left to undo');
+      assert.equal(await marks(), 0, 'no mark left');
+      console.log('  ok  [ UNDO ] and CTRL + Z take back two changes, one each');
+      await page.locator('[data-inspect-row="type"] button', { hasText: 'HOLE' }).click();
+      await until(async () => /LOOSE/.test((await card()).line), 'a black hole: its system is loose');
+      await sleep(2000);
+      await undo.click();
+      await until(async () => !/LOOSE/.test((await card())?.line ?? 'LOOSE') && /STAR/.test((await card()).text), '[ UNDO ]: a star again, its system on its rails');
+      await until(like(made), 'as heavy, as big and as hot as made');
+      await sleep(6500);
+      assert.match(await title(), / · (SYSTEM|PLANET)$/, `and still looked at (${await title()})`);
+      await shot('b8-hole-undone');
+      console.log('  ok  a sun made a BLACK HOLE, and [ UNDO ] brings all of it back');
+      await key('[ COPY ]').click();
+      await page.locator('[data-inspect-paste]').waitFor({ timeout: 5000 });
+      await typeIn('mass', '*1.3');
+      const big = await read();
+      assert.ok(big.mass > made.mass * 1.28, 'a third heavier');
+      await picture('b8-card-paste');
+      await page.locator('[data-inspect-paste]').click();
+      await until(like(made), '[ PASTE ]: as it was when it was copied');
+      await undo.click();
+      await until(like(big), 'one [ UNDO ] takes the whole paste back');
+      const wide = await page.evaluate(() => { const el = document.querySelector('[data-inspect-card]'); return el.scrollWidth - el.clientWidth; });
+      assert.ok(wide <= 1, 'the card is no wider for its keys');
+      await key('[ RESET ]').click();
+      await until(like(made), '[ RESET ]: as made');
+      await until(async () => undo.isDisabled(), 'and nothing to undo');
+      console.log('  ok  [ COPY ], [ PASTE ], and one [ UNDO ] for all of it');
+    };
+
     /** BODY EDITOR B6 on a world's card: of gas, over 0.08 suns and back. */
     const theStar = async () => {
       const id = (await card()).id;
@@ -526,6 +581,12 @@ async function main() {
     console.log(`      ${sun.id}: ${sun.line} (${sun.rows.join(', ')})`);
     await shot('card-sun');
     await whole(sun, "the sun's card");
+    if (arg('--only', '') === 'undo') {
+      await theUndo();
+      assert.deepEqual(errors, [], 'no error on the page');
+      console.log('drive-cyclical-edit: UNDO, COPY and PASTE do what they say');
+      return;
+    }
     const suns = await heavier("the sun's card");
     await shot('card-sun-heavier');
     console.log(`  ok  the sun's card: ${sun.rows.length} rows, ${suns}`);
