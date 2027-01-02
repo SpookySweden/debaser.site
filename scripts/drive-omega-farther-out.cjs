@@ -4,17 +4,37 @@
  * Three visits side by side: `road`, the whole way out, a picture at every second roll; `back`, half of it, in again to the whole, out into the black, and up again by the same way; `late`, begun near the universe's end (`&ending=1`, CYCLE 20).
  * By the corner's words: it says that a roll more goes on; past it that farther is earlier; the hour only falls, and rises on the way in; no error. The pictures are for eyes: each has under `road.txt` its name, universe, hour, line, and what the corner says.
  * Its files come from a shelf: OMEGA_WHOLE_DIR (`node Temp/WHOLE-UNIVERSE/page.cjs scripts/drive-omega-farther-out.cjs --shots <dir>` makes one and runs this).
- * --card: with a real graphics card. --size 1600x900. --only road,back,late
+ * --card: with a real graphics card. --size 1600x900. --only road,back,late. --late 15: the minute of 20 at which `late` leaves. --every 2: a picture at every so many rolls.
+ * --time: what each picture costs the sky's thread, for each part of the way (never on SERVER).
  */
 'use strict';
+const os = require('node:os');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
 const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const [BASE, OUT, SIZE, ONLY] = [opt('--base', null), opt('--shots', 'Temp/shots'), opt('--size', '1600x900').split('x').map(Number), opt('--only', 'road,back,late').split(',')];
+const [LATE, EVERY, TIME] = [Number(opt('--late', 15)), Number(opt('--every', 2)), process.argv.includes('--time')];
+if (TIME && os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
 if (BASE === null) throw new Error('run it through Temp/run-mock-drive.cjs');
 setTimeout(() => { console.log('RED: too slow'); process.exit(3); }, 14 * 60_000).unref();
 fs.mkdirSync(OUT, { recursive: true });
+
+/** In the sky's thread, before the site's own scripts: how long each picture took, and when it was done. */
+function timer() {
+  if (typeof document !== 'undefined' || self.__ride) return;
+  self.__ride = new BroadcastChannel('farther-ride');
+  let mine = null;
+  Object.defineProperty(self, 'onmessage', { configurable: true, get: () => mine, set(fn) { if (mine === null) self.addEventListener('message', (event) => { const t0 = performance.now(); mine.call(self, event); if (event.data?.type === 'step') self.__ride.postMessage({ ms: performance.now() - t0, at: performance.timeOrigin + performance.now() }); }); mine = fn; } });
+}
+const share = (list, u) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * u))];
+/** What the pictures between two moments cost, in one line. */
+function costOf(name, all, from, to) {
+  const some = all.filter((one) => one.at >= from && one.at < to), gaps = some.slice(1).map((one, k) => one.at - some[k].at);
+  if (some.length < 5) return `${name}: ${some.length} pictures`;
+  const ms = some.map((one) => one.ms);
+  return `${name}: ${some.length} pictures; each ${share(ms, 0.5).toFixed(1)} ms in the middle, ${share(ms, 0.95).toFixed(1)} one in twenty, ${Math.max(...ms).toFixed(0)} the longest; from one to the next ${share(gaps, 0.5).toFixed(1)}, ${share(gaps, 0.95).toFixed(1)}, ${Math.max(...gaps).toFixed(0)}`;
+}
 
 async function visit(browser, name, search, minutes) {
   const context = await browser.newContext({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
@@ -22,6 +42,10 @@ async function visit(browser, name, search, minutes) {
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: each, detail: 'high', cell: 4, colours: 'true' }));
   }, minutes);
+  if (TIME) {
+    await context.addInitScript(() => { window.__done = []; new BroadcastChannel('farther-ride').onmessage = ({ data }) => window.__done.push(data); });
+    await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `(${timer})();\n${await answer.text()}` }); });
+  }
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const wrong = [], told = [], page = await context.newPage();
   page.on('pageerror', (error) => wrong.push(`an error on the page: ${error}`));
@@ -124,9 +148,29 @@ const WAYS = {
     const run = await visit(browser, 'late', '?truemap=674&whole=1&ending=1', 20);
     await run.whole();
     // (Till the web is going out: 45:00 of the hour.)
-    for (let k = 0; k < 130 && !((await run.now()).hour >= 15); k += 1) await run.page.waitForTimeout(2000);
+    for (let k = 0; k < 130 && !((await run.now()).hour >= LATE); k += 1) await run.page.waitForTimeout(2000);
     await run.shot('0-whole');
-    await outToBlack(run, '1-out', 2);
+    await outToBlack(run, '1-out', EVERY);
+    return run.end();
+  },
+  /** The stopwatch: the same way with the wheel going, no pictures taken. */
+  ride: async (browser) => {
+    const run = await visit(browser, 'ride', '?truemap=674&whole=1', 60), marks = [], mark = async () => { const at = await run.now(); marks.push({ t: Date.now(), part: at.black ? 'the black' : at.line === '1' ? (at.top.includes('OUT OF THE CENTRAL') ? 'past the ball' : 'line 1, after it') : at.hour > 5 ? 'the web' : at.hour > 0.05 ? 'the fog' : 'the dot' }); };
+    await run.whole();
+    const rest = Date.now();
+    await run.page.waitForTimeout(4000);
+    for (const way of [1, -1]) {
+      marks.length = 0;
+      for (let k = 0; k < (way > 0 ? 70 : 90); k += 1) { await mark(); await run.roll(way, 1, 110); if (way < 0 && /ROLL OUT STILL/.test((await run.now()).whole)) break; if (way > 0 && marks.at(-1).part === 'line 1, after it') break; }
+      await mark();
+      const all = await run.page.evaluate(() => window.__done);
+      if (way > 0) run.told.push(costOf('at rest at the whole', all, rest, rest + 4000));
+      const parts = {};
+      for (let k = 1; k < marks.length; k += 1) { const one = marks[k - 1].part; (parts[one] ??= []).push(...all.filter((d) => d.at >= marks[k - 1].t && d.at < marks[k].t)); }
+      for (const [name, list] of Object.entries(parts)) run.told.push(costOf(`${way > 0 ? 'out' : 'in again'}, ${name}`, list, 0, Infinity));
+      // (In again from before the ball has closed: after it there is no way back but W.)
+      if (way > 0) { await run.page.keyboard.press('w'); await run.page.waitForTimeout(3000); await run.whole(); await run.roll(1, 45, 60); for (let k = 0; k < 60 && !(await run.now()).black && (await run.now()).line === '0'; k += 1) await run.roll(1, 1); await run.page.waitForTimeout(1500); }
+    }
     return run.end();
   },
 };
