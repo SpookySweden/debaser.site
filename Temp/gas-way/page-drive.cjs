@@ -39,8 +39,16 @@ const fs = require('node:fs'), path = require('node:path'), { open, toGas, where
   tell(b.zoom >= 0.5 && b.planet === at.p && b.system === at.k, `the wheel comes out to the whole ball of the same world (zoom ${b.zoom.toFixed(2)})`);
   // (Turned by the mouse till a storm is on this side.)
   for (let n = 0; n < 8 && !(await sky(() => globalThis.__gas.state.galaxy.storms.rings.length > 0)); n += 1) { await page.mouse.move(cx - 150, cy); await page.mouse.down(); for (let i = 1; i <= 12; i += 1) { await page.mouse.move(cx - 150 + i * 20, cy); await nap(20); } await page.mouse.up(); await nap(700); }
-  const cell = await page.evaluate(() => { const c = document.querySelector('.backdrop-canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; }), ring = await sky(() => { const s = globalThis.__gas.state.galaxy.storms.rings[0]; return s === undefined ? null : { x: s.x, y: s.y, name: s.storm.name }; });
-  if (ring !== null) { const size = 4; await page.mouse.click(cell.x + (ring.x + 0.5) * size, cell.y + (ring.y + 0.5) * size); await nap(1500); b = await where(it); await shot('a-storm-ridden'); tell(b.riding === ring.name, `a click on the storm ${ring.name} rides it (${b.riding})`); } else console.log('   no storm on this side now: its click not tried');
+  // (The world turns once a second or so, and a storm by its edge is gone before the mouse is there: the one nearest the ball's middle, under no window, its place asked for right before the click; a few tries.)
+  const cell = await page.evaluate(() => { const c = document.querySelector('.backdrop-canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; }), size = 4; let tried = [];
+  for (let n = 0; n < 12 && tried.length < 5 && b.riding === null; n += 1) {
+    const rings = await sky(([mx, my]) => globalThis.__gas.state.galaxy.storms.rings.map((s) => ({ x: s.x, y: s.y, name: s.storm.name })).sort((p, q) => Math.hypot(p.x - mx, p.y - my) - Math.hypot(q.x - mx, q.y - my)), [cell.w / size / 2, cell.h / size / 2]), ring = rings[0];
+    if (ring === undefined) { await nap(400); continue; }
+    const [x, y] = [cell.x + (ring.x + 0.5) * size, cell.y + (ring.y + 0.5) * size], free = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('section, [role="dialog"], button, a') === null, [x, y]);
+    if (!free) { await nap(300); continue; }
+    await page.mouse.click(x, y); tried.push(ring.name); await nap(1500); b = await where(it);
+  }
+  if (tried.length > 0) { await shot('a-storm-ridden'); tell(tried.includes(b.riding), `a click on a storm rides it (${b.riding}; clicked ${tried.join(', ')})`); } else console.log('   no storm in the open on this side now: its click not tried');
   // 6. And away: Escape or the wheel out leaves the world, to its sun's others.
   for (let n = 0; n < 40 && (await where(it)).planet === at.p; n += 1) { await page.mouse.wheel(0, 100); await nap(200); } await nap(1500); b = await where(it); await shot('left'); tell(b.planet !== at.p, `the wheel out leaves the world (planet ${b.planet}, ${b.rung})`);
   const errors = await it.end(); tell(errors.length === 0, `${errors.length} errors on the page${errors.length ? `: ${errors.slice(0, 5).join(' || ')}` : ''}`);
