@@ -195,7 +195,7 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
   assert.equal(A.autoDots(old, p.v), 1, 'AUTO has the dots at 5');
   Object.assign(p.v, { detail: 'high' }); p.frame();
   assert.deepEqual([p.st.galaxy.gov.level, p.st.galaxy.gov.ground, p.st.galaxy.gov.night ?? 1], [0, 0, 1], 'HIGH picked: what AUTO let go is back');
-  assert.deepEqual([A.autoDots(old, p.v), said(p), A.autoDots(asks(), { ...p.v, detail: 'auto' })], [0, false, 0], 'and the dots are 4 again at once, before the readings say so and after; AUTO picked again starts at 4');
+  assert.deepEqual([A.autoDots(old, p.v), said(p), A.autoDots(asks(), { ...p.v, detail: 'auto' })], [1, false, 0], 'and the dots are 4 again as soon as the readings say so, half a second at the most (at once it was until HIGH\'s own dots could grow, 2 January 2027); AUTO picked again starts at 4');
   p.frame(); Object.assign(p.v, { detail: 'auto' }); p.frame(); assert.deepEqual([said(p), O.NEAR_WATCH.dot, A.stepOf(O.NEAR_WATCH)], [false, false, 0], 'nothing AUTO had learnt is left');
   process.env.NIGHT_SKY_TREE = TREE;
   const N = require('./NIGHT-SKY/pictures.cjs'); const g = N.into(); const M = (f) => N.L.of(f);
