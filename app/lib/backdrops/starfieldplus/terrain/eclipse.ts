@@ -169,7 +169,10 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
   }
   // (The eye opens to all it sees, not to the one spot it stands on: beside the shadow's edge half the sky has its sun again.)
   const eye = Math.exp((told / (wide * tall)) * within);
-  [SEEN.eye, SEEN.here, SEEN.times] = [eye, here, SEEN.times + 1];
+  // (Each by itself, not as a list: the site itself reads none of them, and for such a list the builder's shrinker wrote `[1,1,0]=...`, which no browser reads. `Temp/gas-way/built.cjs` looks for it now.)
+  SEEN.eye = eye;
+  SEEN.here = here;
+  SEEN.times += 1;
   for (let s = 0; s < wide * tall; s += 1) {
     ground[s] = atMost(ground[s], eye);
     if (!overSky) { sky[s] = ground[s]; continue; }

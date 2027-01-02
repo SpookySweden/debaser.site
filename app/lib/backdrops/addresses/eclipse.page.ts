@@ -16,7 +16,6 @@ const wordsOf = (next: NextSaid | null, since: number): string => {
 export const eclipse: PageHalf = {
   key: 'eclipse',
   live: ({ say }) => {
-    // (Two plain words, never `let [a, b] = [...]` set again as a pair: the builder's shrinker put the first values in their places, and no browser would read the page's own file.)
     let next: NextSaid | null = null;
     let at = 0;
     return {
