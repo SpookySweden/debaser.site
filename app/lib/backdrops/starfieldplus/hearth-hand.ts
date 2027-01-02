@@ -4,17 +4,17 @@
  */
 import { gasSteps, youngSteps } from '../cyclical/hearth-gas';
 
-/** `young` (GALAXIES THAT LIVE): its maps while it is young, not the grown one's. */
-export type GasAsked = { readonly seed: number; readonly young?: true };
-export type GasMade = { readonly seed: number; readonly map: Float32Array | null; readonly young?: readonly Float32Array[] };
+/** GALAXIES THAT LIVE. `fine`: on twice as many squares a side; `young`: its maps at that one of its young ages, not the grown one's, and where its suns stand then (`lie`). */
+export type GasAsked = { readonly seed: number; readonly fine?: true; readonly young?: number };
+export type GasMade = { readonly seed: number; readonly map: Float32Array | null; readonly young?: number; readonly lie?: Float32Array };
 
 /** The helper's own hand: `take` a seed, `goOn` a piece; what is done is said. */
 export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked): void; goOn(): boolean } {
-  const line: { seed: number; young: boolean; work: Generator<void, Float32Array | Float32Array[], void> }[] = [];
+  const line: { seed: number; young: number | undefined; work: Generator<void, Float32Array | { readonly map: Float32Array; readonly lie: Float32Array }, void> }[] = [];
   return {
-    take({ seed, young = false }) {
+    take({ seed, fine = undefined, young = undefined }) {
       const begun = line.findIndex((job) => job.seed === seed && job.young === young);
-      line.push(begun >= 0 ? line.splice(begun, 1)[0] : { seed, young, work: young ? youngSteps(seed) : gasSteps(seed) });
+      line.push(begun >= 0 ? line.splice(begun, 1)[0] : { seed, young, work: young !== undefined ? youngSteps(seed, young) : gasSteps(seed, fine === true) });
     },
     goOn() {
       const job = line[line.length - 1];
@@ -22,7 +22,7 @@ export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked): 
       const step = job.work.next();
       if (step.done === true) {
         line.splice(line.indexOf(job), 1);
-        say(Array.isArray(step.value) ? { seed: job.seed, map: step.value[0], young: step.value } : { seed: job.seed, map: step.value });
+        say(step.value instanceof Float32Array ? { seed: job.seed, map: step.value } : { seed: job.seed, young: job.young, ...step.value });
       }
       return line.length > 0;
     },

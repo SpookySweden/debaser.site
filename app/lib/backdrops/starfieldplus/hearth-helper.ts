@@ -17,8 +17,9 @@ let fetching = false;
 let failed = 0;
 let idle: ReturnType<typeof setTimeout> | null = null;
 const out = new Map<number, (made: GasMade) => void>();
-/** What a young one's maps wait under, beside the grown one's of the same seed. */
+/** What a young one's maps wait under, one for each of its young ages, beside the grown one's of the same seed. */
 const YOUNG = 2 ** 33;
+const keyOf = (seed: number, young: number | undefined): number => seed + (young === undefined ? 0 : YOUNG * (young + 1));
 
 function stop(): void {
   if (worker !== null) {
@@ -42,11 +43,11 @@ function lost(): void {
 }
 /** Whether spiral `seed`'s gas is on its way. */
 export const gasAsked = (seed: number): boolean => out.has(seed);
-/** GALAXIES THAT LIVE: whether its young maps are; and asks for them. */
-export const youngAsked = (seed: number): boolean => out.has(seed + YOUNG);
-export const askYoung = (seed: number, then: (maps: readonly Float32Array[]) => void): void => ask(seed + YOUNG, { seed, young: true }, ({ young }) => young !== undefined && then(young));
+/** GALAXIES THAT LIVE: whether its maps at one of its young ages are; and asks for them. */
+export const youngAsked = (seed: number, young: number): boolean => out.has(keyOf(seed, young));
+export const askYoung = (seed: number, young: number, then: (map: Float32Array, lie: Float32Array) => void): void => ask(keyOf(seed, young), { seed, young }, ({ map, lie }) => map !== null && lie !== undefined && then(map, lie));
 /** Asks for spiral `seed`'s maps; `then` hears of it once. (Twice failed, it is not asked again: the smooth ones stay.) */
-export const askGas = (seed: number, then: (map: Float32Array) => void): void => ask(seed, { seed }, ({ map }) => map !== null && then(map));
+export const askGas = (seed: number, then: (map: Float32Array) => void, fine = false): void => ask(seed, fine ? { seed, fine } : { seed }, ({ map }) => map !== null && then(map));
 function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
   if (failed >= 2 || out.has(key)) return;
   if (hearthThread.start === null) {
@@ -59,7 +60,7 @@ function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
     if (worker === null) {
       worker = hearthThread.start();
       worker.onmessage = (e: MessageEvent<GasMade>) => {
-        const key = e.data.seed + (e.data.young === undefined ? 0 : YOUNG);
+        const key = keyOf(e.data.seed, e.data.young);
         const heard = out.get(key);
         out.delete(key);
         rest();

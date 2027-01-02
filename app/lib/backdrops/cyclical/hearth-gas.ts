@@ -10,15 +10,16 @@
 import { BOX, MAPS, SIDE } from '../starfieldplus/hearth';
 import { seeded } from '../starfieldplus/universe';
 import { fieldFor } from './field';
-import { lumpsBegin } from './form-look';
+import { LIE, LIE_ROW, LIVE_SIDE, lumpsBegin } from './form-look';
 import { evened } from './hearth-map';
 import { KERNEL } from './hearth-kernel';
 import { atan2Of, cosOf, expOf, logOf, quickSin, sinOf, tanhOf, TAU } from './hearth-sums';
 import { armsOf, RADIUS } from './layout';
 
-const M = SIDE;
-const CELLS = M * M;
-const CELL = BOX / M;
+/** How many places a side a map has: a grown galaxy's as HEARTH has them (`SIDE`), a living one's twice as many. */
+const sideOf = (map: Float32Array, each = 1): number => Math.round(Math.sqrt(map.length / each));
+/** GALAXIES THAT LIVE: on twice as many squares a side (`form-look.ts` LIVE_SIDE) it runs with so many dots. */
+const LIVE_DOTS = 150_000;
 /** So many dots of gas, so many steps, and the laws they go by (the bench that found them: THINK GALAXY and THINK FAST, 2026-12-24). */
 const RUN = { dots: 40_000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05, most: 260_000 } as const;
 /**
@@ -41,7 +42,6 @@ const meanOf = (map: Float32Array, k: number): number => {
   for (let q = k; q < map.length; q += MAPS) if (map[q] > 0) [s, many] = [s + map[q], many + 1];
   return many > 0 ? s / many : 0;
 };
-export const YOUNG_MAPS = YOUNG.length;
 /** Steps between two pauses. */
 const PIECE = 10;
 
@@ -62,10 +62,11 @@ const ease = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 /** How many squares a square is from the middle. */
-const fromMiddle = (x: number, y: number): number => Math.sqrt((x + 0.5 - M / 2) * (x + 0.5 - M / 2) + (y + 0.5 - M / 2) * (y + 0.5 - M / 2));
+const fromMiddle = (x: number, y: number, M: number): number => Math.sqrt((x + 0.5 - M / 2) * (x + 0.5 - M / 2) + (y + 0.5 - M / 2) * (y + 0.5 - M / 2));
 /** 1 2 1 both ways, so many times. */
 function soft(a: Float32Array, times: number): Float32Array {
-  const b = new Float32Array(CELLS);
+  const M = sideOf(a);
+  const b = new Float32Array(a.length);
   for (let t = 0; t < times; t += 1) {
     for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) b[y * M + x] = 0.5 * a[y * M + x] + 0.25 * (a[y * M + ((x + 1) & (M - 1))] + a[y * M + ((x + M - 1) & (M - 1))]);
     for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) a[y * M + x] = 0.5 * b[y * M + x] + 0.25 * (b[((y + 1) & (M - 1)) * M + x] + b[((y + M - 1) & (M - 1)) * M + x]);
@@ -73,7 +74,7 @@ function soft(a: Float32Array, times: number): Float32Array {
   return a;
 }
 /** What is given a place, shared among the four squares about it. */
-function put(a: Float32Array, x: number, z: number, much: number): void {
+function put(a: Float32Array, M: number, x: number, z: number, much: number): void {
   const u = (x / BOX + 0.5) * M - 0.5;
   const v = (z / BOX + 0.5) * M - 0.5;
   if (!(u >= 0 && v >= 0 && u < M - 1 && v < M - 1)) return;
@@ -109,7 +110,8 @@ function linesOf(seed: number): { arms: ReturnType<typeof armsOf>; from: number;
 const BEFORE = 0.05;
 
 /** What stays where it is, seen from the arms: their pull, the old suns, and how readily suns are born. */
-function beginnings(seed: number, lump: (arm: number, r: number) => number): { pot: Float32Array; old: Float32Array; rich: Float32Array } {
+function beginnings(seed: number, M: number, lump: (arm: number, r: number) => number): { pot: Float32Array; old: Float32Array; rich: Float32Array } {
+  const [CELLS, CELL] = [M * M, BOX / M];
   const { arms, from, lines } = linesOf(seed);
   const [pot, old, rich] = [new Float32Array(CELLS), new Float32Array(CELLS), new Float32Array(CELLS)];
   const [bc, bs] = [cosOf(arms.turn), sinOf(arms.turn)];
@@ -149,23 +151,52 @@ function beginnings(seed: number, lump: (arm: number, r: number) => number): { p
   return { pot, old, rich };
 }
 
-/** Spiral `seed`'s five maps when its gas has run (`hearth.ts`'s; what `coarseMap` has smooth). A pause every few milliseconds. */
-export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
-  return yield* runSteps(seed, null);
+/** Spiral `seed`'s five maps when its gas has run (`hearth.ts`'s; what `coarseMap` has smooth). A pause every few milliseconds. (`fine`: GALAXIES THAT LIVE, on `LIVE_SIDE` squares.) */
+export function* gasSteps(seed: number, fine = false): Generator<void, Float32Array, void> {
+  return yield* runSteps(seed, null, fine ? LIVE_SIDE : SIDE);
 }
-/** GALAXIES THAT LIVE: the maps it has while it is young, one for each of `YOUNG`. */
-export function* youngSteps(seed: number): Generator<void, Float32Array[], void> {
-  const out: Float32Array[] = [];
-  for (const young of YOUNG) out.push(yield* runSteps(seed, young));
+/** GALAXIES THAT LIVE: the maps it has at one of its young ages (`which` of `YOUNG`), and where its suns stand then. */
+export function* youngSteps(seed: number, which: number): Generator<void, { readonly map: Float32Array; readonly lie: Float32Array }, void> {
+  const map = yield* runSteps(seed, YOUNG[which], LIVE_SIDE);
+  return { map, lie: lieOf(map) };
+}
+
+/** WHERE ITS SUNS STAND at a young age, by its maps (`form-look.ts` LIE says how it is written): the ones just born on the gas they came from, the older ones drifted off and spread all round. */
+/** A few knots hold most of the young light: as suns they would be a few white blots, so past some times the mean they count for less. And a few of the old ones stand as far out as there is anything. */
+const LIES = { knot: 5, births: 0.15, aWhile: 0.25, far: 0.07 } as const;
+function lieOf(map: Float32Array): Float32Array {
+  const M = sideOf(map, MAPS);
+  const out = new Float32Array(LIE.sorts * LIE.rings * LIE_ROW);
+  for (let y = 0, q = 0; y < M; y += 1) for (let x = 0; x < M; x += 1, q += MAPS) {
+    const r = fromMiddle(x, y, M) / (M / 2);
+    const ring = Math.floor(r * LIE.rings);
+    if (ring >= LIE.rings) continue;
+    const turn = atan2Of(y + 0.5 - M / 2, x + 0.5 - M / 2) / TAU;
+    const at = ring * LIE_ROW + 1 + Math.min(LIE.round - 1, Math.floor((turn - Math.floor(turn)) * LIE.round));
+    out[at] += pressed(map[q + 2], LIES.knot) + LIES.births * pressed(map[q + 3], LIES.knot);
+    out[LIE.rings * LIE_ROW + at] += map[q] + LIES.aWhile * map[q + 1] + (r < 0.72 ? LIES.far : 0);
+  }
+  for (let sort = 0; sort < LIE.sorts; sort += 1) {
+    let all = 0;
+    for (let ring = 0; ring < LIE.rings; ring += 1) {
+      const row = (sort * LIE.rings + ring) * LIE_ROW;
+      let sum = 0;
+      for (let k = 1; k <= LIE.round; k += 1) sum = out[row + k] = sum + out[row + k] + 1e-9;
+      for (let k = 1; k <= LIE.round; k += 1) out[row + k] /= sum;
+      all = out[row] = all + sum;
+    }
+    for (let ring = 0; ring < LIE.rings; ring += 1) out[(sort * LIE.rings + ring) * LIE_ROW] /= all;
+  }
   return out;
 }
 
-function* runSteps(seed: number, young: Young | null): Generator<void, Float32Array, void> {
-  const { dots: N, dt } = RUN;
+function* runSteps(seed: number, young: Young | null, M: number): Generator<void, Float32Array, void> {
+  const { dt } = RUN;
+  const [CELLS, CELL, N] = [M * M, BOX / M, M === SIDE ? RUN.dots : LIVE_DOTS];
   const random = seeded((seed ^ 0x51f3) >>> 0);
   const field = fieldFor('spiral', seed, RADIUS.spiral, 'young');
   // (Rounded: the field's own sines are the browser's.)
-  const { pot, old, rich } = beginnings(seed, (arm, r) => Math.floor(field.lump(arm, r * RADIUS.spiral) * 65536 + 0.5) / 65536);
+  const { pot, old, rich } = beginnings(seed, M, (arm, r) => Math.floor(field.lump(arm, r * RADIUS.spiral) * 65536 + 0.5) / 65536);
   yield;
   const waves = Array.from({ length: 26 }, () => {
     const a = random() * TAU;
@@ -255,7 +286,7 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
   const [usual, many] = [new Float32Array(rings), new Float32Array(rings)];
   const ring = new Uint8Array(CELLS);
   for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) {
-    const r = (ring[y * M + u] = Math.min(rings - 1, Math.floor((fromMiddle(u, y) / (M / 2)) * rings)));
+    const r = (ring[y * M + u] = Math.min(rings - 1, Math.floor((fromMiddle(u, y, M) / (M / 2)) * rings)));
     usual[r] += smooth[y * M + u];
     many[r] += 1;
   }
@@ -293,12 +324,11 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
     const age = time - when[i];
     const lot = lotOf(seed, bx[i], bz[i], when[i]);
     const l3 = lot * lot * lot;
-    put(blue, X[i], Z[i], ease(RUN.hidden * 0.3, RUN.hidden, age) * expOf(-age / RUN.shine) * (0.4 + 2.6 * l3 * Math.sqrt(Math.sqrt(lot))));
-    if (age < 0.05) put(spark, X[i], Z[i], (1 - age / 0.05) * (0.06 + 8.5 * l3 * l3 * l3 * lot * lot));
-    put(mid, X[i], Z[i], expOf(-age / 0.9));
+    put(blue, M, X[i], Z[i], ease(RUN.hidden * 0.3, RUN.hidden, age) * expOf(-age / RUN.shine) * (0.4 + 2.6 * l3 * Math.sqrt(Math.sqrt(lot))));
+    if (age < 0.05) put(spark, M, X[i], Z[i], (1 - age / 0.05) * (0.06 + 8.5 * l3 * l3 * l3 * lot * lot));
+    put(mid, M, X[i], Z[i], expOf(-age / 0.9));
   }
-  // (A young one's gas falls into knots a square wide, and near by one saw the square.)
-  soft(gas, young === null ? 1 : 3);
+  soft(gas, 1);
   soft(blue, 2);
   soft(spark, 1);
   soft(mid, 5);
@@ -320,9 +350,7 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
   for (let q = 0; q < map.length; q += MAPS) {
     map[q + 4] = pressed(map[q + 4], KNOT.gas * thick);
     map[q + 2] = pressed(map[q + 2], KNOT.light * lit);
-    // (Births to a higher power: a few sharp points where the gas is pressed most, and not a round patch each.)
-    const fire = pressed(map[q + 3], KNOT.births * fires) / Math.max(1e-9, KNOT.births * fires);
-    map[q + 3] = fire * Math.sqrt(fire);
+    map[q + 3] = pressed(map[q + 3], KNOT.births * fires);
   }
   evened(map, 'spiral');
   for (let q = 0; q < map.length; q += MAPS) {
@@ -342,6 +370,9 @@ const PLACES = 22;
  * and everything but the old suns is laid back on the line: moved in or out along the radius, evenly between one arm and the next.
  */
 function onTheirArms(map: Float32Array, seed: number): Float32Array {
+  const M = sideOf(map, MAPS);
+  const [CELLS, CELL, times] = [M * M, BOX / M, M / SIDE];
+  const [aside, apart] = [ASIDE * times, APART * times];
   const { from, lines } = linesOf(seed);
   const angle = (l: Line, r: number): number => {
     const long = logOf(r / from);
@@ -358,41 +389,41 @@ function onTheirArms(map: Float32Array, seed: number): Float32Array {
     gas += map[q + 4] / CELLS;
   }
   const off = lines.map((l) => {
-    const many = 2 * ASIDE + 1;
+    const many = 2 * aside + 1;
     const rows = Array.from({ length: PLACES }, (_, j) => {
       const row = new Float64Array(many);
       const mid = 0.15 + j * ALONG;
       if (mid < l.from * 1.1 || mid > l.reach + 0.02) return row;
       // (Not as far as the next arm.)
-      const most = Math.min(ASIDE, ((0.45 * TAU * mid * l.sin) / lines.length) / CELL);
+      const most = Math.min(aside, ((0.45 * TAU * mid * l.sin) / lines.length) / CELL);
       for (let n = 0; n < 6; n += 1) {
         const r = mid + ((n + 0.5) / 6 - 0.5) * ALONG;
         const a = angle(l, r);
-        for (let s = -ASIDE; s <= ASIDE; s += 1) {
+        for (let s = -aside; s <= aside; s += 1) {
           if (Math.abs(s) > most) continue;
           const th = a + (s * CELL) / (r * l.sin);
           const [X, Z] = [r * quickSin(th + TAU / 4), r * quickSin(th)];
-          row[s + ASIDE] += Math.min(8, at(2, X, Z) / blue) + 0.5 * Math.min(8, at(4, X, Z) / gas);
+          row[s + aside] += Math.min(8, at(2, X, Z) / blue) + 0.5 * Math.min(8, at(4, X, Z) / gas);
         }
       }
       return row;
     });
     const peak = (row: ArrayLike<number>, lo: number, hi: number): number => {
       let [best, where] = [-1, 0];
-      for (let s = Math.max(1, lo + ASIDE); s <= Math.min(many - 2, hi + ASIDE); s += 1) {
+      for (let s = Math.max(1, lo + aside); s <= Math.min(many - 2, hi + aside); s += 1) {
         const v = row[s - 1] + 2 * row[s] + row[s + 1];
-        if (v > best) [best, where] = [v, s - ASIDE];
+        if (v > best) [best, where] = [v, s - aside];
       }
       return where;
     };
     const whole = new Float64Array(many);
     for (const row of rows) for (let s = 0; s < many; s += 1) whole[s] += row[s];
-    const mean = peak(whole, -ASIDE, ASIDE);
+    const mean = peak(whole, -aside, aside);
     // Each place along it near that, by itself and its neighbours; then run smooth.
     let each = rows.map((_, j) => {
       const near = new Float64Array(many);
       for (let i = -2; i <= 2; i += 1) for (let s = 0; s < many; s += 1) near[s] += (rows[j + i]?.[s] ?? 0) * (3 - Math.abs(i));
-      return near.some((v) => v > 0) ? peak(near, mean - APART, mean + APART) : mean;
+      return near.some((v) => v > 0) ? peak(near, mean - apart, mean + apart) : mean;
     });
     for (let t = 0; t < 3; t += 1) each = each.map((v, j) => 0.5 * v + 0.25 * ((each[j - 1] ?? v) + (each[j + 1] ?? v)));
     return each;
@@ -419,10 +450,10 @@ function onTheirArms(map: Float32Array, seed: number): Float32Array {
     moves[y * M + x] = (one + (two - one) * share * share * (3 - 2 * share)) * ease(0.1, 0.3, r);
   }
   // (Run smooth: where two arms all but touch, what lies between them would be drawn out into bars.)
-  soft(moves, 60);
+  soft(moves, 60 * times * times);
   const out = Float32Array.from(map);
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
-    const r = fromMiddle(x, y) || 1;
+    const r = fromMiddle(x, y, M) || 1;
     const by = moves[y * M + x];
     const [u, v] = [x - ((x + 0.5 - M / 2) / r) * by, y - ((y + 0.5 - M / 2) / r) * by];
     const [U, V] = [Math.floor(u), Math.floor(v)];
@@ -435,6 +466,8 @@ function onTheirArms(map: Float32Array, seed: number): Float32Array {
 
 /** The gas's own paths, seen from the arms: an even grain smeared along them, as how many times as thick the gas shows there (about 1); and `gas`, near the heart, drawn out along them (few dots lie there, and each clump of them stood as a black spot before the gold). */
 function* hairOf(lies: Float32Array, gas: Float32Array, random: () => number): Generator<void, Float32Array, void> {
+  const M = sideOf(gas);
+  const [CELLS, CELL] = [M * M, BOX / M];
   const [fx, fz, many, grain, out, drawn] = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(CELLS));
   for (let i = 0; i < CELLS; i += 1) [many[i], fx[i], fz[i], grain[i]] = [lies[4 * i], lies[4 * i + 1], lies[4 * i + 2], random() < 0.16 ? random() : 0];
   for (const a of [fx, fz, many]) soft(a, 3);
@@ -447,7 +480,7 @@ function* hairOf(lies: Float32Array, gas: Float32Array, random: () => number): G
     b /= l;
     [fx[i], fz[i]] = [a, b];
   }
-  const LONG = 20;
+  const LONG = (20 * M) / SIDE;
   let mean = 0;
   for (let y = 0; y < M; y += 1) {
     for (let x = 0; x < M; x += 1) {
@@ -473,7 +506,7 @@ function* hairOf(lies: Float32Array, gas: Float32Array, random: () => number): G
   mean /= CELLS;
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
     const i = y * M + x;
-    const inner = 1 - ease(0.22, 0.5, fromMiddle(x, y) * CELL);
+    const inner = 1 - ease(0.22, 0.5, fromMiddle(x, y, M) * CELL);
     gas[i] += (drawn[i] - gas[i]) * inner;
   }
   for (let i = 0; i < CELLS; i += 1) out[i] = Math.max(0.35, Math.min(1.75, 1 + 0.9 * (out[i] / mean - 1)));

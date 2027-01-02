@@ -32,6 +32,19 @@ export function stepOf(code: number): Form {
   return { size: 1, rag: (rest - arms) / (STEPS.arms + 1) / STEPS.rag, arms: arms / STEPS.arms, round: round / STEPS.round };
 }
 
+/**
+ * A living spiral's maps have so many places a side, twice HEARTH's own: what the bench's sheets were drawn from. On 256 a cloud of a young one was a smooth stroke ten cells wide, for a knot can be no finer than the
+ * squares it falls together on. And at so many young ages its gas is run (`hearth-gas.ts`).
+ */
+export const LIVE_SIDE = 512;
+export const YOUNG_MAPS = 3;
+/**
+ * Where its suns stand at a young age, as a table (`hearth-gas.ts` lieOf; read by `../starfieldplus/hearth-suns.ts`). Of each sort (newborn, older), for so many rings from its middle out: what share of them stands so
+ * far in, and then within the ring what share stands so far round.
+ */
+export const LIE = { rings: 64, round: 256, sorts: 2 } as const;
+export const LIE_ROW = LIE.round + 1;
+
 /** The lumps galaxy `seed` begins as: where (in its disc, its full radius 1), how wide, how thick. They sink and turn on as `rag` goes from 1 to 0. */
 export type Lump = { readonly x: number; readonly y: number; readonly wide: number; readonly much: number };
 const lot = (seed: number, n: number): number => {
