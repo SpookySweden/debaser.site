@@ -25,7 +25,7 @@ const PLANTS = {
   alike: ['cyclical/lie.ts', '% STEPS)', '% 3)', '6'],
   deaf: ['cyclical/sim.ts', 'lieOf(trait) || SMUDGE.flat / long', 'SMUDGE.flat / long', '6'],
   strings: [SUNS, '[known(first), known(first + 1)]', '[grown, grown]', '7'],
-  leaps: [SUNS, '    for (let q = k; q >= 0; q -= 1) if (stands[q]) return stands[q] as Stand;\n', '    if (stands[k]) return stands[k] as Stand;\n    if (k > 0) return grown;\n', '7'],
+  leaps: [SUNS, '[known(first), known(first + 1)]', '[first > 0 && !stands[first] ? grown : known(first), known(first + 1)]', '7'],
   armed: [SUNS, '(1 - arms) * (ends[i] - 0.5)', '0 * (ends[i] - 0.5)', '7'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
 };
