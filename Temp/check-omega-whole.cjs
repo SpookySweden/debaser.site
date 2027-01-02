@@ -147,10 +147,10 @@ claim('same', () => {
     // (And the same cells in the same ink: a step of a tone or of the ink more or less, where a number stands on the edge between two.)
     const inked = new Uint32Array(w * h);
     X.tonePlain(p.front.cells, inked, w, h, (ask.eye.per / X.PAINT.per) ** 2, 1, [3, 7, 5]);
-    let others = 0;
-    for (let i = 0; i < w * h; i += 1) others += [0, 8, 16].some((c) => Math.abs(((inked[i] >>> c) & 255) - ((p.web[i] >>> c) & 255)) > 24) ? 1 : 0;
+    let [others, light] = [0, 0];
+    for (let i = 0; i < w * h; i += 1) for (const c of [0, 8, 16]) { const [one, two] = [(inked[i] >>> c) & 255, (p.web[i] >>> c) & 255]; others += Math.abs(one - two); light += one; }
     assert.ok(inked.some((v) => (v & 255) > 120), 'the picture is dark');
-    assert.ok(others < w * h * 0.004, `the kernel gives ${others} of ${w * h} cells another ink`);
+    assert.ok(others / light < 0.01, `the kernel's ink is off by ${((others / light) * 100).toFixed(2)} in 100`);
   }
 });
 claim('dark', () => {
