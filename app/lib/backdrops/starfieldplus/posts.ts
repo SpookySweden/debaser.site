@@ -34,8 +34,8 @@ const evenly = (a: number, b: number, v: number): number => ease(clamp01(Math.lo
  * how far off. (`from`: and none of it while one still stands so far off the galaxy's middle, however near what one points at is: that is the post, and seen from its own slant.) Down through the gas between two arms, a hundredth of a radius over the middle at the lowest, the horizon level with the eye; then up again by a little, where one arrives.
  */
 export const PATH = { from: [1.5, 1.08], in: [1.34, 0.52], out: [0.085, 0.19], high: [[1.3, 0.3], [0.8, 0.125], [0.5, 0.045], [0.38, 0.0165], [0.31, 0.01], [0.26, 0.0125], [0.2, 0.024], [0.13, 0.03], [0.08, 0.026]] } as const;
-/** ...with GALAXY ARMS: down between the arms; up a little over the neighbourhood, where one chooses; level again on the way to the one sun. Held on to till one is some ten light-years from it, and let go of over many rolls: in two, the eye swung off the disc onto a sun far under it and the light went out. */
-const PATH_ARMS = { from: [1.5, 0.8], in: PATH.in, out: [0.0002, 0.006], high: [...PATH.high.slice(0, 7), [0.13, 0.026], [0.07, 0.016], [0.035, 0.007], [0.016, 0.0026], [0.006, 0.0008], [0.002, 0.0002], [0.0004, 0.00003]] } as const;
+/** ...with GALAXY ARMS: down between the arms; up a little over the neighbourhood, where one chooses; level again on the way to the one sun. Let go of over many rolls, and not wholly even beside the sun: in two, the eye swung off the disc onto a sun far under it and the light went out. */
+const PATH_ARMS = { from: [1.5, 0.8], in: PATH.in, out: [0.000003, 0.015], high: [...PATH.high.slice(0, 7), [0.13, 0.026], [0.07, 0.016], [0.035, 0.007], [0.016, 0.0026], [0.006, 0.0008], [0.002, 0.0002], [0.0004, 0.00003]] } as const;
 const path = () => (ARMS.on ? PATH_ARMS : PATH);
 /** How much of the way is the lower path's, from so far off: 0 at the post and beside a sun. */
 export const lowShare = (away: number, far = 0): number => evenly(path().in[0], path().in[1], away) * evenly(path().out[0], path().out[1], away) * evenly(path().from[0], path().from[1], far);

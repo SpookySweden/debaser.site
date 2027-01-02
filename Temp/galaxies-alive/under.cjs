@@ -6,7 +6,7 @@
 const path = require('node:path'), { side, dotOf, into } = require('../hearth/kit.cjs');
 const ROOT = path.join(__dirname, '..', '..'), NONE = process.argv.includes('--no-arms');
 const OUT = process.env.UNDER_OUT;
-const plants = OUT ? [['starfieldplus/posts.ts', 'out: [0.0002, 0.006], high:', `out: [${OUT}], high:`]] : NONE ? [['starfieldplus/arms.ts', 'return GALAXIES_LIVE.on && this.way;', 'return false;']] : [];
+const plants = OUT ? [['starfieldplus/posts.ts', 'out: [0.000003, 0.015], high:', `out: [${OUT}], high:`]] : NONE ? [['starfieldplus/arms.ts', 'return GALAXIES_LIVE.on && this.way;', 'return false;']] : [];
 for (const [age, f, stages] of [['young', 0.3, ['young', 'burning']], ['grown', 0.42, ['burning', 'young']]]) {
   let done = false;
   for (const which of [0.7, 0.4, 0.1, 0.9, 0.55]) {
