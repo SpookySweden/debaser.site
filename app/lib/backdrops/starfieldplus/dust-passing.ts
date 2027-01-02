@@ -4,7 +4,7 @@
  *
  * Pure: no clock, no chance. (The even light and the far grains: `system-dust.ts`; the suns on the way, laid the same way: `one-light.ts`.)
  */
-import { type Dust, FINE, HIGH, RUNGS } from './system-dust';
+import { type Dust, HIGH, RUNGS } from './system-dust';
 import type { Camera } from './universe';
 
 const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -23,7 +23,7 @@ export const PASSING_TOLD = { laid: 0 };
 export function dustPassing(pixels: Uint32Array, w: number, h: number, dust: Dust, camera: Camera, sx: number, sy: number, sz: number, goal: number, share: number, ink: number, kept: Uint8Array | null): void {
   PASSING_TOLD.laid = 0;
   if (dust.system === null || dust.far <= 0 || !(goal > 0)) return;
-  const { far, plane } = dust, inside = share * (1 - smooth(0.6, FINE, Math.hypot(sx, sy, sz) / far));
+  const { far, plane } = dust, inside = share * (1 - smooth(0.6, 1.1, Math.hypot(sx, sy, sz) / far));
   if (inside <= 0) return;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const thin = dust.soft[1], top = Math.floor(Math.log2(goal)), rungs = RUNGS / far, first = 1 / Math.max(1e-6, dust.much), crowd = Math.min(1, 0.3 + dust.much ** 0.4);

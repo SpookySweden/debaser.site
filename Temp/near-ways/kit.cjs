@@ -13,7 +13,7 @@ function stand(which, { told = true, near = true, worlds = process.env.WORLDS ==
   if (fixed) { let t = 1e6, r = 1; TOLD.t = 1e6; performance.now = TOLD.now; process.hrtime.bigint = () => BigInt(Math.round((t += 0.001) * 1e6)); Date.now = () => Math.round(t); Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296); }
   const K = load(root, 'now', plant), { S, C, D, E } = K;
   // (A tree of before the near ways has no switch.)
-  let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
+  let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; N.day = true; } catch (e) { if (near) throw e; }
   // (And TRUE WORLDS over them: `worlds`.)
   let W = null; try { W = K.at('starfieldplus/true-worlds').TRUE_WORLDS; W.on = worlds; } catch (e) { if (worlds) throw e; }
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');

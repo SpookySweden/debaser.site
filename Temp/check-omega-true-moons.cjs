@@ -24,7 +24,7 @@ const PLANTS = {
   // (2026-12-19: shipped ON now: the plant is the switch not turned on at load.)
   'moons-not-on-as-shipped': ['stretch.ts', 'trueSun(true);\ntrueMoons(true);\n', '', /0\. SHIPPED ON/],
   'giants-take-18': ['stretch.ts', 'k.MOONGEAR ?? hang.moons ?? k.MOONS', 'k.MOONS', /3\. THE MOONS ARE FAR/],
-  'moons-not-widened': ['stretch.ts', 'const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);', 'const m = 1;', /3\. THE MOONS ARE FAR/],
+  'moons-not-widened': ['stretch.ts', 'let m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);', 'let m = 1;', /3\. THE MOONS ARE FAR/],
   'view-not-widened': ['sim.ts', 'moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal', 'moonsOut(planet, sizeOf(state, values))) * state.camera.focal', /3\. THE MOONS ARE FAR/],
   'rails-not-widened': ['sim.ts', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px,', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a), px,', /4\. THE RAILS/],
 };

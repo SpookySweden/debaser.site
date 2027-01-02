@@ -20,7 +20,7 @@ import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type
  *
  * - A roll in picks, in order: a sun drawn within `ROAD.sun` cells of the pointer; near a spot already (`ROAD.near` units), the
  *   sun nearest the pointer, or nearest the spot; else the spot where the pointer's line meets the galaxy's disc. It is held
- *   while the pointer rests (`ROAD.hold`, `ROAD.moved`).
+ *   while the pointer rests (`ROAD.hold`, `ROAD.moved`; the near ways: however long it rests, `stillMeant`).
  * - Picking never moves the camera: what is picked takes the cell it is seen at (`Visit.off`, `Visit.twist`) and the distance it is at. No
  *   flight, so nothing plays by itself, and a roll made while one does stops it where it is.
  * - Going to a star with the galaxy's heart nearer than it, a roll goes as far as one at the heart does (`stepOf`): else the
@@ -228,7 +228,8 @@ export function roadBack(galaxy: StarState, values: Values): void {
 export function onRoad(galaxy: StarState): Visit | null {
   const visit = galaxy.visit;
   if (visit === null || visit.planet >= 0 || !hasRoad(galaxy)) return null;
-  return Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM ? visit : null;
+  // (NEAR WAYS: on the way to an empty place it is never at its end: beside a wide system's sun it was before that place was near enough to become a sun, and the wheel stood still there for good.)
+  return Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM || (nearly('way') && visit.spot !== undefined && visit.heart === undefined) ? visit : null;
 }
 
 /** A sun's place now (where POWERS pushed it). */
@@ -284,18 +285,20 @@ function keepsSun(galaxy: StarState, visit: Visit, values: Values, x: number, y:
 /** NEAR WAYS: how far over the plane's edge one looks at the end of the gulf (radians). */
 const LEVEL = 0.05;
 
-/** The sun nearest a place; -1: none is left. */
+/** The sun nearest a place; -1: none is left. (NEAR WAYS: the nearest with light that can be gone to from here, in the view or little outside it; where there is none such, the nearest of all, or one stood still for good.) */
 function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
-  let best = -1;
-  let bestD = Infinity;
-  const count = shownOf(galaxy, values);
+  let best = -1, bestD = Infinity, first = -1, firstD = Infinity;
+  const count = shownOf(galaxy, values), picks = nearly('way'), camera = galaxyCam(galaxy);
   for (let k = 0; k < count; k += 1) {
-    if (gone(galaxy.sb, k) || unseen(galaxy, k)) continue;
+    if (gone(galaxy.sb, k)) continue;
     const at = sunAt(galaxy, k);
     const d = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
-    if (d < bestD) [best, bestD] = [k, d];
+    if (d < firstD) [first, firstD] = [k, d];
+    if (!picks || d >= bestD || unseen(galaxy, k)) continue;
+    cellOf(camera, at, galaxy.w, galaxy.h);
+    if (seen.depth * nearBy(galaxy, k) >= 1 && Math.abs(seen.sx - galaxy.w / 2) <= galaxy.w * 1.5 && Math.abs(seen.sy - galaxy.h / 2) <= galaxy.h * 1.5) [best, bestD] = [k, d];
   }
-  return best;
+  return best >= 0 ? best : first;
 }
 
 /** Where the line through a cell meets the galaxy's disc; its middle, when that is past its rim, behind, or nowhere. */
@@ -498,6 +501,12 @@ function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: n
   follow(galaxy, visit, sunNearest(galaxy, values, spot), spot, values);
 }
 
+/**
+ * NEAR WAYS: whether a pointer that has not moved since the last choice still means what it meant then, however long ago: a hand that stopped for a second to look had it all chosen anew, and as the sun followed need not stand under the
+ * pointer (`land` reaches 40 cells) it was carried off to the galaxy's middle. Not where that is gone, or has no light left: something else is meant then.
+ */
+const stillMeant = (galaxy: StarState, visit: Visit): boolean => nearly('way') && (visit.spot !== undefined || visit.heart !== undefined || !(gone(galaxy.sb, visit.system) || unseen(galaxy, visit.system)));
+
 /** Near the spot, what is followed becomes a sun: the one nearest the pointer, or nearest the spot. */
 function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { x: number; y: number } | null): boolean {
   let near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
@@ -521,7 +530,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   visit = onRoad(galaxy);
   if (visit === null) return false;
   const held = visit.pick;
-  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && (now - held.at <= ROAD.hold || visit.low !== undefined)) held.at = now; // (THE POSTS: on the way down a hand that rests goes on to what it pointed at, however slowly it rolls.)
+  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && (now - held.at <= ROAD.hold || visit.low !== undefined || stillMeant(galaxy, visit))) held.at = now; // (THE POSTS: on the way down a hand that rests goes on to what it pointed at, however slowly it rolls.)
   else if (at !== null) {
     choose(galaxy, visit, values, at.x, at.y);
     visit.pick = { x: at.x, y: at.y, at: now };
