@@ -1,8 +1,11 @@
+import type { Look } from '../starfieldplus/edits';
 import type { BodyInit } from './nbody';
 
 /** An added body as a scene keeps it: `nbody.ts`'s, with how it is drawn (its tone and heat). */
-/** `held` and `moonOf` (MOON HOLD, `scene-live.ts`): the system a taken body is of, and a held moon's planet's place in the list; `part` (BODY EDITOR B6): which body of it. */
-export type SavedBody = BodyInit & { tone?: number; heat?: number; held?: number; moonOf?: number; part?: number };
+/** `held` and `moonOf` (MOON HOLD, `scene-live.ts`): the system a taken body is of, and a held moon's planet's place in the list; `part` (BODY EDITOR B6): which body of it. BODY EDITOR B10: `rail`, the orbit it is still on beside one set loose (its ten numbers, then the time on it and what it and the one it goes round weighed), and `round`, that one's place in the list; `look`, how it was set to look. */
+export type SavedBody = BodyInit & { tone?: number; heat?: number; held?: number; moonOf?: number; part?: number; rail?: number[]; round?: number; look?: Look };
+/** How many numbers a `rail` is. */
+export const RAIL_NUMBERS = 13;
 
 /**
  * PORTABLE: SCENES (SPEC-starfield-3, "Saving", push 7). A sandbox setup (knob values, the clock, the bodies the visitor added,
@@ -98,7 +101,7 @@ function copyValue(x: unknown, depth: number): unknown {
 }
 
 const BODY_REQUIRED = ['x', 'y', 'z', 'm'] as const;
-const BODY_OPTIONAL = ['kind', 'vx', 'vy', 'vz', 'r', 'tag', 'tone', 'heat', 'held', 'moonOf', 'part'] as const;
+const BODY_OPTIONAL = ['kind', 'vx', 'vy', 'vz', 'r', 'tag', 'tone', 'heat', 'held', 'moonOf', 'part', 'round'] as const;
 
 function copyBody(b: unknown): SavedBody | null {
   if (!isPlain(b)) return null;
@@ -114,7 +117,17 @@ function copyBody(b: unknown): SavedBody | null {
     if (!isNum(v)) return null;
     out[key] = v;
   }
-  return out as unknown as SavedBody;
+  const body = out as unknown as SavedBody;
+  if (b.rail !== undefined) {
+    if (!Array.isArray(b.rail) || b.rail.length !== RAIL_NUMBERS || !b.rail.every(isNum)) return null;
+    body.rail = [...b.rail];
+  }
+  if (b.look !== undefined) {
+    const look = copyValue(b.look, 0);
+    if (!isPlain(look)) return null;
+    body.look = look as Look;
+  }
+  return body;
 }
 
 /** The scene, checked and copied (fresh objects, only known fields, name cleaned), or null if any part is wrong. Never throws. */
