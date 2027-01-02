@@ -2,6 +2,7 @@
 import { mix } from '../engine';
 import { line } from '../starfield/sim';
 import { bloomSun } from './bloom';
+import { glareOf } from '../cyclical/any-sun';
 import { QUIET_LIGHT } from './body';
 import { bendPoint, grand, spot as bent } from './grand';
 import { EMBERS, emberOf } from './portrait';
@@ -14,6 +15,7 @@ import { throughNebulae } from './nebula/live';
 import { bloomInk, looking } from '../seeing/looking';
 import { MOST_SYSTEMS, NEAR_PLANE, placeOnOrbit, project } from './universe';
 import { RATIOS, SUN_ROLLS, gearOf } from './stretch';
+import { formIn } from '../cyclical/form-look';
 import { farthest, gone } from './loose';
 import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
@@ -111,8 +113,16 @@ export function drawSystems(f: DrawGas) {
   IN_FRAME.on = true;
   if (SUNS_LIVE.on) noEnds(state);
   pickLines(state, still);
+  // (GALAXIES THAT LIVE: the suns one can go to have their places on the grown one's arms. Seen from outside while it is lumps they lay in strings beside its gas: so they come as its arms do. Among them, they are all there.)
+  const form = formIn(values);
+  const armsCome = form === null ? 1 : 1 - wave * Math.min(1, 2.5 * form.rag);
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
+    if (armsCome <= 0.02 && k !== visiting) {
+      state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
+      continue;
+    }
     const system = state.systems[k];
     const how = sb.how[k];
     // SUNS LIVE AND DIE: this sun as it is now (null: as it always was). Its own years redden it, in place of its galaxy's (`cool`, which `sunColour` still takes off, is put back).
@@ -199,7 +209,9 @@ export function drawSystems(f: DrawGas) {
     // (Which is your own goes by nearness, never by which is followed: a click on another star changes no glow.)
     const own = farNow.along > 0 ? ownSun(k) : 0;
     const about = Math.hypot(bx - camera.x, by - camera.y, bz - camera.z) * SUN_ABOUT;
-    const wide = Math.max(system.reach, 6) * bloomGear * glowBy;
+    // (EVERY SPECK A SUN: a great sun glares from afar, by its light: `glareOf`.)
+    const glare = crowd > 0 && sun !== null ? crowd * sun.light * glareOf(sun, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)) : 0;
+    const wide = Math.max(Math.max(system.reach, 6) * bloomGear * glowBy, (glare * about) / (SUN_ABOUT * focal));
     const off = 1 / (1 + 11 * farNow.along);
     const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;
     const discBy = off + (1 - off) * own;
@@ -214,7 +226,7 @@ export function drawSystems(f: DrawGas) {
     if (ahead > 0 && k === visiting) Object.assign(SUN_TOLD, { light: light3, au: au3, rays: rays3 });
     // (Only one's own has a glow on the plate: the others are points, or all together they are a red mist.)
     const veiled = (rays3 * HAZE * mine * outBy) / (focal * 0.55);
-    const glowing = (reach: number, light: number): void => bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, reach, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * light * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    const glowing = (reach: number, light: number): void => bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, reach, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * light * (1 - wave) * (k === visiting ? 1 : armsCome) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     if (blooming && ahead > 0) {
       // (The mist each had among the arms fades where it is, as the band comes and one's own sun's rays grow: drawn in to a point it looked as if the suns went away, and the sky was dark for some rolls.)
       if (ahead < 1) glowing(wide * offBy, (1 - ahead * ahead) * (1 - mine));
@@ -264,7 +276,7 @@ export function drawSystems(f: DrawGas) {
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = dead ? white : sunColour(heatNow, (system.heat * 7.3) % 1, k);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const lit = shineNow * veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
+    const lit = (k === visiting ? 1 : armsCome) * shineNow * veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (gd - far * 0.5) / (far * 0.5))) : farFade(gd / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const loud = quiet === null ? 1 : 1 - (1 - wave) * quiet[k];

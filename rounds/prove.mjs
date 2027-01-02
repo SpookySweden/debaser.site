@@ -35,8 +35,8 @@ const good = join(target, 'made-up.json');
 assert.equal(cli('make', good).status, 0);
 const trace = JSON.parse(readFileSync(good, 'utf8'));
 
-function native() {
-  const ran = cli('checksum', good);
+function native(what = 'checksum') {
+  const ran = cli(what, good);
   assert.equal(ran.status, 0, ran.stderr);
   return ran.stdout.trim().split('\n');
 }
@@ -47,14 +47,25 @@ const onThePage = join(here, '..', 'public', 'rounds', 'rounds.wasm');
 if (make) cpSync(built, join(here, 'out', 'rounds.wasm'));
 
 /** A fresh instance each time, so that nothing of the first run is left in the second. */
-async function wasm(file) {
-  const { start, set_input, advance, checksum } = (await WebAssembly.instantiate(readFileSync(file))).instance.exports;
-  start(trace.map, trace.seed, trace.frames[0].inputs.length, 1);
-  return trace.frames.map(({ tick, inputs }) => {
+async function game(file) {
+  const { maps, start, set_input, advance, checksum } = (await WebAssembly.instantiate(readFileSync(file))).instance.exports;
+  const play = ({ inputs }) => {
     inputs.forEach((p, i) => set_input(i, p.move_x, p.move_y, p.aim, p.jump + 2 * p.shoot + 4 * p.block));
     advance();
-    return `${tick} ${BigInt.asUintN(64, checksum()).toString(16).padStart(16, '0')}`;
-  });
+  };
+  const sum = () => BigInt.asUintN(64, checksum()).toString(16).padStart(16, '0');
+  return { maps, start, play, sum };
+}
+async function wasm(file) {
+  const { start, play, sum } = await game(file);
+  start(trace.map, trace.seed, trace.frames[0].inputs.length, 1);
+  return trace.frames.map((frame) => { play(frame); return `${frame.tick} ${sum()}`; });
+}
+/** The same as `rounds-cli maps`: the last 600 frames on every map, without cards. */
+async function everyMap(file) {
+  const { maps, start, play, sum } = await game(file);
+  const last = trace.frames.slice(-600);
+  return Array.from({ length: maps() }, (_, map) => { start(map, trace.seed, last[0].inputs.length, 0); last.forEach(play); return `${map} ${sum()}`; });
 }
 
 const runs = { 'native 1': native(), 'native 2': native(), 'WASM 1': await wasm(built), 'WASM 2': await wasm(built) };
@@ -67,6 +78,19 @@ for (const [name, lines] of Object.entries(runs)) {
   const at = lines.findIndex((line, i) => line !== first[i]);
   assert.equal(at, -1, `${name} parts from native 1: ${lines[at]}, not ${first[at]}`);
 }
+
+const maps = native('maps');
+assert.ok(maps.length >= 70 && new Set(maps.map((line) => line.split(' ')[1])).size === maps.length);
+for (const file of make ? [built] : [built, onThePage]) assert.deepEqual(await everyMap(file), maps, 'a map is played otherwise');
+console.log(`${maps.length} maps: native and WASM the same on each`);
+
+// The colours of the look, against what the game's own pictures show: gold, a box, the card's ground, a full health bar.
+const { grade, MAIN, toLinear, toScreen } = await import('../public/rounds/grade.js');
+for (const [what, colour, wanted] of [['gold', [0.651, 0.387, 0.2], [255, 160, 0]], ['the ground of a card', [0.1226, 0.1226, 0.1226], [1, 18, 32]], ['a health bar', [0.33, 0.509, 0.257], [160, 205, 40]]]) {
+  const got = grade(colour.map(toLinear), MAIN).map((n) => Math.round(toScreen(n) * 255));
+  assert.ok(got.every((n, i) => Math.abs(n - wanted[i]) <= 12), `${what} is ${got}, not ${wanted}`);
+}
+console.log('the colours are the game\'s');
 
 /** The trace with something changed in it, put before the harness. */
 function judge(what, change, status, says, ...options) {

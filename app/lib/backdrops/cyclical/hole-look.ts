@@ -72,6 +72,16 @@ const lowerBound = (list: Float32Array, t: number): number => {
 /** The ring's lean for hole `id`, seeded: 0 to a half turn. */
 export const tiltOfHole = (id: number): number => (hash(0x7011, id) / 4294967296) * Math.PI;
 
+/** A GALAXY TORN BY A HOLE (`torn-live.ts` fills it in): how much more is on hole `k`'s ring at share `f` for the galaxies torn there (0 to 1), and what they had left. Null: none, or the switch is off. */
+export const TORN_MEAL: { of: ((cycle: Cycle, k: number, f: number) => { much: number; left: number } | null) | null } = { of: null };
+/** A look with that meal on it: up to two steps brighter, and its colours. */
+function fed(look: HoleLook, meal: { much: number; left: number } | null, tilt: number): HoleLook {
+  const more = meal === null ? 0 : Math.round(2 * meal.much);
+  if (meal === null || more === 0) return look;
+  const part = look.galaxies === 0 ? 1 : 0.7 * meal.much;
+  return { ...look, state: look.state === BLAZING ? BLAZING : FEEDING, level: Math.min(LEVEL_AT.length, look.level + more), galaxies: Math.max(1, look.galaxies), gooShare: look.gooShare * (1 - part), left: look.left + (meal.left - look.left) * part, tilt };
+}
+
 type Cached = { key: number; look: HoleLook };
 const CACHE = new WeakMap<object, Map<number, Cached>>();
 /** One bucket is a fifth of the window: a look is worked out once for each, for each hole. */
@@ -82,6 +92,12 @@ const BUCKET = WINDOW / 5;
  * hole that took something (a quiet one costs two searches).
  */
 export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleLook {
+  const own = ownLookOf(cycle, k, t, f);
+  if (TORN_MEAL.of === null || f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return own;
+  return fed(own, TORN_MEAL.of(cycle, k, f), tiltOfHole(cycle.holes[k].id));
+}
+/** What it is doing by the rails alone. */
+function ownLookOf(cycle: Cycle, k: number, t: number, f: number): HoleLook {
   // (From its joining on, once the edge has reached it, a hole is quiet.)
   if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return QUIET_LOOK;
   const list = cycle.feeds[k];

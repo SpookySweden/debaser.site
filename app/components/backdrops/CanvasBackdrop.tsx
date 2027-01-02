@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
-import { CYCLE_EPOCH, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
+import { CYCLE_EPOCH, keepPin } from '../../lib/backdrops/cyclical/cycle';
 import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
 import { AUTO_DOTS, autoDots, MAP_DOTS } from '../../lib/backdrops/cyclical/auto-near';
 import { dotsKept, dotsTold, keepDots, sameSize } from '../../lib/backdrops/cyclical/dots-kept';
@@ -17,17 +17,12 @@ import { tellBackdropScene } from '../../lib/backdrops/scene-road';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
-import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdrops/even-wheel';
-import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
-import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
-import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
-import { HOLES_WORDS, holesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
-import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
-import { fetchTables, tablesHere, trueMapHere, trueMapWords } from '../../lib/backdrops/true-map-files';
-import { endingHere } from '../../lib/backdrops/ending-here';
-import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
-import { throughHere } from '../../lib/backdrops/through-here';
-import { THROUGH, throughWords } from '../../lib/backdrops/cyclical/through-switch';
+import { EVEN_WHEEL, rollMoment, wheelTime } from '../../lib/backdrops/even-wheel';
+import { TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
+import { askAll, awayAll, beginLives, cornerOf, pinsNow, tellAll, type Lives } from '../../lib/backdrops/addresses/on-page';
+import { heardBy, saysAll } from '../../lib/backdrops/addresses/address';
+import { TRUE_MAP } from '../../lib/backdrops/cyclical/true-map';
+import { leaper, tablesAhead, tableGiver, tablesMade, trueMapRuns } from '../../lib/backdrops/true-map-files';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -52,8 +47,6 @@ import { backdropState, subscribeToBackdrop, type BackdropState } from '../../li
  */
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-/** EVEN WHEEL as it is shipped, read before a page changes it. */
-const WHEEL_SHIPPED = EVEN_WHEEL.on;
 
 function subscribeToReducedMotion(listener: () => void) {
   const query = window.matchMedia(REDUCED_MOTION);
@@ -141,22 +134,22 @@ const drawnHere = new WeakSet<HTMLCanvasElement>();
  */
 function Running<State>({ engine, still, stage, onPage, restart }: { engine: Engine<State>; still: boolean; stage: boolean; onPage: boolean; restart: (onPage: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  /** THE TRUE MAP, by `?truemap=1`: its tables have been asked for (the world is made after that; nobody else waits). */
+  /** THE TRUE MAP: this universe's table has been asked for (the world is made after that; nobody else waits). */
   const [tabled, setTabled] = useState(false);
 
   useEffect(() => {
     const element = canvas.current;
     if (element === null) return;
-    const byTable = engine.id === 'cyclical' && trueMapHere(window.location.search);
-    if (byTable && !tabled) {
+    const omega = engine.id === 'cyclical';
+    // EVERY ADDRESS there is for OMEGA (`?something=1`) is asked here, by the one list of them (`../../lib/backdrops/addresses/address.ts`): this page knows none by its name.
+    if (!omega) awayAll();
+    const waits = omega ? askAll({ search: window.location.search, still, stage }, tabled) : null;
+    if (waits !== null) {
       let gone = false;
-      void fetchTables().then(() => void (gone || setTabled(true)));
+      void waits().then(() => void (gone || setTabled(true)));
       return () => void (gone = true);
     }
-    // THE ONE CENTRE, by `?ending=1`: the tab is pinned to a moment just before the turn.
-    const byEnding = engine.id === 'cyclical' && endingHere(window.location.search);
-    // ANOTHER LINE OF CAUSES, by `?through=1`: the tab is pinned to the start of the universe there is now.
-    const byThrough = engine.id === 'cyclical' && throughHere(window.location.search);
+    const byTable = omega && TRUE_MAP.on;
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
     // keeps the clock, the pointer and the windows and sends them over; the thread steps, colours and draws. Not for a
     // settled still frame, and not once a thread has failed here: then the engine runs on the page, as it always did.
@@ -261,20 +254,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
-    // EVEN WHEEL, as it is shipped or by `?wheel=1` in the address; never for who asks for less motion. (Its thread is told with its first message.)
-    const even = engine.id === 'cyclical' && !still && (WHEEL_SHIPPED || wheelAsked(window.location.search));
-    if (engine.id === 'cyclical') EVEN_WHEEL.on = even;
-    // LOOK BACK, by `?lookback=1` in the address (once asked for it stays, whatever a window does to the address).
-    if (engine.id === 'cyclical' && lookBackAsked(window.location.search)) LOOK_BACK.on = true;
-    // ONE TIME, by `?onetime=1`, the same way.
-    if (engine.id === 'cyclical' && oneTimeAsked(window.location.search)) ONE_TIME.on = true;
-    // THE SHARED PACE, by `?pace=1`: ONE TIME's one clock, quick until somebody is at work.
-    if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
-    // EVERY SPECK A SUN, by `?suns=1`, the same way.
-    if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
-    // ONE BLACK HOLE, by `?holes=1`, the same way.
-    if (engine.id === 'cyclical' && holesAsked(window.location.search)) ONE_HOLE.on = true;
-    const byHoles = engine.id === 'cyclical' && ONE_HOLE.on;
+    const even = omega && EVEN_WHEEL.on;
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
@@ -282,8 +262,18 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
+      if (words === '') {
+        line?.remove();
+        line = null;
+        return;
+      }
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
+    };
+    /** Addresses with a life of their own here; begun once the sky stands. */
+    let lives: Lives = new Map();
+    const hearAll = (said: Record<string, unknown> | undefined) => {
+      for (const [key, what] of Object.entries(said ?? {})) lives.get(key)?.hear?.(what);
     };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
     if (thread !== null) {
@@ -316,6 +306,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
         // (THE SHARED PACE: its list, as the sky's thread has it, for the corner's hour.)
         if (reply.turns !== undefined) TURNS.list = reply.turns;
+        if (reply.made !== undefined) tablesMade(reply.made);
+        hearAll(reply.said);
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
@@ -339,7 +331,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(omega ? { asked: tellAll() } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -409,11 +401,25 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     build();
     sayDots();
-    // THE TRUE MAP: its line, looked at again as one universe follows another.
-    // (And ONE BLACK HOLE's: both where both are asked for.)
-    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : []), ...(byThrough ? [throughWords(THROUGH.line)] : [])].join(' · · · ');
-    if (byTable || byHoles || byEnding || byThrough) landLine(cornerWords());
-    const trueTimer = byTable ? setInterval(() => landLine(cornerWords()), 2000) : null;
+    // What the corner says of the addresses that are on, looked at again as one universe follows another.
+    let cornerSaid = false;
+    const cornerLine = () => {
+      const words = omega ? cornerOf(lives) : '';
+      // (What they said may be over; the line may also be FLY THE LAND's.)
+      if (words !== '' || cornerSaid) landLine(words);
+      cornerSaid = words !== '';
+    };
+    if (omega) lives = beginLives((key) => ({ tell: (what) => (thread !== null ? tell({ type: 'address', key, what }) : heardBy(key, what)), say: cornerLine, apart: thread !== null }));
+    cornerLine();
+    const cornerTimer = omega && cornerOf(lives) !== '' ? setInterval(cornerLine, 2000) : null;
+    // (And the next universe's table, asked for while this one runs, goes to the thread as it comes. The page's own engine has it from the same hand that took it.)
+    const tables = tableGiver(thread === null ? null : (file, again) => tell({ type: 'table', file, again, running: trueMapRuns() }));
+    const trueTimer = byTable ? setInterval(() => {
+      tablesAhead();
+      tables.give();
+    }, 2000) : null;
+    /** SANDBOX gone to another universe: its table first, if it can be here within a second. */
+    const leaps = byTable ? leaper(tables, (action) => act(action, undefined, true)) : null;
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
@@ -445,7 +451,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       busyUntil = performance.now() + BUSY_AFTER_MS;
     };
     /** `at`: when the wheel was rolled (EVEN WHEEL). */
-    const act = (action: string, at?: number) => {
+    const act = (action: string, at?: number, leapt = false) => {
+      if (!leapt && leaps?.take(action) === true) return;
       if (thread !== null) {
         // PHOTO: the 800 ms guard is kept here, on the page, where every copy of the sky shares it (a fullscreen copy has a
         // thread of its own): one key, one file. A copy sent no shot makes no picture.
@@ -556,7 +563,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           waiting = null;
           const was = values;
           values = drawnValues(engine.id);
-          if ((byTable || byEnding || byThrough) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+          if (omega && pinsNow() && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
           // (Only what it is seen through: the same world looked at another way, never made again.)
           const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
           if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
@@ -664,7 +671,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       values = drawnValues(engine.id);
-      if ((byTable || byEnding || byThrough) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+      if (omega && pinsNow() && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
       retheme();
       // A new grain size is a new grid: the world starts again at it.
       const wanted = cellNow();
@@ -753,6 +760,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       paint();
       report();
+      if (omega) hearAll(saysAll());
       if (state !== null && engine.marks !== undefined) {
         const marks = engine.marks(state, sized(), env);
         if (marks !== undefined) setBackdropMarks(marks, cell);
@@ -790,6 +798,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       setBackdropMeters([]);
       line?.remove();
       if (trueTimer !== null) clearInterval(trueTimer);
+      if (cornerTimer !== null) clearInterval(cornerTimer);
+      for (const each of lives.values()) each.close();
+      leaps?.stop();
       if (hourly !== null) {
         clearInterval(hourly);
         setPictureAt(null);

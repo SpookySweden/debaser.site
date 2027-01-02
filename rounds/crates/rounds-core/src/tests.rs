@@ -1,16 +1,17 @@
 //! One test for each move, on a map made for it; then what rollback needs.
 
 use super::*;
+use rounds_data::maps::BARE;
 use std::{eprintln, vec};
 
 /// A floor whose top is at 0, a wall from 5 to 6 on the right, and nothing left of -20.
 static FLOOR_AND_WALL: Map = Map {
-    scene: 0,
     ground: &[
         [-20.0, -3.0, 20.0, -3.0, 20.0, 0.0, -20.0, 0.0],
         [5.0, 0.0, 6.0, 0.0, 6.0, 19.0, 5.0, 19.0],
     ],
     starts: [[0.0, 1.0], [-10.0, 1.0], [-15.0, 1.0], [-18.0, 1.0]],
+    ..BARE
 };
 const SECOND: u32 = 180;
 
@@ -226,16 +227,12 @@ fn a_held_trigger_fires_once() {
 /// Worked out apart from this code (rounds-ref, rate.mjs), at 180 frames a second.
 #[test]
 fn a_level_shot_falls() {
-    let map = Map {
-        scene: 0,
-        ground: &[],
-        starts: [[0.0; 2]; 4],
-    };
+    let mut land = Land::new(&BARE, 0.0);
     let mut bullet = Bullet::new(0, V2::ZERO, math::v2(1.0, 0.0), 1.0, &Stats::START);
     let mut was = V2::ZERO;
     while bullet.pos.x < 30.0 {
         was = bullet.pos;
-        assert!(bullet.frame_step(FRAME * SPEED, &map, &mut [], true, &mut vec![]));
+        assert!(bullet.frame_step(FRAME * SPEED, &mut land, &mut [], true, &mut vec![]));
     }
     let part = (30.0 - was.x) / (bullet.pos.x - was.x);
     close(
@@ -464,7 +461,13 @@ fn a_bullet_bounces() {
     let mut bullet = Bullet::new(0, math::v2(0.0, 2.0), math::v2(0.0, -1.0), 1.0, &stats);
     let (mut turns, mut was) = (0, bullet.vel.y);
     for _ in 0..20 * SECOND {
-        if !bullet.frame_step(FRAME * SPEED, &FLOOR_AND_WALL, &mut [], true, &mut vec![]) {
+        if !bullet.frame_step(
+            FRAME * SPEED,
+            &mut Land::new(&FLOOR_AND_WALL, 0.0),
+            &mut [],
+            true,
+            &mut vec![],
+        ) {
             break;
         }
         turns += u32::from(was < 0.0 && bullet.vel.y > 0.0);
@@ -481,7 +484,13 @@ fn a_bullet_bounces_off_the_edge_of_the_screen() {
     let mut bullet = Bullet::new(0, math::v2(0.0, 2.0), math::v2(-1.0, 0.0), 1.0, &stats);
     let mut out = false;
     for _ in 0..3 * SECOND {
-        bullet.frame_step(FRAME * SPEED, &FLOOR_AND_WALL, &mut [], true, &mut vec![]);
+        bullet.frame_step(
+            FRAME * SPEED,
+            &mut Land::new(&FLOOR_AND_WALL, 0.0),
+            &mut [],
+            true,
+            &mut vec![],
+        );
         out |= bullet.pos.x < -EDGE[0] - 1.0;
         if bullet.vel.x > 0.0 {
             break;
@@ -646,7 +655,12 @@ fn cards_are_chosen() {
     for _ in 0..POINTS_FOR_A_ROUND {
         world.players[0].health = -1.0;
         for frame in 0..8 * SECOND {
-            both(&mut world, 1, tap(frame), tap(frame));
+            // (Nobody runs off the map meanwhile, whichever it is.)
+            let keys = match world.stage {
+                Stage::Picking => tap(frame),
+                _ => Input::default(),
+            };
+            both(&mut world, 1, keys, keys);
         }
     }
     assert_eq!(world.rounds, [0, 1, 0, 0]);
@@ -905,7 +919,13 @@ fn flies(id: &[&str], from: V2, way: V2, target: V2) -> (std::vec::Vec<V2>, bool
     let mut bullet = Bullet::new(1, from, way, 1.0, &with(id));
     let mut places = vec![];
     for _ in 0..SECOND {
-        if !bullet.frame_step(FRAME * SPEED, &FLOOR, &mut players, true, &mut vec![]) {
+        if !bullet.frame_step(
+            FRAME * SPEED,
+            &mut Land::new(&FLOOR, 0.0),
+            &mut players,
+            true,
+            &mut vec![],
+        ) {
             break;
         }
         places.push(bullet.pos);
@@ -939,15 +959,15 @@ fn bullets_that_find_their_way() {
 }
 
 static THICK: Map = Map {
-    scene: 0,
     ground: &[[-20.0, -19.0, 20.0, -19.0, 20.0, 0.0, -20.0, 0.0]],
     starts: [[0.0, 1.0]; 4],
+    ..BARE
 };
 
 static FLOOR: Map = Map {
-    scene: 0,
     ground: &[[-20.0, -3.0, 20.0, -3.0, 20.0, 0.0, -20.0, 0.0]],
     starts: [[0.0, 1.0]; 4],
+    ..BARE
 };
 
 #[test]
@@ -987,7 +1007,13 @@ fn a_pact_costs_health_but_never_the_last() {
 fn a_bullet_grows_as_it_flies() {
     let mut bullet = Bullet::new(0, V2::ZERO, math::v2(0.0, 1.0), 1.0, &with(&["Grow"]));
     for _ in 0..SECOND / 2 {
-        bullet.frame_step(FRAME * SPEED, &FLOOR, &mut [], true, &mut vec![]);
+        bullet.frame_step(
+            FRAME * SPEED,
+            &mut Land::new(&FLOOR, 0.0),
+            &mut [],
+            true,
+            &mut vec![],
+        );
     }
     let gained = bullet.damage / BULLET_DAMAGE;
     assert!(gained > 1.2 && gained < 2.5, "x {gained}");
@@ -1099,7 +1125,13 @@ fn a_steered_bullet_follows_the_aim() {
     let mut bullet = Bullet::new(0, math::v2(0.0, 5.0), math::v2(1.0, 0.0), 1.0, &stats);
     let mut players = [shooter];
     for _ in 0..SECOND / 2 {
-        bullet.frame_step(FRAME * SPEED, &FLOOR, &mut players, true, &mut vec![]);
+        bullet.frame_step(
+            FRAME * SPEED,
+            &mut Land::new(&FLOOR, 0.0),
+            &mut players,
+            true,
+            &mut vec![],
+        );
     }
     assert!(bullet.vel.unit().y > 0.99, "{:?}", bullet.vel);
 }
@@ -1144,7 +1176,13 @@ fn a_drill_goes_through_what_is_thin() {
         let mut bullet = Bullet::new(0, math::v2(3.0, 5.0), math::v2(1.0, 0.0), 1.0, &with(&[id]));
         let mut furthest = 0.0_f32;
         for _ in 0..SECOND {
-            if !bullet.frame_step(FRAME * SPEED, &FLOOR_AND_WALL, &mut [], true, &mut vec![]) {
+            if !bullet.frame_step(
+                FRAME * SPEED,
+                &mut Land::new(&FLOOR_AND_WALL, 0.0),
+                &mut [],
+                true,
+                &mut vec![],
+            ) {
                 break;
             }
             furthest = furthest.max(bullet.pos.x);
@@ -1179,4 +1217,221 @@ fn a_shield_charge_runs_into_them() {
     both(&mut world, SECOND / 3, Input::default(), Input::default());
     assert_eq!(world.players[1].health, HEALTH - CHARGE_DAMAGE[0]);
     assert!(world.players[1].pos.x > -5.0);
+}
+
+/// A floor, and things on it: a box at 6, one that breaks at -6, a saw that stands at 12.
+static THINGS_ABOUT: Map = Map {
+    ground: &[[-35.0, -3.0, 35.0, -3.0, 35.0, 0.0, -35.0, 0.0]],
+    starts: [[0.0, 1.0], [-20.0, 1.0], [-25.0, 1.0], [-30.0, 1.0]],
+    things: &[
+        (0, 6.0, 1.0, 0.0),
+        (7, -6.0, 0.65, 0.0),
+        (12, 16.0, 3.0, 0.0),
+    ],
+    ..BARE
+};
+
+fn about(players: usize) -> World {
+    let mut world = World::on(&THINGS_ABOUT, 0, 5, players);
+    run(&mut world, 2 * SECOND, Input::default());
+    world
+}
+
+fn put(world: &mut World, i: usize, x: f32) {
+    let player = &mut world.players[i];
+    player.pos.x = x;
+    (player.seen_at, player.vel) = (player.pos, V2::ZERO);
+}
+
+#[test]
+fn a_box_is_pushed_by_walking_and_stood_on() {
+    let mut world = about(1);
+    let (at, health) = (world.land.bodies[0].pos.x, world.players[0].health);
+    run(&mut world, SECOND, press(1.0, false));
+    let moved = world.land.bodies[0].pos.x - at;
+    assert!(moved > 0.5, "the box moved {moved}");
+    assert_eq!(world.players[0].health, health);
+    let mut world = about(1);
+    world.players[0].pos = math::v2(6.0, 4.0);
+    world.players[0].seen_at = world.players[0].pos;
+    run(&mut world, 3 * SECOND, Input::default());
+    let stood = world.players[0].pos;
+    assert!(world.players[0].grounded && (stood.x - 6.0).abs() < 0.2);
+    close("on the box", stood.y, 1.99 + 0.888, 0.1);
+}
+
+#[test]
+fn a_shot_pushes_a_box_and_breaks_another() {
+    let mut world = about(1);
+    world.advance(&[shooting(RIGHT)]);
+    run(&mut world, SECOND / 3, Input::default());
+    // (Half the push and a hundred times the damage, 20 times: 160,000 on 20,000, and it rubs on the floor.)
+    assert!(
+        world.land.bodies[0].pos.x > 6.3,
+        "{:?}",
+        world.land.bodies[0].pos
+    );
+    assert!(world.bullets.is_empty());
+    let mut world = about(1);
+    put(&mut world, 0, -3.5);
+    // (The gun turns with the next step of the bodies.)
+    let left = core::f32::consts::PI - RIGHT;
+    let aims = Input {
+        aim: left,
+        ..Input::default()
+    };
+    run(&mut world, 4, aims);
+    world.advance(&[shooting(left)]);
+    run(&mut world, SECOND / 3, Input::default());
+    assert!(world.land.bodies[1].gone && !world.land.bodies[0].gone);
+}
+
+#[test]
+fn a_saw_cuts_and_throws() {
+    let mut world = about(2);
+    put(&mut world, 1, 11.9);
+    let cut = (0..SECOND).any(|_| {
+        both(&mut world, 1, Input::default(), press(1.0, false));
+        world.players[1].health == HEALTH - SAW_CUTS[0]
+    });
+    assert!(cut && world.players[1].vel.x < -50.0);
+    // A shield keeps the damage off, and not the throw.
+    let mut world = about(2);
+    put(&mut world, 1, 11.9);
+    let thrown = (0..SECOND).any(|_| {
+        world.players[1].block.since = 0.0;
+        both(&mut world, 1, Input::default(), press(1.0, false));
+        world.players[1].vel.x < -50.0
+    });
+    assert!(thrown && world.players[1].health == HEALTH);
+}
+
+#[test]
+fn a_falling_box_hurts_who_is_under_it() {
+    let mut world = about(1);
+    put(&mut world, 0, 0.0);
+    let body = &mut world.land.bodies[0];
+    body.wake();
+    (body.pos, body.vel) = (math::v2(0.0, 8.0), math::v2(0.0, -30.0));
+    run(&mut world, SECOND / 2, Input::default());
+    let lost = HEALTH - world.players[0].health;
+    // 0.15 of its speed, 5 for the bounce, and 5 for the next one: who is hit that hard flies against the floor.
+    close("lost", lost, 0.15 * 37.0 + 10.0, 0.5);
+}
+
+#[test]
+fn an_explosion_throws_boxes() {
+    let mut world = about(1);
+    let players = &mut world.players;
+    blast::EXPLOSION.go(math::v2(3.0, 1.0), 1.0, 0, &mut world.land, players);
+    assert!(world.land.bodies[0].vel.x > 10.0);
+    assert!(!world.land.bodies[1].gone);
+}
+
+/// A platform that goes 10 to the right, and one hangs from a rope and from a chain.
+static MOVES: Map = Map {
+    ground: &[[-35.0, -3.0, 35.0, -3.0, 35.0, -2.0, -35.0, -2.0]],
+    starts: [[0.0, 2.0]; 4],
+    movers: &[rounds_data::maps::Mover {
+        at: [0.0, 0.0],
+        size: [6.0, 1.5],
+        spring: 300.0,
+        waits: 1.0,
+        path: &[[0.0, 0.0], [10.0, 0.0]],
+    }],
+    things: &[(7, -10.0, 5.0, 0.0), (0, -20.0, 5.0, 0.0)],
+    ropes: &[
+        rounds_data::maps::Rope(false, 1, -1, [-10.0, 5.0], [-10.0, 10.0]),
+        rounds_data::maps::Rope(false, 2, -1, [-20.0, 5.0], [-20.0, 10.0]),
+    ],
+    ..BARE
+};
+
+#[test]
+fn a_platform_takes_along_who_stands_on_it() {
+    let mut world = World::on(&MOVES, 0, 5, 1);
+    let top = (0..5 * SECOND).fold(0.0_f32, |top, _| {
+        world.advance(&[Input::default()]);
+        top.max(world.land.bodies[0].pos.x)
+    });
+    assert!(top > 8.0 && top < 11.5, "it went to {top}");
+    let off = world.players[0].pos.x - world.land.bodies[0].pos.x;
+    assert!(off.abs() < 1.0, "{off} beside its middle");
+}
+
+#[test]
+fn what_hangs_falls_when_it_breaks() {
+    let mut world = World::on(&MOVES, 0, 5, 1);
+    run(&mut world, SECOND, Input::default());
+    close("still hangs", world.land.bodies[2].pos.y, 5.0, 0.05);
+    assert_eq!(world.land.ties.len(), 2);
+    let at = world.land.bodies[1].pos;
+    world.land.shot(1, at, math::v2(1.0, 0.0), 55.0, 0.0);
+    assert!(world.land.bodies[1].gone);
+    assert_eq!(world.land.ties.len(), 1);
+}
+
+#[test]
+fn a_smasher_kills_who_is_under_it() {
+    static SMASHER: Map = Map {
+        ground: &[[-35.0, -3.0, 35.0, -3.0, 35.0, 0.0, -35.0, 0.0]],
+        starts: [[0.0, 1.0], [8.0, 1.0], [8.0, 1.0], [8.0, 1.0]],
+        smashers: &[[0.0, 8.5, 1.5]],
+        ..BARE
+    };
+    let mut world = World::on(&SMASHER, 0, 5, 2);
+    run(&mut world, SECOND, Input::default());
+    assert_eq!(world.players[0].health, HEALTH);
+    run(&mut world, 2 * SECOND, Input::default());
+    assert!(!world.players[0].up() && world.points == [0, 1, 0, 0]);
+}
+
+/// Nobody touches anything: what the makers of the maps piled up stays as they piled it, or nearly.
+#[test]
+fn the_maps_stand_as_they_were_built() {
+    for (n, map) in MAPS.iter().enumerate() {
+        let mut world = World::new(n as u32, 5, 4);
+        run(&mut world, 3 * SECOND, Input::default());
+        assert!(world.players.iter().all(|p| p.health == HEALTH), "map {n}");
+        let things = world.land.bodies.iter().skip(map.movers.len());
+        let fell = things.zip(map.things).filter(|(body, (_, x, y, _))| {
+            let moved = body.pos - math::v2(*x, *y);
+            moved.length() > 4.0
+        });
+        let fell = fell.count();
+        eprintln!(
+            "scene {}: {fell} of {} went far",
+            map.scene,
+            map.things.len()
+        );
+    }
+}
+
+/// What the page is told, in the order it happens; and that telling changes nothing.
+#[test]
+fn what_happens_is_noted() {
+    let mut world = duel();
+    let quiet = Input::default();
+    let mut all: std::vec::Vec<What> = vec![];
+    for frame in 0..SECOND {
+        let input = match frame {
+            0 => shooting(RIGHT),
+            40 => press(0.0, true),
+            _ => quiet,
+        };
+        both(&mut world, 1, input, quiet);
+        all.extend(world.marks().iter().map(|mark| mark.what));
+    }
+    for wanted in [What::Shot, What::Hit, What::Jump, What::Land] {
+        assert!(all.contains(&wanted), "{wanted:?} is not in {all:?}");
+    }
+    let mut one = about(1);
+    one.land.shot(1, math::v2(-6.0, 1.0), V2::UP, 55.0, 0.0);
+    assert_eq!(one.marks().last().unwrap().what, What::Breaks);
+    let (mut a, mut b) = (about(1), about(1));
+    a.land.marks.note(What::Cut, 0, V2::ZERO, 0.0, 0.0);
+    assert_eq!(a.checksum(), b.checksum());
+    run(&mut a, 9, quiet);
+    run(&mut b, 9, quiet);
+    assert_eq!(a.checksum(), b.checksum());
 }

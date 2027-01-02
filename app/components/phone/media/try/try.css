@@ -7,7 +7,7 @@
 
 /* B and C hold MEDIA's parts themselves (the wall's columns, the crate's dividers): the head needs no row for them. */
 .disc-root[data-row]:not([data-keyboard]):has(.disc-page[data-up] > :is(.try-wall, .try-crate)) {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
 }
 
 .disc-root:has(.disc-page[data-up] > :is(.try-wall, .try-crate)) .disc-parts {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useMusicPlayer } from '../../components/MusicPlayerProvider';
 import { isFollowing } from '../audio/follow';
+import { isAppleSound } from '../audio/apple-song';
 import { elementAsTrack } from '../audio/profile-track';
 import { profileContext } from '../audio/track-context';
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
@@ -111,7 +112,8 @@ export function useProfileAutoplay(profile: PublicProfile | null, song: ProfileE
   const step = decideAutoplay({
     ownerAllows: profile?.songAutoplay === true,
     viewerAllows: viewerOn,
-    songSrc,
+    // (Half a minute from Apple plays at a touch only.)
+    songSrc: songSrc !== null && isAppleSound(songSrc) ? null : songSrc,
     ownProfile: owner,
     chosenPlaying: (player.playing && marked === null) || player.room !== null || isFollowing(),
     autoplayedSrc: marked,

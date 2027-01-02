@@ -19,6 +19,15 @@ export const tryAction = (id: string, key: RowKey, value: number): string => `tr
 /** The rows that are tried first: those that change where a body goes. */
 export const TRIED: ReadonlySet<string> = new Set(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt']);
 
+/** Where the card stands (shares of the window: left, top, right, bottom), told by the page whenever that changes; null: none is open. What the sky points at must not lie under it. No touch. */
+export type CardBox = { x0: number; y0: number; x1: number; y1: number };
+export const CARD_AT = 'card-at|';
+export const cardAtAction = (box: CardBox | null): string => CARD_AT + (box === null ? '' : [box.x0, box.y0, box.x1, box.y1].map((n) => n.toFixed(4)).join(','));
+export function readCardAt(action: string): CardBox | null {
+  const [x0, y0, x1, y1, more] = action.slice(CARD_AT.length).split(',').map((n) => (n === '' ? Number.NaN : Number(n)));
+  return more === undefined && [x0, y0, x1, y1].every(Number.isFinite) && x1 > x0 && y1 > y0 ? { x0, y0, x1, y1 } : null;
+}
+
 /** One row set: `edit|<body>|<row>|<value as JSON>`. */
 export const editAction = (id: string, key: RowKey, value: number | string | boolean): string => `edit|${id}|${key}|${JSON.stringify(value)}`;
 

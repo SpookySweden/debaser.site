@@ -31,6 +31,8 @@ pub const MASS: f32 = 100.0;
 pub const SCALE: f32 = 1.2;
 /// CircleCollider2D.radius on the Player, before its scale.
 pub const BODY_RADIUS: f32 = 0.53;
+/// The one on its ObjectCollider: where the things of a map fall on a player.
+pub const HEART_RADIUS: f32 = 0.15;
 
 /// PlayerMovement.force x the 0.01 in Move.
 pub const MOVE: f32 = 17000.0 * 0.01;
@@ -287,6 +289,8 @@ pub const EMPOWER: f32 = 1.5;
 pub const DRILL: [f32; 3] = [7.0, 0.8, 0.05];
 /// Thruster: force, power of its size, for how long (real time), and how much of the size is the damage.
 pub const THRUSTER: [f32; 4] = [15_000.0, 1.5, 4.6, 0.7];
+/// On a thing of the map: so much harder (.physicsObjectM), and only for this part of the time.
+pub const THRUSTER_ON_THING: [f32; 2] = [25.0, 0.2];
 /// Bullet_EMP and Bullet_NoTrail, as the guns on A_EMP and A_BombsAway fire them: how many a level, in a ring.
 pub const EMP_RING: u32 = 30;
 pub const BOMBS_RING: u32 = 6;
@@ -347,4 +351,142 @@ pub const SLOW_DOWN_CURVE: Curve = Curve(&[
     Key(0.065, 0.729_965_4, -14.303_119),
     Key(0.105_616_45, 0.264_166_27, -4.384_866),
     Key(0.2, 0.15, 0.0),
+]);
+
+// What moves on the maps. Physics2DSettings, and the bodies in Resources/4 Map Objects.
+/// Real time, all of it: the game's slowing down doesn't reach Unity's own bodies.
+pub const SOLID_GRAVITY: f32 = -50.0;
+/// m_DefaultContactOffset
+pub const SOLID_SKIN: f32 = 0.01;
+/// m_VelocityIterations and m_PositionIterations
+pub const SOLID_ROUNDS: [u32; 2] = [8, 3];
+/// m_VelocityThreshold: slower than this nothing bounces.
+pub const SOLID_BOUNCES_FROM: f32 = 1.0;
+/// m_MaxTranslationSpeed and m_MaxRotationSpeed (360 degrees), a step.
+pub const SOLID_MOST: [f32; 2] = [100.0, core::f32::consts::TAU];
+/// m_TimeToSleep, m_LinearSleepTolerance and m_AngularSleepTolerance (2 degrees)
+pub const SOLID_SLEEP: [f32; 3] = [0.5, 0.01, 0.034_906_585];
+/// Rigidbody2D.drag and .angularDrag of them all.
+pub const SOLID_DRAG: f32 = 0.2;
+/// PhysicsMaterial2D: what has none (Unity's own friction), and the boxes': friction and bounce.
+pub const GROUND_GRIP: f32 = 0.4;
+pub const BOX_MATERIAL: [f32; 2] = [0.5, 0.4];
+/// SpringJoint2D as a script adds it: how often a second it swings, and how soon that dies out.
+pub const ROPE_SPRING: [f32; 2] = [1.0, 0.0];
+
+/// One of the things that lie about or hang on a map, by the number `Map::things` gives it.
+#[derive(Clone, Copy, Debug)]
+pub struct Thing {
+    /// Wide and high (BoxCollider2D.size x scale); high 0: a ball, and its radius.
+    pub size: [f32; 2],
+    pub mass: f32,
+    /// Players and bullets pass it (BackgroundObject).
+    pub back: bool,
+    /// DamagableEvent.currentHP, for what breaks.
+    pub health: f32,
+    pub saw: bool,
+    /// On a FixedJoint2D: it stands still.
+    pub fixed: bool,
+    pub turns: bool,
+}
+const BOX: Thing = Thing {
+    size: [1.98, 1.98],
+    mass: 20_000.0,
+    back: false,
+    health: f32::INFINITY,
+    saw: false,
+    fixed: false,
+    turns: true,
+};
+const SAW_THING: Thing = Thing {
+    size: [1.15 * 3.1179, 0.0],
+    mass: 100_000.0,
+    saw: true,
+    turns: false,
+    ..BOX
+};
+#[rustfmt::skip] // One kind, one line.
+pub const THINGS: [Thing; 14] = [
+    BOX,
+    Thing { size: [5.97, 1.98], mass: 60_000.0, ..BOX }, // Box_Long
+    Thing { size: [11.94, 0.99], mass: 40_000.0, ..BOX }, // Box_Long2
+    Thing { size: [4.95, 4.95], mass: 100_000.0, ..BOX }, // Box_Big
+    Thing { size: [2.97, 2.97], mass: 50_000.0, ..BOX }, // Box_Medium
+    Thing { size: [2.5, 0.0], mass: 500_000.0, ..BOX }, // Ball_Big
+    Thing { health: 100.0, ..BOX }, // Box_Destructible
+    Thing { size: [1.287, 1.287], health: 50.0, ..BOX }, // Box_Destructible_Small
+    Thing { back: true, ..BOX }, // Box_BG
+    Thing { size: [5.97, 1.98], mass: 60_000.0, back: true, ..BOX }, // Box_Long_BG
+    SAW_THING, // MapObject_Saw
+    Thing { mass: 500_000.0, turns: true, ..SAW_THING }, // MapObject_Saw_Rotate
+    Thing { fixed: true, ..SAW_THING }, // MapObject_Saw_Stat
+    Thing { size: [1.15, 0.0], fixed: true, ..SAW_THING }, // MapObject_Saw_Stat_Small
+];
+
+/// MapTransition.Move: real time from when a map comes in until it is there; PhotonMapObject.IGo lets its things go a
+/// few frames later, and brakes them for the first second, each frame by this part more.
+pub const MAP_COMES: f32 = 0.95;
+pub const THINGS_WAIT: f32 = 5.0 * FRAME;
+pub const THINGS_BRAKED: f32 = 0.05;
+/// GM_ArmsRace.PointTransition: how long a map has been loaded before it comes in.
+pub const MAP_LOADED: f32 = 0.5;
+
+// NetworkPhysicsObject
+/// Who walks against a thing: 8 x .speed x the 1000 in Push, sent so often (real time).
+pub const PUSH_THING: f32 = 8.0 * 8_000.0 * 1_000.0;
+pub const PUSH_THING_EVERY: f32 = 0.1;
+/// .bulletPushMultiplier; and what of a bullet's push and of its damage pushes.
+pub const SHOT_PUSHES: [f32; 3] = [20.0, 0.5, 100.0];
+/// What hits a player: .dmgAmount, .playerColThreshold, how often at most (real time), the 0.3 of the damage,
+/// .forceAmount, the mass it is measured by, how long one flies, and how heavy still comes off them.
+pub const THING_HITS: [f32; 8] = [0.5, 5.0, 1.0, 0.3, 1_500.0, 20_000.0, 0.05, 80_000.0];
+/// How it comes off them, and off a shield.
+pub const THING_COMES_OFF: [f32; 2] = [-0.5, -1.1];
+/// FlyingFor is only set above this.
+pub const FLIES_FROM: f32 = 0.25;
+/// .collisionThreshold: softer knocks are neither heard nor felt.
+pub const THUD_FROM: f32 = 200_000.0;
+/// PlayerSounds.TouchGround: a landing is heard after this long in the air.
+pub const LANDS_AFTER: f32 = 0.05;
+
+/// DamageBox on the saws: damage, push, how long one flies, and how often (real time).
+pub const SAW_CUTS: [f32; 4] = [55.0, 40_000.0, 0.5, 0.2];
+
+// MoveSequence, and RigLookUp, on the platforms that move by themselves.
+pub const MOVER_MASS: f32 = 100_000.0;
+pub const MOVER_DRAG: f32 = 3.0;
+/// .cap: how far away counts at most; .threshold: near enough; CappedDeltaTime.
+pub const MOVER_FAR: f32 = 5.0;
+pub const MOVER_NEAR: f32 = 3.0;
+pub const MOVER_FRAME: f32 = 0.02;
+/// RigLookUp.force, a degree.
+pub const MOVER_UPRIGHT: f32 = 3.0;
+
+// The smashers: CurveAnimation and KillBox.
+pub const SMASHER_WIDE: f32 = 1.0;
+/// .speed, and how long the curve is.
+pub const SMASHER_SPEED: f32 = 0.2;
+/// Where on it the smasher is down.
+pub const SMASHER_LANDS: f32 = 0.337_749_6;
+/// When it kills, real time from when it starts (.delay / .speed), and for how long (KillBox.toggleTime).
+pub const SMASHER_KILLS: [f32; 2] = [0.338 / 0.2, 0.3];
+/// Its box, before it is made as long as the smasher: how far down, half wide, half high.
+pub const SMASHER_KILLS_AT: [f32; 3] = [0.859, 1.762_375 / 2.0, 0.307 / 2.0];
+pub const SMASHER_DAMAGE: f32 = 1_000.0;
+/// How long it is. (Where a slope breaks the key stands twice.)
+pub const SMASHER_CURVE: Curve = Curve(&[
+    Key(0.0, 1.0, 0.0),
+    Key(0.02, 1.0, -0.082_191_06),
+    Key(0.186_867_5, 1.179_852_1, 3.654_717_2),
+    Key(0.276_632_28, 2.176_710_8, 27.947_668),
+    Key(0.327_346_12, 5.596_631, 149.225_71),
+    Key(0.337_749_6, 8.0, 65.140_12),
+    Key(0.337_749_6, 8.0, -24.325_583),
+    Key(0.390_937, 8.0, 14.783_724),
+    Key(0.390_937, 8.0, -0.000_342_219_63),
+    Key(0.435_029_92, 8.0, 0.001_974_158),
+    Key(0.736_197_23, 8.0, -0.005_792_947),
+    Key(0.826_586_1, 2.358_986_4, -53.866_188),
+    Key(0.930_623_4, 1.0, -0.013_798_55),
+    Key(1.0, 1.0, 0.0),
 ]);

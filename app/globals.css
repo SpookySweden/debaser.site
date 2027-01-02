@@ -3,6 +3,8 @@
 @import "./theme/tokens.css";
 /* CONSTITUTION, what the surfaces are made of (SPEC-constitution.md): a second axis beside the theme. */
 @import "./theme/constitution.css";
+/* The tiny box after the name of a song heard from Apple. */
+@import "./theme/apple-song.css";
 /* The beat box (/beatbox). Scoped to its own class and its own bb- names, and only those names reach Tailwind. */
 @import "./features/beatbox/theme/tokens.css";
 @import "./features/beatbox/theme/beatbox.css";
@@ -1101,6 +1103,15 @@ html[data-sandbox] .home-arrival {
 .sandbox-phase-here {
   background: var(--color-ink-bar);
   color: var(--color-hardware);
+}
+
+/* THE DEVICE (`?device=1`): where everybody's universe is now, on a strip that is somewhere else. */
+.sandbox-shared {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: var(--border-width-line) solid var(--dye-amber);
+  pointer-events: none;
 }
 
 .sandbox-mark {

@@ -1,0 +1,3 @@
+/** Page pictures side by side: node Temp/SUN-FACES/four.cjs <out.png> <cols> <wide> <a.png> ... */
+const sharp = require('sharp'); const [out, cols, wide, ...files] = process.argv.slice(2), w = Number(wide), h = Math.round(w * 9 / 16);
+(async () => { const t = []; for (const [n, f] of files.entries()) t.push({ input: await sharp(f).resize(w, h).png().toBuffer(), left: (n % cols) * (w + 4), top: Math.floor(n / cols) * (h + 4) }); await sharp({ create: { width: cols * (w + 4), height: Math.ceil(files.length / cols) * (h + 4), channels: 3, background: '#888' } }).composite(t).png().toFile(out); })();

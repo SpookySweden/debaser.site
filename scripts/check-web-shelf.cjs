@@ -56,6 +56,9 @@ same(firstWords(['IT IS A truth universally acknowledged that a single man is in
   ok(q(paperShelfUrl({ ...ASK, of: 'day' })).startsWith('title:"1927-01-02"'), 'a day is asked by the name');
   ok(q(paperShelfUrl({ ...ASK, of: 'magazines' })).includes('date:[1930-01-01 TO 1939-12-31]'), 'a decade by the date');
   ok(q(paperShelfUrl({ ...ASK, of: 'papers', words: 'weird tales' })).startsWith('title:(weird AND tales)'), 'and a name by every word of it');
+  ok(q(paperShelfUrl({ ...ASK, of: 'papers', words: 'number' })).includes('date:[1600-01-01 TO 1979-12-31]'), 'by name too, only old ones');
+  const mixed = await readShelf({ ...ASK, of: 'papers', words: 'number' }, { fetch: answering({ response: { numFound: 2, docs: [{ ...paper, identifier: 'new', date: '2022-01-01T00:00:00Z' }, paper] } }), now: NOW });
+  same(mixed.items.map((item) => item.externalId), [paper.identifier], 'and a new one that is sent all the same is left out');
 
   /* ---------------------------------------------------------------- what one hears */
   for (const of of Object.keys(SOUND_SORTS)) for (const { id } of SOUND_SORTS[of]) ok(isSoundSort(of, id) && q(soundShelfUrl({ of, sort: id, words: '', page: 1 })).endsWith('NOT access-restricted-item:true'), `${of}, ${id}: locked items are not asked for`);

@@ -1,23 +1,20 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
-import { wholeDoor } from './cyclical/whole-door';
-import { CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
+import { throughDoor } from './cyclical/through-door';
+import { CYCLE_EPOCH, keepPin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
-import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
-import { LOOK_BACK } from './look-back-key';
+import { heardBy, saysAll, toldAll, type Told } from './addresses/address';
+import { rollMoment, wheelTime } from './even-wheel';
 import { sendForLand } from './fly-the-land-send';
+import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
+import { watchForLand } from './land-for-all-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
 import { PACE, TURNS, type Turn } from './starfieldplus/shared-pace';
-import { ONE_TIME } from './starfieldplus/world-pace';
-import { SUNS } from './cyclical/suns-switch';
-import { ONE_CENTRE } from './cyclical/ending-switch';
-import { THROUGH } from './cyclical/through-switch';
-import { ONE_HOLE } from './cyclical/one-hole-switch';
-import { putTable, TRUE_MAP } from './cyclical/true-map';
+import { giveTable, type Made, madeLately, TRUE_MAP } from './cyclical/true-map';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
@@ -37,7 +34,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** ONE BLACK HOLE's, the same way. */ holes?: true; /** THE ONE CENTRE's, the same way, and the moment the tab is pinned to. */ ending?: { readonly pin: Pin | null }; /** ANOTHER LINE OF CAUSES, the same way, and the moment the tab is pinned to. */ through?: { readonly line: number; readonly pin: Pin | null }; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** What every address asked for has to say to the thread (`addresses/address.ts`), for OMEGA. */ asked?: Told }
   | {
       type: 'step';
       steps: number;
@@ -56,6 +53,10 @@ export type ToBackdropThread =
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
   | { type: 'press'; x: number; y: number; move?: boolean }
+  /** THE TRUE MAP: the table of a universe still to come. `again`: the map has left that universe, so it may be made anew by this. `running`: the universe of everybody's clock. */
+  | { type: 'table'; file: ArrayBuffer; again: boolean; running: number }
+  /** An address's page half speaks to its half here. */
+  | { type: 'address'; key: string; what: unknown }
   /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
   | { type: 'probe'; x: number; y: number; id: number };
 
@@ -65,7 +66,7 @@ export type ToBackdropThread =
  */
 export type FromBackdropThread =
   /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
-  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown; /** THE SHARED PACE's list, when it has changed. */ turns?: readonly Turn[] }
+  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown; /** THE SHARED PACE's list, when it has changed. */ turns?: readonly Turn[]; /** THE TRUE MAP: which universes it made by a table, when that has changed. */ made?: readonly Made[]; /** What the addresses' halves here have to say, by their key. */ said?: Record<string, unknown> }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null }
@@ -83,7 +84,7 @@ if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).Work
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: wholeDoor as Engine<unknown>,
+  cyclical: throughDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
@@ -133,24 +134,17 @@ function draw(): void {
   if (!byCard(context, image)) context.putImageData(image, 0, 0);
 }
 
+/** THE TRUE MAP's list as the page last heard it. */
+let heard: readonly Made[] = madeLately();
 /** THE SHARED PACE's list as the page last heard it. */
 let told: readonly Turn[] = TURNS.list;
 
 self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
   const message = event.data;
   try {
+    if (message.type === 'address') return heardBy(message.key, message.what);
     if (message.type === 'init') {
-      if (message.engine === 'cyclical') EVEN_WHEEL.on = message.wheel === true;
-      if (message.lookback === true) LOOK_BACK.on = true;
-      ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
-      PACE.on = ONE_TIME.on && message.pace === true;
-      SUNS.on = message.engine === 'cyclical' && message.suns === true;
-      ONE_HOLE.on = message.engine === 'cyclical' && message.holes === true;
-      TRUE_MAP.on = message.engine === 'cyclical' && message.truemap !== undefined;
-      ONE_CENTRE.on = message.engine === 'cyclical' && message.ending !== undefined;
-      PINNED.by = message.engine === 'cyclical' ? (message.truemap?.pin ?? message.ending?.pin ?? message.through?.pin ?? null) : null;
-      THROUGH.line = message.engine === 'cyclical' ? (message.through?.line ?? 0) : 0;
-      for (const file of message.truemap?.files ?? []) putTable(file);
+      toldAll(message.asked, message.engine === 'cyclical');
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');
@@ -181,6 +175,15 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
+      else LAND_WATCH.now?.end();
+      return;
+    }
+    if (message.type === 'table') {
+      // (THE TRUE MAP: a universe's table, sent ahead of it. Its cycle made already: then that one keeps today's places.)
+      TRUE_MAP.running = message.running;
+      giveTable(message.file, message.again);
       return;
     }
     if (engine === null || state === null) {
@@ -199,6 +202,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (LAND_WATCH.now !== null && engine === ENGINES.cyclical) LAND_WATCH.now.step(state);
       if (message.time !== undefined) wheelTime(message.time);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {
@@ -207,7 +211,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         env.trail = undefined;
       }
       draw();
-      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env), ...(PACE.on && told !== TURNS.list ? { turns: (told = TURNS.list) } : {}) });
+      const said = saysAll();
+      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env), ...(PACE.on && told !== TURNS.list ? { turns: (told = TURNS.list) } : {}), ...(heard !== madeLately() ? { made: (heard = madeLately()) } : {}), ...(said === undefined ? {} : { said }) });
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
       if (message.at !== undefined) rollMoment(message.at);

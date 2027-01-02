@@ -21,8 +21,8 @@ const PLANTS = {
   'a tenth after the turn': [RULE, `if (own > WIDTH.turn && own < edge && (Math.round(x * 1e5) % 10) !== 0) return [edge, BY_EDGE]; ${RULE}`, /LEFT/],
   'the shortest way round': ['MASS.far - 0.5 + (side === 1 ? x : W - x)', 'MASS.far - 0.5 + Math.min(x, W - x)', /SIDE/],
   'the edge takes from the far side': ['(side === 1 ? x : W - x)', '(side === 1 ? W - x : x)', /SIDE/],
-  'falls begun before the turn': ['own = WIDTH.turn + FALL_IN;', 'own += 0;', /BEFORE/],
-  'the switch left on': ['MASS = { on: false', 'MASS = { on: true', /OFF/],
+  'falls begun before the turn': ['=== BY_EDGE ? WIDTH.turn + FALL_IN : own;', '=== BY_EDGE ? own : own;', /BEFORE/],
+  'the switch left on': ['massFrom = (n: number): boolean => MASS.on && drawnFrom(n)', 'massFrom = (n: number): boolean => drawnFrom(n)', /OFF/],
 };
 const plant = PLANTS[process.env.OUT_PLANT ?? ''];
 if (process.env.OUT_CHILD !== '1') {
@@ -53,11 +53,12 @@ if (process.env.OUT_CHILD !== '1') {
   return;
 }
 
-const law = (file) => /cyclical[\\/]drawing-in\.ts$/.test(file);
+const law = (file) => /cyclical[\\/](drawing-in|ending-switch)\.ts$/.test(file);
 let found = plant === undefined;
 const e = engine((file, source) => {
   if (!law(file) || plant === undefined) return source;
-  found = source.split(plant[0]).length === 2;
+  // (The law, or its numbers: each plant is in one of the two.)
+  found ||= source.split(plant[0]).length === 2;
   return source.replace(plant[0], plant[1]);
 });
 const [D, R] = [e.lib('cyclical/drawing-in.ts'), e.lib('cyclical/rails.ts')];

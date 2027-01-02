@@ -28,8 +28,8 @@ export const BAND_OUT = {
  * `bend`: its ring of bent light, in discs; `glow`: how strongly a big meal glows (0: neither, for the check).
  */
 export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, stays: 0.45, longer: 0.5, short: 0.02, long: 0.1, grains: 50, bend: 1.75, glow: 1 };
-/** The map's copies: from how far off (nothing nearer is ever in a picture), and how many rows above and below. */
-export const COPIES = { from: 3.6, rows: 4, up: 1.21, down: 1.63 };
+/** The map's copies: from how far off (nothing nearer is ever in a picture), and how many rows above and below. `own`: beside a copy's border the dust goes by its own holes (`goneAt`, mass-draw.ts; off: as on the map, a ruled line at every border, for the check). */
+export const COPIES = { from: 3.6, rows: 4, up: 1.21, down: 1.63, own: true };
 export const c01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const soft = (v: number): number => {
   const u = c01(v);
@@ -127,7 +127,9 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
       const over = drew + ex - (line.length === h ? line[row] : ex);
       return (1 - drawn + drawn * softly(over / (1.1 * r))) * gone * (over > 0 ? 1 : 0);
     };
-    return { x: real(x), y, r, near, bend, pull, still: drawn <= 0, shown: 1 };
+    // (THE EMBERS, `EMBER` in one-hole.ts: a tide goes by the cube of how far off it comes from, here against the edge's own.)
+    const off = Math.max(edge, fallen(X, t));
+    return { x: real(x), y, r, near, bend, pull, still: drawn <= 0, shown: 1, tide: (edge / off) ** 3 };
   };
   const ask: HolesAsk = { ...given, near: false, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
   const shown = shownNow(cycle, ask);

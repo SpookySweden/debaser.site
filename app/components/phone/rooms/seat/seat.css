@@ -3,7 +3,7 @@
 
 /* A room has no parts to turn to: the head is its name, and LEAVE. */
 .disc-root[data-row]:not([data-keyboard]):has(.rt-room) {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
 }
 
 .disc-root:has(.rt-room) .disc-parts {
@@ -16,7 +16,7 @@
 }
 
 .disc-page:has(.rt-room) {
-  padding: var(--disc-head, 0px) 0 0;
+  padding: calc(var(--disc-head, 0px) + var(--disc-row, 0px)) 0 0;
 }
 
 .rt-room {
@@ -856,4 +856,15 @@ span.rt-moment {
   padding: calc(var(--spacing) * 6) var(--rt-edge);
   font-size: var(--text-display);
   line-height: 1.45;
+}
+
+/* (Dark as the room behind it.) */
+.disc-page:has(.rt-wait) {
+  background: var(--dye-black);
+}
+
+.rt-wait {
+  --color-paper: var(--dye-black);
+  --color-ink: var(--dye-white);
+  background: var(--dye-black);
 }

@@ -20,13 +20,13 @@ export const SHELF: readonly Song[] = [
   // By Samuel Castriota (died 1932), words by Pascual Contursi (died 1932). Recorded 9 April 1917 (Nacional-Odeon).
   { title: 'Mi noche triste', credit: 'Carlos Gardel, 1917', cover: null, hear: asMp3('0/05/CarlosGardel-MiNocheTriste%281917%29.ogg') },
   // By Scott Joplin (died 1917). Recorded 1906.
-  { title: 'Maple Leaf Rag', credit: 'Scott Joplin, United States Marine Band, 1906', cover: null, hear: asMp3('3/3a/1906_-_Scott_Joplin%27s_Maple_Leaf_Rag_%281899%29_played_by_the_United_States_Marine_Band.ogg') },
+  { title: 'Maple Leaf Rag', credit: 'Scott Joplin, US Marine Band, 1906', cover: null, hear: asMp3('3/3a/1906_-_Scott_Joplin%27s_Maple_Leaf_Rag_%281899%29_played_by_the_United_States_Marine_Band.ogg') },
   // By Liliʻuokalani, the last queen of Hawaii (died 1917). Recorded 1915.
-  { title: 'Aloha ʻOe', credit: 'Liliʻuokalani, William Smith and Walter Kolomoku, 1915', cover: null, hear: asMp3('7/7c/William_Smith%2C_Walter_K._Kolomoku_-_Aloha_Oe.ogg') },
+  { title: 'Aloha ʻOe', credit: 'Liliʻuokalani, Smith and Kolomoku, 1915', cover: null, hear: asMp3('7/7c/William_Smith%2C_Walter_K._Kolomoku_-_Aloha_Oe.ogg') },
   // By Erik Satie (died 1925). Played by Robin Alciatore about 2008, who gave the recording to everybody.
   { title: 'Gymnopédie No. 1', credit: 'Erik Satie, played by Robin Alciatore', cover: null, hear: asMp3('9/90/Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg') },
   // By Ruggero Leoncavallo, music and words (died 1919). Recorded 1907 (Gramophone Company).
-  { title: 'Vesti la giubba', credit: 'Ruggero Leoncavallo, sung by Antonio Paoli, 1907', cover: null, hear: asMp3('c/cb/Leoncavallo_-_Pagliacci_-_Vesti_la_giubba_%28Antonio_Paoli%29.flac') },
+  { title: 'Vesti la giubba', credit: 'Leoncavallo, sung by A. Paoli, 1907', cover: null, hear: asMp3('c/cb/Leoncavallo_-_Pagliacci_-_Vesti_la_giubba_%28Antonio_Paoli%29.flac') },
   // By Frédéric Chopin (died 1849). Played by Frank Levy about 2014 for Musopen, which gave the recording to everybody.
   { title: 'Nocturne, Op. 9 No. 2', credit: 'Frédéric Chopin, played by Frank Levy', cover: null, hear: asMp3('8/89/Chopin_-_Nocturne_No._2_in_E-flat_major%2C_Op._9_No._2_%28Frank_Levy%29.flac') },
 ];

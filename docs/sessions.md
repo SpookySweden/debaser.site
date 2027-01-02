@@ -721,6 +721,9 @@ does what" below.
    back only for errors in files you touched or in
    committed files: an error in a committed file that comes from the machine (a missing package on a clone) still
    sends back a turn that touched code, so fix the machine, not the file.
+11. Before a picture or film goes to Luke (`.claude/hooks/keeper.cjs`, 2027-01-02): the send is held back until the picture has been laid beside
+    those he judged before, nearest in cycle, minute, width and place. The refusal prints the one command to run; a picture of something other
+    than the universe passes with a word saying what it is. It fails open, and says so when it could not look.
 
 ## REMOTE: looking at and moving the gaming PC from a session (live 2026-12-02 06:55Z)
 Luke, 2026-12-02: "Now, walk me through" (go live), "Yes, copy it (Recommended)" (the key for other sessions), and after

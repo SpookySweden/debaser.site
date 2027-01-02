@@ -7,6 +7,7 @@
 //   --calls: which calls to the card the page waits in.
 //   --hold: whoever grows land hears what is wanted only as the ride begins. (A slow computer has grown it all before; a quick one turns while it is being grown.)
 //   --was-dir <folder>: the old tree lies there already (a computer without the repo). --exe <browser>. --most <minutes>: no round is begun that would not end within them.
+//   --visit temperate,ocean,desert [--nth 0]: ANOTHER world than the prepared one, grown on the page: one is put in orbit over it and rolls straight down. How long till its land stands, how long the eye hangs still on the way, each slow picture; a picture at each stage (--shots).
 //   --undrawn: nothing is drawn while it rides, so that a computer without a card goes at a real one's pace: for counting what is asked for and grown, not for timing.
 //   own thread, and till the card has done it (one cell read back). --any-card: a software card too, for old against new alone.
 'use strict';
@@ -69,6 +70,25 @@ if (ask) S.files.ask = ask;
 return { own, all, grown, fresh, lacks, start, lists, later: later.slice(0, 6), steps_, calls: Object.fromEntries(Object.entries(S.calls ?? {}).filter(([, c]) => c.n > 0).map(([k, c]) => [k, c.each])), deep: [...asked].reduce((o, n) => { const l = Number.parseInt(n, 10); o[l] = (o[l] ?? 0) + 1; return o; }, {}), waited, faces: faces / more.n, made, corners, step: steps / more.n, things: things / more.n, parts: Object.fromEntries(Object.entries(S.parts ?? {}).map(([k, p]) => [k, { each: p.each, n: p.n / more.n }])) };`;
 /** The pictures of a ride: its slowest twentieth, by the page's own time. */
 const slowest = (v) => v.own.map((ms, i) => [ms, i]).sort((a, b) => b[0] - a[0]).slice(0, Math.ceil(v.own.length / 20)).map((x) => x[1]), mean = (a) => a.reduce((s, x) => s + x, 0) / Math.max(1, a.length), trees = () => arg('--trials', 'was,now').split(',');
+const DOWN = `const now = () => performance.now(), R = 6371000;
+if (!S.trip) { const { LAND } = await import('/' + more.tree + '/backdrops/fly-the-land.js'), h = LAND.hand, own = h.step, trip = S.trip = { state: null, log: [], rolled: false, t0: 0 }; h.step = (...a) => (trip.state = own(...a)); trip.got = await DO.visit({ kind: more.kind, nth: more.nth }); if (!trip.got) return { none: true }; trip.t0 = now(); }
+const T = S.trip, from = now(); let up = Infinity, done = false, since = null;
+while (!done && now() - from < more.most) { const a = now(); step(); const ms = now() - a, t = T.state?.galaxy?.visit?.terrain ?? null; if (t && !T.rolled) { T.rolled = true; t.c.lhAim = Math.log(20 / R); } up = t ? Math.exp(t.c.lh) * R : Infinity; T.log.push([Math.round(a - T.t0), Math.round(up), Math.round(ms), +(S.come ?? 0).toFixed(2), S.land ? 1 : 0, S.round?.told.waiting ?? -1]); if (up <= more.to) { since ??= now(); if (now() - since > more.stay) done = true; } await rest(Math.max(1, 16 - ms)); }
+return { got: T.got, log: T.log.splice(0), up, done, failed: S.failed, land: S.land, grown: await DO.grown() };`;
+async function visits(S, kinds) {
+  const B = await chrome.launch({ executablePath: arg('--exe', null) ?? findChrome(), args: process.argv.includes('--any-card') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
+  try { for (const kind of kinds) {
+    const T = await open({ w: W, h: H, tree: 'now', S, B, hour: 20000, land: process.argv.includes('--any-card') ? 'soft' : 'card' }), q = await T.ask('ready', { most: 200000 }); if (!q.land) throw new Error(`no land: ${q.words.at(-1)}`);
+    const all = []; let last = null, n = 0;
+    for (const [name, to, stay, most] of [['first', Infinity, 0, 200], ['5s', 0, 0, 5000], ['100km', 1e5, 0, 90000], ['10km', 1e4, 0, 60000], ['700m', 700, 0, 60000], ['bank', 25, 6000, 60000]]) { const r = last = await T.ask('run', { code: DOWN, with: { tree: 'now', kind, nth: +arg('--nth', 0), to, stay, most } }); if (r.none) { console.log(`VISIT ${kind}: there is none in this galaxy`); break; } all.push(...r.log); n += 1; png(path.join(out, `visit-${kind}-${n}-${name}.png`), await T.cells(), W, H); console.log(`VISIT ${kind} ${name}: after ${(all.at(-1)[0] / 1000).toFixed(1)} s, ${Math.round(all.at(-1)[1])} m up, land ${r.land}, ${r.done ? '' : 'TIME UP, '}failed ${r.failed}, grown ${JSON.stringify(r.grown)}`); if (r.failed) break; }
+    if (last?.none || all.length < 2) { await T.close(); continue; }
+    // (Hanging: one wants lower, and in a whole second the height has gone by less than a hundredth.)
+    let hang = 0, longest = [0, 0], start = null; for (let k = 0, j = 0; k < all.length; k += 1) { while (all[k][0] - all[j][0] > 1000) j += 1; const still = all[k][1] > 30 && all[k][0] > 1000 && all[j][1] / all[k][1] < 1.01; if (still) { start ??= all[j][0]; if (all[k][0] - start > longest[0]) longest = [all[k][0] - start, all[k][1]]; } else { if (start !== null) hang += all[k][0] - start; start = null; } }
+    const ms = all.map((a) => a[2]), at = (h) => { const a = all.find((x) => x[1] <= h); return a ? (a[0] / 1000).toFixed(1) : 'never'; }, landed = all.find((a) => a[3] >= 1), sorted = [...ms].sort((a, b) => a - b);
+    console.log(`VISIT ${kind} (${JSON.stringify(last.got)}): the new land stands after ${landed ? (landed[0] / 1000).toFixed(1) : 'never'} s; 1000 km after ${at(1e6)}, 100 km ${at(1e5)}, 10 km ${at(1e4)}, 1 km ${at(1e3)}, 100 m ${at(100)}, the ground ${at(30)} s; hanging still ${(hang / 1000).toFixed(1)} s in all, the longest ${(longest[0] / 1000).toFixed(1)} s at ${longest[1]} m; pictures ${ms.length}, middle ${sorted[sorted.length >> 1]} ms, one in twenty ${sorted[Math.floor(sorted.length * 0.95)]}, over 50 ms ${ms.filter((x) => x > 50).length}, over 200 ${ms.filter((x) => x > 200).length}, the worst ${Math.max(...ms)}; with land awaited ${all.filter((a) => a[5] > 0).length}`);
+    await T.close();
+  } } finally { await B.close(); }
+}
 async function cost(S, pairs) {
   const names = trees(); const legs = arg('--legs', 'fall,15000,3000,700,160,1.7').split(','), each = +arg('--each', 240), any = process.argv.includes('--any-card'), got = {}, sorted = (a) => [...a].sort((x, y) => x - y), at = (a, q) => { const s = sorted(a); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
   const began_ = Date.now(), most_ = +arg('--most', 0) * 60_000; let round_ = 0;
@@ -95,6 +115,7 @@ async function cost(S, pairs) {
   if (!arg('--was-dir', null)) { const names = git(['ls-tree', '-r', '--name-only', was, '--', 'app', 'public/land']).toString().split('\n').filter(Boolean), all = git(['cat-file', '--batch'], names.map((n) => `${was}:${n}\n`).join(''));
   for (let o = 0, i = 0; i < names.length; i += 1) { const end = all.indexOf(10, o), bytes = Number(all.subarray(o, end).toString().split(' ')[2]), to = path.join(old, names[i]); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, all.subarray(end + 1, end + 1 + bytes)); o = end + 2 + bytes; } }
   for (const n of trees()) if (!TRIALS[n]) throw new Error(`no such trial: ${n}`); const S = await serve(Object.fromEntries(trees().map((n) => [n, n === 'now' && process.argv.includes('--control') ? old : TRIALS[n].old ? old : ROOT]))), got = {};
+  if (arg('--visit', null)) { try { await visits(S, arg('--visit').split(',')); } finally { S.close(); if (!own) fs.rmSync(old, { recursive: true, force: true }); } process.exit(0); }
   if (+arg('--cost', 0) > 0) { try { await cost(S, +arg('--cost', 0)); } finally { S.close(); if (!own) fs.rmSync(old, { recursive: true, force: true }); } process.exit(0); }
   try {
     for (const tree of ['was', 'now']) {

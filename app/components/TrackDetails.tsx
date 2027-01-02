@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { isAppleSound } from '../lib/audio/apple-song';
 import { formatClock } from '../lib/audio/format';
 import { GLOBE } from '../lib/audio/loops';
 import { uploaderIdFromSrc } from '../lib/audio/track-context';
 import { DEFAULT_AVATAR_SRC } from '../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { currentAvatarVersion } from '../lib/profile/visibility';
+import AppleBox from './AppleBox';
 import MarqueeText from './MarqueeText';
 import ProfileAvatar from './ProfileAvatar';
 import { displayCrop } from '../lib/profile/avatar-crop';
@@ -59,13 +61,19 @@ export default function TrackDetails({
   return (
     // A fixed height, so the block is the same size whatever it holds - a picture still loading, a blank
     // context line, a link or none - and nothing beside it moves when it changes.
-    <div className={`flex min-w-0 items-center gap-2 overflow-hidden ${tone === 'led' ? 'h-[46px]' : 'h-[48px]'}`}>
+    <div className={`flex min-w-0 items-center gap-2 ${isAppleSound(src ?? '') ? '' : 'overflow-hidden'} ${tone === 'led' ? 'h-[46px]' : 'h-[48px]'}`}>
       <UploaderPicture src={src} size={tone === 'led' ? 30 : 36} />
 
       <div className="min-w-0 flex-1 leading-tight">
         <p className={`truncate text-label leading-readout font-bold ${ink.context}`}>{context.length === 0 ? <>&nbsp;</> : context}</p>
 
-        {marquee ? (
+        {isAppleSound(src ?? '') ? (
+          // The way to the song at Apple stands right after its name (AppleBox.tsx).
+          <div className={`flex min-w-0 items-center text-key font-bold ${ink.title}`}>
+            {marquee ? <MarqueeText className="min-w-0" text={title} /> : <span className="min-w-0 truncate">{title}</span>}
+            <AppleBox src={src} title={title} />
+          </div>
+        ) : marquee ? (
           <MarqueeText className={`block text-key font-bold ${ink.title}`} text={title} />
         ) : (
           <p className={`truncate text-key font-bold ${ink.title}`} title={title}>

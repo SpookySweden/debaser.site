@@ -123,6 +123,8 @@ export type BooksRepository = {
   savePlace(person: string, bookRef: string, place: PlaceSave): Promise<void>;
   /** Every book this reader has a place in, newest first (CONTINUE READING and READ on /read). */
   places(person: string): Promise<BookPlace[]>;
+  /** `[ MARK AS READ ]`: finished now, as the last page does it. A place keeps its page; a book never opened here gets one without a page (`title`: for that one). */
+  finish(person: string, bookRef: string, title: string): Promise<void>;
   /** `[ NOT FINISHED ]`: the book goes back to CONTINUE READING. */
   unfinish(person: string, bookRef: string): Promise<void>;
   /** A place saved with no title (before titles were kept): its book's title, found by the shelf, written onto it. */

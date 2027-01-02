@@ -127,7 +127,9 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | File | What it does |
 |---|---|
 | `starfieldplus/nebula/live.ts` | the page's side: which picture is shown of each cloud, how one takes another's place, what the helper is asked for |
+| `cyclical/clouds-switch.ts` | THE CLOUDS FROM NEAR: their four switches (`MET`: near, inside, dark, the wheel's aim at a cloud), all off; `?nebulae=1` all on for one tab, `?nebulae=0` all off |
 | `nebula/kept.ts` | a kept picture: painted by the helper, laid on the screen by the page |
+| `nebula/laying.ts` | the kernel that lays pictures kept in depths and looks through soft gas (text in `laying-kernel.ts`; from `Temp/nebula-near/laying.c`, by `build-laying.sh`) |
 | `nebula/helper.ts`, `nebula.worker.ts`, `boot.ts` | the helper thread, its messages, where it starts |
 | `nebula/volume.ts`, `makers.ts`, `march.ts` | a cloud: its gas, when its suns' front reaches each place, its light; the kinds; what a line of sight goes through |
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
@@ -239,7 +241,6 @@ Where a great river ends it builds land out into the shallows, four to nine arms
 | `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
 | `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
 
-
 ## A world from afar (2026-12-25; with `?land=1` alone)
 
 From a point to the map one world: over 40 cells of radius the card draws the ball, from 40 to 2.5 the page's own thread, under that it is a point of the same ball's mean colour. Told by the disc's cells, never by the way to it. Brief and report: `docs/lanes/world-afar/`.
@@ -265,13 +266,26 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 | `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing |
 | `starfieldplus/band-make.ts`, `band-hand.ts`, `band.worker.ts`, `band-boot.ts`, `band-helper.ts` | that sky being made (1.3 seconds' work), the helper thread it is made on, and the page's side of it; with none the page makes it itself, slowly |
 | `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`) |
-
 | `starfieldplus/dust-passing.ts` | `dust`: the nearest crumbs of that dust, going by as one goes through it |
 | `starfieldplus/dust-specks.ts` | `dust`: from inside it, its light as grains all round, thick toward the sun |
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
 Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
+
+## A galaxy torn by a hole (2026-12-25)
+
+One switch: `TORN.on` in `cyclical/torn.ts` (off: the map as it was, cell for cell; `?torn=1` for one tab). At each hole now and then one galaxy is seen torn: its own stars, falling. All others go as they always did, and every date is the rails'.
+
+| File | What it does |
+|---|---|
+| `cyclical/torn.ts` | pure: the law (`TORN`), one galaxy's 384 stars worked out (`tornSteps`, slices) and kept at 40 moments, where they are at any (`standAt`), the way in (`heartAt`) |
+| `cyclical/torn-draw.ts` | one moment drawn: each star a small clump drawn out with its neighbours, light bent behind the hole (`TORN_LOOK`); from far off a stroke of ten |
+| `cyclical/torn-live.ts` | which galaxies and when (`fallSteps`, the same for everybody), what is seen of them from where (`NEAR`), the way in from the web, the neighbours that stir (`STIR`), the ring after it (`TORN_MEAL` in `hole-look.ts`) |
+| `cyclical/torn-helper.ts`, `torn-boot.ts`; `torn-hand.ts`, `torn.worker.ts` | the helper thread: the page's side, and the thread's own; with none, galaxies go as they always did |
+| `cyclical/torn-word.ts`, `components/backdrops/OmegaTorn.tsx` | `?torn=1`, said to the sky's thread (`block-door.ts` hears it) |
+
+The galaxy on its way in is drawn after the sky is bent round the holes (`drawHeld` in `sim.ts`, `seenBent` in `lensing.ts`), or it and its own stars stand in two places. Proof: `Temp/check-omega-torn.cjs` (`--plants`); what it costs `Temp/TORN/cost.cjs`; the stills `Temp/TORN/four.cjs`, `moments.cjs`; the film `Temp/TORN/film.cjs`.
 
 ## What moves
 
@@ -284,6 +298,8 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `world-pace.ts` | ONE TIME (`ONE_TIME.on`: its one switch, off; `?onetime=1`): one calm day for each world, so nothing is slowed near its ground. What goes round on a rail asks `orbitTime`, what turns and its weather `dayTime` (`state.ts`); dates, ages, flights and gas keep `simTime`. Its proof, with the list of what may still ask `simTime`: `Temp/check-omega-one-time.cjs` | worlds with no ground (`giants.ts` `deckEase` still slows there); a quicker year (`YEAR_SCALE`) |
 | `shared-pace.ts` | THE SHARED PACE, its first step (`PACE.on`: its one switch, off; `?pace=1`): the universe runs quick while nobody acts in it and sinks to a calm pace while somebody does. One list, "from when, how far down"; the universe's moment (`cycle.ts` `universeMs`, behind `CYCLICAL_CLOCK.now`) and its rails are its closed sums. Here a page writes its own list; later one list for all | |
+| `../shared-universe/` | ONE SHARED UNIVERSE (`SHARED.on`, off; `?shared=1`): what one does, all see. SERVER keeps a short list of deeds and everybody lays it over the same untouched universe. `deeds.ts` what a deed is and what a page's sky holds; `keeper.ts` SERVER's list (stamps the moment, 12 holes for all, 3 a person, 10 slow minutes an hour each); `kept.ts` the list over a restart, in one small file without a name in it; `line.ts` a page's end of the line (`app/api/omega/shared`, an open stream), which also puts a wrong clock right (`cyclical/cycle.ts` `HOUR`). Two deeds so far: a black hole dropped in the web, and being at work, which slows the universe for all. Its proof: `Temp/check-omega-shared.cjs`; two real browsers: `Temp/shared/two-browsers.cjs` |
+| `../addresses/` | ONE LIST OF ADDRESSES (`?something=1`, for OMEGA): each in a small file of its own, one line each in `list.ts`; what needs the page in `*.page.ts` and `page-list.ts`. The page (`CanvasBackdrop.tsx`) and the thread (`backdrop.worker.ts`) walk it and know no address by name. How to add one: the head of `address.ts`. Its check: `Temp/check-omega-addresses.cjs` |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `terrain/let-go.ts` | WORLDS LET GO: which worlds' ground stays (`WORLDS_KEPT`: 40 MB), what goes when, and a world flown back to made again on the way; an edited one is put aside whole (`globe.ts` `asideOf`). Proof: `Temp/check-terrain-let-go.cjs` | |
@@ -353,6 +369,25 @@ The same universe again from its start, with one cause changed: the same web, an
 | `through-here.ts` | on a page: pins the tab to the universe's start, at the reader's own CYCLE |
 
 Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
+
+## One system that outlives its universe (THE DEVICE, `?device=1`)
+
+In SANDBOX alone, kept in that browser alone (`localStorage`, `debaser.omega.device.v1`). The address opens SANDBOX with the device's row; without it no key, no word, and the sky waits for a word that never comes. The shell is held up
+by the light that can't leave it: its energy is what its own sun has left to burn, by the shell's own clock. Nothing else is spent, and dragging the strip moves nothing within.
+
+| File | What it does |
+|---|---|
+| `cyclical/device-switch.ts` | the switch (`DEVICE.on`), the words between the page and the sky (`DEVICE_SAYS`), where one stands (`WHERE`) |
+| `cyclical/device.ts` | the law, pure: its clock (`ownAt`, `goesOn`), its energy (`energyAt`, `burnsTo`), its sun's lines in its galaxy's book (`bookFor`, `readAt`), what comes through an end (`patternOf`, `gathersAlong`, `grownFrom`), the record read back (`readHeld`) |
+| `cyclical/device-live.ts` | the sky: sealing, the shell with its galaxy round it or nothing (`stand`), what shines in once that is gone (`shinesIn`), the empty place outside (`emptied`), the pattern in another universe (`layDown`, `laidHere`) |
+| `cyclical/device-store.ts` | the page's half, no React: the one that keeps and writes the record, follows SANDBOX's clock, tells the sky each second, does the keys, and runs the universe through its end with time for the black and the opening (`PARTS`) |
+| `app/components/backdrops/DeviceShelf.tsx` | the row: what it shows, the years large |
+
+`dive.ts` asks it in about a dozen places (`isWithin`, `isAlone`, `deviceStep`, `ownSun`, `clockHere`, `laidHere`, ...), each of which gives the old answer while there is no record. LET IN (`letInto`, `seated`): the shell opened at any moment of any universe; from then on it is a part of it, by that universe's own time, in its own place or as one more sun no dial hides (`seatsIn`): the earlier, the more
+of its sun has burnt by now. Its end is asked of `goneAt` (`way-out.ts`) and of
+nothing else, so a new law of the ending reaches it by itself. One flag in the sky itself, `StarState.alone` (`draw-behind.ts`): space is as black about its sun as about any, with no galaxy round it. Not built: several at once, others seeing it. Its picture is a slot (`assets/sprites/omega-device.png`).
+
+Proof: `Temp/check-omega-device.cjs` (`--plants`); the same pictures without it `Temp/THE-DEVICE/same.cjs`; stills `Temp/THE-DEVICE/bench.cjs`; in a browser `scripts/drive-omega-device-key.cjs`.
 
 ## Worlds grown old and young, and what a dried sea left
 

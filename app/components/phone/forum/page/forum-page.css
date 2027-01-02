@@ -418,7 +418,7 @@ a.fp-name {
 
 /* On its side the phone is low: the parts stand beside the place's name, in its one row, and the page has the rest. */
 .disc-root[data-sideways][data-row]:not([data-keyboard]):has(.disc-page[data-up] .fp-page) {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
 }
 
 .disc-root[data-sideways]:has(.disc-page[data-up] .fp-page) .disc-parts {

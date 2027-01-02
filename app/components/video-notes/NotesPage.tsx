@@ -1,15 +1,17 @@
 'use client';
 
-import { useState, type Ref } from 'react';
+import { useState, useSyncExternalStore, type Ref } from 'react';
 import { explain } from '../../lib/ui/explain';
 import { notePlace, playFloating } from '../../lib/ui/floating-player';
 import { isPhonePath } from '../../lib/phone/paths';
-import { askFrom, notesOf, type Book, type Taken, type Watched } from '../../lib/video-notes/book';
+import { askFrom, notesOf, type Book, type Note, type Taken, type Watched } from '../../lib/video-notes/book';
+import { drawingsComeBack, setDrawingsComeBack, subscribeToComeBack } from '../../lib/video-notes/switch';
 import { takeNote, takeWatched, undoTake } from '../../lib/video-notes/store';
 import { playInMainRoom } from '../../lib/watch/main-room-play';
 import { formatMediaTime } from '../../lib/watch/rules';
 import { NOTE_KEY } from './keys';
 import NoteField, { type Draft } from './NoteField';
+import SmallDrawing from './SmallDrawing';
 import type { OnNow } from './use-on-now';
 import WatchedList from './WatchedList';
 
@@ -28,6 +30,8 @@ export default function NotesPage({
   onDraft,
   taken,
   onTaken,
+  onShow,
+  onPutAway,
 }: {
   ref: Ref<HTMLElement>;
   view: View;
@@ -40,6 +44,10 @@ export default function NotesPage({
   onDraft: (next: Draft | null) => void;
   taken: Taken | null;
   onTaken: (next: Taken | null) => void;
+  /** Puts a note's drawing over the picture. */
+  onShow: (note: Note) => void;
+  /** Takes away what stands over it; null while nothing does. */
+  onPutAway: (() => void) | null;
 }) {
   /** Where to go by hand, in a player that takes no orders. */
   const [byHand, setByHand] = useState<string | null>(null);
@@ -90,7 +98,7 @@ export default function NotesPage({
       data-video-notes-page={view}
     >
       <div className="flex shrink-0 items-center gap-1 px-2">
-        <p role="group" aria-label="What to show" className="flex min-w-0 flex-1 gap-1">
+        <p role="group" aria-label="What to show" className="flex min-w-0 flex-1 flex-wrap gap-1">
           {tab('video', '[ NOTES ]', 'Shows your notes on the video that is on.')}
           {tab('watched', '[ WATCHED ]', 'Shows everything you watched here, newest first.')}
         </p>
@@ -141,15 +149,25 @@ export default function NotesPage({
             <p role="status" className={byHand === null ? '' : 'my-2 font-strong text-heading'} data-video-notes-by-hand>
               {byHand}
             </p>
+            {notes.some((note) => note.drawing !== undefined) ? <DrawingKeys onPutAway={onPutAway} /> : null}
             <ul>
               {notes.map((note) => (
                 <li key={note.id} className="rule-pixel py-2" data-video-note={note.id}>
                   <div className="flex items-start gap-2">
+                    {note.seconds === null && note.drawing !== undefined ? (
+                      <button type="button" onClick={() => onShow(note)} className={`${NOTE_KEY} shrink-0`} {...explain('Puts this drawing over the picture for a few seconds.')}>
+                        [ SHOW ]
+                      </button>
+                    ) : null}
                     {note.seconds === null ? null : (
-                      <button type="button" onClick={() => goTo(note.seconds ?? 0)} aria-label={`Go to ${formatMediaTime(note.seconds)}`} className={`${NOTE_KEY} shrink-0`} data-video-note-jump {...explain('Takes the video to the moment of this note and plays from there.')}>
+                      <button type="button" onClick={() => {
+                          goTo(note.seconds ?? 0);
+                          if (note.drawing !== undefined) onShow(note);
+                        }} aria-label={`Go to ${formatMediaTime(note.seconds)}`} className={`${NOTE_KEY} shrink-0`} data-video-note-jump {...explain('Takes the video to the moment of this note and plays from there.')}>
                         [ ▶ {formatMediaTime(note.seconds)} ]
                       </button>
                     )}
+                    {note.drawing === undefined ? null : <SmallDrawing drawing={note.drawing} />}
                     <p className="min-w-0 flex-1 py-2 text-heading break-words whitespace-pre-wrap select-text">{note.text}</p>
                   </div>
                   <div className="flex gap-2">
@@ -158,7 +176,7 @@ export default function NotesPage({
                       // (A draft with words in it is not thrown away for another.)
                       disabled={draft !== null && draft.text.trim() !== ''}
                       onClick={() => onDraft({ id: note.id, video: note.video, title: on?.entry.title ?? '', pressed: note.seconds, text: note.text, old: note, goOn: null })}
-                      aria-label={`Change the note: ${note.text.slice(0, 40)}`}
+                      aria-label={`Change the note: ${note.text.slice(0, 40) || 'a drawing'}`}
                       className={NOTE_KEY}
                       {...explain('Opens this note in the field, to write it anew.', 'Its moment in the video stays.')}
                     >
@@ -170,7 +188,7 @@ export default function NotesPage({
                         takeNote(note.id);
                         onTaken({ watched: null, notes: [note] });
                       }}
-                      aria-label={`Take away the note: ${note.text.slice(0, 40)}`}
+                      aria-label={`Take away the note: ${note.text.slice(0, 40) || 'a drawing'}`}
                       className={NOTE_KEY}
                       data-video-note-take
                       {...explain('Takes this note away. UNDO then puts it back.')}
@@ -185,6 +203,21 @@ export default function NotesPage({
         )}
       </div>
     </section>
+  );
+}
+
+/** PUT AWAY, for what stands over the picture, and the one setting beside it. `min-h-12` at the least: both are for a quick hand. */
+export function DrawingKeys({ onPutAway }: { onPutAway: (() => void) | null }) {
+  const comeBack = useSyncExternalStore(subscribeToComeBack, drawingsComeBack, () => true);
+  return (
+    <p className="flex flex-wrap gap-1">
+      <button type="button" disabled={onPutAway === null} onClick={() => onPutAway?.()} className={NOTE_KEY} data-video-drawing-away {...explain('Takes the drawing off the picture at once.', 'It stays in your notes.')}>
+        [ PUT AWAY ]
+      </button>
+      <button type="button" aria-pressed={comeBack} onClick={() => setDrawingsComeBack(!comeBack)} className={NOTE_KEY} data-video-drawing-come-back {...explain(comeBack ? 'Keeps drawings from coming back by themselves.' : 'Lets each drawing come back by itself when the video runs over its moment.', 'A press on its note shows it either way. Kept in this browser.')}>
+        {comeBack ? '[ COME BACK: YES ]' : '[ COME BACK: NO ]'}
+      </button>
+    </p>
   );
 }
 

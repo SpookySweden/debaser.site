@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { comesAlong } from '../../lib/door/comes-along';
-import { personCalled, tidyName } from '../../lib/door/try-people';
+import { nameKey, personCalled, tidyName } from '../../lib/door/try-people';
 import { answerWho, STEPS, useDoor, useSketch, walk, type Step } from '../../lib/door/try-store';
 import { useRoomGuest } from '../../lib/watch/use-room-guest';
+import RealKeys from './RealKeys';
+import { useNames } from './use-door';
 
 /** What each step is called on the way, and what it asks. */
 export const ASKS: Record<Step, { word: string; asks: string }> = {
@@ -16,9 +18,10 @@ export const ASKS: Record<Step, { word: string; asks: string }> = {
 
 /** The walk as both doors take it. */
 export function useWalk() {
-  const { draft } = useSketch();
+  const { which, draft } = useSketch();
   const name = tidyName(draft.name).toUpperCase();
-  const taken = name === '' ? null : personCalled(name);
+  const people = useNames(which === 'real');
+  const taken = name === '' ? null : which === 'real' ? (people.find((each) => nameKey(each.name) === nameKey(name) && nameKey(name) !== '') ?? null) : personCalled(name);
   const ready: Record<Step, boolean> = { name: [...name].length >= 2 && taken === null, face: draft.picture !== null, song: draft.song !== null, key: true };
   const at = STEPS.indexOf(draft.step);
   return { draft, step: draft.step, name, taken, ready: ready[draft.step], at, on: () => (ready[draft.step] && at < STEPS.length - 1 ? walk({ step: STEPS[at + 1] }) : undefined) };
@@ -67,7 +70,7 @@ export function Waits() {
 }
 
 /** What somebody had here without an account, said where they make one: none of it is lost. */
-function ComesAlong() {
+export function ComesAlong() {
   const guest = useRoomGuest();
   const things = comesAlong(guest !== null && guest.named);
   return things.length === 0 ? null : (
@@ -92,12 +95,13 @@ export function WalkHead({ at }: { at: number }) {
 
 /** The one thing to press at the foot of a step. */
 export function WalkKey({ step, name, taken, ready, onOn, onBack }: { step: Step; name: string; taken: string | null; ready: boolean; onOn: () => void; onBack: () => void }) {
+  const real = useSketch().which === 'real';
   const words = step === 'name' ? (name === '' ? 'GO ON' : `I AM ${name}`) : step === 'face' ? (ready ? 'THIS IS ME' : 'TOUCH ONE') : ready ? 'THIS IS MY SONG' : 'TOUCH ONE';
   if (step === 'name' && taken !== null)
     return (
       <>
         <p className="door-note" role="alert">
-          {taken} is somebody here already. Is that you?
+          {real ? null : <em className="door-example">EXAMPLE</em>} {taken} is somebody here already. Is that you?
         </p>
         <button type="button" className="door-go" onClick={onBack} data-door-thats-me data-explain="Shows the ways to come back as yourself.">
           YES, THAT IS ME
@@ -122,7 +126,10 @@ const FIELDS: Record<Ask, { label: string; go: string; type: string; mode: 'emai
  * One's key: what makes one the same person on another phone or computer. `new` cuts one, `back` uses it. A sketch: the keys go on
  * as if it had been done; nothing is asked of anybody and nothing typed here is kept.
  */
-export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void }) {
+export function Keys(props: { way: 'new' | 'back'; onDone: () => void }) {
+  return useSketch().which === 'real' ? <RealKeys way={props.way} /> : <TryKeys {...props} />;
+}
+function TryKeys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const asked = ask === null ? null : FIELDS[ask];
   const name = tidyName(useSketch().draft.name).toUpperCase();

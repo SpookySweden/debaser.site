@@ -81,7 +81,7 @@ const HEART = 26; // pixels the game draws a grown person with, which is the siz
  * they starved back to one or two within a fortnight. A village here has the food within everybody's walk (30 tiles), and
  * a founder for every `foodPerFounder` spots of it, in families of five.
  */
-export const VILLAGE = { tiles: 30, most: 200, least: 120, foodPerFounder: 16, founders: 12, family: 5 } as const;
+export const VILLAGE = { tiles: 30, most: 200, least: 120, foodPerFounder: 16, founders: 12, family: 5 } as const; /* REAL F6 F7 */
 
 /** ...and that walk in pixels. */
 const VILLAGE_WALK = VILLAGE.tiles * (generation as unknown as SiteGeneration).tile;

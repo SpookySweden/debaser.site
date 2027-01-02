@@ -2,19 +2,24 @@
 /*
  * THE DOOR's sketch (`?try=a`, app/components/door/**; `?try=b` leads to the same), driven as a stranger against a LOCAL mock dev server only. Each part
  * is its own run, so that they can go side by side:
- *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps|songs> [--theme dark|default]
+ *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps|songs|iphone> [--theme dark|default]
  *
  *   phone     a stranger comes in on a phone and makes the page their own: every step looked at, 360 to 430 wide, the keyboard up
  *   desk      the same on a desktop
  *   film      the phone as a film, under 40 seconds   deskfilm  the desktop as a film
  *   keeps     a guest who comes in keeps what is theirs; answering a thread leads through the walk and back; the phone's back on the walk
  *   songs     the song step with the search switched off, with nothing found, and with no sound: nobody is ever stuck on it
+ *   iphone    our own shelf heard in the iPhone's kind of browser (needs `npx playwright-core install --with-deps webkit` first)
+ *   realdesk  (--try real) the same on a desktop
+ *   lost      (--try real, on the throwaway database) a page that does not answer, and a tab that cannot hold a large picture
+ *   real      (--try real) accounts behind the door, the mock's: made, filled, changed, come back to
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
  */
+const { execFileSync } = require('node:child_process');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { phone, until, sleep, ok, sideways, results, errors, PART, THEME, args, findChrome, chromium } = require('./drive-disc.cjs');
+const { phone: phoneOf, until, sleep, ok, sideways, results, errors, PART, THEME, args, findChrome, chromium } = require('./drive-disc.cjs');
 
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const TRY = opt('--try', 'a');
@@ -22,6 +27,19 @@ const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
 const SHOTS = join(__dirname, '..', 'Temp', 'shots', 'door');
 mkdirSync(SHOTS, { recursive: true });
 const SCHEME = THEME === 'dark' ? 'dark' : 'light';
+
+/** A piece of the page that broke is taken away by the page itself, which goes on without it: only what it tells the server says so. */
+const broke = (made) => {
+  // (A screen that broke says so on the page only; why is in the browser's own words.)
+  made.page.on('console', (said) => { if (said.type() === 'error' && !/Failed to load resource|WebSocket/.test(said.text())) console.log(`THE BROWSER SAYS  ${said.text().replace(/\s+/g, ' ').slice(0, 300)}`); });
+  made.page.on('request', (request) => {
+    if (!request.url().includes('/api/page-error')) return;
+    errors.push(request.postData() ?? 'a piece broke');
+    console.log(`A PIECE BROKE  ${(request.postData() ?? '').slice(0, 300)}`);
+  });
+  return made;
+};
+const phone = async (...asked) => broke(await phoneOf(...asked));
 
 let n = 0;
 async function look(page, name) {
@@ -39,7 +57,7 @@ const large = (page) =>
   });
 /** Everything one can press or write in, that is smaller than a thumb. */
 const small = (page, where) =>
-  page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(button, input:not(.sr-only), textarea, a, label.door-file)`)].filter((each) => each.checkVisibility() && each.getBoundingClientRect().height > 0 && each.getBoundingClientRect().height < 43.5).map((each) => `${each.className || each.tagName} ${Math.round(each.getBoundingClientRect().height)}`), where);
+  page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(button, input:not(.sr-only), textarea, a, label.door-file)`)].filter((each) => each.checkVisibility() && each.getBoundingClientRect().height > 0 && !each.matches('.apple-box') && each.getBoundingClientRect().height < 43.5).map((each) => `${each.className || each.tagName} ${Math.round(each.getBoundingClientRect().height)}`), where);
 
 async function desk(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -55,7 +73,7 @@ async function desk(browser) {
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror', (error) => { errors.push(error.message); console.log(`PAGE ERROR  ${String(error.stack).split('\n').slice(0, 2).join(' ')}`); });
-  return { page, cdp: await context.newCDPSession(page), go: (address) => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' }) };
+  return broke({ page, cdp: await context.newCDPSession(page), go: (address) => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' }) });
 }
 const door = (page) => page.waitForSelector('.door [data-door-name]', { timeout: 90000 });
 
@@ -74,6 +92,8 @@ const press = (page, what) => page.locator(what).last().click();
 
 /** The walk in, every step of it. `shot` looks at each; `wait` is how long a person looks. */
 async function walkIn(page, shot, wait = 350, typing = 40) {
+  const first = await page.locator('.door').innerText();
+  ok('nobody made up is said to be inside', !/NOVA|PIM|ODA MARIE|SOL /.test(first), (/[^\n]* wrote: [^\n]*/.exec(first) ?? ['nothing is said'])[0]);
   await shot('1-name');
   await press(page, '[data-door-go]');
   await found(page);
@@ -101,12 +121,175 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
   await press(page, '[data-door-thing="1"]');
   await sleep(wait * 6);
   await shot('3-song');
+  await tiny(page, 'door-apple', '.door-chosen [data-apple-song]');
   await press(page, '[data-door-go]');
   await sleep(wait * 4);
   await shot('4-key');
 }
 
 const PARTS = {
+  async realdesk(browser) {
+    const { page } = await desk(browser);
+    await page.goto(`${BASE}/forum?try=real`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+    await door(page);
+    await sleep(2500);
+    await look(page, 'door');
+    await page.keyboard.type('mara', { delay: 40 });
+    await sleep(600);
+    ok('the cursor is in the name from the start', (await page.inputValue('[data-door-name]')) === 'mara');
+    await walkIn(page, async (name) => {
+      await look(page, name);
+      if (name !== '2-face' && name !== '3-song-shelf') return;
+      const seen = await large(page);
+      ok(`${name}: large, and several whole at a glance`, seen.width >= 220 && seen.whole >= 3, JSON.stringify(seen));
+    });
+    await press(page, '[data-door-by-mail]');
+    await page.fill('[data-door-ask="mail"]', 'mara@example.com');
+    await page.fill('[data-door-ask="password"]', 'a made-up one');
+    await look(page, 'mail');
+    await press(page, '[data-door-ask-go]');
+    ok('the last step, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
+    await page.waitForSelector('[data-door-person="me"]', { timeout: 90000 });
+    ok('and they are on their own page', page.url().endsWith('/profile/me'), page.url());
+    await sleep(2500);
+    const shares = page.getByRole('button', { name: 'KEEP THESE SETTINGS' });
+    if ((await until(async () => (await shares.count()) > 0, 8000)) === true) await shares.first().click();
+    await sleep(1000);
+    await look(page, 'own');
+    // (One's own name and words stand in fields, which are no text of the page.)
+    const own = await page.locator('[data-door-person="me"]').evaluate((on) => [...on.querySelectorAll('textarea')].map((each) => each.value).concat(on.innerText).join(' '));
+    ok('the name and the song are on it', /MARA/.test(own) && (await page.locator('[data-door-person="me"] [data-door-play]').count()) === 1, own.replace(/\n/g, ' ').slice(0, 200));
+    await dress(page, (name) => look(page, name));
+    await appleOnPages(page, (to) => page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' }), '');
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+    await sleep(3000);
+    ok('back in the forum nothing is asked', !(await standing(page)));
+    await look(page, 'forum');
+    ok('nothing sideways', (await page.evaluate(() => document.scrollingElement.scrollWidth - window.innerWidth)) <= 0);
+  },
+  async lost(browser) {
+    const DB = process.env.DOOR_DB;
+    const sql = (words) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', DB, '-c', words], { encoding: 'utf8' }).trim();
+    const has = (mail) => JSON.parse(sql(`select json_build_object('name', p.display_name, 'pictures', (select count(*) from public.profile_avatar_versions v where v.user_id = p.id), 'songs', (select count(*) from public.profile_song_versions v where v.user_id = p.id)) from public.profiles p join auth.users u on u.id = p.id where u.email = '${mail}'`) || 'null');
+    const silent = '**/rest/v1/profiles?*';
+    const stuck = (page) => until(async () => (await page.locator('[data-door-stuck]').count()) > 0, 60000);
+    const toKey = async (made, name, mail) => {
+      const { page, go } = made;
+      await go('/m/disc?try=real');
+      await door(page);
+      await sleep(1200);
+      await page.fill('[data-door-name]', name);
+      await sleep(500);
+      await press(page, '[data-door-go]');
+      await found(page);
+      if (mail === 'lina@example.com') await press(page, '[data-door-thing="1"]');
+      else {
+        // One's own, as large as a photo is: this tab refuses to hold it.
+        const shot = await page.screenshot({ type: 'png' });
+        await page.locator('.door [data-door-file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: shot });
+        await sleep(1500);
+      }
+      await press(page, '[data-door-go]');
+      await found(page);
+      await press(page, '[data-door-thing="1"]');
+      await sleep(500);
+      await press(page, '[data-door-go]');
+      await press(page, '[data-door-by-mail]');
+      await page.fill('[data-door-ask="mail"]', mail);
+      await page.fill('[data-door-ask="password"]', 'a made-up one');
+      await page.route(silent, (route) => route.abort());
+      await press(page, '[data-door-ask-go]');
+    };
+    const one = await phone(browser, { signedIn: false });
+    await toKey(one, 'lina', 'lina@example.com');
+    ok('a page that does not answer is said, and the door does not go as if all were well', (await stuck(one.page)) === true && (await standing(one.page)), await one.page.locator('[data-door-stuck]').innerText().catch(() => ''));
+    await look(one.page, 'stuck');
+    ok('a thumb high, nothing sideways', (await small(one.page, '[data-door-stuck]')).length === 0 && (await sideways(one.page)) <= 0);
+    await one.page.click('[data-door-again-now]');
+    await sleep(600);
+    ok('asked again and still no answer: it says so again', (await stuck(one.page)) === true);
+    await one.page.click('[data-door-later]');
+    ok('LATER lets them in', (await inside(one.page)) === true);
+    // (They are being taken to their own page by then: a second way there at once breaks the first.)
+    await sleep(3000);
+    await one.go('/m/disc/you');
+    await one.page.waitForSelector('.door-waits', { timeout: 60000 });
+    ok('their own page says what waits', true, await one.page.locator('.door-waits').innerText());
+    await look(one.page, 'waits');
+    ok('and until then nothing of it is there', has('lina@example.com').pictures === 0 && has('lina@example.com').songs === 0, JSON.stringify(has('lina@example.com')));
+    await one.page.unroute(silent);
+    await one.page.click('.door-waits [data-door-again-now]');
+    await until(async () => has('lina@example.com').songs === 1, 30000);
+    await sleep(1500);
+    const all = has('lina@example.com');
+    ok('TRY AGAIN puts the name, the picture and the song there', all.name === 'LINA' && all.pictures === 1 && all.songs === 1 && (await one.page.locator('.door-waits').count()) === 0, JSON.stringify(all));
+    await look(one.page, 'all-there');
+    await one.page.context().close();
+
+    const two = await phone(browser, { signedIn: false });
+    await two.page.addInitScript(() => {
+      const put = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (this === window.sessionStorage && value.length > 20000) throw new DOMException('full', 'QuotaExceededError');
+        return put.call(this, key, value);
+      };
+    });
+    await toKey(two, 'otis', 'otis@example.com');
+    await stuck(two.page);
+    const held = await two.page.evaluate(() => JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).draft);
+    ok('a tab that refuses the picture still holds the rest', held.picture === null && held.dropped === true && held.name === 'otis' && held.song !== null && held.joining !== null, JSON.stringify({ ...held, song: held.song?.title }));
+    await two.page.unroute(silent);
+    // As after the way to Google and back: the page is loaded anew, and only what the tab holds is left.
+    await two.go('/m/disc');
+    const said = await until(async () => two.page.locator('[data-door-then]').innerText(), 30000);
+    ok('the picture that could not come along is said', /too large/.test(said ?? ''), said ?? '');
+    await look(two.page, 'too-large');
+    const rest = has('otis@example.com');
+    ok('the name and the song are there', rest.name === 'OTIS' && rest.pictures === 0 && rest.songs === 1, JSON.stringify(rest));
+  },
+  async iphone() {
+    const { webkit, devices } = require('playwright-core');
+    const browser = await webkit.launch();
+    const context = await browser.newContext({ ...devices['iPhone 13'] });
+    await context.addInitScript(() => {
+      localStorage.setItem('debaser.tour.v2', 'skipped');
+      const Made = window.Audio;
+      window.sounds = [];
+      window.Audio = function (...given) { const one = new Made(...given); window.sounds.push(one); return one; };
+    });
+    await context.route('**/itunes.apple.com/**', (route) => route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', (error) => errors.push(error.message));
+    try {
+      await page.goto(`${BASE}/m/disc?try=${TRY}`, { waitUntil: 'domcontentloaded' });
+      await door(page);
+      await sleep(1500);
+      await page.fill('[data-door-name]', 'mara');
+      await sleep(600);
+      await page.locator('[data-door-go]').tap();
+      await found(page);
+      await page.locator('[data-door-thing="1"]').tap();
+      await page.locator('[data-door-go]').tap();
+      await found(page);
+      const many = await page.locator('[data-door-thing]').count();
+      ok('our shelf lies ready', many === 8, `${many}`);
+      for (let i = 0; i < many; i += 1) {
+        const one = page.locator(`[data-door-thing="${i}"]`);
+        await one.tap();
+        const now = () => page.evaluate(() => { const sound = window.sounds.at(-1); return { at: sound?.currentTime ?? 0, still: sound?.paused ?? true, fault: sound?.error?.message ?? null, long: Math.round(sound?.duration || 0), src: decodeURIComponent(sound?.src ?? '').split('/').pop() }; });
+        await until(async () => { const each = await now(); return each.at > 1 || each.fault !== null; }, 20000);
+        const each = await now();
+        ok(`it is heard: ${(await one.innerText()).replace(/\s+/g, ' ')}`, each.at > 1 && !each.still, JSON.stringify(each));
+        if (i === 0) await look(page, 'heard');
+      }
+    } catch (error) {
+      await look(page, 'where-it-stopped').catch(() => {});
+      throw error;
+    } finally {
+      await browser.close();
+    }
+  },
   async phone(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
     await go(`/m/disc?try=${TRY}`);
@@ -465,6 +648,7 @@ const PARTS = {
     await page.waitForSelector('[data-door-folded]', { timeout: 60000 });
     await sleep(1500);
     ok('a page somebody was sent can be read', !(await standing(page)));
+    ok('somebody made up says EXAMPLE', /EXAMPLE/.test(await page.locator('[data-door-person="sol"]').innerText()));
     await look(page, 'sent');
     const scroll = (to) => page.evaluate((y) => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, y === 'end' ? on.scrollHeight : y); }, to);
     await scroll(200);
@@ -491,7 +675,278 @@ const PARTS = {
     await press(page, '[data-door-google]');
     ok('somebody who was here before is themselves again', (await inside(page)) === true && (await page.locator('[data-door-me]').textContent()).includes('SOL'));
   },
+  /** With accounts behind it (`--try real`), on the mock's own accounts: made, kept, come back to. Nothing of it is the sketch's. */
+  async real(browser) {
+    const { page, go } = await phone(browser, { signedIn: false });
+    // On the mock, or on a throwaway database (Temp/db/door-real.sh): what is asked is the same.
+    const DB = process.env.DOOR_DB;
+    const sql = (words) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', DB, '-c', words], { encoding: 'utf8' }).trim();
+    const versions = (table, more) => `(select coalesce(json_agg(json_build_object('src', v.src${more}) order by v.version), '[]') from ${table} v where v.user_id = p.id)`;
+    const profile = async (name) => {
+      if (DB !== undefined) return JSON.parse(sql(`select json_build_object('displayName', p.display_name, 'status', p.status, 'avatar', json_build_object('versions', ${versions('public.profile_avatar_versions', '')}), 'song', json_build_object('versions', ${versions('public.profile_song_versions', ", 'title', v.title, 'credit', v.credit")})) from public.profiles p where p.display_name = '${name}'`) || 'null');
+      return page.evaluate((who) => { const read = (key) => JSON.parse(localStorage.getItem(key) ?? '{}'); return read('debaser.profile.mock.v1').profiles?.[(read('debaser.auth.mock.v1').users ?? []).find((each) => each.displayName === who)?.id] ?? null; }, name);
+    };
+    const out = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (/^sb-.*auth-token/.test(key)) localStorage.removeItem(key);
+      const all = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? 'null');
+      if (all !== null) localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...all, sessionUserId: null }));
+    });
+    await go('/m/disc?try=real');
+    await door(page);
+    await sleep(1200);
+    ok('nobody is made up on a real door', !/NOVA|PIM|ODA|Eleven Lamps/.test(await page.locator('.door').innerText()), (await page.locator('.door').innerText()).replace(/\n/g, ' '));
+    await page.fill('[data-door-name]', 'mara');
+    await sleep(500);
+    await walkIn(page, async () => undefined);
+    // (Against the real sign-in server the key would lead away to Google itself.)
+    if (DB === undefined) {
+      await press(page, '[data-door-google]');
+      ok('a way that does not answer says so, and the walk stays', (await until(async () => (await page.locator('[data-door-fault]').count()) > 0, 8000)) === true && (await standing(page)));
+      await look(page, 'fault');
+    }
+    await page.goBack();
+    await sleep(700);
+    ok('the phone’s back goes one step', (await page.getAttribute('.door', 'data-step')) === 'song');
+    await press(page, '[data-door-go]');
+    await press(page, '[data-door-by-mail]');
+    await page.fill('[data-door-ask="mail"]', 'mara@example.com');
+    await page.fill('[data-door-ask="password"]', 'short');
+    await press(page, '[data-door-ask-go]');
+    await sleep(700);
+    ok('a password too short is said', /PASSWORD/i.test(await page.locator('[data-door-fault]').innerText()));
+    await page.fill('[data-door-ask="password"]', 'a made-up one');
+    const few = await small(page, '.door');
+    ok('the key step: a thumb high, nothing sideways', few.length === 0 && (await sideways(page)) <= 0, few.join(', '));
+    await look(page, 'mail');
+    await press(page, '[data-door-ask-go]');
+    ok('the last step, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
+    await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
+    ok('and they are on their own page', page.url().endsWith('/m/disc/you'), page.url());
+    await sleep(2500);
+    // (The site's own question to everybody new, what of them is shared: answered here as a person would.)
+    const shares = page.getByRole('button', { name: 'KEEP THESE SETTINGS' });
+    const asked = (await until(async () => (await shares.count()) > 0, 8000)) === true;
+    console.log(`the site's PRIVACY question came up: ${asked}`);
+    if (asked) await shares.first().click();
+    await sleep(1000);
+    await look(page, 'own');
+    const made = await profile('MARA');
+    ok('there is an account of that name', made !== null);
+    ok('the picture is kept on it', made?.avatar.versions.length === 1, made?.avatar.versions[0]?.src);
+    ok('and the song, with its maker', made?.song.versions.length === 1 && made.song.versions[0].src.startsWith('https://') && made.song.versions[0].credit !== '', JSON.stringify(made?.song.versions[0]));
+    ok('the walk is forgotten', await page.evaluate(() => { const all = JSON.parse(sessionStorage.getItem('debaser.door.try.v2')); return all.me === null && all.draft.picture === null && !all.draft.joining; }));
+    await dress(page, async () => undefined, 700);
+    await sleep(1500);
+    const changed = await profile('MARA');
+    await appleOnPages(page, go, '/m/disc');
+    ok('a change on one’s own page is kept on the profile', changed.avatar.versions.length === 2 && changed.song.versions.length === 2 && changed.status === 'here for the trams', `${changed.avatar.versions.length} pictures, ${changed.song.versions.length} songs, ${changed.status}`);
+    await look(page, 'own-changed');
+    await go('/m/disc');
+    await sleep(2500);
+    ok('somebody with an account never meets the walk', !(await standing(page)) && (await page.locator('[data-door-me]').count()) === 1);
+    await look(page, 'deck');
+    // Signed out, and back by the same key: everything is as it was.
+    await out();
+    await go('/m/disc');
+    await door(page);
+    await page.fill('[data-door-name]', 'Mara ');
+    await until(async () => (await page.locator('[data-door-thats-me]').count()) > 0, 15000);
+    ok('a name somebody has is said', (await page.locator('[data-door-thats-me]').count()) === 1);
+    await page.click('[data-door-thats-me]');
+    await press(page, '[data-door-by-mail]');
+    await page.fill('[data-door-ask="mail"]', 'mara@example.com');
+    await page.fill('[data-door-ask="password"]', 'not this one');
+    await press(page, '[data-door-ask-go]');
+    await until(async () => (await page.locator('[data-door-fault]').count()) > 0, 8000);
+    ok('a wrong password is said, and nobody is in', (await standing(page)) && (await page.locator('[data-door-fault]').count()) > 0);
+    await look(page, 'back');
+    await page.fill('[data-door-ask="password"]', 'a made-up one');
+    await press(page, '[data-door-ask-go]');
+    ok('the right one, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
+    await sleep(1500);
+    const again = await profile('MARA');
+    ok('and nothing of theirs was changed by coming back', JSON.stringify([again.displayName, again.avatar.versions.length, again.song.versions.length, again.status]) === JSON.stringify(['MARA', 2, 3, 'here for the trams']));
+
+    if (DB !== undefined) {
+      // A museum's picture comes through this site's own picture maker: it is kept in the storage like the others, not by that address.
+      await page.route('**/api.openverse.org/**', (route) => route.abort());
+      const museum = page.waitForResponse('**/openaccess-api.clevelandart.org/**', { timeout: 30000 });
+      await go('/m/disc/you');
+      await press(page, '[data-door-change="face"]');
+      await page.locator('.door-sheet [data-door-look]').fill('horse');
+      await museum;
+      await sleep(1500);
+      await found(page);
+      const shown = await page.locator('.door-sheet [data-door-thing="1"] img').getAttribute('src');
+      await press(page, '.door-sheet [data-door-thing="1"]');
+      const kept = async () => (await profile('MARA')).avatar.versions.find((each) => !again.avatar.versions.some((old) => old.src === each.src));
+      await until(async () => (await kept()) !== undefined, 20000);
+      const last = await kept();
+      ok('a museum’s picture is kept in the site’s own storage', shown.startsWith('/_next/image') && last !== undefined && last.src.includes('/storage/v1/object/public/avatars/'), `${shown.slice(0, 90)} -> ${last?.src}`);
+      ok('and is there', await page.evaluate(async (src) => { const answer = await fetch(src); return answer.ok && (answer.headers.get('content-type') ?? '').startsWith('image/'); }, last?.src ?? ''));
+    }
+    await out();
+    if (DB !== undefined) {
+      ok('the picture lies in the site’s own storage', again.avatar.versions.some((each) => each.src.includes('/storage/v1/object/public/avatars/')), again.avatar.versions.map((each) => each.src).join(' '));
+      // Somebody new whom the sign-in knows by a full name, as Google does, and who has chosen none: that name is not left on the site.
+      const made = await page.evaluate(async ([url, key]) => (await fetch(`${url}/auth/v1/signup`, { method: 'POST', headers: { apikey: key, 'content-type': 'application/json' }, body: JSON.stringify({ email: 'otto@example.com', password: 'a made-up one', data: { full_name: 'Otto Made Up' } }) })).status, [process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY]);
+      const first = sql("select display_name from public.profiles p join auth.users u on u.id = p.id where u.email = 'otto@example.com'");
+      console.log(`made by the sign-in alone (${made}): ${first}`);
+      await go('/m/disc');
+      await door(page);
+      await page.click('[data-door-before]');
+      await press(page, '[data-door-by-mail]');
+      await page.fill('[data-door-ask="mail"]', 'otto@example.com');
+      await page.fill('[data-door-ask="password"]', 'a made-up one');
+      await press(page, '[data-door-ask-go]');
+      await until(async () => !(await standing(page)), 30000);
+      const then = sql("select display_name from public.profiles p join auth.users u on u.id = p.id where u.email = 'otto@example.com'");
+      ok('a full name the sign-in knows is not left standing', then === 'SOMEBODY NEW', `${first} -> ${then}`);
+      await out();
+    }
+    // A page somebody was sent: it can be read first.
+    await go('/m/disc/thread/mock-thread-1?try=real');
+    const fold = (await until(async () => (await page.locator('[data-door-folded]').count()) === 1, 30000)) === true;
+    ok('a page somebody was sent can be read', fold && !(await standing(page)), `${page.url()} folded ${fold}, standing ${await standing(page)}`);
+    await look(page, 'sent');
+    await go('/m/disc/media');
+    await sleep(2000);
+    ok('MEDIA by its address asks nothing', !(await standing(page)));
+  },
 };
+
+/** The tiny box after the name of a song from Apple: how it looks, where it stands, what can be hit, and what it says. */
+async function tiny(page, name, which) {
+  const way = page.locator(which);
+  if ((await until(async () => (await way.count()) === 1 && way.isVisible(), 8000)) !== true) {
+    ok(`${name}: one box is there`, false, `${await way.count()}`);
+    await look(page, name);
+    return;
+  }
+  await way.scrollIntoViewIfNeeded();
+  await page.mouse.move(1, 1);
+  await sleep(300);
+  await look(page, name);
+  const is = await way.evaluate((box) => {
+    const at = box.getBoundingClientRect();
+    const thumb = matchMedia('(pointer: coarse)').matches;
+    const mine = (x, y) => document.elementFromPoint(x, y)?.closest('a, button, input') === box;
+    // The letter before it: the nearest words in front of it, as far as they are seen.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let before = null;
+    for (let node = walker.nextNode(); node !== null && !(node.parentNode.compareDocumentPosition(box) === 0 && false); node = walker.nextNode()) {
+      if (box.contains(node) || (box.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) break;
+      if (node.data.trim() !== '') before = node;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(before);
+    const last = [...range.getClientRects()].pop();
+    const holds = before.parentElement.getBoundingClientRect();
+    const end = Math.min(last.right, getComputedStyle(before.parentElement).overflowX === 'hidden' ? holds.right : Infinity);
+    const middle = [at.left + at.width / 2, at.top + at.height / 2];
+    let left = 0;
+    let right = 0;
+    let up = 0;
+    let down = 0;
+    while (left < 60 && mine(middle[0] - left - 1, middle[1])) left += 1;
+    while (right < 60 && mine(middle[0] + right + 1, middle[1])) right += 1;
+    while (up < 60 && mine(middle[0], middle[1] - up - 1)) up += 1;
+    while (down < 60 && mine(middle[0], middle[1] + down + 1)) down += 1;
+    // What else can be pressed near it: none of it may be lost to the box.
+    const near = [...document.querySelectorAll('button, input, select, textarea')].filter((each) => {
+      const r = each.getBoundingClientRect();
+      return each.checkVisibility() && each.closest('[inert]') === null && (box.closest('[role="dialog"]')?.contains(each) ?? true) && r.width > 0 && r.left < at.right + 60 && r.right > at.left - 60 && r.top < at.bottom + 60 && r.bottom > at.top - 60;
+    });
+    const robbed = near.filter((each) => {
+      const r = each.getBoundingClientRect();
+      for (let x = 0.02; x <= 0.98; x += 0.08) for (let y = 0.04; y <= 0.96; y += 0.115) if (document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.closest('a, button, input') === box) return true;
+      return false;
+    });
+    return { thumb, size: [at.width, at.height].map(Math.round), gap: Math.round(at.left - end), line: Math.abs((last.top + last.bottom) / 2 - middle[1]) < last.height / 2, hit: [left + right + 1, up + down + 1], robbed: robbed.map((each) => each.innerText || each.getAttribute('aria-label')), words: box.innerText.trim(), says: box.getAttribute('aria-label'), href: box.href, after: before.data.trim().slice(-20), inside: at.left >= 0 && at.right <= innerWidth };
+  });
+  const told = JSON.stringify(is);
+  ok(`${name}: tiny, right after the last letter, on its line`, Math.max(...is.size) <= 24 && is.gap >= 0 && is.gap <= 12 && is.line && is.inside, told);
+  ok(`${name}: no words in it, and it leads to that song`, /^↗?$/.test(is.words) && / at Apple Music$/.test(is.says) && /^https:\/\/music\.apple\.com\/gb\/song\/\d+$/.test(is.href));
+  ok(`${name}: what can be hit is ${is.thumb ? 'a thumb' : 'larger than it looks'}, and takes nothing from a key`, is.robbed.length === 0 && Math.min(...is.hit) >= (is.thumb ? 43 : 20), told);
+  if (is.thumb) return;
+  for (const how of ['hovered', 'by the keyboard']) {
+    if (how === 'hovered') await way.hover();
+    else {
+      await page.mouse.move(1, 1);
+      await sleep(200);
+      await way.evaluate((box) => box.focus({ focusVisible: true }));
+    }
+    await sleep(300);
+    const words = await way.evaluate((box) => {
+      // (What lies behind an open window cannot be pressed anyway.)
+      const window = box.closest('[role="dialog"]') ?? document;
+      const each = document.querySelector('[data-apple-words]');
+      const at = each?.getBoundingClientRect();
+      if (at === undefined) return null;
+      const keys = [...window.querySelectorAll('button, a, input')].filter((key) => key.checkVisibility() && !key.hasAttribute('data-apple-song') && !(key.closest('[inert]') !== null));
+      const covers = keys.filter((key) => { const r = key.getBoundingClientRect(); return r.width > 0 && r.left < at.right && r.right > at.left && r.top < at.bottom && r.bottom > at.top && document.elementsFromPoint(Math.max(r.left, at.left) + 1, Math.max(r.top, at.top) + 1).includes(key); });
+      return { text: each.textContent, at: [at.left, at.top, at.width, at.height].map(Math.round), inside: at.left >= 0 && at.top >= 0 && at.right <= innerWidth && at.bottom <= innerHeight, covers: covers.map((key) => key.innerText.slice(0, 20)) };
+    });
+    const now = await way.boundingBox();
+    ok(`${name}: ${how}, it says where it leads, over no key, and nothing moves`, words !== null && words.text === 'AT APPLE MUSIC' && words.inside && words.covers.length === 0 && now !== null && Math.round(now.width) === is.size[0], JSON.stringify(words));
+    if (how === 'hovered') await look(page, `${name}-hovered`);
+  }
+  await way.evaluate((box) => box.blur());
+  await page.mouse.move(1, 1);
+}
+
+/** A song from Apple, put on one's own page by a search: its link is there, and on the whole page too, where it waits for a touch. */
+async function appleOnPages(page, go, before) {
+  await press(page, '[data-door-change="song"]');
+  await found(page);
+  await page.locator('.door-sheet [data-door-look]').fill('blue monday');
+  await sleep(900);
+  await found(page);
+  await press(page, '.door-sheet [data-door-thing="1"]');
+  await sleep(1500);
+  await press(page, '[data-door-shut]');
+  await sleep(2500);
+  await tiny(page, 'own-apple', '[data-door-person="me"] [data-apple-song]');
+  const whole = await page.locator('[data-door-whole]').getAttribute('href');
+  await go(whole);
+  const panel = '[data-apple-in="profile"] [data-apple-song]';
+  ok('their whole page has the song', (await until(async () => (await page.locator(panel).count()) > 0, 60000)) === true, whole);
+  await sleep(800);
+  await tiny(page, 'whole-apple', panel);
+  await page.locator('button[aria-haspopup="menu"]', { hasText: 'comment' }).first().click();
+  await page.getByRole('menuitem', { name: /^music/i }).click();
+  await tiny(page, 'comment-apple', '[data-apple-in="comment"] [data-apple-song]');
+  await page.keyboard.press('Escape');
+  await sleep(500);
+  ok('where it plays at a touch', (await page.locator('[data-profile-song-key]').first().getAttribute('data-profile-song-key')) === 'play');
+  await page.locator('[data-profile-song-key]').first().click();
+  ok('and it does play', (await until(async () => (await page.locator('[data-profile-song-key="pause"]').count()) > 0, 15000)) === true);
+  if (before === '') {
+    await tiny(page, 'bar-apple', '[data-bar-track] [data-apple-song]');
+    ok('the song has no menu that takes it elsewhere', (await page.locator('[data-bar-track] [aria-haspopup="menu"]').count()) === 0);
+    await page.getByRole('button', { name: '[ HIDE ]' }).last().click();
+    await sleep(600);
+    await tiny(page, 'bar-folded-apple', '[data-bar-apple] [data-apple-song]');
+  } else {
+    await tiny(page, 'head-apple', '.disc-head-song [data-apple-song]');
+    await page.click('[data-disc-home]');
+    await sleep(1800);
+    await tiny(page, 'record-apple', '.disc-apple [data-apple-song]');
+    // The older phone pages, for who has chosen them: the bar at the foot.
+    if (process.env.DOOR_DB === undefined) {
+      await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
+      await page.goto(`${BASE}${whole.replace('/m/disc/', '/m/')}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
+      await sleep(1500);
+      if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();
+      await tiny(page, 'mini-apple', '.phone-mini-player [data-apple-song]');
+      await page.context().clearCookies({ name: 'debaser-layout' });
+    }
+  }
+  await go(before === '' ? '/profile/me' : `${before}/you`);
+  await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
+  await sleep(1500);
+}
 
 /** One's own page afterwards: another face by the same look-up, a line of one's own, another song. */
 async function dress(page, shot, wait = 350) {

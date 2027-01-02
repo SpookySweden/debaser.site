@@ -1,36 +1,71 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a0f; color: #d9d5e4; font: 20px/1.5 system-ui, sans-serif; }
-canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+canvas { display: block; background: #000; width: 100vw; height: 100vh; cursor: crosshair; }
 p { position: fixed; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 4px #000; }
 #help { bottom: 12px; padding: 0 1em; transition: opacity 0.5s; }
 #help.away { opacity: 0; }
 #help span { display: inline-block; margin: 0 0.7em; }
 #help b { color: #fff; }
-#score { top: 10px; display: flex; justify-content: space-between; gap: 2em; padding: 0 1.2em; }
-#score span { flex: 1; text-align: left; }
-#score span + span { text-align: right; }
-#score b { display: block; font-size: 24px; }
-#score small { font-size: 17px; }
-#hand { position: fixed; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 18px; padding: 0 2vw; background: #0b0a0fb0; }
+/* RoundCounterSmall and CardViz as they lie on the game's 1920 by 1080, in its colours after its grading. */
+#score { --dot: max(min(100vw / 1920, 100vh / 1080), 0.62px); }
+#score .dots { position: fixed; left: calc(36 * var(--dot)); top: calc(42.3 * var(--dot)); display: flex; gap: calc(14.09 * var(--dot)); transform: translateY(-50%); --lit: #ffd65b; }
+#score .dots[data-side='1'] { top: calc(106.2 * var(--dot)); --lit: #b3e4f3; }
+#score i { width: calc(15 * var(--dot)); height: calc(15 * var(--dot)); border-radius: 50%; background: #9e9498; transform: scale(0.3); }
+#score .point { background: var(--lit); box-shadow: 0 0 calc(18 * var(--dot)) var(--lit); }
+#score .round { background: var(--lit); transform: none; }
+#score .bar { position: fixed; right: calc(18 * var(--dot)); top: calc(18 * var(--dot)); display: flex; gap: calc(8 * var(--dot)); --fill: #4a2317cc; }
+#score .bar[data-side='1'] { top: calc(76 * var(--dot)); --fill: #16303fcc; }
+#score b { position: relative; box-sizing: border-box; width: calc(50 * var(--dot)); height: calc(50 * var(--dot)); border: max(calc(1.5 * var(--dot)), 1px) solid #9f8f84; border-radius: calc(5 * var(--dot)); background: var(--fill); color: #e9dfd5; font-size: calc(25 * var(--dot)); font-weight: 400; line-height: calc(47 * var(--dot)); text-align: center; cursor: default; }
+#score b:hover { transform: scale(1.1); }
+#score b:hover::after { content: attr(data-name); position: absolute; right: 0; top: calc(100% + 6px); padding: 2px 10px; background: #00111f; border: 1px solid #9f8f84; font-size: 18px; line-height: 1.5; white-space: nowrap; z-index: 3; }
+.name { position: fixed; left: 0; top: 0; color: #efe5d9; font-size: max(calc(0.5 * min(100vw / 71.12, 100vh / 40)), 15px); line-height: 1.2; white-space: nowrap; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#who { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 8px 14px; background: #14121be0; border: 2px solid #6d6880; border-radius: 8px; color: #fff; white-space: nowrap; }
+#who[hidden] { display: none; }
+#who input { font: inherit; width: 11em; margin-left: 8px; padding: 2px 8px; color: #fff; background: #0b0a0f; border: 1px solid #6d6880; border-radius: 6px; }
+/* The cards as the game lays them: a unit is one of its own, 71 wide and 40 high. */
+#hand { --unit: min(100vw / 71.12, 100vh / 40); position: fixed; inset: 0; }
 #hand[hidden] { display: none; }
-#hand h2 { flex: 0 0 100%; margin: 0 0 0.4em; text-align: center; font-size: 34px; }
-.card { box-sizing: border-box; flex: 0 1 calc(20% - 18px); min-width: 170px; min-height: 340px; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; border: 3px solid #5d586c; border-radius: 10px; background: color-mix(in srgb, var(--card) 45%, #14121b); transition: transform 0.12s; cursor: pointer; }
-.card * { position: static; text-align: left; text-shadow: none; pointer-events: none; }
-.card h3 { margin: 0; font-size: 25px; line-height: 1.15; color: #fff; }
-.card .good { color: #86e59a; }
-.card .bad { color: #ff9a9a; }
-.card small { margin-top: auto; font-size: 17px; color: #b9b5c4; }
-.card.uncommon { border-color: #4f9fe0; }
-.card.rare { border-color: #e06ad0; }
-.card.chosen { transform: translateY(-16px) scale(1.05); border-color: #fff; }
-.card.taken { outline: 4px solid #fff; }
-.card.left { opacity: 0.25; }
+#hand h2 { position: absolute; left: 0; right: 0; bottom: 10px; margin: 0; text-align: center; font-size: 28px; pointer-events: none; text-shadow: 0 0 6px #000, 0 0 6px #000; }
+.card { --x: 0; --y: 9.3; --turn: 0deg; position: absolute; left: calc(50% + var(--x) * var(--unit)); top: calc(50% - var(--y) * var(--unit)); box-sizing: border-box; width: calc(11 * var(--unit)); height: calc(15 * var(--unit)); transform: translate(-50%, -50%) rotate(var(--turn)); --cut: polygon(12.5% 0, 87.5% 0, 100% 9.2%, 100% 90.8%, 87.5% 100%, 12.5% 100%, 0 90.8%, 0 9.2%); color: #e8eef2; cursor: pointer; transition: transform 0.15s; }
+.card:nth-of-type(1) { --x: -27.4; --y: 0.4; --turn: -14.5deg; }
+.card:nth-of-type(2) { --x: -14; --y: 6.4; --turn: -8deg; }
+.card:nth-of-type(4) { --x: 14; --y: 6.4; --turn: 8deg; }
+.card:nth-of-type(5) { --x: 27.4; --y: 0.4; --turn: 14.5deg; }
+.card::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: #00111f; clip-path: var(--cut); }
+/* The game's own frame: 1300 by 1700 with the card's 1100 by 1500 in its middle; the colour is the theme's, the corners' the rarity's. */
+.card i { position: absolute; left: calc(-100% / 11); right: calc(-100% / 11); top: calc(-100% / 15); bottom: calc(-100% / 15); z-index: 1; background: #1c232b; transition: background 0.15s; }
+.card .frame { mask: url(/rounds/art/frame.webp) center / 100% 100%; }
+.card .corners { --rare: #000d21; --rare-off: #000d21; background: var(--rare-off); mask: url(/rounds/art/corners.webp) center / 100% 100%; }
+.card.uncommon .corners { --rare: #41f0f5; --rare-off: #00a2c9; }
+.card.rare .corners { --rare: #ff00f3; --rare-off: #f600a7; }
+.card.chosen .frame { background: var(--theme); }
+.card.chosen .corners { background: var(--rare); }
+/* The ones that aren't before the player lie in the dark. */
+.card::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: #000a14; clip-path: var(--cut); opacity: 0.5; transition: opacity 0.15s; }
+.card.chosen::after { opacity: 0; }
+.card * { position: static; margin: 0; text-align: center; text-shadow: none; pointer-events: none; }
+.card img { display: block; width: 100%; height: calc(8.64 * var(--unit)); object-fit: cover; clip-path: polygon(12.5% 0, 87.5% 0, 100% 16%, 100% 100%, 0 100%, 0 16%); opacity: 0.35; transition: opacity 0.15s; }
+.card h3 { position: absolute; left: -20%; right: -20%; bottom: calc(100% + 0.3 * var(--unit)); font-size: max(calc(1.25 * var(--unit) * var(--fits, 1)), 14px); font-weight: 400; white-space: nowrap; line-height: 1.05; color: #aebac4; text-transform: uppercase; text-shadow: 0 0 5px #000; }
+.card p { padding: 0 0.5em; font-size: max(calc(0.78 * var(--unit)), 14px); line-height: 1.22; }
+.card h3 + p { padding-top: 0.5em; }
+.card b { font-weight: 400; }
+.card .good { color: #a4d221; }
+.card .bad { color: #ff5248; }
+.card small { position: absolute; left: 0; right: 0; top: calc(100% + 4px); font-size: max(calc(0.7 * var(--unit)), 14px); color: #c8d2da; text-shadow: 0 0 4px #000, 0 0 4px #000; opacity: 0; }
+.card.chosen { z-index: 2; transform: translate(-50%, -50%) rotate(var(--turn)) scale(1.12); }
+.card.chosen h3 { color: var(--theme); }
+.card.chosen img { opacity: 1; }
+.card.chosen small { opacity: 1; }
+.card.taken { transform: translate(-50%, -50%) rotate(0deg) scale(1.35); }
+.card.left { opacity: 0.15; }
 #says { top: 42%; font-size: 40px; color: #fff; }
 #says:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { #help, .card { transition: none; } }
 #menu { position: fixed; top: 64px; left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+#menu small { flex: 0 0 100%; text-align: center; font-size: 15px; text-shadow: 0 0 4px #000, 0 0 4px #000; transition: opacity 0.5s; }
+#menu.quiet small { opacity: 0; }
 #menu button { transition: opacity 0.5s; }
 #menu.quiet button:not(:hover, :focus-visible) { opacity: 0.45; }
-#menu[hidden], #invite[hidden] { display: none; }
+#menu[hidden], #invite[hidden], .choosing #menu, .choosing #help { display: none; }
 button { font: inherit; font-size: 19px; padding: 8px 18px; color: #fff; background: #14121bd0; border: 2px solid #6d6880; border-radius: 8px; cursor: pointer; }
 button:hover, button:focus-visible { border-color: #fff; outline: none; }
 #invite { position: fixed; top: 128px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto; gap: 10px; width: min(760px, 92vw); padding: 18px; box-sizing: border-box; background: #14121bf0; border: 2px solid #6d6880; border-radius: 10px; }

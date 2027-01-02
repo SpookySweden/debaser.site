@@ -17,11 +17,14 @@ const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),
 const clock = (at) => `${new Date(at).toISOString().slice(11, 16)}Z`;
 
 /** `lastAt`: when the site was last switched (nothing after a build that failed). True when it waited: look at main again. */
-function waitForBundle({ host, lastAt, log = () => {}, touch = () => {}, sleep = sleepSync, now = Date.now, bundleMs = BUNDLE_MS }) {
+// THE RULE IS ONE SWITCH IN HALF AN HOUR, NOT ONE BUILD (2027-01-02): the build begins `leadMs` early (what the last one
+// took), so that it is ready when the half hour is up; holdSwitch keeps the switch itself to the half hour.
+function waitForBundle({ host, lastAt, leadMs = 0, log = () => {}, touch = () => {}, sleep = sleepSync, now = Date.now, bundleMs = BUNDLE_MS }) {
+  waitForBundle.urgent = false;
   const nowFile = join(host, 'bundle.now');
   const note = join(host, 'logs', 'bundle-wait.json');
   const goes = () => existsSync(nowFile) || existsSync(join(host, 'bundle.off'));
-  const until = lastAt + bundleMs;
+  const until = lastAt + bundleMs - Math.max(0, Math.min(leadMs, bundleMs - 60000));
   let waited = false;
   // (A time in the future is a clock that was wrong: never waited on for longer than one bundle.)
   if (lastAt > 0 && lastAt <= now() && now() < until && !goes()) {
@@ -36,9 +39,23 @@ function waitForBundle({ host, lastAt, log = () => {}, touch = () => {}, sleep =
   if (existsSync(nowFile)) {
     log('bundle: bundle.now is there: building at once, and the file is used up');
     rmSync(nowFile, { force: true });
+    waitForBundle.urgent = true;
   }
   rmSync(note, { force: true });
   return waited;
 }
 
-module.exports = { BUNDLE_MS, waitForBundle };
+/** The build is ready: the switch still keeps the half hour, unless this build was asked at once. True when it held. */
+function holdSwitch({ host, lastAt, log = () => {}, touch = () => {}, sleep = sleepSync, now = Date.now, bundleMs = BUNDLE_MS }) {
+  const at = lastAt + bundleMs;
+  const goes = () => Boolean(waitForBundle.urgent) || existsSync(join(host, 'bundle.now')) || existsSync(join(host, 'bundle.off'));
+  if (!(lastAt > 0 && lastAt <= now() && now() < at) || goes()) return false;
+  log(`bundle: ready early; the switch waits till ${clock(at)}`);
+  while (now() < at && !goes()) {
+    touch();
+    sleep(Math.min(STEP_MS, at - now()));
+  }
+  return true;
+}
+
+module.exports = { BUNDLE_MS, holdSwitch, waitForBundle };

@@ -19,9 +19,10 @@ export function placeKeys(around: ClipRect, keys: FloatSize, screen: FloatScreen
   const gap = inPage ? 0 : GAP;
   const lowest = screen.h - floor;
   const x = clamp(around.left, 0, Math.max(0, screen.w - keys.w));
-  if (around.bottom + gap + keys.h <= lowest) return { x, y: around.bottom + gap };
+  // (Where it is tight the gap goes before the place does.)
+  if (around.bottom + keys.h <= lowest) return { x, y: Math.min(around.bottom + gap, lowest - keys.h) };
   if (!inPage) {
-    if (around.top - gap - keys.h >= 0) return { x, y: around.top - gap - keys.h };
+    if (around.top - keys.h >= 0) return { x, y: Math.max(0, around.top - gap - keys.h) };
     const y = clamp(around.top, 0, lowest - keys.h);
     if (around.right + gap + keys.w <= screen.w) return { x: around.right + gap, y };
     if (around.left - gap - keys.w >= 0) return { x: around.left - gap - keys.w, y };

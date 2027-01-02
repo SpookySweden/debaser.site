@@ -3,33 +3,40 @@
 
 use crate::{
     checksum::Checksum,
+    land::{Mask, Thing},
     math::{v2, V2},
-    player::{Around, Thing},
+    player::Around,
+    solid::Place,
 };
 use rounds_data::numbers::*;
 
-/// A place on something that may move, kept from its middle.
+/// A place on something that may move and turn: its own place there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Hold {
     on: Thing,
-    from_middle: V2,
+    own: V2,
 }
 
 impl Hold {
     fn new(on: Thing, place: V2, around: &Around) -> Hold {
-        let middle = middle(on, around).unwrap_or(V2::ZERO);
-        Hold {
-            on,
-            from_middle: place - middle,
-        }
+        let own = where_is(on, around).unwrap_or(Place::WORLD).own(place);
+        Hold { on, own }
+    }
+
+    fn place(self, around: &Around) -> Option<V2> {
+        Some(where_is(self.on, around)?.out(self.own))
     }
 }
 
 /// None: a player who is gone.
-fn middle(on: Thing, around: &Around) -> Option<V2> {
+fn where_is(on: Thing, around: &Around) -> Option<Place> {
     match on {
-        Thing::Ground => Some(V2::ZERO),
-        Thing::Player(i) => around.others.iter().find(|o| o.0 == i).map(|o| o.1),
+        Thing::Ground => Some(Place::WORLD),
+        Thing::Body(i) => Some(around.land.place_of(i)),
+        Thing::Player(i) => {
+            let other = around.others.iter().find(|o| o.0 == i);
+            other.map(|o| Place::still(o.1))
+        }
     }
 }
 
@@ -106,17 +113,14 @@ impl Leg {
         let ahead = self.drift * STEP_AHEAD;
         let from = body + mirrored(self.side, [STEP_RAY_X, 0.0]);
         let longest = LEG_LENGTH * STEP_RAY * scale + ahead.length();
-        if let Some((on, hit)) = around.ray(from, ahead - V2::UP, longest, |_| true) {
+        if let Some((on, hit)) = around.ray(from, ahead - V2::UP, longest, Mask::FLOOR, |_| true) {
             let landed = self.ahead.is_none();
             self.ahead = Some(Hold::new(on, hit.point, around));
             if landed {
                 self.end_step(around);
             }
         }
-        let place = |hold: Option<Hold>| {
-            let hold = hold?;
-            Some(middle(hold.on, around)? + hold.from_middle)
-        };
+        let place = |hold: Option<Hold>| hold?.place(around);
         self.ahead_at = place(self.ahead).unwrap_or(self.ahead_at);
         self.take_step(vel, scale, other_down, around);
         self.held_at = place(self.held).unwrap_or(self.held_at);
@@ -143,9 +147,7 @@ impl Leg {
     fn end_step(&mut self, around: &Around) {
         if let Some(hold) = self.ahead {
             self.held = Some(hold);
-            if let Some(middle) = middle(hold.on, around) {
-                self.held_at = middle + hold.from_middle;
-            }
+            self.held_at = hold.place(around).unwrap_or(self.held_at);
         }
     }
 
@@ -192,15 +194,16 @@ impl Leg {
         }
         sum.u32(u32::from(*down));
         for hold in [ahead, held] {
-            let (on, from_middle) = match hold {
+            let (on, own) = match hold {
                 None => (0, V2::ZERO),
-                Some(Hold { on, from_middle }) => match on {
-                    Thing::Ground => (1, *from_middle),
-                    Thing::Player(i) => (i + 2, *from_middle),
+                Some(Hold { on, own }) => match on {
+                    Thing::Ground => (1, *own),
+                    Thing::Player(i) => (i + 2, *own),
+                    Thing::Body(i) => (i + 10, *own),
                 },
             };
             sum.u32(on);
-            sum.vec2(&from_middle.into());
+            sum.vec2(&own.into());
         }
     }
 }

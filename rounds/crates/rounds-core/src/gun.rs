@@ -1,16 +1,19 @@
 //! The gun in a player's hand, the block, and the bullets.
 
-use crate::blast::{sees, Field};
 use crate::{
+    blast::{Field, On},
     checksum::Checksum,
+    land::{Land, Mask, Thing},
+    marks::{angle, What},
     math::{v2, V2},
     player::Player,
     rng::Pcg32,
     shapes::{self, Hit},
+    solid::Place,
     stats::Stats,
 };
 use alloc::vec::Vec;
-use rounds_data::{cards::Does, maps::Map, numbers::*};
+use rounds_data::{cards::Does, numbers::*};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Gun {
@@ -288,7 +291,8 @@ pub(crate) struct Bullet {
 
 /// What a bullet met.
 enum Met {
-    Ground,
+    /// The ground, or a thing on the map.
+    Land(Thing),
     Player(usize),
 }
 
@@ -380,7 +384,7 @@ impl Bullet {
     pub fn frame_step(
         &mut self,
         time: f32,
-        map: &Map,
+        land: &mut Land,
         players: &mut [Player],
         hurts: bool,
         left: &mut Vec<Field>,
@@ -433,25 +437,76 @@ impl Bullet {
             });
         // RayCastTrail
         self.left -= time;
-        let stays = match self.first_met(from, map, players) {
+        let stays = match self.first_met(from, land, players) {
             None => true,
-            Some((Met::Ground, hit)) => {
-                if hurts && self.drilling.is_none() {
-                    self.leaves(hit, None, left);
+            Some((Met::Land(on), hit)) => {
+                if self.drilling.is_none() {
+                    self.hits(land, on, hit, if hurts { Some(left) } else { None });
                 }
-                self.drill(hit, time) || self.bounce(hit.point, hit.normal)
+                let (met, was) = (self.drilling.is_none(), self.bounces);
+                let goes_on = self.drill(hit, time) || self.bounce(hit.point, hit.normal);
+                let (who, damage) = (self.owner as i32, self.damage);
+                if !goes_on || (met && self.bounces == was) {
+                    let faces = angle(hit.normal);
+                    land.marks.note(What::Ends, who, hit.point, faces, damage);
+                } else if self.bounces < was {
+                    land.marks
+                        .note(What::Bounces, who, hit.point, angle(hit.normal), damage);
+                }
+                goes_on
             }
-            Some((Met::Player(i), hit)) => self.meet(players, i, hit, hurts, left),
+            Some((Met::Player(i), hit)) => {
+                let (way, damage) = (angle(self.vel), self.damage);
+                let (free, blocks) = (self.met[i] <= 0.0, players[i].block.on());
+                let goes_on = self.meet(players, i, hit, hurts, left);
+                if free && (blocks || hurts) {
+                    let what = if blocks { What::Shielded } else { What::Hit };
+                    land.marks.note(what, i as i32, hit.point, way, damage);
+                }
+                goes_on
+            }
         };
         if stays {
             self.edge();
             if self.bounces < bounces && self.stats.has(Does::TargetBounce) {
-                self.target = self.nearest_seen(map, players);
+                self.target = self.nearest_seen(land, players);
                 self.stands = RETARGET_WAIT;
             }
-            self.steer(time, map, players);
+            self.steer(time, land, players);
         }
         stays && self.left >= 0.0
+    }
+
+    /// ProjectileHit on what is no player: a thing is pushed and may break, and something may be left there.
+    fn hits(&self, land: &mut Land, on: Thing, hit: Hit, left: Option<&mut Vec<Field>>) {
+        let Thing::Body(i) = on else {
+            if let Some(left) = left {
+                self.leaves(hit, None, left);
+            }
+            return;
+        };
+        if let Some(left) = left {
+            self.leaves(hit, Some((on, land.place_of(i))), left);
+        }
+        let (i, way) = (i as usize, self.vel.unit());
+        // (A drill pushes nothing.)
+        let pushes = if self.stats.has(Does::Drill) {
+            0.0
+        } else {
+            1.0
+        };
+        land.shot(i, hit.point, way * pushes, self.damage, self.push);
+        if self.stats.has(Does::Thruster) {
+            let force = way * (self.thrust() * THRUSTER_ON_THING[0]);
+            land.thruster(i, force, hit.point, THRUSTER[2] * THRUSTER_ON_THING[1]);
+        }
+    }
+
+    /// Thruster.Start: how hard it pushes.
+    fn thrust(&self) -> f32 {
+        let size = 1.0 - THRUSTER[3] + self.damage / BULLET_DAMAGE * THRUSTER[3];
+        let size = size * self.stats.level(Does::Thruster, LEFT_EACH);
+        THRUSTER[0] * libm::powf(size, THRUSTER[1])
     }
 
     /// RayHitDrill: through the ground as long as there is way left. False: it stops here.
@@ -469,7 +524,7 @@ impl Bullet {
     }
 
     /// ObjectsToSpawn: what stays where it lands.
-    fn leaves(&self, hit: Hit, on: Option<(usize, V2)>, left: &mut Vec<Field>) {
+    fn leaves(&self, hit: Hit, on: On, left: &mut Vec<Field>) {
         let size = 1.0 - LEFT_FROM_DAMAGE + self.damage / BULLET_DAMAGE * LEFT_FROM_DAMAGE;
         let place = hit.point + hit.normal * LEFT_OFF;
         if self.empowers {
@@ -493,11 +548,11 @@ impl Bullet {
     }
 
     /// PlayerManager.GetClosestPlayer, whoever it is, and only if nothing is between.
-    fn nearest_seen(&self, map: &Map, players: &[Player]) -> Option<usize> {
+    fn nearest_seen(&self, land: &Land, players: &[Player]) -> Option<usize> {
         let mut best = (f32::INFINITY, None);
         for (i, player) in players.iter().enumerate() {
             let far = (player.pos - self.pos).length();
-            if player.up() && far < best.0 && sees(map, self.pos, player.pos) {
+            if player.up() && far < best.0 && land.sees(self.pos, player.pos) {
                 best = (far, Some(i));
             }
         }
@@ -535,7 +590,7 @@ impl Bullet {
     }
 
     /// TrickShot, Homing and DodgeGround.
-    fn steer(&mut self, time: f32, map: &Map, players: &[Player]) {
+    fn steer(&mut self, time: f32, land: &Land, players: &[Player]) {
         if let Some(since) = &mut self.sinks {
             *since += time;
             self.vel.y -= libm::powf(*since, BOMBS_SINK);
@@ -549,7 +604,7 @@ impl Bullet {
         }
         for _ in 0..self.stats.count(Does::Homing) {
             self.homes = false;
-            let Some(to) = self.nearest_seen(map, players).map(|i| players[i].pos) else {
+            let Some(to) = self.nearest_seen(land, players).map(|i| players[i].pos) else {
                 continue;
             };
             let to = to - self.pos;
@@ -569,11 +624,14 @@ impl Bullet {
             let way = self.vel.unit();
             let aside = v2(-way.y, way.x) * SNEAK_ASIDE;
             let look = |to: V2| {
-                let boxes = map.ground.iter().enumerate();
-                let hits = boxes.filter_map(|(n, b)| {
-                    shapes::ray_box(b, self.pos, to.unit(), SNEAK_RAY).map(|h| (n, h))
+                let mut best: Option<(u32, Hit)> = None;
+                let floor = Mask::FLOOR;
+                land.ray(self.pos, to.unit(), SNEAK_RAY, floor, |n, _, hit| {
+                    if best.is_none_or(|b| hit.far < b.1.far) {
+                        best = Some((n, hit));
+                    }
                 });
-                hits.min_by(|a, b| a.1.far.total_cmp(&b.1.far))
+                best
             };
             let (mut one, mut other) = (look(way + aside), look(way - aside));
             if let (Some(a), Some(b)) = (one, other) {
@@ -634,7 +692,7 @@ impl Bullet {
         self.past_edges = self.bounces <= 0;
     }
 
-    fn first_met(&self, from: V2, map: &Map, players: &[Player]) -> Option<(Met, Hit)> {
+    fn first_met(&self, from: V2, land: &Land, players: &[Player]) -> Option<(Met, Hit)> {
         let moved = self.pos - from;
         let (way, far) = (moved.unit(), moved.length());
         let mut best: Option<(Met, Hit)> = None;
@@ -645,9 +703,9 @@ impl Bullet {
                 }
             }
         };
-        for ground in map.ground {
-            take(Met::Ground, shapes::ray_box(ground, from, way, far));
-        }
+        land.ray(from, way, far, Mask::SOLID, |_, thing, hit| {
+            take(Met::Land(thing), Some(hit));
+        });
         for (i, p) in players.iter().enumerate() {
             if !p.up() || (i == self.owner && self.passes_shooter >= 0.0) {
                 continue;
@@ -720,14 +778,11 @@ impl Bullet {
             player.dazzled(size * self.stats.level(Does::Dazzle, 1.0));
         }
         if self.stats.has(Does::Thruster) {
-            let size = 1.0 - THRUSTER[3] + self.damage / BULLET_DAMAGE * THRUSTER[3];
-            let size = size * self.stats.level(Does::Thruster, LEFT_EACH);
-            let force = THRUSTER[0] * libm::powf(size, THRUSTER[1]);
-            let way = self.vel.unit();
-            player.thrusters.push((way * force, THRUSTER[2]));
+            let force = self.vel.unit() * self.thrust();
+            player.thrusters.push((force, THRUSTER[2]));
         }
-        let middle = player.pos;
-        self.leaves(hit, Some((number, middle)), left);
+        let on = (Thing::Player(number as u32), Place::still(player.pos));
+        self.leaves(hit, Some(on), left);
         players[self.owner].dealt(dealt, number == self.owner);
         false
     }

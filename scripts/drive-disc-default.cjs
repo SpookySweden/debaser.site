@@ -138,7 +138,7 @@ const look = (page, name) => page.screenshot({ path: join(SHOTS, `${TAG}-${name}
 // ------------------------------------------------------------------------------------------------ the parts
 /** [address, drawn anew for the record: the words it must show instead of most of /m's] */
 const TABLE = [
-  ['/account'], ['/media'], ['/media?q=moon&type=video', /RESULTS FOR .MOON./], ['/stream', /NOBODY IS LIVE/], ['/forum', /DOWN TO THE VERY FIRST POST[\s\S]*THE FIRST POST\. NOTHING BEFORE IT/], ['/forum?view=activity&sort=new'], ['/comms'], ['/users'], ['/profile/drive-b'],
+  ['/account'], ['/media', /WATCH[\s\S]*READ[\s\S]*LISTEN/],['/media?q=moon&type=video', /RESULTS FOR .MOON./], ['/stream', /NOBODY IS LIVE/], ['/forum', /DOWN TO THE VERY FIRST POST[\s\S]*THE FIRST POST\. NOTHING BEFORE IT/], ['/forum?view=activity&sort=new'], ['/comms'], ['/users'], ['/profile/drive-b'],
   ['/recommendations'], ['/projects'], ['/projects/debaser'], ['/concepts'], ['/notes'], ['/links'], ['/docs'], ['/docs?folder=shared'], ['/docs/doc-abcd1234'],
   ['/lore'], ['/lore/the-glass-corridor'], ['/discover?tag=space&view=list'], ['/files'], ['/files?kind=audio'], ['/read'], [`/read/${BOOK}?at=p12`],
   ['/comic'], ['/comic/1'], ['/comic/1/2'], [`/media/book/${BOOK}`], ['/leaguebot'],

@@ -422,8 +422,8 @@ line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
 - Proof: `node Temp/run-mock-drive.cjs scripts/drive-forum-one-page.cjs --part look|ways|write|rest|sizes`.
 
 ## ROOM, the seat (the record: `/m/disc/room`, `/m/disc/room/<id>`)
-A room on THE DISC, laid out for a phone (January 2027). **For whom is one line:** `FOR_ALL` in
-`app/components/phone/rooms/seat/use-seat.ts`; while it is `false`, only with `?try=b` (kept for the tab; `?try=off` ends it).
+What everybody with a phone gets for a room on THE DISC since January 2027. **The way back is one line:** `FOR_ALL` in
+`app/components/phone/rooms/seat/use-seat.ts` (`false`: only with `?try=b`, kept for the tab; `?try=off` ends it). `?try=0` shows one tab the older layout until about 9 January.
 `/m/room/<id>` (OLDER PHONE VIEW) is the screen above, untouched. Sketch A can be opened at `?try=a` until about 9 January; then
 `rooms/try/` and `scripts/drive-room-try.cjs` go.
 

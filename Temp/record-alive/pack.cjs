@@ -1,7 +1,7 @@
 // THE PREPARED WORLD'S RECORD as two files of the site's own (grown/record-file.ts says how they lie and reads them): public/land/paper.bin and public/land/shares.bin. Needs the ball's sums, its rivers and its 102 coarsest squares: makes what isn't there (three minutes once, then ten seconds).
 // Reads them back and says in how many samples they are other than the bench's: node Temp/record-alive/pack.cjs [--look]   (--look writes nothing)
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), W = require('../round-ground/world.cjs'), courses = require('../ball-map/courses.cjs'), { names } = require('./ball-squares.cjs');
-const OUT = path.join(W.ROOT, 'public/land'), M = 520, whole = (list) => Buffer.concat(list.map((v) => Buffer.from(v)));
+const OUT = process.env.LAND_OUT ?? path.join(W.ROOT, 'public/land'), M = 520, whole = (list) => Buffer.concat(list.map((v) => Buffer.from(v)));
 const put = (name, head, body, quiet = false) => { const h = Buffer.from(JSON.stringify(head)), n = Buffer.alloc(4), z = zlib.gzipSync(body, { level: 9 }); n.writeUInt32LE(h.length); const b = Buffer.concat([n, h, z]); if (!quiet && !process.argv.includes('--look')) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, name), b); } if (!quiet) console.log(name, (b.length / 1e3).toFixed(0), 'KB'); return b; };
 const open = (b) => { const n = b.readUInt32LE(0), z = zlib.gunzipSync(b.subarray(4 + n)); return [JSON.parse(b.subarray(4, 4 + n)), z.buffer.slice(z.byteOffset, z.byteOffset + z.length)]; };
 /** What the bench draws of a square of level 0 or 1. */
@@ -22,7 +22,7 @@ function packShares(quiet = false) { void W.RECORD.S;
   for (let k = 0; k < 6 * M * M; k += 1) tell(all, k * MANY); for (const s of extra) tell(s, 0); return put('shares.bin', { dry: low.length, many: own.map((v) => v.length), odd: extra.length }, whole([odd, wet, low, high, ...own]), quiet);
 }
 const file = (plant = null) => { const L = require('../metre/lib.cjs').open(), f = path.join(W.T, 'grown', 'record-file.ts'); return plant ? require('./planted.cjs').load(L, f, plant) : L.get(f); };
-module.exports = { open, packShares, paperIs, file, OUT };
+module.exports = { open, packPaper, packShares, paperIs, file, OUT };
 if (require.main === module) (async () => {
   await W.many(names); await courses.ready(W); W.rest(); void W.RECORD.S; const F = file(process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null), t0 = Date.now(), p = packPaper(F), s = packShares(); console.log('packed in', Date.now() - t0, 'ms');
   const t1 = Date.now(), P = F.readPaper(...open(p)), t2 = Date.now(), S = F.readShares(...open(s)), t3 = Date.now(); const slow = names.map((n) => { const t = performance.now(); P(...n.split('/').map(Number)); return performance.now() - t; }).sort((x, y) => y - x); let inks = 0, parts = 0, far = 0, lost = 0, water = 0;

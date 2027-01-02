@@ -448,7 +448,10 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
       const sun = wandererAt(live, sky, id);
       if (sun === null) return [];
       sky.frame?.(sun, one.w.event.system);
-      return [{ id, kind: one.w.event.kind, system: one.w.event.system, end: one.w.end, at: seenOf(sun, camera, w, h), light: one.kept.light, far: Math.hypot(one.kept.x, one.kept.y, one.kept.z) / one.w.near, near: one.w.near, outer: one.w.outer, doing: one.kept.doing, held: live.sun?.id === id, loose: one.loose !== null }];
+      // (And the sun it goes round, where that is drawn: a hand pulls it out by going away from that one.)
+      centreOf(sky.sb, one.system, one.w.event.system, centre);
+      sky.frame?.(centre, one.w.event.system);
+      return [{ host: seenOf(centre, camera, w, h), id, kind: one.w.event.kind, system: one.w.event.system, end: one.w.end, at: seenOf(sun, camera, w, h), light: one.kept.light, far: Math.hypot(one.kept.x, one.kept.y, one.kept.z) / one.w.near, near: one.w.near, outer: one.w.outer, doing: one.kept.doing, held: live.sun?.id === id, loose: one.loose !== null }];
     }),
     // V4c: each spiked world on the screen, its moons now and how far through its spike (the strip's drive clicks it to follow it).
     spikes: live.events.filter((e) => e.kind === 'spike').map((e) => {

@@ -60,8 +60,8 @@ export const Talk = memo(function Talk({
                   </button>
                 )}{' '}
                 {each.guest && !each.mine ? 'guest, ' : null}
-                {each.at === null ? null : 'comment, '}
-                {each.when}
+                {/* A comment belongs to its moment: the hour it was written is no matter, only the day, if it is another. */}
+                {each.at === null ? each.when : each.when.startsWith('at ') ? 'comment' : `comment, ${each.when}`}
               </p>
               <div className="rt-words">{each.message === null ? each.words : <MessageBody message={{ ...each.message, body: each.words }} roomId={roomId} viewerGuest={guest} />}</div>
               {each.message === null ? null : <HiddenNote mark={moderation.markFor('room_line', each.message.id, each.message.hidden)} authorId={each.message.authorId} />}

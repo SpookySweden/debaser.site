@@ -11,8 +11,16 @@
  * BEGUN    until a video runs the keys are away from the line under it that says how to start it; a player that never says its time has them after 20 s
  * LEFT     signing out leaves nothing to see; signed in again it is all there
  * NO ORDERS a player that takes none is not moved: the page says where to go
- * CLEAR    nothing of it lies over the player, its keys are 44 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
+ * DRAW     the video waits under a sheet that lies exactly on the picture; what is drawn is kept at its second in parts of the picture,
+ *          comes back by itself when the video runs over it or is put on it, once, for 4 s, on the same spot at another size;
+ *          PUT AWAY takes it off at once, COME BACK: NO keeps it away; nothing comes while one draws
+ * QUICK    (--part quick, and in every run on the phone) ten strokes begun within 50 ms of DRAW, from the left edge too, and twenty strokes each followed
+ *          at once by DONE: none closes the film, none is lost
+ * CLEAR    nothing of it lies over the player, its keys are 48 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
  * On the phone a video plays in the site's one player, on the desktop on the screen of one's own room: PLAY on a row goes there.
+ * `--part real`: the same with YouTube's own player and one long-lived film, as a phone, muted, at home only (an embed does not play on GitHub's
+ * computers): what the stand-ins may have got wrong.
+ *   node Temp/run-mock-drive.cjs scripts/drive-video-notes.cjs --gpu --part real
  * Pages of our own stand in for the outside players: they say their time once a second and take the orders the real ones take; in the
  * room it is the drives' own stand-in for YouTube (youtube-stand-in.cjs).
  */
@@ -28,6 +36,7 @@ const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('local servers only');
 const ONLY = opt('--only', '');
 const THEME = opt('--theme', 'dark');
+const REAL = opt('--part', '') === 'real';
 const OUT = join(__dirname, '..', 'Temp/shots/video-notes');
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -53,6 +62,7 @@ let at = Number(asked.get('start') ?? asked.get('startAt') ?? 95), from = perfor
 window.begin = () => { from = performance.now(); runs = true; };
 window.now = () => at + (runs ? (performance.now() - from) / 1000 : 0);
 window.runs = () => runs;
+window.jump = (to) => { at = to; from = performance.now(); setTimeout(say, 150); };
 const say = () => {
   if (silent || (!tube && !runs)) return;
   t.textContent = now().toFixed(1) + (runs ? '' : ' II');
@@ -79,6 +89,8 @@ const film = (n) => ({
   thumbnailUrl: `https://image.tmdb.org/t/p/w342/movie${n}.jpg`,
   media: { type: 'movie', tmdbId: n, copies: [], details: { title: `Film number ${n}`, date: '1999-05-01', overview: 'Somebody wants something, and somebody else does not want them to have it.', genres: ['Crime'], language: 'en', runtimeMinutes: 90 } },
 });
+/** Detour, 1945: free to all, and on YouTube for years. */
+const REAL_FILM = { ...clip(0), id: 'youtube:FJRAcsgrFV4', externalId: 'FJRAcsgrFV4', url: 'https://www.youtube.com/watch?v=FJRAcsgrFV4', canonicalUrl: 'https://www.youtube.com/watch?v=FJRAcsgrFV4', title: 'Detour', embedUrl: 'https://www.youtube-nocookie.com/embed/FJRAcsgrFV4', thumbnailUrl: 'https://i.ytimg.com/vi/FJRAcsgrFV4/hqdefault.jpg', durationSeconds: 4080 };
 const list = (make, from) => JSON.stringify({ items: Array.from({ length: 12 }, (_, n) => make(from + n)), statuses: [], next: null, nextCursor: null });
 const STILL = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#7a3b2e"/></svg>';
 
@@ -91,6 +103,7 @@ async function visit(browser) {
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' }
       : { viewport: { width: 1366, height: 768 } },
   );
+  await context.addInitScript(LOOKOUT);
   await context.addInitScript(
     ([theme, id]) => {
       if (window.location.protocol !== 'http:') return;
@@ -104,7 +117,8 @@ async function visit(browser) {
     },
     [THEME, USER],
   );
-  await context.route(/^https:\/\//, (route) => {
+  // (With the real player nothing outside is answered here but the search.)
+  if (!REAL) await context.route(/^https:\/\//, (route) => {
     const url = route.request().url();
     if (/^https:\/\/(www\.youtube-nocookie\.com|vidsrc\.sh|www\.nontongo\.win)\//.test(url)) return route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
     if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: YOUTUBE_STAND_IN });
@@ -113,6 +127,7 @@ async function visit(browser) {
   });
   await context.route(/\/api\/web\/(films|search)\?/, (route) => {
     const url = new URL(route.request().url());
+    if (REAL) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: url.searchParams.get('provider') === 'youtube' ? [REAL_FILM] : [], statuses: [], next: null, nextCursor: null }) });
     const films = url.pathname.endsWith('/films') && url.searchParams.get('source') === 'tmdb';
     if (url.pathname.endsWith('/search') && url.searchParams.get('provider') !== 'youtube') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], statuses: [], nextCursor: null }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: films ? list(film, 601) : list(clip, url.searchParams.get('source') === 'archive' ? 500 : 100) });
@@ -186,12 +201,12 @@ const faults = (page) =>
     const out = [];
     const rect = (each) => each.getBoundingClientRect();
     const picture = document.querySelector('[data-room-picture]');
-    for (const name of ['[data-video-notes-keys]', '[data-video-notes-page]']) {
+    for (const name of ['[data-video-notes-keys]', '[data-video-notes-more]', '[data-video-notes-page]']) {
       const each = document.querySelector(name);
       if (each === null) continue;
       const a = rect(each);
       // (The keys clear the room's whole window, the page its picture and the window's own keys above it.)
-      const layer = document.querySelector('[data-floating-player]') ?? (name.includes('keys') ? (picture?.closest('[data-dock-window]') ?? null) : picture);
+      const layer = document.querySelector('[data-floating-player]') ?? (!name.includes('page') ? (picture?.closest('[data-dock-window]') ?? null) : picture);
       if (name.includes('page') && picture !== null && a.top < rect(picture).top - 1 && a.right > rect(picture).left) out.push('the page lies over the keys of the room');
       if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) out.push(`${name} leaves the screen`);
       if (layer !== null) {
@@ -201,7 +216,7 @@ const faults = (page) =>
         if (wide > 1 && high > 1) out.push(`${name} lies over the player by ${Math.round(wide)}x${Math.round(high)}`);
       }
       for (const key of each.querySelectorAll('button')) {
-        if (rect(key).height > 0 && (rect(key).height < 43.5 || rect(key).width < 43.5)) out.push(`"${key.textContent.trim()}" is ${Math.round(rect(key).width)}x${Math.round(rect(key).height)}`);
+        if (rect(key).height > 0 && (rect(key).height < 47.5 || rect(key).width < 47.5)) out.push(`"${key.textContent.trim()}" is ${Math.round(rect(key).width)}x${Math.round(rect(key).height)}`);
         if (!key.matches('[data-video-watched] > button') && parseFloat(getComputedStyle(key).fontSize) < 18) out.push(`"${key.textContent.trim()}" is ${getComputedStyle(key).fontSize}`);
       }
       // Words: every one of them 16 px or more, a title and a note's own 18.
@@ -226,9 +241,249 @@ const clear = async (page, when) => {
 };
 const shot = (page, name) => page.screenshot({ path: join(OUT, `${phone() ? 'phone' : 'desktop'}-${THEME}-${name}.png`) });
 
+/** The picture as the player has it, and the sheet over it with what is painted on it there. */
+const sheet = (page, x = 0.5, y = 0.5) =>
+  page.evaluate(
+    ([px, py]) => {
+      const frame = document.querySelector('[data-floating-player] :is(iframe, video)') ?? document.querySelector('[data-room-picture] [data-watch-video]');
+      const outer = document.querySelector('[data-video-notes-sheet]');
+      const four = (each) => { const r = each.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+      if (outer === null || outer.style.visibility === 'hidden' || outer.dataset.videoNotesSheet === 'empty') return null;
+      const canvas = outer.querySelector('canvas');
+      const wide = Math.min(canvas.clientWidth, (canvas.clientHeight * 16) / 9);
+      const at = (part, whole, size) => Math.round(((whole - size) / 2 + part * size) * (canvas.width / canvas.clientWidth));
+      const ink = [...canvas.getContext('2d').getImageData(at(px, canvas.clientWidth, wide), at(py, canvas.clientHeight, (wide * 9) / 16), 1, 1).data];
+      return { state: outer.dataset.videoNotesSheet, frame: four(frame), canvas: four(canvas), ink };
+    },
+    [x, y],
+  );
+const lies = (at) => at !== null && at.frame.every((each, n) => Math.abs(each - at.canvas[n]) <= 2);
+const isPink = (ink) => ink[3] > 200 && ink[0] > 200 && ink[1] < 90;
+const isYellow = (ink) => ink[3] > 200 && ink[0] > 200 && ink[1] > 180 && ink[2] < 90;
+/** Somebody moves the video in its own player. */
+const jump = (page, to) => (phone() ? playerFrame(page).evaluate((at) => window.jump(at), to) : page.evaluate((at) => window.__yt.filter((each) => !each.state().gone).at(-1).press.seek(at), to));
+/** One line to the browser for the finger, kept: closing it after a stroke now and then swallowed the next tap. */
+const fingers = new WeakMap();
+/** A hand drawn over the picture, from one place on it to another. */
+async function stroke(page, from, to) {
+  const { canvas } = await sheet(page);
+  const wide = Math.min(canvas[2], (canvas[3] * 16) / 9);
+  const high = (wide * 9) / 16;
+  const place = ([x, y]) => [canvas[0] + (canvas[2] - wide) / 2 + x * wide, canvas[1] + (canvas[3] - high) / 2 + y * high];
+  const [a, b] = [place(from), place(to)];
+  const between = (n) => [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20];
+  if (phone()) {
+    if (!fingers.has(page)) fingers.set(page, await page.context().newCDPSession(page));
+    const cdp = fingers.get(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+    await touch('touchStart', [a]);
+    for (let n = 1; n <= 20; n += 1) { await sleep(16); await touch('touchMove', [between(n)]); }
+    await touch('touchEnd', []);
+  } else {
+    await page.mouse.move(...a);
+    await page.mouse.down();
+    for (let n = 1; n <= 20; n += 1) { await sleep(16); await page.mouse.move(...between(n)); }
+    await page.mouse.up();
+  }
+  await sleep(150);
+}
+
+/** Who was touched, pressed and sent back, written down in the page: what a red line of QUICK is explained by. */
+const LOOKOUT = () => {
+  if (window.top !== window) return;
+  const seen = (window.__seen = []);
+  const name = (each) => (each instanceof Element ? `${each.tagName.toLowerCase()}${[...each.attributes].filter((a) => a.name.startsWith('data-video')).map((a) => `[${a.name}]`).join('')}.${String(each.className).slice(0, 18)}` : 'the page');
+  const note = (what) => seen.push({ what, at: Math.round(performance.now()) });
+  for (const way of ['back', 'go', 'pushState', 'replaceState']) {
+    const real = window.history[way].bind(window.history);
+    window.history[way] = (...given) => { note(`history.${way}(${way === 'go' ? given[0] : ''}) by ${(new Error().stack ?? '').split('\n').slice(2, 4).map((line) => line.trim().slice(0, 90)).join(' < ')}`); return real(...given); };
+  }
+  window.addEventListener('popstate', () => note('popstate'));
+  for (const type of ['touchstart', 'touchend', 'touchcancel', 'pointercancel', 'click']) window.addEventListener(type, (event) => note(`${type} on ${name(event.target)}`), { capture: true, passive: true });
+};
+/** One finger, put down and lifted as fast as the browser takes it. */
+async function finger(page) {
+  if (!fingers.has(page)) fingers.set(page, await page.context().newCDPSession(page));
+  const cdp = fingers.get(page);
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+  const middle = async (selector) => { const { x, y, width, height } = await page.locator(selector).boundingBox(); return [x + width / 2, y + height / 2]; };
+  return {
+    middle,
+    tap: async (at) => { await touch('touchStart', at); await touch('touchEnd'); },
+    line: async ([x0, y0], [x1, y1]) => {
+      await touch('touchStart', [x0, y0]);
+      for (let n = 1; n <= 8; n += 1) { await sleep(12); await touch('touchMove', [x0 + ((x1 - x0) * n) / 8, y0 + ((y1 - y0) * n) / 8]); }
+      await touch('touchEnd');
+    },
+  };
+}
+const QUICK = args.includes('--strokes') ? Number(opt('--strokes', '10')) : 10;
+
+/** DRAW and the hand at once; the hand and DONE at once. */
+async function quick(page, what) {
+  const hand = await finger(page);
+  const shown = () => page.locator('.way-show').count();
+  const told = async () => (await page.evaluate(() => window.__seen.splice(0).map((each) => `${each.at} ${each.what}`))).slice(-14).join(' | ');
+  const draw = await hand.middle('[data-video-draw]');
+  const box = await page.locator('[data-floating-player]').boundingBox();
+  const high = box.y + box.height / 2;
+  await told();
+  const wrong = [];
+  const gaps = [];
+  // (So many within 50 ms: a computer that is slow for a moment begins one later, which has to be drawn just the same.)
+  const soon = () => gaps.filter((each) => each <= 50).length;
+  for (let n = args.includes('--done-only') ? 2 * QUICK : 0; n < 2 * QUICK && soon() < QUICK && (await shown()) === 1; n += 1) {
+    const from = [[box.width * 0.2, high], [3, high], [30, high - 40], [box.width * 0.9, high], [14, high + 30]][n % 5];
+    await hand.tap(draw);
+    await hand.line(from, [n % 5 === 3 ? 30 : box.width * 0.85, high + 10]);
+    await sleep(250);
+    const times = await page.evaluate(() => ({ up: window.__seen.find((each) => each.what.startsWith('touchend'))?.at, down: window.__seen.filter((each) => each.what.startsWith('touchstart'))[1]?.at }));
+    // (From the finger's leaving DRAW to its coming down on the picture; a touch the page never heard of is no number.)
+    gaps.push(times.down - times.up);
+    const drawn = await page.locator('[data-video-drawing-undo]:not([disabled])').count();
+    const log = await told();
+    if ((await shown()) !== 1 || drawn !== 1) wrong.push(`stroke ${n + 1} from x ${Math.round(from[0])}: ${(await shown()) === 1 ? 'not drawn' : 'THE FILM IS SHUT'} (${log})`);
+    if ((await page.locator('[data-video-drawing-cancel]').count()) === 1) await hand.tap(await hand.middle('[data-video-drawing-cancel]'));
+    await sleep(250);
+    await told();
+  }
+  ok(`QUICK ${what}: ${QUICK} strokes begun within 50 ms of DRAW, from the left edge too, are all drawn and close nothing`, wrong.length === 0 && (args.includes('--done-only') || soon() >= QUICK), `begun ${gaps.map((each) => `${each}`).join(', ')} ms after it${wrong.length === 0 ? '' : `; ${wrong.join(' ;; ')}`}`);
+  if ((await shown()) !== 1) return;
+
+  const drawings = async () => (await mine(page)).notes.filter((each) => each.drawing !== undefined).length;
+  const before = await drawings();
+  const lost = [];
+  for (let n = 0; n < 2 * QUICK && (await shown()) === 1; n += 1) {
+    await hand.tap(draw);
+    await until(async () => (await sheet(page))?.state === 'drawing', 3000);
+    const done = await hand.middle('[data-video-drawing-done]');
+    await sleep(args.includes('--done-only') ? 500 : n % 2 === 0 ? 60 : 300);
+    await told();
+    if (args.includes('--old-finger')) {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+      await touch('touchStart', [[80, high - 50]]);
+      for (let k = 1; k <= 20; k += 1) { await sleep(16); await touch('touchMove', [[80 + 10 * k, high - 50 + 4 * k]]); }
+      await touch('touchEnd', []);
+      await cdp.detach();
+      await sleep(150);
+      await page.locator('[data-video-drawing-done]').tap();
+    } else {
+      await hand.line([box.width * 0.2, high - 50], [box.width * 0.8, high + 40]);
+      await hand.tap(done);
+    }
+    const gone = await until(async () => (await page.locator('[data-video-drawing-done]').count()) === 0, 1500);
+    const log = await told();
+    if (gone !== true) {
+      lost.push(`DONE ${n + 1} (${log})`);
+      await hand.tap(await hand.middle('[data-video-drawing-cancel]'));
+    }
+    await sleep(350);
+  }
+  const kept = (await until(async () => { const now = await drawings(); return now - before >= 2 * QUICK && now; }, 2000)) ?? (await drawings());
+  ok(`QUICK ${what}: ${2 * QUICK} strokes, each with DONE right after it, are all kept`, lost.length === 0 && kept - before === 2 * QUICK, `${kept - before} kept${lost.length === 0 ? '' : `; ${lost.join(' ;; ')}`}`);
+}
+
+async function pen(page) {
+  await press(page.locator('[data-video-notes-open]'));
+  await jump(page, 200);
+  await sleep(2500);
+  await press(page.locator('[data-video-draw]'));
+  await until(async () => (await sheet(page))?.state === 'drawing');
+  await sleep(700);
+  const stood = await player(page);
+  const open = await sheet(page);
+  ok('DRAW: the video waits under a sheet exactly on its picture', !stood.runs && lies(open), `${JSON.stringify(stood)} picture ${open.frame}, sheet ${open.canvas}`);
+  await stroke(page, [0.2, 0.2], [0.8, 0.8]);
+  await press(page.locator('[data-video-drawing-ink="1"]'));
+  await stroke(page, [0.2, 0.8], [0.45, 0.55]);
+  const two = (await sheet(page, 0.3, 0.7)).ink;
+  await press(page.locator('[data-video-drawing-undo]'));
+  await sleep(150);
+  const one = await sheet(page, 0.3, 0.7);
+  ok('DRAW: the line lies under the hand in its ink, and UNDO takes the last one', isYellow((await sheet(page)).ink) && isPink(two) && one.ink[3] === 0, `${(await sheet(page)).ink} / ${two} / ${one.ink}`);
+  await stroke(page, [0.1, 0.9], [0.9, 0.9]);
+  await clear(page, 'while one draws');
+  await shot(page, 'a-drawing');
+  await press(page.locator('[data-video-drawing-done]'));
+  const drawn = await until(async () => (await mine(page)).notes.find((each) => each.drawing !== undefined));
+  const ends = drawn === null ? [] : [...drawn.drawing.strokes[0].points.slice(0, 2), ...drawn.drawing.strokes[0].points.slice(-2)];
+  ok('DRAW: kept at the second it stands at, in parts of the picture', drawn !== null && Math.abs(drawn.seconds - stood.at) < 0.3 && drawn.drawing.strokes.length === 2 && ends.every((each, n) => Math.abs(each - [0.2, 0.2, 0.8, 0.8][n]) < 0.02), `${drawn?.seconds} of ${stood.at}, ${ends}`);
+  const on = await until(async () => (await player(page)).runs, 3000);
+  await sleep(1800);
+  ok('DRAW: the video goes on, and what was just drawn does not come back at once', on === true && (await sheet(page)) === null);
+
+  /** How the drawing comes and goes while the video runs for so long: when it was first seen, and for how long. */
+  const look = async (ms) => {
+    let first = null;
+    let seen = 0;
+    for (const from = Date.now(); Date.now() - from < ms; await sleep(100)) {
+      const at = await sheet(page);
+      if (at === null) continue;
+      if (first === null) first = { ...at, second: (await player(page)).at, from: Date.now() };
+      seen = Date.now() - first.from;
+    }
+    return { first, seen };
+  };
+  await jump(page, drawn.seconds - 2.5);
+  const passed = await look(9500);
+  ok('DRAW: it comes back by itself when the video runs over its second, once, for about 4 seconds', passed.first !== null && passed.first.second >= drawn.seconds - 0.2 && passed.first.second < drawn.seconds + 1.8 && passed.seen > 3000 && passed.seen < 5200 && isYellow(passed.first.ink) && lies(passed.first), `its second ${drawn.seconds.toFixed(1)}, seen from ${passed.first?.second.toFixed(1)} for ${(passed.seen / 1000).toFixed(1)} s, ${passed.first?.ink}`);
+  await jump(page, drawn.seconds + 60);
+  const beyond = await look(2500);
+  await jump(page, drawn.seconds);
+  const landed = await until(() => sheet(page), 4000);
+  ok('DRAW: a jump past it brings nothing, a jump onto it does', beyond.first === null && landed !== null);
+  await sleep(300);
+  await clear(page, 'with a drawing over the picture');
+  await shot(page, 'b-back');
+  await press(page.locator('[data-video-notes-more] [data-video-drawing-away]'));
+  const gone = await until(async () => (await sheet(page)) === null, 400);
+  ok('DRAW: PUT AWAY takes it off at once', gone === true);
+
+  // Another size of the player, and the press on its note.
+  const size = page.viewportSize();
+  await page.setViewportSize(phone() ? { width: 320, height: 700 } : { width: 1000, height: 660 });
+  await sleep(1200);
+  await press(page.locator('[data-video-notes-open]'));
+  await press(page.locator(`[data-video-note="${drawn.id}"] [data-video-note-jump]`));
+  const small = await until(() => sheet(page), 3000);
+  // (The pink line too: the yellow one goes through the middle at any size.)
+  const low = await sheet(page, 0.5, 0.9);
+  await clear(page, 'on a narrow screen');
+  await shot(page, 'c-smaller');
+  ok('DRAW: a press on its note shows it, on the same spot of a picture of another size', small !== null && lies(small) && Math.abs(small.frame[2] - open.frame[2]) > 30 && isYellow(small.ink) && low !== null && isPink(low.ink), `${open.frame[2]} wide, then ${small?.frame[2]}: picture ${small?.frame}, sheet ${small?.canvas}, ${small?.ink} / ${low?.ink}`);
+  await page.setViewportSize(size);
+  await sleep(800);
+
+  // The setting.
+  await press(page.locator('[data-video-notes-page] [data-video-drawing-come-back]'));
+  await press(page.locator('[data-video-notes-open]'));
+  await sleep(4500);
+  await jump(page, drawn.seconds - 1.5);
+  const kept = await look(5000);
+  ok('DRAW: with COME BACK: NO it stays away', kept.first === null, kept.first === null ? '' : `seen at ${kept.first.second.toFixed(1)}`);
+  await press(page.locator('[data-video-notes-open]'));
+  await press(page.locator(`[data-video-note="${drawn.id}"] [data-video-note-jump]`));
+  ok('DRAW: a press on its note shows it all the same', (await until(() => sheet(page), 3000)) !== null);
+  await shot(page, 'd-list');
+  await press(page.locator('[data-video-notes-page] [data-video-drawing-come-back]'));
+  await sleep(4500);
+}
+
+/** The phone's film, running. */
+async function openFilm(page) {
+  const doors = page.locator('.way-doors > button');
+  if ((await doors.count()) > 0) await doors.first().tap();
+  await page.locator('.way-parts button', { hasText: 'KINO' }).tap({ timeout: 15000 }).catch(() => undefined);
+  await page.locator('.way-flip button, .way-film > button').first().tap({ timeout: 15000 });
+  await until(async () => playerFrame(page)?.url().includes('vidsrc') && (await player(page)).at > 0, 30000);
+  await playerFrame(page).evaluate(() => window.begin());
+  await until(() => page.locator('[data-video-draw]').isVisible(), 8000);
+}
+
 async function run(browser) {
   // ------------------------------------------------------------ without the switch
-  {
+  if (opt('--part', '') !== 'quick') {
     const { context, page, errors, loaded } = await visit(browser);
     await go(page);
     ok('a video plays', await watch(page));
@@ -243,6 +498,16 @@ async function run(browser) {
 
   const { context, page, errors } = await visit(browser);
   await go(page, '&notes=1');
+  if (opt('--part', '') === 'quick') {
+    await openFilm(page);
+    await quick(page, 'over a film that runs');
+    await go(page);
+    await watch(page);
+    await until(() => page.locator('[data-video-draw]').isVisible());
+    await quick(page, 'over a video that waits');
+    await context.close();
+    return;
+  }
   ok('with nothing on, one key opens what one watched', (await until(() => page.locator(KEYS).innerText())) === '[ WATCHED ]');
   await clear(page, 'with nothing on');
   await shot(page, '1-nothing-on');
@@ -294,6 +559,9 @@ async function run(browser) {
   await press(page.locator('[data-video-note-taken] button'));
   const back = await until(async () => (await mine(page)).notes[0]);
   ok('TAKE: UNDO puts the same note back', JSON.stringify(back) === JSON.stringify(note) && (await until(() => page.locator('[data-video-note]').count())) === 1);
+
+  // ------------------------------------------------------------ the pen
+  await pen(page);
 
   // ------------------------------------------------------------ found again
   await sleep(6000);
@@ -369,7 +637,24 @@ async function run(browser) {
     await clear(page, 'beside a film');
     await shot(page, '8-film');
 
+    // The film cannot be stopped: it runs over a drawing of its own while one draws the next.
     await press(page.locator('[data-video-notes-open]'));
+    await press(page.locator('[data-video-draw]'));
+    await until(async () => (await sheet(page))?.state === 'drawing');
+    await stroke(page, [0.2, 0.5], [0.8, 0.5]);
+    await press(page.locator('[data-video-drawing-done]'));
+    const over2 = await until(async () => (await mine(page)).notes.find((each) => each.drawing !== undefined && each.video === filmNote.video));
+    await jump(page, over2.seconds - 3);
+    await sleep(1200);
+    await press(page.locator('[data-video-draw]'));
+    const meanwhile = [];
+    for (let n = 0; n < 14; n += 1) { await sleep(300); meanwhile.push(await sheet(page)); }
+    ok('DRAW: nothing comes back while one draws', (await player(page)).at > over2.seconds + 0.8 && meanwhile.every((each) => each?.state === 'drawing' && each.ink[3] === 0), `the film at ${(await player(page)).at.toFixed(1)}, the other drawing at ${over2.seconds.toFixed(1)}`);
+    await press(page.locator('[data-video-drawing-cancel]'));
+    ok('DRAW: CANCEL keeps nothing', (await mine(page)).notes.filter((each) => each.drawing !== undefined && each.video === filmNote.video).length === 1);
+
+    await quick(page, 'over a film that runs');
+
     await page.getByRole('button', { name: 'Player 3' }).tap({ timeout: 15000 });
     await until(async () => playerFrame(page)?.url().includes('nontongo'));
     await sleep(8000);
@@ -417,10 +702,94 @@ async function run(browser) {
   await context.close();
 }
 
+/** The real thing: what YouTube's own <video> does, read inside its frame. */
+async function real(browser) {
+  const { context, page, errors } = await visit(browser);
+  const film = () =>
+    until(async () => {
+      for (const frame of page.frames().filter((each) => /youtube/.test(each.url()))) {
+        const said = await Promise.race([frame.evaluate(() => { const v = document.querySelector('video'); return v === null ? null : { at: v.currentTime, runs: !v.paused, advert: document.querySelector('.ad-showing') !== null, length: v.duration }; }).catch(() => null), sleep(1500).then(() => null)]);
+        if (said !== null) return said;
+      }
+      return null;
+    }, 4000);
+  const says = (said) => (said === null ? 'no player' : `${said.at.toFixed(1)} s, ${said.runs ? 'running' : 'stopped'}${said.advert ? ', an advert' : ''}`);
+  /** Until it really runs; a touch on its picture where a browser wants one. */
+  const runs = async () => {
+    let touches = 0;
+    for (const end = Date.now() + 40000; Date.now() < end; ) {
+      const one = await film();
+      await sleep(1200);
+      const two = await film();
+      if (one !== null && two !== null && two.at > one.at + 0.5 && !two.advert) return { ...two, touches };
+      if (one !== null && !one.runs && touches < 3) {
+        const box = await page.locator('[data-floating-player]').boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        touches += 1;
+      }
+    }
+    return null;
+  };
+  await go(page, '&notes=1');
+  await page.locator('.way-doors > button').first().tap();
+  await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap({ timeout: 15000 });
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('detour', { delay: 30 });
+  await page.locator('.way-find .way-tube button', { hasText: 'Detour' }).first().tap({ timeout: 15000 });
+  const begun = await runs();
+  ok('REAL: the film runs', begun !== null, `${says(begun)}, ${begun?.touches} touches, ${begun?.length} s long`);
+  const bar = await until(() => page.locator('[data-video-note-new]').isVisible(), 8000);
+  ok('REAL: then the keys are there', bar === true);
+  await sleep(6000);
+  await shot(page, 'real-1-runs');
+
+  const before = await film();
+  await page.locator('[data-video-note-new]').tap();
+  await page.waitForSelector('[data-video-note-field] textarea', { timeout: 8000 });
+  await sleep(800);
+  const stops = await film();
+  await page.keyboard.type('The long road at night', { delay: 90 });
+  await sleep(2500);
+  const still = await film();
+  ok('REAL: NOTE stops it, and it stays stopped while one types', !stops.runs && !still.runs && Math.abs(still.at - stops.at) < 0.2, `pressed at ${says(before)}; then ${says(stops)}; after typing ${says(still)}`);
+  await shot(page, 'real-2-writing');
+  await page.locator('[data-video-note-keep]').tap();
+  const note = await until(async () => (await mine(page)).notes[0]);
+  ok('REAL: kept at the second it stands at', note && Math.abs(note.seconds - still.at) < 0.5, `the note at ${note?.seconds?.toFixed(1)}, the film at ${still.at.toFixed(1)}`);
+  await sleep(1500);
+  const goes = await film();
+  ok('REAL: KEEP lets it go on', goes.runs && goes.at > still.at, says(goes));
+  await sleep(9000);
+
+  const far = await film();
+  await page.locator('[data-video-note-jump]').first().tap();
+  await sleep(1200);
+  const jumped = await film();
+  ok('REAL: a press on the note takes it back there', far.at - note.seconds > 5 && Math.abs(jumped.at - note.seconds) < 2 && jumped.runs, `${says(far)} > ${says(jumped)}, the note at ${note.seconds.toFixed(1)}`);
+  await sleep(7000);
+  const left = await film();
+
+  await page.locator('[data-video-notes-open]').tap();
+  await page.goBack();
+  await sleep(1500);
+  ok('REAL: closed, nothing plays', (await page.locator('[data-floating-player]').count()) === 0);
+  const held = (await mine(page)).watched[0];
+  await go(page);
+  await watched(page);
+  await page.locator('[data-video-watched] button').first().tap({ timeout: 10000 });
+  const again = await runs();
+  ok('REAL: after a reload WATCHED plays it again from where it was', again !== null && again.at > left.at - 7 && again.at < left.at + 8, `left at ${says(left)}, kept as ${held?.seconds?.toFixed(1)}, on again at ${says(again)}`);
+  await shot(page, 'real-3-again');
+  ok('REAL: no page errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  if (REAL) where = `phone ${THEME}`;
+  if (REAL) await real(browser).catch((error) => ok('ran to its end', false, error.message.slice(0, 500)));
   for (const each of ['desktop', 'phone']) {
-    if (ONLY !== '' && ONLY !== each) continue;
+    if (REAL || (ONLY !== '' && ONLY !== each)) continue;
     where = `${each} ${THEME}`;
     await run(browser).catch(async (error) => {
       ok('ran to its end', false, error.message.slice(0, 500));

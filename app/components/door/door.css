@@ -32,6 +32,47 @@
   transition: height 160ms steps(6, end);
 }
 
+/* What did not come along, said at the door, and on one's own page afterwards. */
+.door-stuck {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 5);
+  padding: calc(var(--spacing) * 6);
+  overflow: auto;
+  font-size: var(--text-display);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-stuck > * {
+  flex: none;
+  max-width: 28rem;
+}
+
+.door-stuck h2 {
+  font-family: var(--font-strong);
+  font-size: var(--text-5xl);
+  line-height: 1;
+}
+
+.door-waits {
+  padding: calc(var(--spacing) * 4);
+  font-size: var(--text-heading);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-waits p {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
 /* Words to press. */
 .door-root button,
 .door-person button,
@@ -331,6 +372,12 @@
   display: none;
 }
 
+/* (The way to a song from Apple is there wherever it is heard.) */
+.door[data-low] .door-chosen:has(.apple-box) {
+  display: block;
+  position: static;
+}
+
 .door[data-low] .door-look-kinds {
   position: static;
 }
@@ -432,6 +479,12 @@
   min-height: 1.35em;
   padding: 0 calc(var(--spacing) * 4);
   font-size: var(--text-title);
+}
+
+/* The song chosen in a sheet, when it is from Apple: its name, and the way to it. */
+.door-sheet-song {
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
 }
 
 .door-things {
@@ -608,6 +661,17 @@
 
 :root[data-scheme='light'] .door .door-title {
   color: var(--dye-black);
+}
+
+/* Beside everybody made up. */
+.door-example {
+  justify-self: start;
+  width: fit-content;
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2);
+  font-style: normal;
+  font-weight: bold;
+  color: var(--dye-black);
+  background: var(--dye-daffodil);
 }
 
 .door-lately {
@@ -812,6 +876,8 @@
   align-items: center;
   justify-content: space-between;
   gap: calc(var(--spacing) * 2);
+  /* (As wide as the phone: then there is room in it for KEPT and UNDO as well.) */
+  margin-inline: calc(var(--spacing) * -4);
   padding: 0 calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
   font-family: var(--font-strong);
   font-size: var(--text-heading);
@@ -821,6 +887,7 @@
 
 .door-eyes .door-word {
   margin-left: auto;
+  line-height: var(--spacing-tap);
   white-space: nowrap;
 }
 
@@ -1093,8 +1160,8 @@ button.door-person-face {
   padding: calc(var(--spacing) * 2);
 }
 
-.door-song strong,
-.door-song span {
+/* (Only its two lines: what stands inside them, the last word with Apple's box, goes on where the word before it ends.) */
+.door-song p > * {
   display: block;
 }
 
@@ -1161,7 +1228,8 @@ button.door-person-face {
   flex: none;
 }
 
-/* (Under the bar at the top, over the picture: at the foot it lay over PLAY.) */
+/* In the bar at the top, which is there anyway, beside its key: it covers nothing one reads or presses, and nothing moves when it comes or
+   goes. What did not work is longer: it is said right under the bar, and stands until it is shut. */
 .door-kept {
   grid-column: 1 / -1;
   position: sticky;
@@ -1173,15 +1241,32 @@ button.door-person-face {
 
 .door-kept p {
   position: absolute;
-  right: calc(var(--spacing) * 3);
-  top: calc(var(--spacing) * 3);
+  top: calc(var(--spacing-tap) * -1);
+  left: calc(var(--spacing) * -4);
   display: flex;
   align-items: center;
-  padding-left: calc(var(--spacing) * 3);
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 1);
+  min-height: var(--spacing-tap);
+  padding-left: calc(var(--spacing) * 4);
+  white-space: nowrap;
   color: var(--dye-white);
   background: var(--dye-black);
-  border: var(--border-width-line) solid var(--dye-white);
   pointer-events: auto;
+}
+
+.door-kept p[data-door-fault] {
+  top: 0;
+  right: calc(var(--spacing) * -4);
+  gap: calc(var(--spacing) * 3);
+  padding-block: calc(var(--spacing) * 2);
+  white-space: normal;
+  border-bottom: var(--border-width-thick) solid var(--who);
+}
+
+/* (Under what waits for one's own account there is a key where the bar would be.) */
+.door-waits + .door-person .door-kept p {
+  top: 0;
 }
 
 /* ------------------------------------------------------------------------------------------- on a desktop */
@@ -1210,6 +1295,11 @@ button.door-person-face {
 
 .door-desk {
   background: none;
+}
+
+/* The site's own question to somebody new is answered over the page, not behind it. */
+:root:has(.door-desk) [data-dock-window='privacy-first-look'] {
+  z-index: calc(var(--z-index-overlay) + 1) !important;
 }
 
 /* On the light theme the record lies on one's own colour: what is chosen there is white on black. */
@@ -1358,6 +1448,11 @@ button.door-person-face {
     margin-inline: auto;
   }
 
+  /* (A line of its own over both: beside the face it took the face's place.) */
+  .door-person > .door-example {
+    grid-column: 1 / -1;
+  }
+
   .door-person .door-person-first {
     position: sticky;
     top: 0;
@@ -1374,6 +1469,18 @@ button.door-person-face {
 
   .door-person .door-person-then {
     padding: calc(var(--spacing) * 10);
+  }
+
+  /* (Here the bar's own word is far to the right of it.) */
+  .door-kept p,
+  .door-kept p[data-door-fault] {
+    left: 0;
+    right: auto;
+    max-width: 60%;
+  }
+
+  .door-eyes {
+    margin-inline: 0;
   }
 
   .door-person .door-name {

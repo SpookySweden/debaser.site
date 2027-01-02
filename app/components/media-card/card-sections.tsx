@@ -117,6 +117,16 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               {queueHalf.words === '+ QUEUE' ? '+' : queueHalf.words}
             </button>
           ) : null}
+          {/* The sound a press on the picture asked for: being found, or not to be had (2027-01-02, the site walk: both were said only behind the dots). */}
+          {host !== undefined || m.barItem === null ? null : (
+            <span role="status" className={`pointer-events-none absolute left-0 z-1 max-w-full ${length === null ? 'bottom-0' : 'bottom-6'}`}>
+              {m.soundSaid === null ? null : (
+                <span className="block bg-paper px-1 text-label font-bold text-ink" data-sound-said>
+                  {m.soundSaid}
+                </span>
+              )}
+            </span>
+          )}
           {/* A host's answer, over the foot of the picture, above the length and over the dots' keys when they are open: the card keeps its height, and a press goes through it. */}
           {host?.said === undefined ? null : (
             // The box is there before its words are, so a screen reader hears them come.

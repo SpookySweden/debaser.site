@@ -4,13 +4,14 @@
 use crate::{
     checksum::Checksum,
     gun::{Block, Gun},
+    land::{Land, Mask, Thing},
     legs::Leg,
     math::{snap, v2, V2},
     shapes::{self, Hit},
     stats::Stats,
 };
 use alloc::vec::Vec;
-use rounds_data::{cards::Does, maps::Map, numbers::*, Input};
+use rounds_data::{cards::Does, numbers::*, Input};
 
 /// What the scripts read from GeneralInput. Bodies move on what was pressed in the frame before.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -118,6 +119,9 @@ pub(crate) struct Player {
 
     pub seen_at: V2,
     pub through_walls: i32,
+    /// The platform one stands on, or stood on last; and where it was in the last step (PlayerFollowGround).
+    stands_on: Option<u32>,
+    stood_on: Option<(u32, V2)>,
     pub since_edge: f32,
     pub legs: [Leg; 2],
     /// Where the player aims, lifted a little, of length 1.
@@ -128,17 +132,10 @@ pub(crate) struct Player {
 
 /// Everything else a body can meet: the ground, and the other players who are up.
 pub(crate) struct Around<'a> {
-    pub map: &'static Map,
+    pub land: &'a Land,
     /// How fast the game's time goes now (TimeHandler.timeScale).
     pub speed: f32,
     pub others: &'a [(u32, V2, f32)],
-}
-
-/// What a ray met.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Thing {
-    Ground,
-    Player(u32),
 }
 
 impl Around<'_> {
@@ -148,51 +145,45 @@ impl Around<'_> {
         from: V2,
         way: V2,
         longest: f32,
+        mask: Mask,
         keep: impl Fn(&Hit) -> bool,
     ) -> Option<(Thing, Hit)> {
         let way = way.unit();
         if way == V2::ZERO {
             return None;
         }
-        let ground = self
-            .map
-            .ground
-            .iter()
-            .map(|b| (Thing::Ground, shapes::ray_box(b, from, way, longest)));
-        let players = self.others.iter().map(|(i, middle, radius)| {
-            let hit = shapes::ray_circle(*middle, *radius, from, way, longest);
-            (Thing::Player(*i), hit)
-        });
         let mut best: Option<(Thing, Hit)> = None;
-        for (thing, hit) in ground.chain(players) {
-            if let Some(hit) = hit.filter(|h| keep(h)) {
-                if best.is_none_or(|(_, b)| hit.far < b.far) {
-                    best = Some((thing, hit));
-                }
+        let mut take = |thing: Thing, hit: Hit| {
+            if keep(&hit) && best.is_none_or(|(_, b)| hit.far < b.far) {
+                best = Some((thing, hit));
+            }
+        };
+        self.land
+            .ray(from, way, longest, mask, |_, thing, hit| take(thing, hit));
+        for (i, middle, radius) in self.others {
+            if let Some(hit) = shapes::ray_circle(*middle, *radius, from, way, longest) {
+                take(Thing::Player(*i), hit);
             }
         }
         best
     }
 
     /// Of everything a circle touches, the nearest place.
-    fn touching(&self, middle: V2, radius: f32) -> impl Iterator<Item = V2> + '_ {
-        let ground = self
-            .map
-            .ground
-            .iter()
-            .map(move |b| shapes::nearest_of_box(b, middle));
-        let players = self.others.iter().map(move |(_, other, r)| {
+    fn touching(&self, middle: V2, radius: f32) -> Vec<(Thing, V2)> {
+        let mut all = self.land.touching(middle, radius, Mask::SOLID);
+        let players = self.others.iter().map(|(i, other, r)| {
             let away = middle - *other;
-            if away.dot(away) <= r * r {
+            let place = if away.dot(away) <= r * r {
                 // So deep in each other that the edge is behind it: still away from the other one. A guess, unmeasured.
                 middle - away.unit() * 0.001
             } else {
                 *other + away.unit() * *r
-            }
+            };
+            (Thing::Player(*i), place)
         });
-        ground
-            .chain(players)
-            .filter(move |place| (*place - middle).dot(*place - middle) <= radius * radius)
+        let near = |place: V2| (place - middle).dot(place - middle) <= radius * radius;
+        all.extend(players.filter(|(_, place)| near(*place)));
+        all
     }
 }
 
@@ -261,6 +252,8 @@ impl Player {
             wall_normal: V2::ZERO,
             seen_at: start,
             through_walls: 0,
+            stands_on: None,
+            stood_on: None,
             since_edge: 0.0,
             legs: [Leg::new(start, 1.0), Leg::new(start, -1.0)],
             aim: v2(1.0, 0.0),
@@ -332,8 +325,8 @@ impl Player {
         self.aim = (way + V2::UP * (AIM_LIFT / self.stats.speed.clamp(1.0, 100.0))).unit();
     }
 
-    /// Every FixedUpdate of a player, in the order they stand on it.
-    pub fn body_step(&mut self, around: &Around) {
+    /// Every FixedUpdate of a player, in the order they stand on it. `against`: each thing that moves and is touched.
+    pub fn body_step(&mut self, around: &Around, against: impl FnMut(u32)) {
         let speed = around.speed;
         self.was = self.pos;
         self.gun.body_step(self.pos, self.vel, self.scale, self.aim);
@@ -341,6 +334,7 @@ impl Player {
         self.ground(speed);
         self.growing_gravity(speed);
         self.walk(speed);
+        self.follow(around.land);
         // PlayerVelocity: who is stunned hangs where they are.
         if self.is_stunned() {
             self.vel = V2::ZERO;
@@ -348,7 +342,7 @@ impl Player {
             self.vel.y -= BODY * speed * GRAVITY;
             self.pos += self.vel * (BODY * speed);
         }
-        self.collide(around);
+        self.collide(around, against);
         self.stand(around);
         for leg in &mut self.legs {
             leg.body_step(self.pos, speed);
@@ -404,6 +398,19 @@ impl Player {
         }
     }
 
+    /// PlayerFollowGround: a platform that moves takes along who stands on it.
+    fn follow(&mut self, land: &Land) {
+        let Some(on) = self.stands_on.filter(|_| self.grounded) else {
+            self.stood_on = None;
+            return;
+        };
+        let now = land.place_of(on).at;
+        if let Some((_, before)) = self.stood_on.filter(|(was, _)| *was == on) {
+            self.pos += now - before;
+        }
+        self.stood_on = Some((on, now));
+    }
+
     /// ForceMultiplier: what some forces are divided by.
     pub fn force_counts(&self) -> f32 {
         if self.scale == SCALE {
@@ -419,7 +426,12 @@ impl Player {
         if self.flying <= 0.0 || self.thrown_wait > 0.0 || into > 0.0 || self.vel.length() <= 1.0 {
             return;
         }
-        self.thrown_on = self.vel - normal * (2.0 * into);
+        self.bounce_off(self.vel - normal * (2.0 * into));
+    }
+
+    /// PlayerCollision.IDoBounce: a stun, a little damage, and then on with that speed.
+    pub fn bounce_off(&mut self, with: V2) {
+        self.thrown_on = with;
         self.thrown_wait = THROWN[2];
         if !self.block.on() {
             self.stunned(THROWN[0]);
@@ -485,12 +497,14 @@ impl Player {
     }
 
     /// PlayerCollision
-    fn collide(&mut self, around: &Around) {
+    fn collide(&mut self, around: &Around, mut against: impl FnMut(u32)) {
         if self.through_walls <= 0 {
             let moved = self.pos - self.seen_at;
             // What the middle of the body went into from outside throws it back.
             let into = |hit: &Hit| hit.normal.dot(moved) <= 0.0;
-            if let Some((_, hit)) = around.ray(self.seen_at, moved, moved.length(), into) {
+            if let Some((_, hit)) =
+                around.ray(self.seen_at, moved, moved.length(), Mask::SOLID, into)
+            {
                 self.pos = hit.point + hit.normal * THROWN_BACK;
                 self.thrown_back(hit.normal);
             }
@@ -498,7 +512,10 @@ impl Player {
         self.through_walls -= 1;
         let radius = self.radius();
         // All it touches from here; it is moved meanwhile, and measured anew for each.
-        for place in around.touching(self.pos, radius) {
+        for (thing, place) in around.touching(self.pos, radius) {
+            if let Thing::Body(i) = thing {
+                against(i);
+            }
             let away = self.pos - place;
             let far = away.length();
             let normal = away.unit();
@@ -541,7 +558,8 @@ impl Player {
             let hip = self.legs[i].hip;
             let down = -V2::UP;
             let from = hip + V2::UP * LEG_RAY_ABOVE;
-            let Some((_, hit)) = around.ray(from, down, LEG_RAY * self.scale, |_| true) else {
+            let long = LEG_RAY * self.scale;
+            let Some((on, hit)) = around.ray(from, down, long, Mask::FLOOR, |_| true) else {
                 continue;
             };
             if self.since_jump < LEG_AFTER_JUMP || hit.normal.y < LEG_LEAN {
@@ -550,6 +568,12 @@ impl Player {
             // CharacterData.TouchGround
             if self.since_jump > JUMPS_BACK {
                 self.jumps = JUMPS;
+            }
+            match on {
+                // (On a box one keeps the platform one stood on before it. So does the game.)
+                Thing::Body(i) if !around.land.carries(i) => {}
+                Thing::Body(i) => self.stands_on = Some(i),
+                _ => self.stands_on = None,
             }
             self.touched_ground = true;
             self.grounded = true;
@@ -957,6 +981,8 @@ impl Player {
             wall_normal,
             seen_at,
             through_walls,
+            stands_on,
+            stood_on,
             since_edge,
             legs,
             aim,
@@ -1053,6 +1079,10 @@ impl Player {
             sum.f32(*left);
         }
         sum.u32(*through_walls as u32);
+        sum.u32(stands_on.map_or(0, |i| i + 1));
+        let (on, place) = stood_on.unwrap_or((u32::MAX, V2::ZERO));
+        sum.u32(on);
+        sum.vec2(&place.into());
         for leg in legs {
             leg.checksum(sum);
         }

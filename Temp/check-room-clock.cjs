@@ -56,7 +56,7 @@ const CLOSE = 0.25;
   assert.match(settings, /await writeClockFirst\(getWatchRepository\(\), room\);\s*await getWatchRepository\(\)\.setRoomPrivacy\(/, 'WHO CAN JOIN');
   assert.match(settings, /await writeClockFirst\(getWatchRepository\(\), room\);\s*await getWatchRepository\(\)\.setChatOnDiscuss\(/, 'CHAT ON DISCUSSION');
   const keys = fs.readFileSync('app/components/MainRoomKeys.tsx', 'utf8');
-  assert.match(keys, /await writeClockFirst\(getWatchRepository\(\), room\);\s*await getWatchRepository\(\)\.announceRoom\(/, 'GO LIVE');
+  assert.match(keys, /await writeClockFirst\(getWatchRepository\(\), room\);\s*const roomId = await ownRoomWritten\(room\.id\);\s*await getWatchRepository\(\)\.announceRoom\(roomId, /, 'GO LIVE');
 
   console.log('ok');
   process.exit(0);
