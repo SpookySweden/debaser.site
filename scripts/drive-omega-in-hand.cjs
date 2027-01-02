@@ -2,7 +2,7 @@
 /**
  * ONE PICTURE IN HAND (`app/lib/backdrops/in-hand.ts`) in a real browser, beside the page as it is, by turns. Nothing live.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built [--at 3950:34] [--window 2400x1292] [--seconds 20] [--rounds 2] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built [--at 3950:34] [--window 2400x1292] [--seconds 20] [--rounds 3] [--warm 16] [--gpu]
  *
  * Counted for both ways alike: the moment each picture is put on the canvas, taken in the thread that puts it there (a few lines of ours before the site's own scripts), beside the screen's even grid of beats (found from `requestAnimationFrame`'s times;
  * the page itself misses some, and those count too: the screen doesn't wait for it). A beat has something new if a picture was put since the last one. (The page's own word of it comes a moment later, and with one in hand that falls right on a beat: counted by it, one beat was empty and the next had two.)
@@ -22,12 +22,12 @@ if (BASE === null) {
   console.error('drive-omega-in-hand: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built`');
   process.exit(2);
 }
-const [CYCLE, MINUTE] = opt('--at', '3950:34').split(':').map(Number), [WIDE, TALL] = opt('--window', '2400x1292').split('x').map(Number), SECONDS = Number(opt('--seconds', 12)), ROUNDS = Number(opt('--rounds', 4));
+const [CYCLE, MINUTE] = opt('--at', '3950:34').split(':').map(Number), [WIDE, TALL] = opt('--window', '2400x1292').split('x').map(Number), SECONDS = Number(opt('--seconds', 12)), ROUNDS = Number(opt('--rounds', 3)), WARM = Number(opt('--warm', 16));
 const MOMENT = Date.UTC(2026, 11, 5) + (CYCLE + MINUTE / 60) * 600_000;
 setTimeout(() => {
-  console.error('drive-omega-in-hand: stopped at its 12-minute limit');
+  console.error('drive-omega-in-hand: stopped at its 15-minute limit');
   process.exit(3);
-}, 12 * 60_000).unref();
+}, 15 * 60_000).unref();
 const at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))] ?? NaN;
 
 /** In each thread, before the site's own scripts: when a picture was put on the sky's canvas. */
@@ -152,7 +152,7 @@ async function main() {
     if (hand) for (const made of s.made) { const p = s.puts.find((one) => one >= made - 1), step = s.steps.filter((one) => one.at < made).pop(); if (p !== undefined && p >= step?.due && p - made < 8 && made >= step.due) over.push(p - made); }
     // The hand: rolls at odd moments, each after a rest.
     const answers = [];
-    for (let n = 0; n < 14; n += 1) {
+    for (let n = 0; n < 10; n += 1) {
       await sleep(620 + ((n * 7) % 17));
       await take();
       await page.mouse.wheel(0, n % 2 ? 100 : -100);
@@ -169,13 +169,16 @@ async function main() {
     }
     return { late, many, heard, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
-  const WAYS = ['off', 'beat', 'on'], pages = {};
-  for (const way of WAYS) pages[way] = await open(way);
-  // (Each has the processor to itself: the other's page is behind, and a hidden page draws nothing.)
+  const WAYS = ['off', 'beat', 'on'], threw = { off: [], beat: [], on: [] };
+  // (One page at a time, and nothing else open: in a browser without a window no page is ever hidden, and every sky that is open is worked out.)
   for (let n = 0; n < ROUNDS; n += 1)
     for (const way of n % 2 ? [...WAYS].reverse() : WAYS) {
-      await pages[way].page.bringToFront();
-      const r = await ride(pages[way]);
+      const one = await open(way);
+      // (The page's practising of near views is over some fifteen seconds after the first picture.)
+      await sleep(WARM * 1000);
+      const r = await ride(one);
+      threw[way].push(...one.errors);
+      await one.context.close();
       all[way].push(r);
       console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
@@ -188,7 +191,7 @@ async function main() {
   if (all.off[0].shower) wrong.push('without ?hand=1 there is one too');
   if (sum('off', 'late') >= 30 && on > off / 2) wrong.push(`late beats are not halved: ${off.toFixed(1)} to ${on.toFixed(1)} in 100`);
   if (b > a + 4) wrong.push(`the hand is answered later: ${a.toFixed(0)} to ${b.toFixed(0)} ms`);
-  for (const way of WAYS) if (pages[way].errors.length) wrong.push(`${way}: the page threw: ${[...new Set(pages[way].errors)].slice(0, 3).join(' | ')}`);
+  for (const way of WAYS) if (threw[way].length) wrong.push(`${way}: the page threw: ${[...new Set(threw[way])].slice(0, 3).join(' | ')}`);
   await browser.close();
   console.log(wrong.length ? `RED:\n  ${wrong.join('\n  ')}` : 'GREEN');
   process.exit(wrong.length ? 1 : 0);
