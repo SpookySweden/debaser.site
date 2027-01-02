@@ -11,13 +11,23 @@ import { sunRadiusOf } from './powers';
 import { sunHere } from './sun-now';
 import { type StarState, orbitTime } from './state';
 import { type Camera, type Vec, placeOnOrbit } from './universe';
-import { NO_MOON, moonsOut, slowed, stretched } from './whereabouts';
+import { IN_FRAME, NO_MOON, moonsOut, slowed, stretched } from './whereabouts';
 
 type Facing = Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>;
 const AT: Vec = { x: 0, y: 0, z: 0 }, NOWHERE: Vec = { x: 0, y: 0, z: 0 };
 
 /** The suns of world `p` of system `k` and what stands before them, in `face` and the world's own radii; undefined where no shadow falls on it. `pace`: how many seconds of the sky's time go by in a real one. */
 export function eclipseOf(state: StarState, k: number, p: number, size: number, face: Facing, pace: number): Eclipse | undefined {
+  // (Asked in the system's own ruler, whichever the camera is in: in the galaxy's its places are ten thousand times smaller and its bodies as large.)
+  const was = IN_FRAME.on;
+  IN_FRAME.on = true;
+  try {
+    return standing(state, k, p, size, face, pace);
+  } finally {
+    IN_FRAME.on = was;
+  }
+}
+function standing(state: StarState, k: number, p: number, size: number, face: Facing, pace: number): Eclipse | undefined {
   const system = state.systems[k], planet = system?.planets[p];
   if (planet === undefined) return undefined;
   const time = orbitTime(state, k), own = { ...placeOnOrbit(planet, time, AT) }, home = { ...stretched(state, system, planet, 0, 0, 0, own, NO_MOON, AT, true) }, unit = 1 / (planet.radius * size);
