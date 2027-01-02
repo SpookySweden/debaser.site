@@ -35,6 +35,8 @@ function falling(life: Life, f: number): number {
   const gas = gasAt((f - life.ignite) / Math.max(1e-6, life.tau));
   return 4 * rag * (1 - rag) * Math.min(1, 2.4 * Math.sqrt(gas));
 }
+/** How hard it blazes at `f`, by itself (`galaxy-dates.ts` asks it some thousand times). */
+export const blazeAt = (life: Life, f: number): number => (life.kind === 'spiral' ? ease(HEART_LIFE.blazes[0], HEART_LIFE.blazes[1], falling(life, f)) : 0);
 export function heartAt(life: Life, f: number): HeartLife {
   if (life.kind !== 'spiral') return { feeds: 0, blaze: 0, clear: 0 };
   const { blazes, blows, fills, back, steps } = HEART_LIFE;
@@ -46,5 +48,5 @@ export function heartAt(life: Life, f: number): HeartLife {
     const long = Math.min(step, f - at);
     clear = (clear + (1 - clear) * (1 - Math.exp((-long * ease(blazes[0], blazes[1], falling(life, at + long / 2))) / blows))) * Math.exp(-long / fills);
   }
-  return { feeds: ease(0.02, 0.7, now), blaze: ease(blazes[0], blazes[1], now), clear: Math.min(1, 1.25 * clear) };
+  return { feeds: ease(0.02, 0.7, now), blaze: blazeAt(life, f), clear: Math.min(1, 1.25 * clear) };
 }
