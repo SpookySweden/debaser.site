@@ -138,7 +138,11 @@ claim('6 OFF', () => {
   const same = (a, b, what) => { for (const key of ['gooX', 'gooY', 'matterX', 'matterY', 'holeX', 'holeY']) assert.equal(differ(a[key], b[key]), 0, `${what}: ${key} differs`); };
   [0.3, 0.595, 0.6].forEach((f, k) => same(offAt[k], at(f), `on, at ${(f * 60).toFixed(1)}`));
   // (And at the first moment after the turn nobody has leapt: a tenth of a cell of the widest picture at most.)
-  const [a, b] = [R.stateAt(off, 0.60002), at(0.60002)];
+  // (The one of them with the switch off: it is asked as the places are laid.)
+  S.ONE_CENTRE.on = false;
+  const a = R.stateAt(off, 0.60002);
+  S.ONE_CENTRE.on = true;
+  const b = at(0.60002);
   let leap = 0;
   for (let i = 0; i < a.matterX.length; i += 1) if (D.apart(a.matterX[i], a.matterY[i], cx, cy) > 0.02) leap = Math.max(leap, D.apart(a.matterX[i], a.matterY[i], b.matterX[i], b.matterY[i]));
   assert.ok(leap < 0.0002, `one has leapt ${leap.toFixed(5)} of the map at the turn`);
