@@ -76,3 +76,9 @@ The laptop in a real browser (`ride/`), 2400 x 1292, HIGH, by turns, beats in 10
 | a hand that stops and starts | 4.1, 28 jumps | 3.7, 34 jumps |
 | the thread at a picture, ms (one in twenty) | 11.9 (18.4) | 10.0 (14.2) |
 Today's first round was a bad one: without round 1 on both sides it is 8.5 against 6.5. The thread is quicker at a picture in every round (9.7, 10.1, 10.2 against 14.1, 11.7, 11.6 ms). Turning is even: in rounds 1 and 3 today's was a hair better (13.5 and 15.4 against 14.1 and 16.4), and the whole difference comes from round 2. A few more jumps with the true map, too few to call. How much quicker at rest is not settled by this.
+
+## Fates and the ending on the real page (`fates.cjs`, 674, a browser at GitHub)
+- **The words:** 26 of 26 galaxies say the true map's fate (TAKEN BY .. AT MINUTE ..), none today's; today's map would say something else over all 26.
+- **The ending:** where it is dark at 0.74 and 0.78 is like the true map's 0.88 and 0.97, like today's 0.02 and 0.09.
+- **Planted,** the table withheld: red in all three.
+- For the first seconds on a page a galaxy's label has no fate in it yet: the meetings are still being worked out (`greatAhead`). The first run was red for that alone; such a galaxy is now asked once more after the others.
