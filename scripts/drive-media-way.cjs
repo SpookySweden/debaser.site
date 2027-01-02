@@ -1015,6 +1015,69 @@ async function record(browser) {
     ok(`${door}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
     await context.close();
   }
+  // What only the whole list has is a touch away in WATCH, and the phone's back leads to where one was.
+  {
+    const { context, page, scrolled, errors, shot } = await phone(browser, { at: '/m/disc/media' });
+    await page.waitForSelector(`${UP} .way-doors`, { timeout: 60000 });
+    await sleep(900);
+    await page.locator('.way-doors > button', { hasText: 'WATCH' }).tap();
+    await page.waitForSelector('.way-also a', { timeout: 15000 });
+    await sleep(900);
+    const theList = () => until(async () => (await has(page, `${UP} [data-phone-media]`)) && !(await has(page, `${UP} .way`)), 30000);
+    const inWatch = () => until(() => has(page, `${UP} .way-parts`));
+    const small = await page.evaluate(() => [...document.querySelectorAll('.way-also a')].map((each) => each.getBoundingClientRect()).filter((each) => each.height < 44 || each.right > window.innerWidth).length);
+    ok('the quiet line: every word 44 px high, and on the screen', small === 0);
+    const words = await page.locator('.way-also a').allTextContents();
+    ok('it leads to what is live, to YOUR YOUTUBE and to everything', words.join() === 'Live now,Your YouTube,Everything', words.join());
+    const wants = { 'Live now': '?live=1', 'Your YouTube': '?home=youtube', Everything: '?type=all' };
+    for (const word of words) {
+      await page.locator('.way-also a', { hasText: word }).tap();
+      const came = await theList();
+      await sleep(900);
+      const at = new URL(page.url());
+      const says = (await page.locator(`${UP} .phone-chip[aria-pressed="true"]`).allTextContents()).join();
+      const wanted = word === 'Live now' ? /LIVE NOW/ : word === 'Everything' ? /ALL/ : /YOUR YOUTUBE/;
+      ok(`${word}: one touch, and it is there`, came && wanted.test(says), `${at.search} ${says}`);
+      await shot(`r-${word.replace(/\W+/g, '-').toLowerCase()}`);
+      await page.goBack();
+      ok(`${word}: back leads to WATCH`, (await inWatch()) && wants[word] !== undefined && new URL(page.url()).search === '', page.url());
+      await sleep(900);
+    }
+    // FIND, everywhere, and back to FIND with its words, and to the same spot of the list under it.
+    await page.evaluate(() => document.querySelector('.disc-page[data-up]').scrollTo({ top: 1200, behavior: 'instant' }));
+    await sleep(600);
+    const spot = await scrolled();
+    await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+    await page.locator('.way-find input').fill('moon');
+    await page.locator('.way-find .way-also a').waitFor({ timeout: 15000 });
+    await page.locator('.way-find .way-also a').tap();
+    ok('FIND: everywhere, for the same words', (await theList()) && (await page.locator(`${UP} #phone-media-search`).inputValue()) === 'moon', page.url());
+    await sleep(900);
+    await page.goBack();
+    ok('and back to FIND, with its words', (await until(() => has(page, '.way-find input'))) && (await page.locator('.way-find input').inputValue()) === 'moon');
+    await sleep(900);
+    await page.goBack();
+    ok('back: the list', await until(async () => !(await has(page, '.way-find')) && (await has(page, `${UP} .way-parts`))));
+    await sleep(600);
+    ok('where one was in it', spot > 600 && Math.abs((await scrolled()) - spot) < 60, `${spot} > ${await scrolled()}`);
+    await page.goBack();
+    ok('back: the three',await until(() => has(page, `${UP} .way-doors`)));
+    // The list cleans its own address while one uses it: it stays. And it has a way to the first page.
+    await page.locator('.way-doors > button', { hasText: 'WATCH' }).tap();
+    await page.waitForSelector('.way-also a', { timeout: 15000 });
+    await sleep(600);
+    await page.locator('.way-also a', { hasText: 'Live now' }).tap();
+    await theList();
+    await sleep(900);
+    await page.locator(`${UP} .phone-chip`, { hasText: /^ALL$/ }).tap();
+    await sleep(1200);
+    ok('the list stays under the hand that uses it', await has(page, `${UP} [data-phone-media]`), page.url());
+    await shot('r-list');
+    await page.locator('[data-media-way]').tap();
+    ok('its own line leads to the first page', await until(() => has(page, `${UP} .way`)), page.url());
+    ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
+    await context.close();
+  }
   // What asks for something has the list that answers it; `try=off` has it everywhere, for as long as the tab is open.
   const { context, page } = await phone(browser, { at: '/m/disc/media?q=moon&type=video' });
   const list = () => until(async () => (await has(page, `${UP} [data-phone-media]`)) && !(await has(page, `${UP} .way`)), 30000);

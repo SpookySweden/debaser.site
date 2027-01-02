@@ -175,6 +175,25 @@
   text-decoration: none;
 }
 
+/* What the list of everything has and these views have not: words, no keys. */
+.way-also {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--spacing) * 5);
+  margin: calc(var(--spacing) * 1) 0 0;
+}
+
+.way-also a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+  font-size: var(--text-title);
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
 .way-words {
   display: flex;
   flex-wrap: wrap;
