@@ -19,22 +19,31 @@ function footNow(): number {
   return Math.min(floor, window.innerHeight / 2);
 }
 
-/** What the player stands in, and the row's box it lies in when it is part of the page. Nulls while it is out of sight. */
-function whereItIs(id: string | null, inRoom: boolean): { around: HTMLElement | null; row: HTMLElement | null } {
-  const nowhere = { around: null, row: null };
+type Place = {
+  /** What the player stands in: its keys are there too. */
+  around: HTMLElement | null;
+  /** The row's box it lies in when it is part of the page. */
+  row: HTMLElement | null;
+  /** The picture of a room's window: the chat beside it may be covered while one writes. */
+  picture: HTMLElement | null;
+};
+
+/** Nulls while it is out of sight. */
+function whereItIs(id: string | null, inRoom: boolean): Place {
+  const nowhere: Place = { around: null, row: null, picture: null };
   if (id === null) return nowhere;
   if (inRoom) {
     const picture = document.querySelector<HTMLElement>('[data-room-picture]');
-    if (picture?.dataset.roomPicture === 'floating') return { around: picture, row: null };
+    if (picture?.dataset.roomPicture === 'floating') return { ...nowhere, around: picture };
     const held = picture?.closest<HTMLElement>('[data-dock-window]') ?? null;
-    return held === null || held.dataset.minimized === 'true' ? nowhere : { around: held, row: null };
+    return held === null || held.dataset.minimized === 'true' ? nowhere : { around: held, row: null, picture };
   }
   const layer = document.querySelector<HTMLElement>('[data-floating-player]');
   if (layer === null || layer.dataset.floatingTucked === 'true') return nowhere;
   const box = floatingState().floating ? undefined : boxOf(id);
-  if (box === undefined) return { around: layer, row: null };
+  if (box === undefined) return { ...nowhere, around: layer };
   const held = box.closest<HTMLElement>('[data-dock-window]');
-  return held !== null ? { around: held, row: null } : { around: layer, row: box };
+  return held !== null ? { ...nowhere, around: held } : { around: layer, row: box, picture: null };
 }
 
 /**
@@ -58,7 +67,7 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       const screen = screenNow();
       const floor = footNow();
       const size = { w: bar.offsetWidth, h: bar.offsetHeight };
-      const { around: stands, row } = whereItIs(id, inRoom);
+      const { around: stands, row, picture } = whereItIs(id, inRoom);
       const inPage = row !== null;
       giveRoom(inPage && row.offsetWidth >= SMALLEST_ROW_BOX ? row : null, size.h);
       const around: ClipRect | null = stands?.getBoundingClientRect() ?? null;
@@ -70,8 +79,9 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       bar.style.zIndex = inPage ? '1' : '';
       const sheet = pageRef.current;
       if (sheet === null) return;
-      const taken = around === null ? null : { left: Math.min(around.left, at.x), top: Math.min(around.top, at.y), right: Math.max(around.right, at.x + size.w), bottom: Math.max(around.bottom, at.y + size.h) };
-      const free = placePage(taken, screen, floor);
+      const clear = picture?.getBoundingClientRect() ?? around;
+      const taken = clear === null ? null : { left: Math.min(clear.left, at.x), top: Math.min(clear.top, at.y), right: Math.max(clear.right, at.x + size.w), bottom: Math.max(clear.bottom, at.y + size.h) };
+      const free = placePage(taken, screen, floor, picture === null ? undefined : taken?.top);
       sheet.style.left = `${free.x}px`;
       sheet.style.top = `${free.y}px`;
       sheet.style.width = `${free.w}px`;

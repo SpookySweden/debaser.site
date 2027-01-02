@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type Ref } from 'react';
-import { WINDOW_TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { notePlace, playFloating } from '../../lib/ui/floating-player';
 import { isPhonePath } from '../../lib/phone/paths';
@@ -16,7 +15,7 @@ import WatchedList from './WatchedList';
 
 export type View = 'video' | 'watched';
 
-/** THIS VIDEO: its notes in the order they come in it. WATCHED: everything that was on, newest first. */
+/** NOTES: those of the video that is on, in the order they come in it, and first of all the field one writes in. WATCHED: everything that was on, newest first. */
 export default function NotesPage({
   ref,
   view,
@@ -90,16 +89,15 @@ export default function NotesPage({
       className="frame fixed z-float flex flex-col bg-paper font-mono text-ink"
       data-video-notes-page={view}
     >
-      <div className={`${WINDOW_TITLE_BAR} shrink-0`}>
-        <span>NOTES</span>
+      <div className="flex shrink-0 items-center gap-1 px-2">
+        <p role="group" aria-label="What to show" className="flex min-w-0 flex-1 gap-1">
+          {tab('video', '[ NOTES ]', 'Shows your notes on the video that is on.')}
+          {tab('watched', '[ WATCHED ]', 'Shows everything you watched here, newest first.')}
+        </p>
         <button type="button" onClick={onShut} aria-label="Close the notes" className={NOTE_KEY} {...explain('Closes this page of notes. Nothing typed is lost.')}>
           [ × ]
         </button>
       </div>
-      <p role="group" aria-label="What to show" className="flex shrink-0 flex-wrap gap-2 px-3">
-        {tab('video', '[ THIS VIDEO ]', 'Shows your notes on the video that is on.')}
-        {tab('watched', '[ WATCHED ]', 'Shows everything you watched here, newest first.')}
-      </p>
       <div data-scroll-pane="video-notes" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-3 text-title">
         {keeps ? null : <p className="my-2 w-fit bg-bubble-pale px-1 text-ink-bar">THIS BROWSER KEEPS NOTHING: YOUR NOTES GO WHEN THIS PAGE DOES.</p>}
         {view === 'watched' ? (
@@ -112,7 +110,6 @@ export default function NotesPage({
           />
         ) : (
           <>
-            <h2 className="my-2 font-strong text-heading break-words">{on?.entry.title ?? 'NO VIDEO IS ON.'}</h2>
             {draft === null ? null : (
               <>
                 {draft.video === on?.key ? null : <p>FOR: {draft.title}</p>}
@@ -120,6 +117,7 @@ export default function NotesPage({
               </>
             )}
             <PlayerSays on={on} />
+            <h2 className="my-2 font-strong text-heading break-words">{on?.entry.title ?? 'NO VIDEO IS ON.'}</h2>
             <p role="status" className={byHand === null ? '' : 'my-2 font-strong text-heading'} data-video-notes-by-hand>
               {byHand}
             </p>

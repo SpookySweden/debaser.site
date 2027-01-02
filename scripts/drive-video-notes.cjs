@@ -180,11 +180,13 @@ const faults = (page) =>
     const out = [];
     const rect = (each) => each.getBoundingClientRect();
     const picture = document.querySelector('[data-room-picture]');
-    const layer = document.querySelector('[data-floating-player]') ?? picture?.closest('[data-dock-window]') ?? picture;
     for (const name of ['[data-video-notes-keys]', '[data-video-notes-page]']) {
       const each = document.querySelector(name);
       if (each === null) continue;
       const a = rect(each);
+      // (The keys clear the room's whole window, the page its picture and the window's own keys above it.)
+      const layer = document.querySelector('[data-floating-player]') ?? (name.includes('keys') ? (picture?.closest('[data-dock-window]') ?? null) : picture);
+      if (name.includes('page') && picture !== null && a.top < rect(picture).top - 1 && a.right > rect(picture).left) out.push('the page lies over the keys of the room');
       if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) out.push(`${name} leaves the screen`);
       if (layer !== null) {
         const b = rect(layer);
@@ -198,6 +200,9 @@ const faults = (page) =>
       }
       if (each.scrollWidth > each.clientWidth + 1) out.push(`${name} is wider than its place`);
     }
+    const keep = document.querySelector('[data-video-note-keep]');
+    const page = document.querySelector('[data-video-notes-page]');
+    if (keep !== null && rect(keep).bottom > rect(page).bottom) out.push('KEEP is out of sight');
     if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('the page goes sideways');
     return out;
   });
@@ -244,6 +249,15 @@ async function run(browser) {
   await page.keyboard.type('Here he takes the wheel off');
   await clear(page, 'while one writes');
   await shot(page, '3-writing');
+  if (phone()) {
+    // (What the phone's keyboard leaves of the screen.)
+    await page.setViewportSize({ width: 390, height: 540 });
+    await sleep(700);
+    await clear(page, 'with the keyboard up');
+    await shot(page, '3b-keyboard');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(400);
+  }
   await press(page.locator('[data-video-note-keep]'));
   const note = await until(async () => (await mine(page)).notes[0]);
   ok('NOTE: kept at the second the player stands at', note?.text === 'Here he takes the wheel off' && Math.abs(note.seconds - stood.at) < 0.3, `${note?.seconds} of ${stood.at}`);

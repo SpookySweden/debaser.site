@@ -117,4 +117,6 @@ same(has(drawn({ on: on(entry('c', frame('https://vidsrc.sh/embed/movie/603', 'v
 same(has(drawn({ on: on(entry('c', frame('https://a.friend/1')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [false, true], 'a player that says nothing');
 same(has(drawn({ view: 'watched' }), 'AT 12:34 OF 45:00', 'HOW FAR IS NOT KNOWN', '3 NOTES', 'KEEPS NOTHING'), [true, true, true, false], 'what one watched');
 same(has(drawn({ keeps: false }), 'KEEPS NOTHING'), [true], 'a browser that keeps nothing says so');
+const room = places.placePage({ left: 287, top: 41, right: 952, bottom: 476 }, { w: 1366, h: 768 }, 98, 41);
+same([room.x >= 952, room.y, room.w >= 320], [true, 41, true], 'beside the picture of a room, under its window\'s keys');
 console.log(`video notes: ${passed} checks passed`);

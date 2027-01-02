@@ -29,11 +29,14 @@ export function placeKeys(around: ClipRect, keys: FloatSize, screen: FloatScreen
   return { x: GAP, y: lowest - keys.h - GAP };
 }
 
-/** The page of notes: the largest free place beside, under or above the player; the right-hand side when there is none. */
-export function placePage(taken: ClipRect | null, screen: FloatScreen, floor: number): FloatRect {
+/**
+ * The page of notes: the largest free place beside, under or above the player; the right-hand side when there is none. `top`: beside
+ * it no higher than this, where the keys of the window it stands in are.
+ */
+export function placePage(taken: ClipRect | null, screen: FloatScreen, floor: number, top = GAP): FloatRect {
   const lowest = screen.h - floor - GAP;
   const wide = Math.min(PAGE_WIDTH, screen.w - 2 * GAP);
-  const side: FloatRect = { x: screen.w - GAP - wide, y: GAP, w: wide, h: lowest - GAP };
+  const side: FloatRect = { x: screen.w - GAP - wide, y: top, w: wide, h: lowest - top };
   if (taken === null) return side;
   const onRight = Math.min(PAGE_WIDTH, screen.w - GAP - (taken.right + GAP));
   const onLeft = Math.min(PAGE_WIDTH, taken.left - 2 * GAP);
@@ -41,8 +44,8 @@ export function placePage(taken: ClipRect | null, screen: FloatScreen, floor: nu
   const over = Math.min(PAGE_HEIGHT, taken.top - 2 * GAP);
   const x = clamp(taken.left, GAP, screen.w - GAP - wide);
   const free: FloatRect[] = [
-    { x: taken.right + GAP, y: GAP, w: onRight, h: side.h },
-    { x: taken.left - GAP - onLeft, y: GAP, w: onLeft, h: side.h },
+    { x: taken.right + GAP, y: top, w: onRight, h: side.h },
+    { x: taken.left - GAP - onLeft, y: top, w: onLeft, h: side.h },
     { x, y: taken.bottom + GAP, w: wide, h: under },
     { x, y: taken.top - GAP - over, w: wide, h: over },
   ].filter((each) => each.w >= Math.min(LEAST.w, wide) && each.h >= LEAST.h);
