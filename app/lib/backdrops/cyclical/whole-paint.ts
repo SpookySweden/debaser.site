@@ -1,10 +1,11 @@
-import { MOMENTS, momentOf, STREW, thickOf, UNIT, type Points } from './whole-points';
+import { MOMENTS, momentOf, UNIT, type Points } from './whole-points';
 import { EATS, type Ball } from './whole-dark';
 import { WHOLE_KERNEL } from './whole-kernel';
+import { BAYER, DOUBLINGS, inkOf, inksAt, LAWS, LEVELS, lightAt, NEARS, shadesAt, STEP, WARM } from './whole-laws';
 import type { Chart, Eye } from './whole-view';
 
 /**
- * THE WHOLE (`whole-words.ts`), its picture. Every point of matter lays its light in one cell: the more, the thicker matter lies about it, and the nearer it is. What a cell has gathered is its tone and its ink, by one scale for every view:
+ * THE WHOLE (`whole-words.ts`), its picture. Every point of matter lays its light in one cell: the more, the thicker matter lies about it, and the nearer it is. What a cell has gathered is its tone and its ink, by one scale for every view (`whole-laws.ts`):
  * violet where matter is thin, rose and gold in the ropes, white in the knots; warmer where streams have met, colder and dimmer far behind. Nothing is blurred and nothing is drawn that is not matter. Over it, near the map, goes the map's own
  * picture, each of its lit cells a dot on the sheet the map is (`sheetOf`).
  *
@@ -15,84 +16,19 @@ export const PAINT = {
   moving: 700_000, more: 350_000,
   /** How many pictures a finished one stands, where nothing moves, until the next is begun behind it. */
   stands: 75,
-  /** How steeply light goes by how thick matter lies about a point, and no thicker than this counts. */
-  power: 0.7, cap: 60,
-  /** What lies at the body's back keeps this much of its light; and its ink is so much colder. */
-  back: 0.3, cold: 0.22,
-  /** The scale: the doublings of light from a cell with nothing to one at its brightest. */
-  thin: -1, top: 9, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
-  /** So many cells to a map width where all of it stands in a window of his size: light is counted against this, so it is the same in every window and at every distance. */
-  per: 157,
   /** The map's own dots, as they run together far off. */
   dots: 1.15,
 };
-type Inks = readonly (readonly [number, number, number])[];
-const INKS: Inks = [[88, 65, 168], [136, 69, 169], [191, 76, 161], [232, 86, 136], [255, 128, 110], [255, 240, 0], [250, 248, 242]];
-/** The same seven steps at its other ages: before any sun, only the goo; lit by its first suns, all of them young and blue; and old, when only small red ones are left. */
-const GREY: Inks = [[70, 72, 84], [92, 94, 106], [114, 116, 127], [136, 138, 148], [160, 162, 170], [184, 186, 192], [208, 210, 214]];
-const BLUE: Inks = [[44, 62, 128], [62, 88, 166], [84, 116, 198], [112, 146, 224], [148, 178, 242], [192, 212, 252], [244, 248, 255]];
-const RED: Inks = [[74, 34, 84], [112, 38, 84], [156, 46, 78], [200, 62, 66], [232, 96, 62], [248, 150, 80], [255, 206, 148]];
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** The scales as tables: 256 steps of ink. */
-const tabled = (inks: Inks): Float32Array => Float32Array.from({ length: 257 * 3 }, (_, n) => {
-  const v = (Math.floor(n / 3) / 256) * 6;
-  const k = Math.min(5, Math.floor(v));
-  return inks[k][n % 3] + (inks[k + 1][n % 3] - inks[k][n % 3]) * (v - k);
-});
-const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
-/**
- * THE HOUR IN IT. `lit`: how strongly the universe burns now, against its best: with less, all of it is dimmer, and the thickest matter duller. `left`: how much of what it had to burn is left (POTENTIAL, as the corner says it), and by that its colour: grey
- * while nothing has burned yet, blue with its first suns, violet, rose and gold through the long middle, and red when only the small suns are left.
- */
-const HOUR = { ink: 0.64, light: 0.74, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72, /** And the young universe, grey and blue, has so much more light, to be seen. */ young: 1.5 };
 /** So many steps of both are told apart. */
 const LITS = 64;
-/** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
-const NEARS = 8;
-const GOLD = [255, 196, 84];
-const GOES = [168, 26, 30];
-const inksAt = (lit: number, left: number): Uint32Array => {
-  const soft = (from: number, to: number): number => {
-    const t = clamp((left - from) / (to - from));
-    return t * t * (3 - 2 * t);
-  };
-  const [burned, grown, old] = [soft(1, 0.985), soft(0.975, 0.88), soft(0.34, 0.05)];
-  return Uint32Array.from({ length: 257 * NEARS }, (_, n) => {
-    const i = n % 257;
-    const near = Math.floor(n / 257) / (NEARS - 1);
-    const [dull, dim] = [HOUR.gooInk + (HOUR.ink - HOUR.gooInk) * burned, HOUR.goo + (HOUR.light - HOUR.goo) * burned];
-    const k = Math.round(i * (dull + (1 - dull) * lit)) * 3;
-    const by = (dim + (1 - dim) * lit) * (1 + (HOUR.young - 1) * (1 - grown));
-    const of = (c: number): number => {
-      const lived = INK_BLUE[k + c] + (INK[k + c] - INK_BLUE[k + c]) * grown;
-      const aged = lived + (INK_RED[k + c] - lived) * old;
-      const own = (INK_GREY[k + c] + (aged - INK_GREY[k + c]) * burned) * by;
-      if (near === 0) return Math.min(255, Math.round(own));
-      // (As bright as it was, in the other ink: what is thin stays dim.)
-      const bright = 0.25 + 0.75 * (i / 256);
-      const gold = own + (GOLD[c] * bright - own) * clamp(near * 2.2);
-      return Math.min(255, Math.round(gold + (GOES[c] * bright - gold) * clamp((near - 0.45) * 2.4)));
-    };
-    return of(0) | (of(1) << 8) | (of(2) << 16);
-  });
-};
-/** A logarithm to two good to a hundredth, read from how the number is kept. */
-const F = new Float32Array(1);
-const I = new Int32Array(F.buffer);
-const LOG = Float32Array.from({ length: 2048 }, (_, i) => Math.log2(1 + (i + 0.5) / 2048));
-const log2 = (v: number): number => {
-  F[0] = v;
-  return (I[0] >> 23) - 127 + LOG[(I[0] >> 12) & 2047];
-};
-
-/** What one laying gathers, four numbers a cell: light, and of it how much was warm, how much lay how far back, and how much stood how near the dark. `at`: where it is in the kernel's room (0: there is none). */
-type Gathered = { cells: Float32Array; laid: number; at: number };
+/** What one laying gathers, four whole numbers a cell: light, and of it how much was warm, how much lay how far back, and how much stood how near the dark. `at`: where it is in the kernel's room (0: there is none). */
+type Gathered = { cells: Uint32Array; laid: number; at: number };
 /** THE KERNEL (`scripts/whole-kernel/lay.c`): `layPlain`, four points at a time, and `tonePlain`, four cells. Its room holds the points themselves, which are kept nowhere else then, and two pictures' cells. */
-type Kernel = { lay: (ask: number, from: number, to: number) => void; tone: (ask: number) => void; /** Where its ink, its two fields and its picture are. */ ink: number; run: number; across: number; to: number; memory: WebAssembly.Memory; body: Points; points: number; lights: number; ask: number; cells: [number, number] };
+type Kernel = { lay: (ask: number, from: number, to: number) => void; tone: (ask: number) => void; /** Where its ink, its two fields and its picture are. */ ink: number; levels: number; shades: number; bayer: number; run: number; across: number; to: number; memory: WebAssembly.Memory; body: Points; points: number; lights: number; ask: number; cells: [number, number] };
 export type Picture = { w: number; h: number; /** What is shown; what is being laid behind it, and the room for that. */ front: Gathered; next: Gathered | null; /** The web on its ground, as colours; what it is of. */ web: Uint32Array; toned: string; of: string; stood: number; body: Points | null; kernel: Kernel | null; other: Gathered | null };
-const gathered = (n: number): Gathered => ({ cells: new Float32Array(n * 4), laid: 0, at: 0 });
+const gathered = (n: number): Gathered => ({ cells: new Uint32Array(n * 4), laid: 0, at: 0 });
 export const newPicture = (): Picture => ({ w: 0, h: 0, front: gathered(0), next: null, web: new Uint32Array(0), toned: '', of: '', stood: 0, body: null, kernel: null, other: null });
 
 /** The map's own picture as dots on its sheet: where each lit cell is (map widths from the map's middle), and its colour. `inside`: how far it is from the map's nearest edge (0 and under: it is the map shown again beside itself). */
@@ -114,11 +50,6 @@ export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number,
 export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, and how much it has left to burn, 0 to 1. */ lit: number; left: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean; /** The dark inside it, once it is born. */ dark?: Ball | null };
 
 const LIGHT = new Float32Array(256);
-/** (Asked again only by a bench that tries another scale.) */
-export const lights = (): void => {
-  for (let b = 0; b < 256; b += 1) LIGHT[b] = Math.min(PAINT.cap, thickOf(b)) ** PAINT.power * (STREW.full / 255);
-};
-lights();
 
 /** The dark as the eye has it: `x`, `y` beside what one looks at, and its middle in the eye's own three ways. */
 function darkSeen({ x: X, y: Y, r, band }: Ball, { at: [atX, atY], cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far }: Eye) {
@@ -127,7 +58,7 @@ function darkSeen({ x: X, y: Y, r, band }: Ball, { at: [atX, atY], cosTurn: ct, 
   return { x, y, r, band, cx, cy, cz, cc: cx * cx + cy * cy + cz * cz, rr: r * r };
 }
 /** The points `from` to `to`, each laid in its cell. (Held against the kernel: `Temp/check-omega-whole.cjs`.) */
-export function layPlain(cells: Float32Array, { off: [offX, offY], at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null = null): void {
+export function layPlain(cells: Uint32Array, { off: [offX, offY], at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null = null): void {
   const moment = Math.max(-1, momentOf(grow, grown));
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   const f = clamp(moment - k);
@@ -139,7 +70,8 @@ export function layPlain(cells: Float32Array, { off: [offX, offY], at, thick, sh
   // (The points are counted from the body's own middle.)
   const [atX, atY] = [eye.at[0] - offX, eye.at[1] - offY];
   const open = layer < 1.4;
-  const back = (1 - PAINT.back) / 2;
+  const back = (1 - LAWS.back) / 2;
+  lightAt(eye.per, LIGHT);
   const seen = dark === null ? null : darkSeen(dark, eye);
   for (let i = from, o = from * 3; i < to; i += 1, o += 3) {
     let z = (at[a + o + 2] + (at[b + o + 2] - at[a + o + 2]) * f) * by;
@@ -173,7 +105,7 @@ export function layPlain(cells: Float32Array, { off: [offX, offY], at, thick, sh
     const d = Z * cp + y * sp;
     const g = scale / (far + d);
     // (What is right before the eye is passed by.)
-    if (g <= 0 || far + d < 0.12) continue;
+    if (g <= 0 || far + d < LAWS.passed) continue;
     const X = w / 2 + (x * ct + z * st) * g;
     const Y = h / 2 + (y * cp - Z * sp) * g;
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
@@ -184,11 +116,11 @@ export function layPlain(cells: Float32Array, { off: [offX, offY], at, thick, sh
       if (pc < pp && pc > 0 && seen.cc - (pc * pc) / pp < seen.rr) continue;
     }
     const c = (Y | 0) * w + (X | 0);
-    l *= 1 - back * clamp((d + 1) / 2) * 2;
-    cells[c * 4] += l;
-    cells[c * 4 + 1] += l * hot[i];
-    cells[c * 4 + 2] += l * d;
-    cells[c * 4 + 3] += l * near;
+    const units = Math.min(LAWS.most, Math.floor(l * (1 - back * clamp((d + 1) / 2) * 2)));
+    cells[c * 4] += units;
+    cells[c * 4 + 1] += (units * hot[i]) >>> 8;
+    cells[c * 4 + 2] += (units * Math.floor(255 * clamp((d - LAWS.deepFrom) / LAWS.deepOver))) >>> 8;
+    cells[c * 4 + 3] += (units * Math.floor(255 * near)) >>> 8;
   }
 }
 
@@ -199,18 +131,23 @@ function kernelOf(body: Points, n: number): Kernel | null {
     const { count } = body;
     const round = (bytes: number): number => Math.ceil(bytes / 16) * 16 + 16;
     const [at, bytes, cells] = [round(count * 3 * MOMENTS * 2), round(count * (MOMENTS + 2)), round(n * 16)];
-    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + n * 12 + 64 + 32768 + 16384) / 65536) });
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + n * 12 + 64 + 32768 + 24576) / 65536) });
     const code = Uint8Array.from(atob(WHOLE_KERNEL), (c) => c.charCodeAt(0));
     const its = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as { lay: Kernel['lay']; tone: Kernel['tone']; __heap_base: WebAssembly.Global };
     if (typeof its.tone !== 'function') return null;
     const ask = Math.ceil((its.__heap_base.value as number) / 16) * 16;
     const lights = ask + 144;
     const ink = lights + 1024;
-    const points = ink + Math.ceil((257 * NEARS * 4) / 16) * 16;
+    const levels = ink + Math.ceil((257 * NEARS * 4) / 16) * 16;
+    const shades = levels + STEP * DOUBLINGS * 8;
+    const bayer = shades + 128;
+    const points = bayer + 64;
+    new Uint16Array(memory.buffer, levels, LEVELS.length).set(LEVELS);
+    new Int32Array(memory.buffer, bayer, 16).set(BAYER);
     const moved: Points = { ...body, at: new Int16Array(memory.buffer, points, count * 3 * MOMENTS), thick: new Uint8Array(memory.buffer, points + at, count * MOMENTS), share: new Uint8Array(memory.buffer, points + at + count * MOMENTS, count), hot: new Uint8Array(memory.buffer, points + at + count * (MOMENTS + 1), count) };
     for (const k of ['at', 'thick', 'share', 'hot'] as const) moved[k].set(body[k]);
     const run = points + at + bytes + cells * 2;
-    return { lay: its.lay, tone: its.tone, ink, run, across: run + n * 4, to: run + n * 8, memory, body: moved, points, lights, ask, cells: [points + at + bytes, points + at + bytes + cells] };
+    return { lay: its.lay, tone: its.tone, ink, levels, shades, bayer, run, across: run + n * 4, to: run + n * 8, memory, body: moved, points, lights, ask, cells: [points + at + bytes, points + at + bytes + cells] };
   } catch {
     return null;
   }
@@ -227,11 +164,11 @@ function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number
   const thick = points + Math.ceil((count * 3 * MOMENTS * 2) / 16) * 16 + 16;
   const ints = new Int32Array(memory.buffer, ask, 11);
   ints.set([points + k * count * 6, points + (k + 1) * count * 6, thick + k * count, thick + (k + 1) * count, thick + MOMENTS * count, thick + (MOMENTS + 1) * count, kernel.lights, into.at, w, h, layer < 1.4 ? 1 : 0]);
-  new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0] - body.off[0], eye.at[1] - body.off[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - PAINT.back) / 2]);
+  new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0] - body.off[0], eye.at[1] - body.off[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - LAWS.back) / 2]);
   // (The dark: a radius of 0 is none.)
   const seen = dark === null ? null : darkSeen(dark, eye);
   new Float32Array(memory.buffer, ask + 92, 10).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull, EATS.glows]);
-  new Float32Array(memory.buffer, kernel.lights, 256).set(LIGHT);
+  lightAt(eye.per, new Float32Array(memory.buffer, kernel.lights, 256));
   // (In fours, and the few at the end by the page's own hand.)
   const fours = from + ((to - from) >> 2) * 4;
   kernel.lay(ask, from, fours);
@@ -239,9 +176,9 @@ function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number
 }
 
 /** The light of each cell run together over 5 squares each way. */
-let [run, across] = [new Float32Array(0), new Float32Array(0)];
-function about(a: Float32Array, w: number, h: number): Float32Array {
-  if (run.length !== w * h) [run, across] = [new Float32Array(w * h), new Float32Array(w * h)];
+let [run, across] = [new Uint32Array(0), new Uint32Array(0)];
+function about(a: Uint32Array, w: number, h: number): Uint32Array {
+  if (run.length !== w * h) [run, across] = [new Uint32Array(w * h), new Uint32Array(w * h)];
   for (let y = 0; y < h; y += 1) {
     const o = y * w;
     let sum = a[o * 4] + a[(o + 1) * 4];
@@ -258,48 +195,32 @@ function about(a: Float32Array, w: number, h: number): Float32Array {
     for (let x = 0; x < w; x += 1) {
       if (y + 2 < h) row[x] += across[o + 2 * w + x];
       if (y > 2) row[x] -= across[o - 3 * w + x];
-      run[o + x] = row[x] / 25;
+      run[o + x] = row[x];
     }
   }
   return run;
 }
 
-/** What was gathered as light and ink, on the ground. (Held against the kernel, as `layPlain` is.) */
-export function tonePlain(cells: Float32Array, to: Uint32Array, w: number, h: number, by: number, light: number, ground: readonly number[], lit = 1, left = 0.6): void {
-  const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
-  const inks = inksAt(lit, left);
+/** What was gathered as light and ink, on the ground; `many`: how many points there are for each one laid. (Held against the kernel, as `layPlain` is.) */
+export function tonePlain(cells: Uint32Array, to: Uint32Array, w: number, h: number, many: number, light: number, ground: readonly number[], lit = 1, left = 0.6): void {
+  const [inks, shades] = [inksAt(lit, left), shadesAt(light)];
   const round = about(cells, w, h);
-  const [r, g, b] = ground;
-  const bare = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+  const bare = (0xff000000 | (ground[2] << 16) | (ground[1] << 8) | ground[0]) >>> 0;
   for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
-    const l = cells[i * 4];
-    if (l <= 0) {
-      to[i] = bare;
-      continue;
-    }
-    const lg = log2(l * by + 0.02);
-    const t = clamp((lg - thin) / (top - thin));
-    const fine = clamp((lg - log2(round[i] * by + 0.02)) / 3.2);
-    const ts = t * Math.sqrt(t);
-    const part = Math.min(1, floor * clamp(t * 12) + 1.02 * ts * (1 + 0.1 * (t - 1)) + hairs * fine * (1 - t));
-    const scale = Math.round(clamp(cells[i * 4 + 3] / l) * (NEARS - 1)) * 257;
-    const ink = inks[scale + Math.round(256 * clamp(warm * clamp(cells[i * 4 + 1] / l / 240) + 0.9 * ts - cold * clamp((cells[i * 4 + 2] / l + 0.3) / 1.2)))];
-    const step = Math.min(1, Math.floor(part * tones + BAYER[((y & 3) << 2) | (x & 3)]) / tones) * light;
-    const [R, G, B] = [(ink & 255) * step, ((ink >>> 8) & 255) * step, ((ink >>> 16) & 255) * step];
-    const keep = 1 - Math.max(R, G, B) / 255;
-    to[i] = (0xff000000 | (Math.min(255, b * keep + B) << 16) | (Math.min(255, g * keep + G) << 8) | Math.min(255, r * keep + R)) >>> 0;
+    const units = cells[i * 4];
+    to[i] = units === 0 ? bare : inkOf(units, cells[i * 4 + 1], cells[i * 4 + 2], cells[i * 4 + 3], round[i], many, ((y & 3) << 2) | (x & 3), inks, shades, ground);
   }
 }
 /** How the kernel is asked for it: the order of `Tone` in lay.c. */
-function tone(p: Picture, count: number, per: number, light: number, ground: readonly number[], lit: number, left: number): void {
+function tone(p: Picture, count: number, light: number, ground: readonly number[], lit: number, left: number): void {
   const { front, kernel, w, h } = p;
-  const by = (count / Math.max(1, front.laid)) * (per / PAINT.per) ** 2;
-  if (kernel === null) return tonePlain(front.cells, p.web, w, h, by, light, ground, lit, left);
-  const { memory, ask, ink, run, across, to } = kernel;
-  const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
+  const many = count / Math.max(1, front.laid);
+  if (kernel === null) return tonePlain(front.cells, p.web, w, h, many, light, ground, lit, left);
+  const { memory, ask, ink, levels, shades, bayer, run, across, to } = kernel;
   new Uint32Array(memory.buffer, ink, 257 * NEARS).set(inksAt(lit, left));
-  new Int32Array(memory.buffer, ask, 7).set([front.at, ink, run, across, to, w, h]);
-  new Float32Array(memory.buffer, ask + 28, 12).set([by, thin, 1 / (top - thin), floor, hairs, warm, cold, tones, light, ...ground]);
+  new Uint32Array(memory.buffer, shades, LAWS.tones + 1).set(shadesAt(light));
+  new Int32Array(memory.buffer, ask, 17).set([front.at, ink, levels, shades, bayer, run, across, to, w, h, LAWS.tones, WARM.heat, WARM.cold, ...ground, STEP * DOUBLINGS - 1]);
+  new Float32Array(memory.buffer, ask + 68, 2).set([many, many * 0.04]);
   kernel.tone(ask);
 }
 
@@ -315,7 +236,7 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
     // (The points go over into the kernel's room, and are kept there alone.)
     const kernel = body === null ? null : kernelOf(body, cells);
     if (kernel !== null && body !== null) Object.assign(body, kernel.body);
-    const [front, other] = [0, 1].map((k): Gathered => (kernel === null ? gathered(body === null ? 0 : cells) : { cells: new Float32Array(kernel.memory.buffer, kernel.cells[k], cells * 4), laid: 0, at: kernel.cells[k] }));
+    const [front, other] = [0, 1].map((k): Gathered => (kernel === null ? gathered(body === null ? 0 : cells) : { cells: new Uint32Array(kernel.memory.buffer, kernel.cells[k], cells * 4), laid: 0, at: kernel.cells[k] }));
     Object.assign(p, { w, h, front, other, next: null, web: kernel === null ? new Uint32Array(cells) : new Uint32Array(kernel.memory.buffer, kernel.to, cells), toned: '', of: '', body, kernel, stood: 0 });
   }
   const of = `${eye.at.join()} ${eye.cosTurn} ${eye.cosTip} ${eye.sinTurn} ${eye.sinTip} ${eye.per} ${ask.layer} ${dark === null ? '' : dark.r.toFixed(4)}`;
@@ -344,7 +265,7 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
       }
     }
     const toned = `${of} ${light} ${lit} ${left} ${ground.join()} ${p.front.laid}`;
-    if (toned !== p.toned || still) tone(p, body.count, eye.per, light, ground, lit, left);
+    if (toned !== p.toned || still) tone(p, body.count, light, ground, lit, left);
     p.toned = toned;
     pixels.set(p.web);
   } else {
