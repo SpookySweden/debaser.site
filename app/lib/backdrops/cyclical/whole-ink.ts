@@ -95,6 +95,8 @@ export const LITS = 64;
 export const NEARS = 8;
 const GOLD = [255, 196, 84];
 const GOES = [168, 26, 30];
+const DULL = [92, 62, 54];
+const DUST = [188, 192, 214];
 /** The inks of an hour: `NEARS` scales of 257, each ink red | green << 8 | blue << 16. */
 export const inksAt = (lit: number, left: number): Uint32Array => {
   const soft = (from: number, to: number): number => {
@@ -115,8 +117,10 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
       if (near === 0) return Math.min(255, Math.round(own));
       // (As bright as it was, in the other ink: what is thin stays dim.)
       const bright = 0.25 + 0.75 * (i / 256);
-      const gold = own + (GOLD[c] * bright - own) * clamp(near * 2.2);
-      return Math.min(255, Math.round(gold + (GOES[c] * bright - gold) * clamp((near - 0.45) * 2.4)));
+      const gold = own + (GOLD[c] * bright - own) * clamp(near * 4.5);
+      const red = gold + (GOES[c] * bright - gold) * clamp((near - 0.3) * 4);
+      const dull = red + (DULL[c] - red) * clamp((near - 0.6) * 7);
+      return Math.min(255, Math.round(dull + (DUST[c] - dull) * clamp((near - 0.87) * 9)));
     };
     return of(0) | (of(1) << 8) | (of(2) << 16);
   });
