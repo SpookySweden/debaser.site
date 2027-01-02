@@ -102,9 +102,10 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   on), the QUEUES (`?queues`) to MY MUSIC's QUEUE, RADIO or PLAYLISTS tab, SEARCH (`?search=1` empty, `?search=<words>`)
   to `/m/search` (`?q=<words>`). Each is read by the desktop window's own reader, so the two can't drift; they are plain
   word reads, so the proxy runs them as they are and nothing is copied. Only the window's own values cross: every other
-  word on the address is dropped (`/forum?letter=abc&utm_source=x` to `/m/letters/abc`). A room not on yet
-  (`?watch=new`) and a private room's link (`?join=`) keep the whole address on the desktop page, even beside another
-  window word, so the room is never lost; VANITY (`?music=vanity`) is not on the phone either. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
+  word on the address is dropped (`/forum?letter=abc&utm_source=x` to `/m/letters/abc`). A room's own link
+  (`?join=<secret>`) goes to `/m/room/join` (`PhoneJoin.tsx`), which asks for the room and gives its place to `/m/room/<id>`.
+  A room not on yet (`?watch=new`) keeps the whole address on the desktop page. Both win over any other window word, so
+  the room is never lost; VANITY (`?music=vanity`) is not on the phone either. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
   **A link preview's fetcher is never forwarded:** WhatsApp's, Discord's, Slack's, Telegram's and Facebook's fetch a
   shared link first to draw its card; Next's `userAgent` reads them as bots (Slack's picture fetcher as no phone), so
   they get the desktop page with its title and picture. `Temp/check-phone-parity.cjs` asks with each one's user agent
@@ -326,7 +327,7 @@ router) and tests what it draws, including that every key carries its words for 
   in the same order. Each card: LIVE · MUSIC or STREAM · the host, the room's name, what is on, and JOIN. A private
   room shows its counts and no key, as on the desktop. Signed out it says so, with LOG IN; joining needs no account.
 - **The forward:** `/stream` and `/stream?tab=live` go to `/m/stream` on a phone. Every other tab (CANVASES, ABOUT) and
-  a window the phone lacks (`?watch=new`, a private room's `&join=`, `room`, VANITY) stays on the desktop page
+  a window the phone lacks (`?watch=new`, `room`, VANITY) stays on the desktop page
   (`PHONE_QUERY`, `PHONE_VALUES` in `forward.ts`; held by `Temp/check-phone-parity.cjs`); a window it has goes to its
   screen (WHO IS SENT TO /m, "A window opened from an address").
 - **A room** (`PhoneRoom.tsx`): JOIN opens `/m/room/<id>`, the room's own phone address. The desktop's own room is
@@ -674,7 +675,7 @@ A room on THE DISC, laid out for a phone (January 2027). **For whom is one line:
   thumb high (`.phone-desk`); a fold is kept, as on the desktop. Signed out it says so, with LOG IN. A desk asked for on
   a phone screen lands here: the bell's [ DESK ] (`openDesk`, PhoneWindowBridge) and a `?desk` link (phoneHref). Its
   rows land on phone screens: a reply on `/m/thread/<id>`, LIVE NOW's room on `/m/room/<id>` (phoneHref takes
-  `?watch=<id>` on any page since 11a; `?watch=new` and a private room's `&join=` keep the desktop page). The daily
+  `?watch=<id>` on any page since 11a; a room's own link `?join=` goes to `/m/room/join`; `?watch=new` keeps the desktop page). The daily
   AUTO POP-UP stays a desktop window's. A phone opening a shared `/forum?desk=1` from outside still gets the desktop
   page (the proxy forwards by path only; noted on R1201-18). Proof: `drive-phone-play` 1-7, `check-phone-href`.
 - **ARCADE** (11b, `/m/arcade`): the arcade window's own `GamesHub` (`PhoneArcade.tsx`), full width, its plates a thumb

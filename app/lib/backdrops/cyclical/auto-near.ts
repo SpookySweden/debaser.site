@@ -18,11 +18,11 @@ import { feed, JUMP_MS, newGovernor, reset, rungOf, type Governor } from './gove
 export const AUTO_DOTS = 'auto-dot';
 export const COMES = 4;
 export const autoDots = (readings: readonly { id: string }[], own: Values | null, kept = false): number => (own !== null && mayGrow(own) && (kept || readings.some((each) => each.id === AUTO_DOTS)) ? 1 : 0);
-/** Whether the dots may grow by themselves for who picked DETAIL HIGH too (asked of Luke, 2027-01-02; off until he says yes). */
-export const ON_HIGH = { on: false };
+/** Whether the dots may grow by themselves for who picked DETAIL HIGH too (Luke, 2027-01-02: yes): by AUTO's own rule, once, and never more than that: on HIGH no galaxy goes, however late a picture is. */
+export const ON_HIGH = { on: true };
 /** The reading's value when it is the whole map that asks (1: something near): that alone is remembered (`dots-kept.ts`). */
 export const MAP_DOTS = 2;
-/** Whether the dots may grow by themselves: DETAIL on AUTO and DOT SIZE as it comes. */
+/** Whether the dots may grow by themselves: DETAIL on AUTO or HIGH, and DOT SIZE as it comes. */
 export const mayGrow = (own: Values): boolean => own.cell === COMES && (own.detail === 'auto' || (ON_HIGH.on && own.detail === 'high'));
 
 export type NearPlace = 'galaxy' | 'heart' | 'star' | 'world' | 'ground';

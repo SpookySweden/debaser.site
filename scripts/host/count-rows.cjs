@@ -12,7 +12,7 @@ function cloud() {
 }
 function pc() {
   const pw = /^POSTGRES_PASSWORD=(.*)$/m.exec(readFileSync('G:/DEBASER-HOST/supabase/.env', 'utf8'))[1].trim();
-  const out = execFileSync('C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe', ['exec', '-e', `PGPASSWORD=${pw}`, 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-c', COUNT], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const out = execFileSync('C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe', ['exec', '-e', 'PGPASSWORD', 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-c', COUNT], { env: { ...process.env, PGPASSWORD: pw }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return JSON.parse(out);
 }
 function dumped() {

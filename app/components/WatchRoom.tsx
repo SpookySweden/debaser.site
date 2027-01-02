@@ -50,6 +50,7 @@ import {
   ROOM_BAR,
   ROOM_BAR_ASLEEP,
   ROOM_BAR_OVER,
+  ROOM_BAR_THIN,
   ROOM_BAR_PLACE,
   ROOM_PICTURE_KEYS,
   ROOM_COG,
@@ -2488,7 +2489,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     // only on it): then it stands under the picture, and never on it: two bars must not be stacked.
     <div
       ref={barRef}
-      className={`${ROOM_BAR} ${fullscreen && !ownBarOnPicture ? ROOM_BAR_OVER : ''} ${barAwake ? '' : ROOM_BAR_ASLEEP}`}
+      className={`${ROOM_BAR} ${fullscreen && !ownBarOnPicture ? ROOM_BAR_OVER : ''} ${barAwake ? '' : ROOM_BAR_ASLEEP} ${ownBarOnPicture && !barAwake ? ROOM_BAR_THIN : ''}`}
       data-watch-bar="shown"
       data-watch-bar-awake={fullscreen ? (barAwake ? 'awake' : 'asleep') : undefined}
     >
@@ -3913,7 +3914,7 @@ function OfficialEmbedStage({
 
   // What this player does and doesn't share is said once in the chat (`notInStepNote`), never over or under the picture (Luke, 2026-11-08).
   return (
-    <div className={`flex flex-col ${fit}`} style={shaped ? (stageStyle(WIDE) as CSSProperties) : undefined} data-backdrop-solid={shaped ? '' : undefined}>
+    <div className={`flex flex-col ${fit} ${shaped ? 'stage-guessed' : ''}`} style={shaped ? (stageStyle(WIDE) as CSSProperties) : undefined} data-backdrop-solid={shaped ? '' : undefined}>
       <iframe
         ref={frameRef}
         src={url}

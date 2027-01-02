@@ -11,7 +11,7 @@ working sessions' status notes.
 - **SERVER** (HP ProDesk 600 G4, Win 11 Pro, i5-8500 with 6 threads, 32 GB since 2026-12-04 (16 GB before), 192.168.0.154) hosts debaser.site since 2026-11-22 and runs every
   Claude session: repo `G:\debaser.site` (G: = `C:\DRIVES\G`), host `G:\DEBASER-HOST`, external drive `I:` (backups
   `I:\DEBASER\backups`, 04:00, 30 kept). Rebuilds from `main` every 5 hours and at once after `npm run deploy-status`
-  (2026-11-27). Whole setup and its traps: `SPEC-self-hosting.md`. Rebuilds run at above normal priority (Luke,
+  (2026-11-27), but switches at most every 30 minutes (updates in bundles, 2027-01-02). Whole setup and its traps: `SPEC-self-hosting.md`. Rebuilds run at above normal priority (Luke,
   2026-12-06, in the box: site rebuild priority "Above normal"): the updater raises itself to above normal (su1,
   self-update 0362343d, 19:28:18Z), and a site build's tree goes above normal through heavy-step hs20 (55b7c7be,
   19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
@@ -53,6 +53,7 @@ working sessions' status notes.
   - Access: open to everyone, no whitelist (Luke, 2026-12-05). Public addresses through playit.gg (no install; its
     runner starts with the server): Java `dismissed-bam.tun.ply.gg`, Bedrock `dismissed-reimburse.tun.ply.gg` port
     19132. Bedrock works once Luke's token step is done (Waiting on Luke).
+  - On the site: PROJECTS, BEDROCK HORIZONS (`/projects/bedrock-horizons`, 2 January 2027): both addresses, how to join, whether it answers now.
   - Luke's double-clicks: `C:\DEBASER-SETUP\MC-*.cmd`, explained in `MC-README.txt`.
   - The mod (steps C and D, 2026-12-05; mod repo `master` at `0b0b0d1`): the BedrockHorizons plugin and its Geyser
     extension are installed. The four regions around spawn (8 by 8 km in all) are baked into far-terrain packs. Bedrock players get their own far view
