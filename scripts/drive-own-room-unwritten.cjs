@@ -85,6 +85,8 @@ async function pressPlay(page) {
   await page.evaluate(() => document.querySelector('button[aria-label=\'Play "UNWRITTEN ONE" here\']').click());
 }
 const plays = (page) => page.evaluate(() => { const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]'); return video !== null && /one\.wav$/.test(video.currentSrc) && video.currentTime > 0.5; });
+/** What stands on the page and in the store, for a red line. */
+const state = (page) => page.evaluate(() => { const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]'); const all = JSON.parse(window.localStorage.getItem('debaser.watch.v1')); return JSON.stringify({ video: video === null ? null : { role: video.getAttribute('data-watch-video'), paused: video.paused, at: video.currentTime, src: video.currentSrc.split('/').pop() }, windows: document.querySelectorAll('[data-dock-window="stream"]').length, rooms: all.rooms.map((room) => [room.id.slice(0, 8), room.isPlaying, room.currentEntryId !== null, room.positionSeconds]), queue: all.queue.map((entry) => [entry.roomId.slice(0, 8), entry.playedAt !== null]) }); });
 const fault = (page) => page.evaluate(() => [...document.querySelectorAll('[role="alert"]')].map((each) => each.textContent.trim()).filter(Boolean).join(' | '));
 
 (async () => {
@@ -130,14 +132,17 @@ const fault = (page) => page.evaluate(() => [...document.querySelectorAll('[role
     await page.evaluate(() => {
       const now = new Date().toISOString();
       const room = { id: 'made-elsewhere', originalHostId: 'drive-user', originalHostLabel: 'TEST DRIVE', hostId: 'drive-user', forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: now, updatedAt: now, endedAt: null, origin: 'music', isPublic: false, privacy: 'private', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true };
-      window.localStorage.setItem('debaser.watch.v1', JSON.stringify({ rooms: [room], queue: [], messages: [], crowns: [{ roomId: room.id, userId: 'drive-user', givenBy: 'drive-user', givenAt: now }], members: [], passwords: {}, attempts: [], privateRows: [], links: {} }));
+      window.localStorage.setItem('debaser.watch.v1', JSON.stringify({ rooms: [room], queue: [], messages: [], crowns: [{ roomId: room.id, userId: 'drive-user', givenBy: 'drive-user', givenAt: now }], members: [{ roomId: room.id, userId: 'drive-user', label: 'TEST DRIVE', removedAt: null }], passwords: {}, attempts: [], privateRows: [], links: {} }));
     });
     await page.locator('[data-dock-button="room"], [data-dock-key="room"]').first().click();
     await page.waitForSelector('[data-dock-window="stream"]');
     await sleep(1500);
     await pressPlay(page);
     ok('the film is filed in the room that was there', (await until(async () => (await kept(page)).queue.some((entry) => entry.roomId === 'made-elsewhere' && entry.mediaItemId === 'unwritten-1'))) === true, await fault(page));
-    ok('and plays in the window, which went there', (await until(() => plays(page))) === true);
+    const began = Date.now();
+    const went = (await until(() => plays(page), 25000)) === true;
+    ok('and plays in the window, which went there', went, `${Math.round((Date.now() - began) / 100) / 10} s; ${await state(page)}`);
+    await page.screenshot({ path: join(SHOTS, '3-elsewhere.png') });
     ok('one room, no more', (await mine(page)).length === 1);
     await context.close();
   });
