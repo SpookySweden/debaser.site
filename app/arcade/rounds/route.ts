@@ -14,7 +14,7 @@ const SERVICE = `data-url="${attribute(process.env.NEXT_PUBLIC_SUPABASE_URL)}" d
  * game and misread it. By the commit in their addresses they always belong together (`play.js` hands it on to the game).
  */
 const VERSION = `?v=${attribute(process.env.DEBASER_BUILD_COMMIT).slice(0, 12) || 'local'}`;
-const MODULES = ['far.js', 'meet.js', 'look.js', 'effects.js', 'grade.js', 'art/arts.js'];
+const MODULES = ['far.js', 'meet.js', 'look.js', 'effects.js', 'grade.js', 'art/arts.js', 'sound.js', 'sounds.js'];
 const IMPORTS = JSON.stringify({ imports: Object.fromEntries(MODULES.map((name) => [`/rounds/${name}`, `/rounds/${name}${VERSION}`])) });
 
 const PAGE = `<!doctype html>
@@ -33,7 +33,7 @@ const PAGE = `<!doctype html>
 <canvas id="game" aria-label="ROUNDS, the game"></canvas>
 <div id="score"></div>
 <div id="hand" role="group" aria-label="Choose a card" hidden></div>
-<p id="help"><span><b>A D</b> run</span> <span><b>SPACE</b> jump, hold for higher</span> <span><b>LEFT MOUSE</b> shoot</span> <span><b>RIGHT MOUSE</b> block</span> <span><b>1 2</b> players, the second on a gamepad</span> <span><b>C</b> take a card, alone</span> <span><b>N</b> next map</span> <span><b>R</b> start again</span> <span><b>H</b> this line</span></p>
+<p id="help"><span><b>A D</b> run</span> <span><b>SPACE</b> jump, hold for higher</span> <span><b>LEFT MOUSE</b> shoot</span> <span><b>RIGHT MOUSE</b> block</span> <span><b>1 2</b> players, the second on a gamepad</span> <span><b>C</b> take a card, alone</span> <span><b>N</b> next map</span> <span><b>R</b> start again</span> <span><b>M</b> sound</span> <span><b>H</b> this line</span></p>
 <div id="menu">
 <button id="alone" type="button">ALONE</button>
 <button id="full" type="button">FULL GAME, 2 PLAYERS HERE</button>
