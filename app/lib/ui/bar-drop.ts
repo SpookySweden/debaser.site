@@ -69,3 +69,8 @@ export const CANNOT: Record<BarKind, string> = {
   music: 'THE PERSONAL BAR CANNOT PLAY THIS. IT GOES ON THE ROOM BAR, OR USE ITS OWN PLAY KEY.',
   stream: 'THE ROOM BAR TAKES WHAT YOUR ROOM CAN PLAY. THIS ONE OPENS AT ITS SOURCE, OR USE ITS OWN PLAY KEY.',
 };
+
+/** A card is being carried to the foot, or its prompt is open: the missing bar's space stands beside the one that is there. */
+export function cardIsCarried(): boolean {
+  return drag !== null || prompt !== null;
+}

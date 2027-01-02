@@ -20,6 +20,7 @@ import { arrive, compareIn, emptyLive, freeze, heldBack, lanesToAsk, release, ty
 import { MAX_PULLS, MORE_ROWS, orderFor, readingAware, readSource, requestFor, sourceLabel, sourcesFor, swapsOnly, type Filters, type Shown, type Source } from './media-request';
 import { recommendOrder, subscribedFirst } from './recommend';
 import type { ExtraHosts } from './row-addresses';
+import { withProblems } from './problem-lines';
 import { isShort } from './shorts';
 import { PLATFORM_LABELS, type WebItem } from './types';
 import { boxFromAddress, isReadingSource, matchesFilters, parseWebSearch, searchAddress, sortOf } from './web-filters';
@@ -166,7 +167,7 @@ export function useMediaSearch(address: { get(name: string): string | null; getA
         else next[source] = page.nextCursor;
         return next;
       });
-      if (page.problems && page.problems.length > 0) setProblems((current) => [...current, ...(page.problems ?? [])]);
+      if (page.problems && page.problems.length > 0) setProblems((current) => withProblems(current, page.problems ?? []));
       if (page.link !== undefined) setLinkOutcome(page.link);
       if (end) setAnnouncement(`${items.length} MORE FROM ${sourceLabel(source)}.`);
     },
@@ -182,7 +183,7 @@ export function useMediaSearch(address: { get(name: string): string | null; getA
         .catch((failure: unknown) => {
           if (asked !== generation.current) return;
           if (source === 'stream' || what.kind === 'link') setFailed(true);
-          else setProblems((current) => [...current, { platform: source, label: PLATFORM_LABELS[source], problem: 'COULD NOT READ' }]);
+          else setProblems((current) => withProblems(current, [{ platform: source, label: PLATFORM_LABELS[source], problem: 'COULD NOT READ' }]));
           if (failure instanceof EverywhereError) setRefusal(failure.message.toUpperCase());
           settle(asked, source, what, null, end);
         });

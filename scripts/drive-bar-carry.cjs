@@ -399,6 +399,8 @@ async function carryDisplay(page, from, toSelector) {
     await waitFor(async () => { wiggle += 1; await page.mouse.move(at.x + 160 + (wiggle % 2), at.y + 96); return page.evaluate(() => (document.querySelector('[data-bars-space]')?.getBoundingClientRect().width ?? 0) > 400); }, 80);
     const space = await page.evaluate(() => { const s = document.querySelector('[data-bars-space]'); return s === null ? null : { name: s.getAttribute('data-bars-space'), drop: s.getAttribute('data-bar-drop'), text: s.textContent.replace(/\s+/g, ' ').trim(), w: Math.round(s.getBoundingClientRect().width) }; });
     check(space !== null && space.name === 'room' && space.drop === 'stream' && /ROOM/.test(space.text) && space.w > 400, "the room's space opens beside the personal bar, named, wide enough to take a drop", JSON.stringify(space));
+    const display = await page.evaluate(() => Math.round(document.querySelector('[data-bar-slot="personal"] [data-bar-led]')?.getBoundingClientRect().width ?? 0));
+    check(display >= 240, 'and the personal bar beside it keeps a display that can be read', `${display} px`);
     await shot(page, 'carry-1-space-opens.png');
     const target = await page.$eval('[data-bars-space]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
     await page.mouse.move(target.x, target.y, { steps: 6 });
