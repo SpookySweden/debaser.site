@@ -208,8 +208,8 @@ const FAINT = 0.04;
 const lucky = new Float32Array(256);
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
-/** GALAXY ARMS: so many times as bright the march is laid as it is worked out. */
-export const MARCH = { lift: 1 };
+/** GALAXY ARMS: so many times as bright the march is laid as it is worked out: low in the disc it had a third of the light of the flat disc it stands for (tried: 1, 1.5, 1.7 and 2). */
+export const MARCH = { lift: 1.7 };
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
 const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2, /** ...and with GALAXY ARMS, where suns carry the light: opened wide, an old galaxy's last gas was a grey sheet. */ suns: 1.5 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */

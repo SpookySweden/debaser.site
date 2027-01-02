@@ -40,10 +40,10 @@ import type { Camera } from './universe';
 export const HANDS = { flat: [7, 12], near: [0.2, 1], ball: [0.3, 1.4] } as const;
 /** How long the gas takes to arrive (seconds), and how long each place of it. */
 /**
- * GALAXY ARMS: the flat disc gives way to the march by how far off what one goes to is (the galaxy's radii), over some five rolls, and by nothing else, so that out is in. Low in the disc the march, which looks through
+ * GALAXY ARMS: the flat disc gives way to the march by how far off what one goes to is (the galaxy's radii), over some seven rolls, and by nothing else, so that out is in. Low in the disc the march, which looks through
  * the dust, has a third of the light the flat sheet has: given over in one roll, two thirds of the light went with it.
  */
-export const GIVES = { from: 0.62, to: 0.23 };
+export const GIVES = { from: 0.58, to: 0.12 };
 export const ARRIVES = { all: 2, each: 1.4 };
 /** A slant is reckoned with in steps of this share, a new dress for each; and the flattest. */
 const SLANT_STEP = 1.02;
