@@ -9,6 +9,9 @@
  * - THE RING off its edge is the thin hot gas over such a skin: whole and broad round a young one, open at the poles of a quiet one, none round a hot one.
  * - A HEAVY SUN has a smooth skin, and its face comes of its spin and its ringing: it turns fast, so it is flattened, bright at its poles and dimmer at its waist, and slow waves go round it. One in
  *   ten has kept a field from its birth, which holds its metals in great still patches. One in five of the quickest has thrown a ring of gas off its waist.
+ * - ONE SYSTEM IN FIFTY was born of gas that had been a black hole of the universe before, and keeps its colours: any of the wheel, and a second beside it, in bands or in countries that never mixed.
+ *   (They gather where those holes came apart: `mix.ts`, `../cyclical/darkmatter.ts`. That gas can keep a colour so is OMEGA's own law, not physics.)
+ * - A CLOSE PARTNER draws a sun out to a point toward it, as far as it fills the room its own pull holds (Roche).
  * - AN EMBER is smooth, hard and tiny; round some lies a thin ring of what was its worlds, ground to dust.
  * - ITS RIM IS DARKER: there we look slantwise into its upper, cooler gas.
  *
@@ -16,7 +19,7 @@
  * between two of them; so how quick a computer is changes nothing. Its axis stands in space: go round the sun and its face goes round.
  */
 import { mix, pixel } from '../engine';
-import { bloomHalo, deepOf } from './bloom';
+import { bloomHalo, deepOf, hueTurned } from './bloom';
 import { atWay, lot, wayOf } from './giant';
 import { noise } from './nebula/volume';
 
@@ -54,6 +57,8 @@ export type Face = {
   readonly thrown: boolean;
   /** An ember. */
   readonly ember: boolean;
+  /** One born of what was a black hole of the universe before (`mix.ts`): how its two colours lie, in bands or in countries; 0: none of it. */
+  readonly strange: 0 | 1 | 2;
 };
 
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
@@ -65,7 +70,7 @@ const TAU = Math.PI * 2;
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
 
 /** A sun of this weight (ours: 1), that has shone so long (`old`, 0 to 1, as `sun-now.ts` has it). */
-export function faceOf(seed: number, weight: number, old: number, ember = false): Face {
+export function faceOf(seed: number, weight: number, old: number, ember = false, strange = false): Face {
   const own = (n: number): number => lot(seed, n, 900);
   const gas = ember ? 0 : 1 - smooth(1.25, 1.6, weight);
   const small = 1 - smooth(0.3, 0.45, weight);
@@ -78,9 +83,10 @@ export function faceOf(seed: number, weight: number, old: number, ember = false)
   const hot = ember ? 0 : 1 - gas;
   const quick = hot * (0.35 + 0.65 * own(3));
   const patches = hot > 0.5 && weight < 9 && own(4) < 0.14;
+  const two = !strange || ember ? 0 : own(10) < 0.5 ? 1 : 2;
   return {
     seed,
-    cell: gas <= 0.02 ? 0 : 0.125 * scale * (0.9 + 0.2 * own(5)),
+    cell: gas <= 0.02 || two === 1 ? 0 : 0.125 * scale * (0.9 + 0.2 * own(5)),
     lasts: 7 + 5 * scale,
     active,
     large: (0.075 + 0.075 * active) * (1 + 0.7 * small),
@@ -94,6 +100,7 @@ export function faceOf(seed: number, weight: number, old: number, ember = false)
     patches,
     thrown: ember ? own(9) < 0.4 : hot > 0.5 && weight > 2.6 && weight < 18 && own(3) > 0.72 && !patches,
     ember,
+    strange: two,
   };
 }
 
@@ -136,7 +143,8 @@ export function pairsOf(face: Face, clock: number): Pair[] {
 
 /* ------------------------------------------------------------------ its skin: at each place, how many steps lighter or darker than its own colour */
 const way = new Float32Array(3);
-const PATCHES = 9;
+const PATCHES = 14;
+const shares = new Float32Array(PATCHES);
 function rowOf(face: Face, clock: number, pairs: readonly Pair[], side: number, row: number, into: Float32Array): void {
   const { seed, cell, lasts } = face;
   const beat = clock / lasts;
@@ -183,19 +191,25 @@ function rowOf(face: Face, clock: number, pairs: readonly Pair[], side: number, 
     }
     if (face.patches) {
       let best = -9;
-      let tone = 0;
       for (let n = 0; n < PATCHES; n += 1) {
         const zz = 1 - (2 * (n + 0.5)) / PATCHES;
         const a = n * 2.39996 + TAU * lot(seed, 3, 63);
         const r = Math.sqrt(1 - zz * zz);
-        const d = x * r * Math.cos(a) + y * zz + z * r * Math.sin(a) + 0.3 * lot(seed, n, 64) + 0.09 * (noise(x * 3 + ox, y * 3 + clock * 0.01, z * 3) - 0.5);
-        if (d > best) {
-          best = d;
-          tone = ((n * 2) % 5) - 2;
-        }
+        const d = x * r * Math.cos(a) + y * zz + z * r * Math.sin(a) + 0.22 * lot(seed, n, 64) + 0.2 * (noise(x * 2.6 + ox + n * 7, y * 2.6 + clock * 0.01, z * 2.6) - 0.5);
+        shares[n] = d;
+        if (d > best) best = d;
       }
-      v += tone * 1.9;
+      // (Gas has no cut edge: from one patch to the next is a slope, a few steps wide.)
+      let [sum, all] = [0, 0];
+      for (let n = 0; n < PATCHES; n += 1) {
+        const near = shares[n] - best + 0.16;
+        if (near <= 0) continue;
+        sum += near * near * (((n * 2) % 5) - 2);
+        all += near * near;
+      }
+      v += (2.1 * sum) / all;
     }
+    if (face.strange === 1) v += 2.7 * Math.sin(y * 11 + 1.1 * Math.sin(2.1 * x + ox) + 0.7 * Math.sin(3.3 * z + oy + clock * 0.03)) + 1.6 * (noise(x * 2 + ox, y * 2, z * 2 + clock * 0.02) - 0.5);
     for (const p of pairs) {
       const da = Math.hypot(x - p.a[0], y - p.a[1], z - p.a[2]);
       const db = Math.hypot(x - p.b[0], y - p.b[1], z - p.b[2]);
@@ -345,11 +359,21 @@ export function ownColour(seen: number, heat: number, byHeat: boolean, grown: nu
 }
 /** How far its face has come up at this size, 0 to 1. */
 export const grownAt = (r: number, from: number): number => smooth(from * 0.6, from * 2.4, r);
-/** Its tones, all of one hue: from the dark of a spot through its own to the white of its hottest gas. */
+/** Its tones, all of one hue: from the dark of a spot (which still shines: under a world's sky nothing may look through it) through its own to the white of its hottest gas. */
 export function faceInks(own: number, ground: number): Uint32Array {
   const deep = deepOf(own);
   const pale = mix(own, pixel(255, 253, 244), 0.86);
-  return Uint32Array.from({ length: TONES }, (_, n) => (n <= OWN ? mix(mix(ground, deep, 0.5), mix(deep, own, (n / OWN) ** 1.15), 0.12 + 0.88 * (n / OWN) ** 0.7) : mix(own, pale, ((n - OWN) / (TONES - 1 - OWN)) ** 1.15)));
+  return Uint32Array.from({ length: TONES }, (_, n) => (n <= OWN ? mix(mix(ground, deep, 0.5), mix(deep, own, (n / OWN) ** 1.15), 0.3 + 0.7 * (n / OWN) ** 0.7) : mix(own, pale, ((n - OWN) / (TONES - 1 - OWN)) ** 1.15)));
+}
+
+/** The same in its second colour, for one of the strange ones: a neighbour on the wheel. */
+export const secondInks = (face: Face, own: number, ground: number): Uint32Array | null => (face.strange === 0 ? null : faceInks(hueTurned(own, (lot(face.seed, 11, 900) < 0.5 ? -1 : 1) * (28 + 34 * lot(face.seed, 12, 900))), ground));
+
+/** How far a sun of `mass` and `radius` is drawn out toward a partner of `other`, `apart` from it: 0 while it stands well inside the room its own pull holds (Eggleton 1983), 1 where it fills it. */
+export function pulledBy(mass: number, radius: number, other: number, apart: number): number {
+  const q = Math.cbrt(mass / other);
+  const room = (apart * 0.49 * q * q) / (0.6 * q * q + Math.log(1 + q));
+  return smooth(0.45, 1, radius / room);
 }
 
 /* ------------------------------------------------------------------ drawing it */
@@ -385,8 +409,9 @@ export function frameOf(face: Face, axis: readonly [number, number, number], way
  * Draws one: `r` its radius on the picture (cells), `from` the radius its face begins to show at, `bright` how much of its light it shows; `axis` what it turns round, in space; `toward`, `drawn`: where a near partner is
  * on the picture (radians), and how far it draws the gas out to it (0 to 1).
  */
-export function drawFace(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, from: number, face: Face, inks: Uint32Array, clock: number, bright: number, axis: readonly [number, number, number], ways: Ways, toward = 0, drawn = 0, still = false): void {
+export function drawFace(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, from: number, face: Face, inks: Uint32Array, clock: number, bright: number, axis: readonly [number, number, number], ways: Ways, toward = 0, drawn = 0, still = false, second: Uint32Array | null = null): void {
   const { side } = FACE;
+  const [o1, o2, flow] = [(face.seed % 71) * 0.4, (face.seed % 53) * 0.7, clock * 0.02];
   const now = skinOf(face, clock, still);
   const f = frameOf(face, axis, ways, clock);
   const grown = grownAt(r, from);
@@ -426,16 +451,18 @@ export function drawFace(pixels: Uint32Array, w: number, h: number, cx: number, 
       const m2 = 1 - vx * vx - vy * vy;
       if (m2 <= 0) continue;
       const mu = Math.sqrt(m2);
-      const v = atWay(now, side, f[0] * vx + f[1] * vy + f[2] * mu, f[3] * vx + f[4] * vy + f[5] * mu, f[6] * vx + f[7] * vy + f[8] * mu);
+      const [bx, by, bz] = [f[0] * vx + f[1] * vy + f[2] * mu, f[3] * vx + f[4] * vy + f[5] * mu, f[6] * vx + f[7] * vy + f[8] * mu];
+      const v = atWay(now, side, bx, by, bz);
       const tone = light[(mu * 63.99) | 0] + v * shows * (0.45 + 0.55 * Math.min(1, mu * 2.2)) - dim;
       const low = Math.floor(tone);
       // (Flat steps, and only the narrowest dithered seam between two.)
       const n = tone - low > 0.44 + 0.12 * BAYER[line + (x & 3)] ? low + 1 : low;
-      pixels[y * w + x] = inks[n < 0 ? 0 : n >= TONES ? TONES - 1 : n];
+      const other = second !== null && (face.strange === 1 ? Math.sin(by * 5.5 + 0.9 * Math.sin(2.1 * bx + o1) + flow) : Math.sin(2.3 * bx + 1.5 * Math.sin(2 * by + o1 + flow) + o2) + 0.6 * Math.sin(3.1 * bz + 1.2 * by - flow)) > 0.42;
+      pixels[y * w + x] = (other ? second : inks)[n < 0 ? 0 : n >= TONES ? TONES - 1 : n];
     }
   }
   if (r >= 16 && face.active > 0) loops(pixels, w, h, cx, cy, r, face, f, inks, clock);
-  if (grown > 0.25) ring(pixels, w, h, cx, cy, r, face, f, inks, grown);
+  if (grown > 0.25) ring(pixels, w, h, cx, cy, r, face, f, inks, grown, tx, ty, drawn);
 }
 
 /** The loops: from one of a pair to the other, standing off its ball; on its face only their light tops, at the rim the whole of them against the dark. */
@@ -472,13 +499,13 @@ function loops(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
 }
 
 /** The ring off its edge: the thin hot gas over a boiling skin, open at the poles of a quiet sun; round a quick hot one, what it threw off its waist. */
-function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, face: Face, f: Float64Array, inks: Uint32Array, grown: number): void {
+function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, face: Face, f: Float64Array, inks: Uint32Array, grown: number, tx: number, ty: number, drawn: number): void {
   if (face.cell > 0) {
     const out = r * (1 + 0.1 * grown + 0.02 * lot(face.seed, 4, 90));
     const wide = Math.max(1, r * (0.012 + 0.05 * face.active ** 2));
     const [px, py] = [f[3], f[4]];
     const open = smooth(0.5, 0.12, face.active) * 0.5;
-    const far = out + wide;
+    const reach = out + wide, far = reach * (1 + 0.45 * drawn);
     const ink = inks[11 + Math.round(2 * face.active)];
     for (let y = Math.max(0, Math.floor(cy - far)); y <= Math.min(h - 1, Math.ceil(cy + far)); y += 1) {
       const dy = y + 0.5 - cy;
@@ -490,8 +517,10 @@ function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number,
           x = Math.max(x, Math.min(w, Math.floor(cx + hollow - 1.5)));
           continue;
         }
-        const d = Math.hypot(dx, dy);
-        if (d < out || d >= far) continue;
+        // (Drawn out with its sun.)
+        const at = drawn > 0 ? Math.max(0, dx * tx + dy * ty) : 0;
+        const d = at > 0 ? Math.hypot(dx, dy) / (1 + 0.45 * drawn * (at / Math.hypot(dx, dy)) ** 6) : Math.hypot(dx, dy);
+        if (d < out || d >= reach) continue;
         if (open > 0 && Math.abs(dx * px + dy * py) > d * (1 - open)) continue;
         pixels[y * w + x] = ink;
       }

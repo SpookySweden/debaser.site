@@ -25,7 +25,8 @@ import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, proje
 import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
 import { cradleOf, drawEnds, drawFaced, drawShining, drawSwollen, sparksTo, strongOf } from './draw-ends';
-import { grownAt } from './sun-face';
+import { grownAt, pulledBy } from './sun-face';
+import { wildAt } from './mix';
 import { SUN_FACE } from './sun-face-switch';
 import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { AGE_COOL } from './new-stars';
@@ -261,6 +262,18 @@ function towardPartner(state: StarState, k: number, camera: Camera): number {
   const { x, y, z } = PARTNER;
   return Math.atan2(-(x * camera.ux + y * camera.uy + z * camera.uz), x * camera.rx + y * camera.ry + z * camera.rz);
 }
+/** SUNS UP CLOSE: how sun `k` (`mate` null; or a partner of its: true, the near one) is drawn out now: which way on the picture, and how far, the less the more that way lies along our line of sight. */
+const PULL = { toward: 0, drawn: 0 };
+function pullOn(state: StarState, k: number, mate: boolean | null, camera: Camera): { readonly toward: number; readonly drawn: number } {
+  PULL.drawn = 0;
+  const system = state.systems[k], close = companionsOf(system)?.find((c) => c.role === 'close');
+  if (close === undefined || close.shows !== undefined || mate === false) return PULL;
+  const way = towardPartner(state, k, camera), { x, y, z } = PARTNER;
+  const apart = Math.hypot(x, y, z) || 1, across = Math.hypot(x * camera.rx + y * camera.ry + z * camera.rz, x * camera.ux + y * camera.uy + z * camera.uz) / apart;
+  PULL.toward = mate === true ? way + Math.PI : way;
+  PULL.drawn = across * (mate === true ? pulledBy(close.mass, close.radius, system.mass, apart) : pulledBy(system.mass, system.radius, close.mass, apart));
+  return PULL;
+}
 /** What it is like inside a storm in the picture being drawn (`inside.ts`): null where none was looked through. */
 const feltNow: { is: Felt | null; of: StarState | null; at: number } = { is: null, of: null, at: NaN };
 /** ...and only of this sky's picture now: seen as WEIGHT (`../seeing/weigh.ts`) nothing is drawn, and what was last felt is no longer so. */
@@ -394,8 +407,8 @@ export function drawBodies(f: AddBodies) {
           if (lived === null) return;
           // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
           const k = s.which[n];
-          const seen = (heat: number): number => sunColour(heat / cool, 0, k);
-          const colour = SUN_FACE.on ? strongOf(seen, grownAt(r, CLOSE.sun)) : seen;
+          const seen = (heat: number): number => sunColour(heat / cool, SUN_FACE.on ? (state.systems[k].heat * 7.3) % 1 : 0, k);
+          const colour = SUN_FACE.on ? strongOf(seen, grownAt(r, CLOSE.sun), wildAt(state, state.systems[k])) : seen;
           drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), colour, f.farGround, still, towardPartner(state, k, camera), camera, swells);
           // (Its light begins well inside its rim, so that it shows wherever that thin gas has come apart.)
           if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, SUN_FACE.on ? 5 : 0, 2.1, colour(heatNow(lived, state.systems[k].heat, AGE_COOL)), 0, 0, 0, 1, 0);
@@ -413,7 +426,8 @@ export function drawBodies(f: AddBodies) {
         if (shining !== null && state.features.omega && r >= 2.5) {
           const share = mate < 0 ? 0 : burning.mass / state.systems[mate].mass;
           const heat = heatSeen(state, mate < 0 ? s.which[n] : mate, burning.heat, share) * cool;
-          if (SUN_FACE.on) drawFaced(state, pixels, w, h, s.which[n], mate < 0 ? s.which[n] : mate, shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, (burning.heat * 7.3) % 1, mate < 0 ? s.which[n] : mate), f.farGround, still, camera, glow);
+          const pull = SUN_FACE.on ? pullOn(state, mate < 0 ? s.which[n] : mate, mate < 0 ? null : companionsOf(state.systems[mate])?.[(-s.which[n] - 1) & 3]?.role === 'close', camera) : PULL;
+          if (SUN_FACE.on) drawFaced(state, pixels, w, h, s.which[n], mate < 0 ? s.which[n] : mate, shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, (burning.heat * 7.3) % 1, mate < 0 ? s.which[n] : mate), f.farGround, still, camera, glow, pull.toward, pull.drawn);
           else drawShining(state, pixels, w, h, s.which[n], shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, 0, mate < 0 ? s.which[n] : mate), f.farGround, still);
           if (glow > 0 && !SUN_FACE.on) bloomHalo(s.which[n], s.sx[n], s.sy[n], r, r * 2.5, 0.56 * Math.min(1, glow * 1.8) * shining.light, 0, 1.7, sunColour(heat / cool, 0, mate < 0 ? s.which[n] : mate), 0, 0, 0, 1, 0);
         } else if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);

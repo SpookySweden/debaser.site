@@ -8,7 +8,9 @@ import { ZOOM_LN } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
 import { TRUE_MAP } from './true-map';
 import { LOOK_BACK } from '../look-back-key';
+import { wildOneIn } from '../starfieldplus/mix';
 import { PACE, YEARS_POWER } from '../starfieldplus/shared-pace';
+import { SUN_FACE } from '../starfieldplus/sun-face-switch';
 import { POINT_B_LY, widthFigure } from './width-words';
 
 export type RealColumn = { title: string; lines: string[] };
@@ -33,6 +35,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
         `AGES IT IS ANCHORED TO: ${anchoredAges().map(([, years]) => ageWords(years + years * Number.EPSILON)).join(', ')}`,
         `AFTER THE FIRST SUNS, TIME RUNS AT ${ageWords(YEARS_PER_CYCLE)} A CYCLE`,
         ...(TRUE_MAP.here ? ['TRUE MAP: HOW FAST THE BLACK HOLES EAT, HELD BACK TO THE MAP BEFORE IT. LEFT ALONE THEY WOULD TAKE SOME SIX TIMES AS MANY GALAXIES BY HALF WAY'] : []),
+        ...(SUN_FACE.on ? [`OUR OWN LAW: ONE SYSTEM IN ${wildOneIn()} KEEPS THE COLOURS OF A BLACK HOLE OF THE UNIVERSE BEFORE`] : []),
         ...(PACE.on ? ['HOW SLOW IT RUNS WHILE SOMEBODY IS AT WORK', `GUESSED: YEARS SLOW MORE THAN DAYS, TO THE POWER ${YEARS_POWER}, SO THAT BOTH CAN BE SEEN`] : []),
       ],
     },
@@ -45,6 +48,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
         'THE RINGS OF BENT LIGHT',
         'THE COLOURS',
         ...(TRUE_MAP.here ? ['TRUE MAP: EACH SINGLE SPECK, LAID ALONG THE THREADS'] : []),
+        ...(SUN_FACE.on ? ['SUNS UP CLOSE: WHERE THEIR RING STANDS IS OURS (THE THIN HOT GAS IS REAL, IT HAS NO SUCH EDGE); THEIR CELLS ARE DRAWN LARGER, AND THEY TURN QUICKER, THAN TRUE'] : []),
         ...(LOOK_BACK.on ? ['THE FAINTEST GALAXIES: BRIGHTER THAN AN EYE WOULD SEE THEM, EACH WITH A LIFE LENT BY ONE ON THE MAP'] : []),
         `HOW FAST THE OPENING RUNS: FIRST SUNS ${minuteOf(firstSuns[0], minutes)}`,
       ],

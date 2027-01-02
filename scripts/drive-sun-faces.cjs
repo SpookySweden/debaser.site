@@ -48,7 +48,7 @@ const shift = (by) => { if (self.__late) return; self.__late = true; const real 
     const by = moment - Date.now(), context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
     await context.addInitScript(shift, by);
     await context.addInitScript((m) => { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, detail: 'high', colours: 'true', minutes: m })); localStorage.setItem('debaser.site.theme.v3', 'signal'); }, MINUTES);
-    await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;if (typeof document === 'undefined') { (${shift})(${by}); }\n${await answer.text()}` }); });
+    await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { let answer = null; for (let n = 0; answer === null; n += 1) { try { answer = await route.fetch(); } catch (error) { if (n > 4) throw error; await sleep(300); } } await route.fulfill({ response: answer, body: `;if (typeof document === 'undefined') { (${shift})(${by}); }\n${await answer.text()}` }); });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`${search}: ${error}`));
@@ -95,7 +95,7 @@ const shift = (by) => { if (self.__late) return; self.__late = true; const real 
     console.log(`    ${name}: ${said}; lit ${one.lit.toFixed(2)}, colour ${one.colour.toFixed(2)}, moved ${moved.toFixed(2)}`);
     return { ...one, moved, said };
   };
-  const [faces, none] = await Promise.all([visit('?faces=1', 'with'), visit('', 'without')]);
+  const faces = await visit('?faces=1', 'with'), none = await visit('', 'without');
   say(faces.lit > 0.9 && none.lit > 0.9, `1 both come to a sun that fills the middle (${faces.lit.toFixed(2)}, ${none.lit.toFixed(2)})`);
   say(faces.colour > 0.68 && faces.colour > none.colour + 0.12, `2 with the address one strong colour (${faces.colour.toFixed(2)}), without it today's pale one (${none.colour.toFixed(2)})`);
   say(faces.moved > 0.1, `3 its face moves (${faces.moved.toFixed(2)} of it another after two seconds)`);

@@ -5,6 +5,7 @@
  *   3. it moves: seconds on its cells are others, and the sun has turned;
  *   4. each thing has its cause: a small sun's cells are smaller than ours; spots, loops and ring only where gas boils, the more the younger; a heavy sun has none, is flattened, and is never a plain
  *      plate; no two suns are alike;
+ *      a close partner draws a sun to a point, the nearer the more, and never one well inside its room; one of the strange ones has two colours, and only such a one;
  *   5. it grows out of the disc without a swap: where its face only begins to show, it is a plain disc of its colour from afar;
  *   6. its rim is darker than its middle, and it is one strong colour: a light sun red, ours golden, a heavy one blue.
  * Plants (FACE_PLANT=name, or --plants): each must fail at the claim named.   node Temp/check-sun-faces.cjs [--plants]
@@ -21,6 +22,8 @@ const PLANTS = {
   'one-size-of-cell': ['4', FILE, '0.125 * scale * (0.9', '0.125 * (0.9'],
   'old-as-young': ['4', FILE, '(1 - 0.82 * aged)', '1'],
   'heavy-plates': ['4', FILE, 'if (face.waves > 0) {', 'if (face.waves > 9) {', 'if (face.patches) {', 'if (face.ember && face.patches) {'],
+  'never-drawn-out': ['4', FILE, 'const at = vx * tx + vy * ty;', 'const at = 0 * ty;'],
+  'one-colour-strangers': ['4', FILE, '(other ? second : inks)', '(other ? inks : inks)'],
   'there-at-a-stroke': ['5', FILE, 'const shows = grown *', 'const shows = (grown, 1) *'],
   'a-flat-plate': ['6', FILE, 'const light = face.cell > 0 ? LIT : LIT_HOT;', 'const light = LIT.map(() => 9);'],
   'pale-suns': ['6', FILE, 'byHeat ? mix(seen, glowing(heat), grown)', 'byHeat ? seen'],
@@ -97,6 +100,14 @@ if (on('4')) {
   const lit = many(7, 0.1).slice(0, 12).map((f) => { forget(); return new Set(draw(f, 200, { still: true })).size - 1; });
   ok(Math.min(...lit) >= 7, `4: a heavy sun is never a plain plate (${Math.min(...lit)} tones at least)`);
   ok(many(7, 0.1).some((f) => f.flat > 0.8) && many(7, 0.1).some((f) => f.thrown) && many(7, 0.1).some((f) => f.patches) && !many(1, 0).some((f) => f.flat > 0 || f.thrown || f.patches), '4: and what flattens, rings or patches it is its own, never ours');
+  ok(F.pulledBy(1, 1, 0.8, 30) === 0 && F.pulledBy(1, 1, 0.8, 2.4) > 0.9 && F.pulledBy(1, 1, 0.8, 3.4) < F.pulledBy(1, 1, 0.8, 2.9), '4: a partner pulls as far as the sun fills its room');
+  const out = new Uint32Array(W * W);
+  forget();
+  F.drawFace(out, W, W, W / 2, W / 2, R, 8, ours, greys, 90, 1, [0.1, 1, 0.1], ways, 0, 0.9, true);
+  const edge = (px, sx) => { let n = 0; while (n < W / 2 - 1 && px[(W / 2) * W + W / 2 + sx * n] !== 0) n += 1; return n; };
+  ok(edge(out, 1) > 1.25 * R && edge(out, -1) < 1.06 * R, `4: it is drawn to a point toward its partner, and round on the other side (${edge(out, 1)}, ${edge(out, -1)} of ${R})`);
+  for (let n = 0; n < 6; n += 1) { const f = F.faceOf(n * 7919 + 5, 1, 0.1, false, true); forget(); const reds = F.secondInks(f, E.pixel(40, 220, 90), 0xff000000), px = new Uint32Array(W * W); F.drawFace(px, W, W, W / 2, W / 2, R, 8, f, greys, 90, 1, [0.1, 1, 0.1], ways, 0, 0, true, reds); const two = px.reduce((c, v) => c + (v !== 0 && (v & 255) !== ((v >>> 8) & 255) ? 1 : 0), 0) / px.reduce((c, v) => c + (v === 0 ? 0 : 1), 0); ok(two > 0.08 && two < 0.75, `4: a strange one has two colours (${two.toFixed(2)})`); }
+  ok(F.secondInks(ours, 1, 0) === null, '4: and ours has one');
   const pics = [0.2, 1, 1, 7, 7].map((w, n) => { forget(); return draw(F.faceOf(n * 104729 + 3, w, 0.2), 200, { still: true }); });
   for (let a = 0; a < pics.length; a += 1) for (let b = 0; b < a; b += 1) ok(apart(pics[a], pics[b]) > 0.25, `4: no two are alike (${a} and ${b}: ${apart(pics[a], pics[b]).toFixed(2)})`);
 }

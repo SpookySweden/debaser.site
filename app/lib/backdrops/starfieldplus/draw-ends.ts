@@ -15,7 +15,8 @@ import { CORE, drawCradle, leastOf } from './cradle';
 import { TONES, drawGiant, inksOf, lot, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
 import { SUN_FACE } from './sun-face-switch';
-import { drawFace, faceGlow, faceInks, faceOf, grownAt, ownColour } from './sun-face';
+import { drawFace, faceGlow, faceInks, faceOf, grownAt, ownColour, secondInks } from './sun-face';
+import { wildAt } from './mix';
 import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type From, type ShellForm, type Ways } from './shellnear';
 import { bodyLeft } from './hearth-live';
 import { farCell } from './stages';
@@ -273,20 +274,21 @@ function axisOf(system: StarSystem, seed: number): readonly [number, number, num
   return [x / l + 0.4 * a, y / l + 0.4 * b, z / l + 0.4 * c];
 }
 /** SUNS UP CLOSE: the strong colour a sun is seen in close up, by its heat where suns are seen by it: not in another way of seeing, nor in a set of colours that asks no heat. */
-export function strongOf(colour: (heat: number) => number, grown: number): (heat: number) => number {
+export function strongOf(colour: (heat: number) => number, grown: number, wild = false): (heat: number) => number {
   const layer = looking();
-  const byHeat = layer === 'natural' || (layer === null && colour(0) !== colour(1));
+  const byHeat = !wild && (layer === 'natural' || (layer === null && colour(0) !== colour(1)));
   return (heat) => ownColour(colour(heat), heat, byHeat, grown);
 }
 /** SUNS UP CLOSE (`sun-face.ts`): the same sun with a face of its own, and its light round it. `which`: its number, or a partner's; `k`: the system it is of. `glow`: the knob's. */
-export function drawFaced(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, k: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, ways: Ways, glow: number): void {
+export function drawFaced(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, k: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, ways: Ways, glow: number, toward: number, drawn: number): void {
   const system = state.systems[k];
   const seed = (Math.imul(which + 77, 0x9e3779b1) ^ Math.round(state.systems[0].x * 64)) >>> 0;
-  const own = strongOf(colour, grownAt(r, from))(heat);
-  const face = faceOf(seed, weight, sun.old, sun.state === 'ember'), axis = axisOf(system, seed), inks = faceInks(own, ground);
+  const strange = wildAt(state, system) && (looking() ?? 'natural') === 'natural';
+  const own = strongOf(colour, grownAt(r, from), strange)(heat);
+  const face = faceOf(seed, weight, sun.old, sun.state === 'ember', strange), axis = axisOf(system, seed), inks = faceInks(own, ground);
   const young = sun.clears ** 3;
   if (young > 0.01) for (let n = 0; n < inks.length; n += 1) inks[n] = mix(inks[n], CORE, young * 0.92);
-  drawFace(pixels, w, h, x, y, r, from, face, inks, gasTime(state), Math.max(young, 0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), axis, ways, 0, 0, still);
+  drawFace(pixels, w, h, x, y, r, from, face, inks, gasTime(state), Math.max(young, 0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), axis, ways, toward, drawn, still, young > 0.01 ? null : secondInks(face, own, ground));
   if (glow > 0) faceGlow(which, x, y, r, glow, face, own, sun.light, gasTime(state), axis, ways);
 }
 
