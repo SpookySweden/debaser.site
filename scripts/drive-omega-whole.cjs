@@ -53,6 +53,8 @@ async function main() {
       for (let n = 0; n < 9; n += 1) {
         await page.waitForTimeout(n === 0 ? 5000 : 36_000);
         const time = await page.evaluate(() => /TIME [\d:]+/.exec(document.body.innerText)?.[0] ?? '');
+        // (From 51:00 on there is nothing left to stand outside of, and one is home.)
+        if (Number(/(\d+):/.exec(time)?.[1]) >= 51) break;
         say(time, '·', await line());
         if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push(`at ${time} one is no longer outside: "${await line()}"`);
         await shot(`${n}-${time.replace(/\D+/g, '-')}`);
