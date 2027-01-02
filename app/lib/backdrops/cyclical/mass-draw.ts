@@ -115,10 +115,22 @@ function rowsOf(now: Now, h: number): number {
 /** `own`: the layer was made here, and not long ago (not by the helper). `shown`: the moment it is of. */
 type Dust = { own: boolean; key: string; f: number; goes: number; shown: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
 const DUSTS = new WeakMap<Cycle, Dust>();
+/**
+ * Which grains of the haze are gone into a hole by now, and who has them (all: a hole, so that these and no others are left out): what a hole has on the map, and in its copies what goes beside that, so that no border is a ruled line (`gooOwn`, rails.ts).
+ */
+let gone = { in: new Uint8Array(0), by: new Uint8Array(0) };
+function goneAt(cycle: Cycle, rails: RailState, f: number): { in: Uint8Array; by: Uint8Array } {
+  const own = cycle.gooOwn;
+  if (own === undefined || !COPIES.own) return { in: rails.gooIn, by: cycle.gooBy };
+  if (gone.in.length !== own.length) gone = { in: new Uint8Array(own.length), by: new Uint8Array(own.length).fill(BY_HOLE) };
+  // (What a hole has ON the map stands at the hole, and is no grain of the haze any more.)
+  for (let i = 0; i < own.length; i += 1) gone.in[i] = own[i] <= f || (rails.gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) ? 1 : 0;
+  return gone;
+}
 /** What is asked of the kernel for the dust at `now` (its falls are in `falls`): but for which of the grains. */
 function askOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number): Omit<DustAsk, 'part' | 'parts'> {
   return {
-    n: cycle.goo.n, rows, right: now.side === 1, w, h, x: rails.gooX, y: rails.gooY, in: rails.gooIn, by: cycle.gooBy, hole: BY_HOLE, falls,
+    n: cycle.goo.n, rows, right: now.side === 1, w, h, x: rails.gooX, y: rails.gooY, ...goneAt(cycle, rails, now.f), hole: BY_HOLE, falls,
     num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down, 0, ...copiesIn(now, w, h, 0, 0)],
   };
 }
@@ -175,11 +187,12 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   // (The first of its own after the helper's: all at once, or its last own layer would come up again, long out of date.)
   if (!dust.own) Object.assign(dust, { own: true, part: 0, parts: 1 });
   const { sum } = dust;
-  const { gooX, gooY, gooIn } = rails;
+  const { gooX, gooY } = rails;
+  const taken = goneAt(cycle, rails, now.f);
   const counted = dustBy({ ...askOf(cycle, rails, now, w, h, rows), part: dust.part, parts: dust.parts }, dust);
   if (!counted && dust.part === 0) sum.fill(0);
   if (!counted) for (let i = dust.part; i < goo.n; i += dust.parts) {
-    if (gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) continue;
+    if (taken.in[i] === 1 && taken.by[i] === BY_HOLE) continue;
     const from = massFar(now.side, gooX[i]);
     for (let row = -rows; row <= rows; row += 1) {
       const Y = gooY[i] - H / 2 + row * H;
@@ -275,7 +288,17 @@ function blur(buf: Float32Array, tmp: Float32Array, w: number, h: number, reach:
     for (let y = 0; y < h; y += 1) {
       const row = y * w;
       let sum = 0;
-      for (let x = -reach; x < w; x += 1) {
+      if (w > 2 * reach + 1) {
+        // (The same sums in the same order, with nothing asked of every cell.)
+        for (let x = 0; x < reach; x += 1) sum += buf[row + x];
+        for (let x = 0; x <= reach; x += 1) tmp[row + x] = (sum += buf[row + x + reach]) * size;
+        for (let x = reach + 1; x < w - reach; x += 1) {
+          sum += buf[row + x + reach];
+          sum -= buf[row + x - reach - 1];
+          tmp[row + x] = sum * size;
+        }
+        for (let x = w - reach; x < w; x += 1) tmp[row + x] = (sum -= buf[row + x - reach - 1]) * size;
+      } else for (let x = -reach; x < w; x += 1) {
         if (x + reach < w) sum += buf[row + x + reach];
         if (x - reach - 1 >= 0) sum -= buf[row + x - reach - 1];
         if (x >= 0) tmp[row + x] = sum * size;
@@ -339,8 +362,12 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     const far = massFar(side, matterX[i]);
     const off = ask.off(i);
     let ink = 0;
-    for (let row = -rows; row <= rows; row += 1) {
-      const Y = matterY[i] - H / 2 + row * H;
+    // (Of most, a row or two of the copies are near enough at all: the others aren't gone through.)
+    const at0 = matterY[i] - H / 2;
+    const first = off === null ? Math.max(-rows, Math.ceil((low - at0) / H - 1e-6)) : -rows;
+    const last = off === null ? Math.min(rows, Math.floor((high - at0) / H + 1e-6)) : rows;
+    for (let row = first; row <= last; row += 1) {
+      const Y = at0 + row * H;
       // (One in a meeting is drawn off its place.)
       if (off === null && (Y < low || Y > high)) continue;
       let X = far + slide(Y);
@@ -358,7 +385,8 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
         }
         if (!(x >= -12 && x < w + 12 && y >= -3 && y < h + 3)) continue;
         const v = through(now, r);
-        const own = BAND_OUT.own * (luck(i, 41) - 0.5);
+        // (Its own step is asked for only where it can count.)
+        const own = v > -0.3 ? BAND_OUT.own * (luck(i, 41) - 0.5) : 0;
         const sj = v <= 0 ? 0 : c01(v + own);
         const a = Math.floor(x);
         const b = Math.floor(y);
