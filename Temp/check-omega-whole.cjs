@@ -37,7 +37,7 @@ const PLANTS = {
   keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
   bald: ['whole-journey.ts', 'light: shines * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
   passed: ['whole-grains.ts', 'if (away < LAW.passed * far) continue;', 'if (away < 0.12) continue;', 'into'],
-  undark: ['whole-journey.ts', 'usedTo(road.wide), dark: swallowed, light: shines', 'usedTo(road.wide), light: shines', 'into'],
+  undark: ['whole-journey.ts', '2 ** -out.iris, dark: swallowed, light: shines', '2 ** -out.iris, light: shines', 'into'],
   stares: ['whole-journey.ts', 'out.iris = Math.min(PACE.closed,', 'out.iris = 0 * Math.min(PACE.closed,', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
