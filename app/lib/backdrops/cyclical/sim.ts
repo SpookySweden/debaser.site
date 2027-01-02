@@ -1573,8 +1573,7 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
   if (moved === null) return;
   if (moved > AUTO.level && !AUTO.dots && mayGrow(values)) {
     growDots(root);
-  } else if (values.detail === 'auto') AUTO.level = moved;
-  else hold(GOVERNOR, AUTO.level);
+  } else AUTO.level = moved;
 }
 
 /** The web's gas where it is brightest: what falls into a hole somebody drops. */

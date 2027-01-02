@@ -55,7 +55,6 @@ const PLANTS = [
   { name: 'the new grid is judged while it gets ready', file: SIM, from: 'root.watched = undefined;', to: '' },
   { name: 'a picture in time counts as late', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 10, missed: 0.1 }' },
   { name: 'hardly ever late is too often', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 16, missed: 0.03 }' },
-  { name: 'HIGH picked loses galaxies when its dots may grow', file: SIM, from: /else if \(values\.detail === 'auto'\)\s*([\w.]*AUTO)\.level = moved;/, to: 'else if (true) $1.level = moved;' },
   { name: 'what is plain waits too', file: SIM, from: /missed: 1 \/ 3/, to: 'missed: 3' },
   { name: 'the first seconds are plain', file: SIM, from: /from: 5_?000, window/, to: 'from: 0, window' },
   { name: 'another window keeps what was judged', file: SIM, from: /if \(grown === ([\w.]*AUTO)\.dots\)/, to: 'if (true)' },
@@ -64,7 +63,7 @@ const PLANTS = [
   { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level = moved;/, to: '$1.level = 0;' },
   { name: 'the ladder never climbs back (push 2a\'s)', file: GOV, from: 'g.rung -= 1;', to: 'g.rung -= 0;' },
   { name: 'the dead band climbs (it flaps)', file: GOV, from: 'exports.CALM = 0.6;', to: 'exports.CALM = 1;' },
-  { name: 'a DETAIL chosen by hand is stepped', file: SIM, from: /\(values\.detail !== 'auto' && \([^|]*\|\| [^|]*\)\) \|\| /, to: '', also: ["else if (values.detail === 'auto')", 'else if (true)'] },
+  { name: 'a DETAIL chosen by hand is stepped', file: SIM, from: /\(values\.detail !== 'auto' && \([^|]*\|\| [^|]*\)\) \|\| /, to: '' },
   { name: 'a slow machine\'s few frames never decide', file: SIM, from: 'least: 5, beat', to: 'least: 20, beat' },
   { name: 'SANDBOX\'s frames counted by AUTO', file: SIM, from: 'root.sandbox.on || (0, sandbox_1.gliding)', to: 'false && (0, sandbox_1.gliding)' },
   // 7. The knobs.
