@@ -5,8 +5,9 @@
  *  way:    rolled out from the whole map one comes to the shape; turned there by the hand it is another picture; rolled in again one is home, and the picture is OMEGA's own, cell for cell; and so by W;
  *  law:    it comes only from the whole map, and not before the web's first threads or after all has stopped;
  *  same:   the kernel lays what the plain sums lay;
+ *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, kernel, inks
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, kernel, inks, through
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -17,6 +18,7 @@ const PLANTS = {
   stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
   late: ['whole-journey.ts', 'minute >= SEEN.from && minute <= SEEN.to', 'minute >= 0', 'law'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0]', '1.003 / UNIT, eye.at[0]', 'same'],
+  through: ['whole-paint.ts', 'if (pc < pp && pc > 0 &&', 'if (false && pc < pp && pc > 0 &&', 'dark'],
   inks: ['whole-paint.ts', 'hairs, warm, cold, tones, light', 'hairs, cold, warm * 2, tones, light', 'same'],
 };
 const planted = opt('--plant');
@@ -150,6 +152,45 @@ claim('same', () => {
     assert.ok(inked.some((v) => (v & 255) > 120), 'the picture is dark');
     assert.ok(others < w * h * 0.004, `the kernel gives ${others} of ${w * h} cells another ink`);
   }
+});
+claim('dark', () => {
+  // The ball holds the share it was told, nothing is lit where it is nor behind it, and the kernel lays what the plain sums lay.
+  const K = e.lib('cyclical/whole-dark.ts');
+  const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0, y: 0, per: 300 }, at = { x: 0.15, y: -0.05 }, grown = 0.157;
+  let was = 0;
+  for (const inside of [0.03, 0.24, 0.66, 0.98]) {
+    const ball = K.ballOf(body, grown, { ...at, inside });
+    assert.ok(ball.r > was, 'with more in it the dark is no larger');
+    was = ball.r;
+    const k = Math.max(0, Math.min(2, Math.floor(P.momentOf(body.grow, grown)))), f = P.momentOf(body.grow, grown) - k;
+    let [held, all] = [0, 0];
+    for (let i = 0; i < body.count; i += 1) {
+      const is = (q) => { const [a, b] = [body.at[(k * body.count + i) * 3 + q], body.at[((k + 1) * body.count + i) * 3 + q]]; return (a + (b - a) * f) / P.UNIT; };
+      all += body.share[i];
+      if (Math.hypot(is(0) - at.x, is(1) - at.y, is(2)) < ball.r) held += body.share[i];
+    }
+    assert.ok(Math.abs(held / all - inside) < 0.02, `told ${inside} of everything, it holds ${(held / all).toFixed(3)}`);
+    const eye = V.eyeOf(chart, { k: V.farOf(chart.per, h), turn: 0.4, tip: 0.2 }, h);
+    const ask = { body: { ...body }, grown, eye, layer: 2, light: 1, lit: 1, left: 0.3, maps: 0, sheet: null, ground: [3, 7, 5], still: true, dark: ball };
+    const p = X.newPicture();
+    X.laidOn(p, new Uint32Array(w * h), w, h, ask);
+    const plain = new Float32Array(w * h * 4);
+    X.layPlain(plain, body, 0, body.count, grown, eye, 2, w, h, ball);
+    let [off, sum, behind] = [0, 0, 0];
+    // (The dark's own middle as the eye has it: in the cells well within it, what is lit stands before it.)
+    const [cx, cy, cz] = [ball.x * eye.cosTurn, ball.y * eye.cosTip + ball.x * eye.sinTurn * eye.sinTip, eye.far - ball.x * eye.sinTurn * eye.cosTip + ball.y * eye.sinTip];
+    for (let i = 0; i < w * h; i += 1) {
+      const [a, b] = [plain[i * 4], p.front.cells[i * 4]];
+      sum += a;
+      off += Math.abs(a - b);
+      const [px, py] = [((i % w) + 0.5 - w / 2) / (eye.per * eye.far), (Math.floor(i / w) + 0.5 - h / 2) / (eye.per * eye.far)];
+      const t = (px * cx + py * cy + cz) / Math.hypot(px, py, 1);
+      if (a > 0 && cx * cx + cy * cy + cz * cz - t * t < (ball.r * 0.9) ** 2 && plain[i * 4 + 2] / a > cz - eye.far) behind += 1;
+    }
+    assert.ok(sum > 0 && off / sum < 0.006, `the kernel lays ${((off / sum) * 100).toFixed(2)} in 100 of the light elsewhere`);
+    assert.equal(behind, 0, 'something shows from behind the dark');
+  }
+  assert.equal(K.ballOf(body, grown, { ...at, inside: 0 }), null, 'nothing in it, and yet it is there');
 });
 claim('hour', () => {
   // (Told, not judged: how strongly it burns through the hour.)

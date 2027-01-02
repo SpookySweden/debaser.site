@@ -1,4 +1,5 @@
 import { MOMENTS, momentOf, STREW, thickOf, UNIT, type Points } from './whole-points';
+import { EATS, type Ball } from './whole-dark';
 import { WHOLE_KERNEL } from './whole-kernel';
 import type { Chart, Eye } from './whole-view';
 
@@ -48,19 +49,30 @@ const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
 const HOUR = { ink: 0.5, light: 0.62 };
 /** So many steps of both are told apart. */
 const LITS = 64;
+/** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
+const NEARS = 8;
+const GOLD = [255, 196, 84];
+const GOES = [168, 26, 30];
 const inksAt = (lit: number, left: number): Uint32Array => {
   const soft = (from: number, to: number): number => {
     const t = clamp((left - from) / (to - from));
     return t * t * (3 - 2 * t);
   };
   const [burned, grown, old] = [soft(1, 0.985), soft(0.975, 0.88), soft(0.42, 0.12)];
-  return Uint32Array.from({ length: 257 }, (_, i) => {
+  return Uint32Array.from({ length: 257 * NEARS }, (_, n) => {
+    const i = n % 257;
+    const near = Math.floor(n / 257) / (NEARS - 1);
     const k = Math.round(i * (HOUR.ink + (1 - HOUR.ink) * lit)) * 3;
     const by = HOUR.light + (1 - HOUR.light) * lit;
     const of = (c: number): number => {
       const lived = INK_BLUE[k + c] + (INK[k + c] - INK_BLUE[k + c]) * grown;
       const aged = lived + (INK_RED[k + c] - lived) * old;
-      return Math.round((INK_GREY[k + c] + (aged - INK_GREY[k + c]) * burned) * by);
+      const own = (INK_GREY[k + c] + (aged - INK_GREY[k + c]) * burned) * by;
+      if (near === 0) return Math.round(own);
+      // (As bright as it was, in the other ink: what is thin stays dim.)
+      const bright = 0.25 + 0.75 * (i / 256);
+      const gold = own + (GOLD[c] * bright - own) * clamp(near * 2.2);
+      return Math.round(gold + (GOES[c] * bright - gold) * clamp((near - 0.45) * 2.4));
     };
     return of(0) | (of(1) << 8) | (of(2) << 16);
   });
@@ -74,7 +86,7 @@ const log2 = (v: number): number => {
   return (I[0] >> 23) - 127 + LOG[(I[0] >> 12) & 2047];
 };
 
-/** What one laying gathers, four numbers a cell: light, and of it how much was warm, and how much lay how far back. `at`: where it is in the kernel's room (0: there is none). */
+/** What one laying gathers, four numbers a cell: light, and of it how much was warm, how much lay how far back, and how much stood how near the dark. `at`: where it is in the kernel's room (0: there is none). */
 type Gathered = { cells: Float32Array; laid: number; at: number };
 /** THE KERNEL (`scripts/whole-kernel/lay.c`): `layPlain`, four points at a time, and `tonePlain`, four cells. Its room holds the points themselves, which are kept nowhere else then, and two pictures' cells. */
 type Kernel = { lay: (ask: number, from: number, to: number) => void; tone: (ask: number) => void; /** Where its ink, its two fields and its picture are. */ ink: number; run: number; across: number; to: number; memory: WebAssembly.Memory; body: Points; points: number; lights: number; ask: number; cells: [number, number] };
@@ -98,7 +110,7 @@ export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number,
   return out;
 }
 
-export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, and how much it has left to burn, 0 to 1. */ lit: number; left: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean };
+export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, and how much it has left to burn, 0 to 1. */ lit: number; left: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean; /** The dark inside it, once it is born. */ dark?: Ball | null };
 
 const LIGHT = new Float32Array(256);
 /** (Asked again only by a bench that tries another scale.) */
@@ -107,8 +119,14 @@ export const lights = (): void => {
 };
 lights();
 
+/** The dark as the eye has it: `x`, `y` beside what one looks at, and its middle in the eye's own three ways. */
+function darkSeen({ x: X, y: Y, r, band }: Ball, { at: [atX, atY], cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far }: Eye) {
+  const [x, y] = [X - atX, Y - atY];
+  const [cx, cy, cz] = [x * ct, y * cp + x * st * sp, far - x * st * cp + y * sp];
+  return { x, y, r, band, cx, cy, cz, cc: cx * cx + cy * cy + cz * cz, rr: r * r };
+}
 /** The points `from` to `to`, each laid in its cell. (Held against the kernel: `Temp/check-omega-whole.cjs`.) */
-export function layPlain(cells: Float32Array, { at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number): void {
+export function layPlain(cells: Float32Array, { at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null = null): void {
   const moment = Math.max(-1, momentOf(grow, grown));
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   const f = clamp(moment - k);
@@ -120,16 +138,35 @@ export function layPlain(cells: Float32Array, { at, thick, share, hot, count, gr
   const [atX, atY] = eye.at;
   const open = layer < 1.4;
   const back = (1 - PAINT.back) / 2;
+  const seen = dark === null ? null : darkSeen(dark, eye);
   for (let i = from, o = from * 3; i < to; i += 1, o += 3) {
-    const z = (at[a + o + 2] + (at[b + o + 2] - at[a + o + 2]) * f) * by;
+    let z = (at[a + o + 2] + (at[b + o + 2] - at[a + o + 2]) * f) * by;
     let l = share[i] * LIGHT[(thick[ta + i] + (thick[tb + i] - thick[ta + i]) * f) | 0];
     if (open) {
       const off = z < 0 ? -z : z;
       if (off >= layer) continue;
       l *= 1 - off / layer;
     }
-    const x = (at[a + o] + (at[b + o] - at[a + o]) * f) * by - atX;
-    const y = (at[a + o + 1] + (at[b + o + 1] - at[a + o + 1]) * f) * by - atY;
+    let x = (at[a + o] + (at[b + o] - at[a + o]) * f) * by - atX;
+    let y = (at[a + o + 1] + (at[b + o + 1] - at[a + o + 1]) * f) * by - atY;
+    let near = 0;
+    if (seen !== null) {
+      const [u, v] = [x - seen.x, y - seen.y];
+      const off = Math.sqrt(u * u + v * v + z * z) - seen.r;
+      if (off <= 0) continue;
+      // (Drawn in: the nearer the edge, the more of the way to it is gone. Nothing that is outside comes inside by it.)
+      if (off < EATS.falls) {
+        const t = 1 - off / EATS.falls;
+        const keep = 1 - (off * EATS.pull * t * t) / (off + seen.r);
+        x = seen.x + u * keep;
+        y = seen.y + v * keep;
+        z *= keep;
+      }
+      if (off < seen.band) {
+        near = 1 - off / seen.band;
+        l *= Math.min(1, (1 - near) * 3);
+      }
+    }
     const Z = z * ct - x * st;
     const d = Z * cp + y * sp;
     const g = scale / (far + d);
@@ -138,11 +175,18 @@ export function layPlain(cells: Float32Array, { at, thick, share, hot, count, gr
     const X = w / 2 + (x * ct + z * st) * g;
     const Y = h / 2 + (y * cp - Z * sp) * g;
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+    if (seen !== null) {
+      // (What lies behind it is not seen: the line from the eye goes into the dark before it comes there.)
+      const [px, py, pz] = [x * ct + z * st, y * cp - Z * sp, far + d];
+      const [pp, pc] = [px * px + py * py + pz * pz, px * seen.cx + py * seen.cy + pz * seen.cz];
+      if (pc < pp && pc > 0 && seen.cc - (pc * pc) / pp < seen.rr) continue;
+    }
     const c = (Y | 0) * w + (X | 0);
     l *= 1 - back * clamp((d + 1) / 2) * 2;
     cells[c * 4] += l;
     cells[c * 4 + 1] += l * hot[i];
     cells[c * 4 + 2] += l * d;
+    cells[c * 4 + 3] += l * near;
   }
 }
 
@@ -153,14 +197,14 @@ function kernelOf(body: Points, n: number): Kernel | null {
     const { count } = body;
     const round = (bytes: number): number => Math.ceil(bytes / 16) * 16 + 16;
     const [at, bytes, cells] = [round(count * 3 * MOMENTS * 2), round(count * (MOMENTS + 2)), round(n * 16)];
-    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + n * 12 + 64 + 32768 + 8192) / 65536) });
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + n * 12 + 64 + 32768 + 16384) / 65536) });
     const code = Uint8Array.from(atob(WHOLE_KERNEL), (c) => c.charCodeAt(0));
     const its = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as { lay: Kernel['lay']; tone: Kernel['tone']; __heap_base: WebAssembly.Global };
     if (typeof its.tone !== 'function') return null;
     const ask = Math.ceil((its.__heap_base.value as number) / 16) * 16;
     const lights = ask + 128;
     const ink = lights + 1024;
-    const points = ink + 1040;
+    const points = ink + Math.ceil((257 * NEARS * 4) / 16) * 16;
     const moved: Points = { ...body, at: new Int16Array(memory.buffer, points, count * 3 * MOMENTS), thick: new Uint8Array(memory.buffer, points + at, count * MOMENTS), share: new Uint8Array(memory.buffer, points + at + count * MOMENTS, count), hot: new Uint8Array(memory.buffer, points + at + count * (MOMENTS + 1), count) };
     for (const k of ['at', 'thick', 'share', 'hot'] as const) moved[k].set(body[k]);
     const run = points + at + bytes + cells * 2;
@@ -169,11 +213,12 @@ function kernelOf(body: Points, n: number): Kernel | null {
     return null;
   }
 }
-function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number, eye: Eye, layer: number, w: number, h: number): void {
+const NONE = new Float32Array(9);
+function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null): void {
   const { kernel } = p;
   const from = into.laid;
   into.laid = to;
-  if (kernel === null) return layPlain(into.cells, body, from, to, grown, eye, layer, w, h);
+  if (kernel === null) return layPlain(into.cells, body, from, to, grown, eye, layer, w, h, dark);
   const { memory, ask, points, body: { count } } = kernel;
   const moment = Math.max(-1, momentOf(body.grow, grown));
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
@@ -181,11 +226,14 @@ function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number
   const ints = new Int32Array(memory.buffer, ask, 11);
   ints.set([points + k * count * 6, points + (k + 1) * count * 6, thick + k * count, thick + (k + 1) * count, thick + MOMENTS * count, thick + (MOMENTS + 1) * count, kernel.lights, into.at, w, h, layer < 1.4 ? 1 : 0]);
   new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0], eye.at[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - PAINT.back) / 2]);
+  // (The dark: a radius of 0 is none.)
+  const seen = dark === null ? null : darkSeen(dark, eye);
+  new Float32Array(memory.buffer, ask + 92, 9).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull]);
   new Float32Array(memory.buffer, kernel.lights, 256).set(LIGHT);
   // (In fours, and the few at the end by the page's own hand.)
   const fours = from + ((to - from) >> 2) * 4;
   kernel.lay(ask, from, fours);
-  if (fours < to) layPlain(into.cells, body, fours, to, grown, eye, layer, w, h);
+  if (fours < to) layPlain(into.cells, body, fours, to, grown, eye, layer, w, h, dark);
 }
 
 /** The light of each cell run together over 5 squares each way. */
@@ -232,7 +280,8 @@ export function tonePlain(cells: Float32Array, to: Uint32Array, w: number, h: nu
     const fine = clamp((lg - log2(round[i] * by + 0.02)) / 3.2);
     const ts = t * Math.sqrt(t);
     const part = Math.min(1, floor * clamp(t * 12) + 1.02 * ts * (1 + 0.1 * (t - 1)) + hairs * fine * (1 - t));
-    const ink = inks[Math.round(256 * clamp(warm * clamp(cells[i * 4 + 1] / l / 240) + 0.9 * ts - cold * clamp((cells[i * 4 + 2] / l + 0.3) / 1.2)))];
+    const scale = Math.round(clamp(cells[i * 4 + 3] / l) * (NEARS - 1)) * 257;
+    const ink = inks[scale + Math.round(256 * clamp(warm * clamp(cells[i * 4 + 1] / l / 240) + 0.9 * ts - cold * clamp((cells[i * 4 + 2] / l + 0.3) / 1.2)))];
     const step = Math.min(1, Math.floor(part * tones + BAYER[((y & 3) << 2) | (x & 3)]) / tones) * light;
     const [R, G, B] = [(ink & 255) * step, ((ink >>> 8) & 255) * step, ((ink >>> 16) & 255) * step];
     const keep = 1 - Math.max(R, G, B) / 255;
@@ -246,7 +295,7 @@ function tone(p: Picture, count: number, per: number, light: number, ground: rea
   if (kernel === null) return tonePlain(front.cells, p.web, w, h, by, light, ground, lit, left);
   const { memory, ask, ink, run, across, to } = kernel;
   const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
-  new Uint32Array(memory.buffer, ink, 257).set(inksAt(lit, left));
+  new Uint32Array(memory.buffer, ink, 257 * NEARS).set(inksAt(lit, left));
   new Int32Array(memory.buffer, ask, 7).set([front.at, ink, run, across, to, w, h]);
   new Float32Array(memory.buffer, ask + 28, 12).set([by, thin, 1 / (top - thin), floor, hairs, warm, cold, tones, light, ...ground]);
   kernel.tone(ask);
@@ -259,6 +308,7 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
   const ground = ask.ground.map((v) => Math.floor(v));
   const [lit, left] = [ask.lit, ask.left].map((v) => Math.round(clamp(v) * LITS) / LITS);
   const cells = w * h;
+  const dark = ask.dark ?? null;
   if (p.w !== w || p.h !== h || (body !== null && p.body !== body)) {
     // (The points go over into the kernel's room, and are kept there alone.)
     const kernel = body === null ? null : kernelOf(body, cells);
@@ -266,13 +316,13 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
     const [front, other] = [0, 1].map((k): Gathered => (kernel === null ? gathered(body === null ? 0 : cells) : { cells: new Float32Array(kernel.memory.buffer, kernel.cells[k], cells * 4), laid: 0, at: kernel.cells[k] }));
     Object.assign(p, { w, h, front, other, next: null, web: kernel === null ? new Uint32Array(cells) : new Uint32Array(kernel.memory.buffer, kernel.to, cells), toned: '', of: '', body, kernel, stood: 0 });
   }
-  const of = `${eye.at.join()} ${eye.cosTurn} ${eye.cosTip} ${eye.sinTurn} ${eye.sinTip} ${eye.per} ${ask.layer}`;
+  const of = `${eye.at.join()} ${eye.cosTurn} ${eye.cosTip} ${eye.sinTurn} ${eye.sinTip} ${eye.per} ${ask.layer} ${dark === null ? '' : dark.r.toFixed(4)}`;
   const clear = (g: Gathered): void => {
     g.cells.fill(0);
     g.laid = 0;
   };
   if (body !== null && light > 0) {
-    const lays = (g: Gathered, many: number): void => lay(p, g, body, Math.min(body.count, g.laid + many), ask.grown, eye, ask.layer, w, h);
+    const lays = (g: Gathered, many: number): void => lay(p, g, body, Math.min(body.count, g.laid + many), ask.grown, eye, ask.layer, w, h, dark);
     if (of !== p.of || still) {
       clear(p.front);
       lays(p.front, still ? body.count : PAINT.moving);

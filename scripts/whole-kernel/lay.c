@@ -8,6 +8,8 @@ typedef struct {
   /** Places (x, y, z) and thicknesses at two moments; each point's share and heat; how much light a thickness gives (256). */
   const short *a, *b; const u8 *ta, *tb, *share, *hot; const float *lights; float *cells;
   int w, h, open; float f, by, x, y, ct, st, cp, sp, far, scale, layer, back;
+  /** The dark: its radius (0: none), the band before its edge, where it is beside what one looks at, and in the eye's own ways; how far off things fall towards it, and how much. */
+  float dr, band, dx, dy, cx, cy, cz, falls, pull;
 } Ask;
 #define OUT __attribute__((visibility("default")))
 OUT int size_of(void) { return sizeof(Ask); }
@@ -27,29 +29,38 @@ OUT void lay(const Ask *q, int from, int to) {
   for (int i = from; i + 4 <= to; i += 4) {
     const short *a = q->a + i * 3, *b = q->b + i * 3;
     const v128_t ax = pick3(a, 0), ay = pick3(a, 1), az = pick3(a, 2);
-    const v128_t x = SUB(MUL(ADD(ax, MUL(SUB(pick3(b, 0), ax), f)), by), X0), y = SUB(MUL(ADD(ay, MUL(SUB(pick3(b, 1), ay), f)), by), Y0), z = MUL(ADD(az, MUL(SUB(pick3(b, 2), az), f)), by);
+    v128_t x = SUB(MUL(ADD(ax, MUL(SUB(pick3(b, 0), ax), f)), by), X0), y = SUB(MUL(ADD(ay, MUL(SUB(pick3(b, 1), ay), f)), by), Y0), z = MUL(ADD(az, MUL(SUB(pick3(b, 2), az), f)), by);
+    const v128_t az4 = wasm_f32x4_abs(z); v128_t near = S(0), out = wasm_i32x4_splat(-1), light = S(1);
+    if (q->dr > 0) {
+      const v128_t u = SUB(x, S(q->dx)), v = SUB(y, S(q->dy)), from0 = wasm_f32x4_sqrt(ADD(ADD(MUL(u, u), MUL(v, v)), MUL(z, z))), gap = SUB(from0, S(q->dr)); out = wasm_f32x4_gt(gap, S(0));
+      const v128_t t = wasm_f32x4_pmax(S(0), SUB(S(1), MUL(gap, S(1 / q->falls)))), keep = SUB(S(1), wasm_f32x4_div(MUL(MUL(gap, S(q->pull)), MUL(t, t)), from0));
+      x = ADD(S(q->dx), MUL(u, keep)); y = ADD(S(q->dy), MUL(v, keep)); z = MUL(z, keep);
+      near = wasm_f32x4_pmax(S(0), SUB(S(1), MUL(gap, S(1 / q->band)))); light = wasm_f32x4_pmin(S(1), MUL(SUB(S(1), near), S(3)));
+    }
     const v128_t Z = SUB(MUL(z, ct), MUL(x, st)), d = ADD(MUL(Z, cp), MUL(y, sp)), off = ADD(far, d), g = wasm_f32x4_div(scale, off);
-    const v128_t px = ADD(W, MUL(ADD(MUL(x, ct), MUL(z, st)), g)), py = ADD(H, MUL(SUB(MUL(y, cp), MUL(Z, sp)), g));
+    const v128_t ex = ADD(MUL(x, ct), MUL(z, st)), ey = SUB(MUL(y, cp), MUL(Z, sp)), px = ADD(W, MUL(ex, g)), py = ADD(H, MUL(ey, g));
     const v128_t cx = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(px)), cy = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(py));
     v128_t in = wasm_v128_and(wasm_u32x4_lt(cx, wasm_i32x4_splat(w)), wasm_u32x4_lt(cy, wasm_i32x4_splat(h)));
     in = wasm_v128_and(in, wasm_f32x4_ge(off, S(0.12f)));
-    const v128_t az4 = wasm_f32x4_abs(z);
+    in = wasm_v128_and(in, out);
+    if (q->dr > 0) { const v128_t pp = ADD(ADD(MUL(ex, ex), MUL(ey, ey)), MUL(off, off)), pc = ADD(ADD(MUL(ex, S(q->cx)), MUL(ey, S(q->cy))), MUL(off, S(q->cz)));
+      const v128_t hid = wasm_v128_and(wasm_v128_and(wasm_f32x4_lt(pc, pp), wasm_f32x4_gt(pc, S(0))), wasm_f32x4_lt(SUB(S(q->cx * q->cx + q->cy * q->cy + q->cz * q->cz), wasm_f32x4_div(MUL(pc, pc), pp)), S(q->dr * q->dr))); in = wasm_v128_andnot(in, hid); }
     if (q->open) in = wasm_v128_and(in, wasm_f32x4_lt(az4, S(q->layer)));
     const int mask = wasm_i32x4_bitmask(in); if (mask == 0) continue;
     const v128_t c = wasm_i32x4_add(wasm_i32x4_mul(cy, wasm_i32x4_splat(w)), cx);
     v128_t fall = SUB(S(1), MUL(S(q->back), wasm_f32x4_pmax(S(0), wasm_f32x4_pmin(S(2), ADD(d, S(1))))));
     if (q->open) fall = MUL(fall, SUB(S(1), MUL(az4, S(1 / q->layer))));
-    int C[4]; float D[4], L[4]; wasm_v128_store(C, c); wasm_v128_store(D, d); wasm_v128_store(L, fall);
+    fall = MUL(fall, light); int C[4]; float D[4], L[4], N[4]; wasm_v128_store(N, near); wasm_v128_store(C, c); wasm_v128_store(D, d); wasm_v128_store(L, fall);
     for (int k = 0; k < 4; k++) if (mask >> k & 1) {
       const int n = i + k; const float ta = q->ta[n], l = q->share[n] * q->lights[(int)(ta + (q->tb[n] - ta) * q->f)] * L[k]; float *o = q->cells + C[k] * 4;
-      wasm_v128_store(o, wasm_f32x4_add(wasm_v128_load(o), wasm_f32x4_make(l, l * q->hot[n], l * D[k], 0)));
+      wasm_v128_store(o, wasm_f32x4_add(wasm_v128_load(o), wasm_f32x4_make(l, l * q->hot[n], l * D[k], l * N[k])));
     }
   }
 }
 
 typedef unsigned int u32;
 typedef struct {
-  /** What was gathered; the ink (257 steps, a colour each: red, green, blue); room for two fields of a number a cell; the picture. */
+  /** What was gathered; the ink (257 steps, a colour each: red, green, blue; eight such scales, by how near the dark); room for two fields of a number a cell; the picture. */
   const float *cells; const u32 *ink; float *run, *across; u32 *to;
   int w, h; float by, thin, up, floor, hairs, warm, cold, tones, light, r, g, b;
 } Tone;
@@ -84,7 +95,8 @@ OUT void tone(const Tone *q) {
       const v128_t heat = CLAMP(MUL(MUL(warm, under), S(1.0f / 240))), cold = CLAMP(MUL(ADD(MUL(deep, under), S(0.3f)), S(1.0f / 1.2f)));
       const v128_t ink = wasm_i32x4_trunc_sat_f32x4(ADD(MUL(S(256), CLAMP(SUB(ADD(MUL(S(q->warm), heat), MUL(S(0.9f), ts)), MUL(S(q->cold), cold)))), S(0.5f)));
       const v128_t step = MUL(wasm_f32x4_pmin(S(1), wasm_f32x4_div(wasm_f32x4_floor(ADD(MUL(part, S(q->tones)), bayer)), S(q->tones))), S(q->light));
-      int I[4]; float P[4]; wasm_v128_store(I, ink); wasm_v128_store(P, step);
+      const v128_t dark = wasm_i32x4_trunc_sat_f32x4(ADD(MUL(CLAMP(MUL(wasm_i64x2_shuffle(wasm_i32x4_shuffle(a, b, 2, 6, 3, 7), wasm_i32x4_shuffle(d, e, 2, 6, 3, 7), 1, 3), under)), S(7)), S(0.5f)));
+      int I[4]; float P[4]; wasm_v128_store(I, wasm_i32x4_add(ink, wasm_i32x4_mul(dark, wasm_i32x4_splat(257)))); wasm_v128_store(P, step);
       for (int k = 0; k < 4; k++) { if (!(some >> k & 1) || P[k] <= 0) { to[k] = bare; continue; }
         const u32 v = q->ink[I[k]]; const float p = P[k], R = (v & 255) * p, G = (v >> 8 & 255) * p, B = (v >> 16 & 255) * p; float most = R > G ? R : G; most = (most > B ? most : B) * (1.0f / 255); const float keep = 1 - most;
         float x1 = q->r * keep + R, x2 = q->g * keep + G, x3 = q->b * keep + B; x1 = x1 > 255 ? 255 : x1; x2 = x2 > 255 ? 255 : x2; x3 = x3 > 255 ? 255 : x3; to[k] = 0xff000000u | (u32)x3 << 16 | (u32)x2 << 8 | (u32)x1; }
