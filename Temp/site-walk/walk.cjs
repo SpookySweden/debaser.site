@@ -1156,6 +1156,111 @@ async function eighth(browser) {
   await context.close();
 }
 
+/** Round 9: FIND on the phone; then the reader, as a reader uses it, on the desktop and on the phone. */
+async function ninth(browser) {
+  const open = async (options) => {
+    const context = await browser.newContext(options);
+    await context.addInitScript(seed, ME);
+    const page = await context.newPage();
+    page.on('pageerror', (error) => say(`PAGE ERROR ${short(error, 160)}`));
+    page.setDefaultTimeout(15_000);
+    return page;
+  };
+  const phone = await open({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+    extraHTTPHeaders: { 'Sec-CH-UA-Mobile': '?1' },
+  });
+  const named = (page, words) => page.locator('button:visible, a:visible').filter({ hasText: words }).first();
+  const keys = (page, most = 420) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select, textarea')].filter((key) => { const box = key.getBoundingClientRect(); return box.width > 0 && box.bottom > 0 && box.top < innerHeight && getComputedStyle(key).visibility !== 'hidden'; }).map((key) => (key.getAttribute('aria-label') ?? (key.textContent || key.getAttribute('placeholder')) ?? '').trim().slice(0, 28)).filter(Boolean).join(' | ')).then((all) => all.slice(0, most));
+  const inBook = (page) => Promise.all(page.frames().slice(1).map((frame) => frame.evaluate(() => (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)).catch(() => ''))).then((all) => all.filter(Boolean).join(' ~ ').slice(0, 200));
+  const percent = (page) => page.locator('[data-reader-percent]').first().innerText().catch(() => '?');
+  const BOOK = '/read/books:OL138052W-pg11';
+
+  await step(phone, 'thumb: FIND finds the post', async () => {
+    await go(phone, '/forum');
+    await phone.waitForTimeout(4000);
+    await named(phone, /^\s*New post\s*$/).tap();
+    await phone.waitForTimeout(1000);
+    await phone.locator('textarea:visible').last().fill('Written with one thumb: quibblewort.');
+    await named(phone, /^\s*\[?\s*(POST|SEND|FILE POST)\s*\]?\s*$/i).tap();
+    await phone.waitForTimeout(1500);
+    await named(phone, /^\s*FIND\s*$/).tap();
+    await phone.waitForTimeout(2500);
+    const seen = await keys(phone);
+    await phone.locator('input[type="search"]:visible, input[type="text"]:visible, input:not([type]):visible').last().fill('quibblewort');
+    await phone.waitForTimeout(5000);
+    const words = short(await text(phone), 320);
+    must(/Written with one thumb/.test(words), `${phone.url().replace(BASE, '')}: ${words}; ${seen}`);
+    return `${phone.url().replace(BASE, '')}: ${words}`;
+  });
+
+  const desk = await open({ viewport: { width: 1440, height: 900 } });
+  await step(desk, 'reader: Alice opens, and it is the right Alice', async () => {
+    await go(desk, BOOK);
+    await desk.waitForTimeout(15_000);
+    return `${await percent(desk)}; ${await keys(desk, 260)}; in the book: ${await inBook(desk)}`;
+  });
+  await step(desk, 'reader: turn pages by key and by press', async () => {
+    const before = [await percent(desk), await inBook(desk)];
+    for (let n = 0; n < 6; n += 1) { await desk.keyboard.press('ArrowRight'); await desk.waitForTimeout(700); }
+    const middle = [await percent(desk), await inBook(desk)];
+    await named(desk, /^\s*\[ ▶ \]\s*$/).click();
+    await desk.waitForTimeout(1200);
+    must(before[1] !== middle[1] || before[0] !== middle[0], `nothing turned: ${before.join(' ')}`);
+    return `${before[0]} > ${middle[0]} > ${await percent(desk)}`;
+  });
+  await step(desk, 'reader: CONTENTS goes to a chapter', async () => {
+    await named(desk, /CONTENTS/).click();
+    await desk.waitForTimeout(1500);
+    const list = desk.getByText(/CHAPTER V\b|CHAPTER V\.|Advice from a Caterpillar/i).first();
+    await list.click();
+    await desk.waitForTimeout(3000);
+    return `${await percent(desk)}; ${await inBook(desk)}`;
+  });
+  await step(desk, 'reader: SEARCH inside the book', async () => {
+    await named(desk, /^\s*\[ SEARCH \]\s*$/).click();
+    await desk.waitForTimeout(1000);
+    const box = desk.locator('main input[type="text"]:visible, main input[type="search"]:visible, main input:not([type]):visible').last();
+    await box.fill('Cheshire');
+    await box.press('Enter');
+    await desk.waitForTimeout(5000);
+    return short(await desk.locator('main').last().innerText(), 360);
+  });
+  await step(desk, 'reader: LOOK changes the page', async () => {
+    await named(desk, /^\s*\[ LOOK \]\s*$/).click();
+    await desk.waitForTimeout(1200);
+    return await keys(desk, 500);
+  });
+  await step(desk, 'reader: the place is kept, in the same visit', async () => {
+    const at = await percent(desk);
+    await named(desk, /BACK/).click();
+    await desk.waitForTimeout(2500);
+    const where = desk.url().replace(BASE, '');
+    await desk.goBack().catch(() => undefined);
+    await desk.waitForTimeout(12_000);
+    return `${at}; BACK goes to ${where}; opened again at ${await percent(desk)} (${desk.url().replace(BASE, '')})`;
+  });
+  await desk.context().close();
+
+  await step(phone, 'thumb: reader: a swipe turns the page', async () => {
+    await go(phone, BOOK);
+    await phone.waitForTimeout(15_000);
+    const touch = await phone.context().newCDPSession(phone);
+    const before = [await percent(phone), await inBook(phone)];
+    for (let round = 0; round < 3; round += 1) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y: 450 }] });
+      for (let n = 1; n <= 10; n += 1) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320 - 25 * n, y: 450 }] }); await phone.waitForTimeout(16); }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await phone.waitForTimeout(1500);
+    }
+    const after = [await percent(phone), await inBook(phone)];
+    must(before[1] !== after[1] || before[0] !== after[0], `nothing turned: ${before.join(' ')}; ${await keys(phone)}`);
+    return `${before[0]} > ${after[0]}; ${await keys(phone, 260)}`;
+  });
+  await phone.context().close();
+}
+
 (async () => {
   writeTones();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -1169,6 +1274,7 @@ async function eighth(browser) {
     if (ONLY === '' || ONLY === 'sixth') await sixth(browser);
     if (ONLY === '' || ONLY === 'seventh') await seventh(browser);
     if (ONLY === '' || ONLY === 'eighth') await eighth(browser);
+    if (ONLY === '' || ONLY === 'ninth') await ninth(browser);
   } finally {
     await browser.close().catch(() => undefined);
     fs.rmSync(TONES, { recursive: true, force: true });
