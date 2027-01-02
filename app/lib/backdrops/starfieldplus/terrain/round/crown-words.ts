@@ -4,6 +4,7 @@
  */
 import { VEIL_FOR_CARD } from '../one-air';
 import { COMES, CROWN_SUN } from './crown-sun';
+import { LOOK_ON } from './crown-switch';
 import { GREAT } from './great-switch';
 import { AIR, SHADE } from './paper-country';
 import { SHADE_WORDS } from './shade-words';
@@ -11,7 +12,7 @@ import { SHADE_WORDS } from './shade-words';
 /** Cells across a crown: under `half` it has no underside, only its upper six faces, drawn down to where the crown begins; where its clumps take over, and how far (a share) trees differ in it. */
 export const CELLS = { clumps: 6, own: 0.2, over: 1.3, half: 3 } as const;
 /** The coarse crown: a ring of so many corners, a top and a foot. The clumped one: so many clumps of eight faces, and a stem of so many pieces. */
-export const RING = 6, CLUMPS = 9, STEMS = 3;
+export const RING = 6, CLUMPS = LOOK_ON ? 15 : 9, STEMS = 3;
 export const FACES_COARSE = RING * 2, FACES_FINE = CLUMPS * 8 + STEMS * 2;
 const v3 = (c: readonly number[], by = 255): string => `vec3(${c.map((v) => (v / by).toFixed(4)).join(', ')})`;
 const HEAD = `#version 300 es
@@ -57,7 +58,7 @@ void main() { gl_Position = vec4(0, 0, -9, 1); vec3 r0 = foot(); float cells = c
   else { if (dead) return; int m = gl_VertexID / 24, id = gl_VertexID % 24; float z = (float(m) + 0.5) / ${CLUMPS}.0, a = float(m) * 2.399963 + rnd(no, 4, 822) * 6.2831853; bool needle = kind == 2;
     /* How wide the crown is at that height: the grown trees' own (shape.cjs): a broadleaf fullest under its middle, a needle tree nearly even with a point. */
     float env = needle ? 0.50 * sqrt(max(0.0, 1.0 - pow(z, 5.0))) + 0.08 : 0.58 * sqrt(max(0.0, 1.0 - pow(abs(z - 0.38) / 0.72, 2.0))); float far = env * mix(0.55, 1.0, open) * (0.72 + 0.4 * rnd(no, m, 823)); if (m == ${CLUMPS - 1}) far *= 0.2;
-    vec3 c = vec3(cos(a) * aB.x * far, sin(a) * aB.x * far, base + tall * (0.12 + 0.76 * z)), R = vec3(aB.x, aB.x, tall * 0.5) * mix(0.74, 0.46, open) * (0.82 + 0.36 * rnd(no, m, 824)); R.z = max(R.z * 0.62, aB.x * 0.28); int f = id / 3 * 3;
+    vec3 c = vec3(cos(a) * aB.x * far, sin(a) * aB.x * far, base + tall * (0.12 + 0.76 * z)), R = vec3(aB.x, aB.x, tall * 0.5) * mix(0.74, ${LOOK_ON ? '0.36' : '0.46'}, open) * (0.82 + 0.36 * rnd(no, m, 824)); R.z = max(R.z * 0.62, aB.x * 0.28); int f = id / 3 * 3;
     vec3 A = lump(f, no, m), B = lump(f + 1, no, m), D = lump(f + 2, no, m); p = c + lump(id, no, m) * R; n = normalize((A + B + D) / R); vTone = fract(rnd(no, 5, 816) + 0.35 * rnd(no, m, 825)); vBall = outOf(lump(id, no, m)) * mix(1.0, 2.0, open); vNo_ = no * 16 + m; }
   vMid = outOf(r0 + vec3(0, 0, mix(aB.w, 1.0, 0.45) * aA.w)); vNo = outOf(n); vUp = p.z / aA.w; vR = outOf(r0 + p); gl_Position = place(vR); }`;
 /** THREE LIGHTS, as the country has them: a face toward the sun, a plain one, and shade, which is an ink of its own. */
@@ -69,9 +70,9 @@ uint hash(int a, int b, int c) { uint h = (uint(a) ^ 0x9e3779b9u) * 0x85ebca6bu;
 const float LIT = 1.03, PLAIN = 0.64, SHADY = 0.35;
 const vec3 LEAFY[4] = vec3[4](vec3(0.935, 0.755, 0.75), vec3(1.16, 0.86, 1.31), vec3(0.445, 0.465, 0.68), vec3(1.07, 0.695, 0.645));
 void main() {
-  float d = length(vR), leafy = 0.5, open = length(vBall); if (open > 0.0) { ivec3 q = ivec3(floor(vBall / max(1.0, open) * 3.5 + 32.0)); leafy = float(hash(q.x + q.y * 64, q.z, vNo_)) / 4294967296.0; if (dot(vBall, vR) > -(0.05 + 0.5 * leafy) * d * open * min(1.0, open - 0.6)) discard; } /* (A clump's rim is leaves with sky between.) */
+  float d = length(vR), leafy = 0.5, open = length(vBall); if (open > 0.0) { ivec3 q = ivec3(floor(vBall / max(1.0, open) * ${LOOK_ON ? '5.5' : '3.5'} + 32.0)); leafy = float(hash(q.x + q.y * 64, q.z, vNo_)) / 4294967296.0; if (dot(vBall, vR) > -(0.05 + 0.5 * leafy) * d * open * min(1.0, open - 0.6)) discard; } /* (A clump's rim is leaves with sky between.) */
   float high = dot(uUp, uSunTo), s = dot(vNo, uSunTo);
-  vec3 ink = vKind == 9 ? vec3(0.42, 0.39, 0.36) : vec3(0.36, 0.31, 0.27); bool leaf = vKind < 8; if (leaf) ink = uGrass * LEAFY[vKind & 3] * (0.86 + 0.2 * vTone + 0.16 * leafy);
+  vec3 ink = vKind == 9 ? vec3(0.42, 0.39, 0.36) : ${LOOK_ON ? 'vec3(0.25, 0.225, 0.205)' : 'vec3(0.36, 0.31, 0.27)'}; bool leaf = vKind < 8; if (leaf) ink = uGrass * LEAFY[vKind & 3] * (0.86 + 0.2 * vTone + 0.16 * leafy);
   /* (Asked half a crown toward the sun, and a sample of the sheet: its own far side it knows by itself.) */
   float land = high > 0.0 ? farLit(${GREAT ? 'inLand' : 'inFrame'}(vMid + uUp * vWide)) : 0.0, sun = min(land, crownSun(vR + uSunTo * (leaf ? vWide * 0.9 + (d > 560.0 ? 3.2 : 0.6) : 0.4))); bool dark = sun < 0.5 || s < 0.05;
   /* (Three lights of its own ink, the same from every height: what turns it blue is the air.) */

@@ -8,7 +8,7 @@
 import { AT, among, bedAt, type Layers } from './bed';
 import { cutTiles, type Cut } from './call-up';
 import { LAND } from './finer';
-import { CROWNS_ON } from './crown-switch';
+import { CROWNS_ON, LOOK_ON } from './crown-switch';
 import type { Part } from './near';
 import { CORE, EDGE, FACES, RADIUS, SIDE, facePoint, type Square, type Three } from './squares';
 
@@ -161,6 +161,8 @@ export function* tufts(L: Land, r: number, B: Box, R: Rows): Generator<undefined
 /* ---- TREES, grown and not drawn (`Temp/valley/trees.cjs`, grow): year by year each bud asks how much light comes to it past everything over it; what a branch earns decides how much it may grow, and one that earns too little is let go. */
 type Way = { lead: number; flat: number; up: number; stems: number };
 const KINDS: readonly Way[] = [{ lead: 0.545, flat: 0.72, up: 0.10, stems: 1 }, { lead: 0.47, flat: 0.95, up: 0.06, stems: 5 }, { lead: 0.64, flat: 0.30, up: 0.20, stems: 1 }, { lead: 0.5, flat: 0.8, up: 0.05, stems: 3 }];
+/** The wind's push on every new shoot, east and north. (Where `LOOK_ON`: a breath of it, or all tall trees of a wood lean one way.) And how stout a stem is at its foot, as a share of its height: 0: as stout as the twigs it carries make it. */
+const PUSH: readonly [number, number] = LOOK_ON ? [0.010, 0.007] : [0.045, 0.034], STOUT = LOOK_ON ? 0.0095 : 0;
 const AIR = 36, shadow = new Float32Array(AIR * AIR * AIR);
 export type Grown = { wood: Float32Array; leaves: Float32Array };
 /** TREES GROWN BEFORE, for of one tree there are several lists (`SHARES`): so many bytes of them, the one longest unasked for goes first and is grown again if it must be. */
@@ -199,7 +201,7 @@ export function grow(t: Tree, near: readonly (readonly [number, number, number, 
       const shoot = (p: number, power: number, dir: Three): number => { const m = Math.min(3, Math.floor(power)); if (m < 1) return -1; const long = step * Math.min(1.25, 0.75 + (power / m) * 0.25); let [first, last, dx, dy, dz] = [-1, p, ...dir];
         for (let a = 0; a < m; a += 1) {
           let [best, bx, by, bz] = [-1, 0, 0, 0]; for (let w = 0; w < 10; w += 1) { const q = (w * 2 + (no & 1)) & 15, cx = w < 8 ? WX[q] : 0, cy = w < 8 ? WY[q] : 0, cz = w < 8 ? 0.35 : 1, li = lightAt(X[last] + (dx + cx) * cell * 1.3, Y[last] + (dy + cy) * cell * 1.3, Z[last] + (dz + cz) * cell * 1.3) + 0.02 * rnd(no + w, last, 726); if (li > best) { best = li; bx = cx; by = cy; bz = cz; } }
-          const g = bush ? Math.min(0.05, K.up) : K.up, will = t.kind === 2 ? 0.14 : t.kind === 3 ? 0.42 : 0.26; dx += bx * 0.24 + 0.045 + (rnd(no, last * 3 + a, 727) - 0.5) * will; dy += by * 0.24 + 0.034 + (rnd(no, last * 3 + a, 728) - 0.5) * will; dz += bz * 0.16 + g + (rnd(no, last * 3 + a, 729) - 0.5) * will * 0.7; const l2 = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= l2; dy /= l2; dz /= l2;
+          const g = bush ? Math.min(0.05, K.up) : K.up, will = t.kind === 2 ? 0.14 : t.kind === 3 ? 0.42 : 0.26; dx += bx * 0.24 + PUSH[0] + (rnd(no, last * 3 + a, 727) - 0.5) * will; dy += by * 0.24 + PUSH[1] + (rnd(no, last * 3 + a, 728) - 0.5) * will; dz += bz * 0.16 + g + (rnd(no, last * 3 + a, 729) - 0.5) * will * 0.7; const l2 = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= l2; dy /= l2; dz /= l2;
           const z = Math.max(0.08, Z[last] + dz * long), c = node(last, X[last] + dx * long, Y[last] + dy * long, z, dx, dy, dz, (turnOf[last] + 6 + (hash(no, last, 730) & 1)) & 15); if (first < 0) first = c; else next[last] = c; if (last !== p) bud[last] = 0; last = c;
         } return first; };
       if (next[k] >= 0) V[next[k]] = vm; else if (bud[k] && vm >= 1) { const c = shoot(k, vm, [DX[k], DY[k], DZ[k]]); if (c >= 0) { next[k] = c; bud[k] = 0; } }
@@ -208,7 +210,8 @@ export function grow(t: Tree, near: readonly (readonly [number, number, number, 
   }
   // HOW THICK: each branch as much wood as all it carries.
   const n = X.length, R2 = new Float64Array(n), thick = 1 + 0.055 * Math.max(0, t.years - 19), twig = 0.0042 * (t.kind === 3 ? 1.15 : 1); for (let k = n - 1; k >= 0; k -= 1) { if (gone[k]) continue; if (R2[k] === 0) R2[k] = twig * twig; if (from[k] >= 0) R2[from[k]] += R2[k] * 1.04; }
-  let top = 0.1; for (let k = 0; k < n; k += 1) if (!gone[k] && Z[k] > top) top = Z[k]; const size = clamp(t.high / top, 0.6, 1.5), wood: number[] = [], leaves: number[] = [], fat = (q: number): number => { const v = Math.sqrt(R2[q]) * size; return v * (1 + (thick - 1) * smooth((v - 0.012) / 0.05)); };
+  let top = 0.1; for (let k = 0; k < n; k += 1) if (!gone[k] && Z[k] > top) top = Z[k]; const size = clamp(t.high / top, 0.6, 1.5), wood: number[] = [], leaves: number[] = [], stem = new Float64Array(n), fat = (q: number): number => { const v = Math.sqrt(R2[q]) * size; return Math.max(stem[q], v * (1 + (thick - 1) * smooth((v - 0.012) / 0.05))); };
+  if (STOUT > 0) for (const r of roots) for (let k = r; k >= 0 && !gone[k]; k = next[k]) stem[k] = ((STOUT * t.high) / Math.sqrt(roots.length)) * Math.max(0, 1 - (0.95 * Z[k]) / top) ** 0.8;
   for (let k = 0; k < n; k += 1) {
     if (gone[k] || (t.dead && R2[k] < twig * twig * 2.5)) continue; const p = from[k], r1 = fat(k), r0 = p < 0 ? r1 * 1.5 : Math.min(fat(p), r1 * 1.5); wood.push(p < 0 ? X[k] * size : X[p] * size, p < 0 ? Y[k] * size : Y[p] * size, p < 0 ? -0.15 : Z[p] * size, r0, X[k] * size, Y[k] * size, Z[k] * size, r1);
     if (t.dead || R2[k] > twig * twig * 9) continue; const li = lightAt(X[k], Y[k], Z[k] + cell * 0.6), many = (t.kind === 2 ? 4 : 2) + (R2[k] < twig * twig * 3 ? (t.kind === 3 ? 4 : 3) : 0); if (li < 0.05) continue;

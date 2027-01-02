@@ -10,7 +10,8 @@ import { DENSE, SHADE_OVER, WOOD_OVER, calmedF, landF as countryF } from './pape
 import { DUGF, DUGS, DUGV } from './hand';
 import { lakedF, lakedPaper, lakedV } from './lake-words';
 import { CROWN_SUN } from './crown-sun';
-import { CROWNS_ON, STRAW_ON } from './crown-switch';
+import { CROWNS_ON, LOOK_ON, STRAW_ON } from './crown-switch';
+import { CLEAR, WATER_WORDS } from './water-law';
 import { GREAT } from './great-switch';
 import { LIGHT_WORDS } from './light-words';
 import { SHADE_WORDS } from './shade-words';
@@ -200,7 +201,7 @@ ${COUNTRY_ON || CROWNS_ON ? `vec3 woodBy = vec3(1); /* (THE COUNTRY: how the woo
 /* THE LAND'S RECORD: A RIVER'S CUT, from the map on: a wall to both sides, as wide as the cut and never under a cell while its river is drawn; how its ground leans against the sun's way. */
 float cutHere(vec3 at, float px) { vec4 c = textureLod(uCut, at, 0.0); if (c.g <= 0.0) return 0.0; vec4 r = textureLod(uW, at, 0.0); float off = (0.5 - r.x) * 4.0, wide = max(c.g * 2.0, 1.6 * px); return r.x <= 0.01 ? 0.0 : (c.r - 0.5) * 2.0 * r.z * clamp((wide - off) / px + 0.5, 0.0, 1.0); }
 /* How much of this look is river: its edge found here, never thinner than a cell; and how much is sea. px: samples to a cell. */
-vec2 waterAt(vec3 at, float px) { px = min(px, 3.8); /* (Two samples to either side is all the line knows.) */ vec4 r = texture(uW, at); float in_ = (r.x - 0.5) * 4.0, half_ = r.y * 2.0; return vec2(r.z * clamp((in_ + max(0.0, 0.55 * px - half_)) / px + 0.5, 0.0, 1.0) * step(0.01, r.x), clamp((0.5 - r.w) * 4.0 / px + 0.5, 0.0, 1.0) * smoothstep(0.02, 0.12, r.w)); }
+${LOOK_ON ? WATER_WORDS : ''}vec2 waterAt(vec3 at, float px) { px = min(px, 3.8); /* (Two samples to either side is all the line knows.) */ vec4 r = texture(uW, at); float in_ = (r.x - 0.5) * 4.0, half_ = r.y * 2.0; return vec2(r.z * clamp((in_ + max(0.0, 0.55 * px - half_)) / px + 0.5, 0.0, 1.0) * step(0.01, r.x), clamp((0.5 - r.w) * 4.0 / px + 0.5, 0.0, 1.0) * smoothstep(0.02, 0.12, r.w)); }
 void main() {
   vSquare = ivec3(texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0).xyz);
   float px = max(1e-4, length(fwidth(vUV.xy)) * ${SKIN}.0 * 0.7071); vec2 was_ = waterAt(vWas, px * 0.25), own_ = waterAt(vUV, px); if (uFace.w > 0.0) { float bare = max(smoothstep(0.85, 1.0, length(vR - uFace.xyz) / uFace.w), smoothstep(250.0, 500.0, length(vR))); if (vSquare.z > 7) own_.x *= bare; if (vSquare.z > 8) was_.x *= bare; } /* (Only a square with its bed cut leaves its river to the water's own face: coarser ones lie over it.) */ vec2 wets = mix(was_, own_, vHow.x); float wetNow = max(wets.x, wets.y);
@@ -209,7 +210,9 @@ void main() {
   float lod = max(0.0, log2(px * 1.2)); vec3 from_ = mine ? vUV : vWas; if (!mine) lod = max(0.0, lod - 2.0); vec4 a = textureLod(uA, from_, lod);
   /* (An edge is torn down to a single cell: what lies there is looked up a little aside, by patches of two cells and of four, fixed to the ground. So an edge frays and nothing is strewn beside it.) */
   vec4 k_ = textureLod(uK, from_, lod); if (max(max(k_.x, k_.y), max(max(k_.z, k_.w), 1.0 - k_.x - k_.y - k_.z - k_.w)) < 0.9) { int j = clamp(int(ceil(log2(px * 1.6))), -9, 6), n = 2 * vSquare.z - j + 47; tornBy = pair(local, j, n, vec2(1.0)) - 0.5; vec2 aside = 3.0 * tornBy; vec3 there = vec3(from_.xy + aside * px * (mine ? 1.0 : 0.25) / ${SKIN}.0, from_.z); k_ = textureLod(uK, there, lod); a.rgb = textureLod(uA, there, lod).rgb; /* (The ink with its kind: a skin holds it as so many times that kind's own.) */ }
-  /* (Where single trees are told, round where one stands, the ground under them is the wood's floor and not its ink.) */
+${LOOK_ON ? `  /* CROWNS COVER A NARROW BROOK, the more the flatter one looks: from above it would else lie as a line over the wood. */
+  if (uCrownOn > 0.0 && wets.x > 0.0) { float half_m = texture(uW, vUV).y * 2.0 * 1.52 * exp2(2.0 * float(8 - vSquare.z)), wood_ = max(k_.x, textureLod(uK, from_, lod + 2.0).x), over_ = smoothstep(0.2, 0.6, wood_) * (1.0 - smoothstep(5.0, 14.0, half_m)) * smoothstep(60.0, 160.0, length(vR)) * knownAt(vR) * (0.5 + 0.45 * (1.0 - clamp(-vDown, 0.0, 1.0))); wets.x *= 1.0 - over_; wetNow = max(wets.x, wets.y); }
+` : ''}  /* (Where single trees are told, round where one stands, the ground under them is the wood's floor and not its ink.) */
   float told_ = uFace.w > 0.0 && vSquare.z > 6 ? smoothstep(1.0, 0.85, length(vR - uFace.xyz) / uFace.w) * smoothstep(320.0, 160.0, length(vR)) : 0.0;
   ${COUNTRY_ON ? `${WOOD_OVER} ` : ''}${CROWNS_ON && !COUNTRY_ON ? `woodBy = vec3(1); ` : ''}${CROWNS_ON ? `if (uCrownOn > 0.0) woodBy = mix(woodBy, mix(uWoodFloor, woodBy, ${DENSE} * k_.x), knownAt(vR)); ` : ''}a.rgb *= 2.5 * kindInk(k_, local, px, told_); vec4 b = texture(uB, vUV); ${COUNTRY_ON ? `float tall = standAt(length(vR)); ` : ''}vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * ${COUNTRY_ON ? `tall` : `uTall`} * (1.0 - wetNow); a = mix(a, vec4(wets.x > wets.y ? uWater : mix(uShallow, uSea, 0.92 * vHow.y), max(a.a, 0.75)), wetNow);
   if (vSquare.z < (mine ? 5 : 6) && wetNow < 1.0) { float w = cutHere(from_, mine ? px : px * 0.25); /* (of the one skin this cell reads) */ if (w != 0.0) g -= normalize(vSun.xy + 1e-5) * w * 0.62 * ${COUNTRY_ON ? `tall` : `uTall`} * (1.0 - wetNow); }
@@ -224,9 +227,11 @@ ${CROWNS_ON ? `  /* (OVER THE CROWNS: farther off than the grown trees stand, uC
   if (uCrownOn > 0.0 && facing_ > 0.0) a.a = min(a.a, mix(1.0, max(crownSun(vR), 0.36 * smoothstep(130.0, 420.0, length(vR))), smoothstep(0.85, 1.0, length(vR) / uCrownOn))); /* (Farther off as light as the country's shade, or there would be a seam where its drawing begins.) */
 ` : ''}  if (uSide > 0.0) sky *= fromGlow((0.4226 - 0.9063 * dot(g, normalize(vSun.xy + 1e-5))) * up); /* (light-words.ts) */
   /* (Water gives the sky back, the more the flatter one looks at it.) */
-  if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
+${LOOK_ON ? '' : `  if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));`}
 ${GREAT ? `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + sunFalls(facing_, vSun.z) * a.a * eye.y * day * uSunInk);` : `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + sunFalls(facing_, vSun.z) * a.a * day * uSunInk);`}
 ${COUNTRY_ON ? `  ${SHADE_OVER}
+` : ''}${LOOK_ON ? `  /* THE WATER (water-law.ts): over what the cell was else, by how much of it is water. */
+  if (wetNow > 0.0) { int j = clamp(int(ceil(log2(px * 1.3))), -9, 6); vec3 own = wets.x > wets.y ? ${CLEAR} : mix(mix(uShallow, uSea, 0.92 * vHow.y), ${CLEAR}, 0.35); c = mix(c, waterInk(clamp(-vDown, 0.0, 1.0), own, a.a, vSun.z, patches(local * vec2(0.3, 1.0), j, 2 * vSquare.z - j + 77, vec2(4.0)) * 2.0 - 1.0), wetNow); }
 ` : ''}  float across = 1.0 - vDown * vDown; vec3 far_ = mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)); if (uNight.w > 0.0) otherLight(c, far_, ink_, dot(sky, vec3(1)) / max(1e-4, dot(uSkyInk, vec3(1))), g, up, wetNow, vDown, normalize(uFrom * 1000.0 + vR), vSun, uThere * 0.85); oC = vec4(mix(c, far_, vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;

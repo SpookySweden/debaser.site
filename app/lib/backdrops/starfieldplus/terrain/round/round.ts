@@ -18,7 +18,8 @@ import { COUNTRY_ON } from './country-switch';
 import { COUNTRY, FLOOR, SHEETS, THROWERS, airWay, airsAt, brooks, daysAt } from './paper-country';
 import { Far, farStrength } from './far';
 import { Crowns } from './crowns';
-import { CROWNS_ON } from './crown-switch';
+import { CROWNS_ON, LOOK_ON } from './crown-switch';
+import { overOf } from './water-law';
 import { GREAT } from './great-switch';
 import type { Night } from './light-now';
 import { SkinLight } from './light-skins';
@@ -371,6 +372,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const face = this.near?.face(eye) ?? null; if (face === null) gl.uniform4f(at.uFace, 0, 0, 0, 0); else gl.uniform4f(at.uFace, ...face);
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), COUNTRY_ON ? eye.rest : eye.tall, SKIRT, 0); gl.uniform3f(at.uFrom, E[0] / 1000, E[1] / 1000, E[2] / 1000); if (!COUNTRY_ON) gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));
+    if (LOOK_ON) { const o = overOf(look.there); gl.uniform3f(at.uOver, o[0], o[1], o[2]); }
     gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend); if (way === null) tellNight(gl, at, look, null, nightFrom(eye.up ?? 0));
     /* (Nothing is cut off for lying too near or too far: of a great face close by, its depth told at its corners alone, parts come out past either end.) */ if (this.ends?.gl !== gl) this.ends = { gl, clamp: (gl.getExtension('EXT_depth_clamp') as { DEPTH_CLAMP_EXT: number } | null)?.DEPTH_CLAMP_EXT ?? null }; if (this.ends.clamp !== null && way === null) gl.enable(this.ends.clamp);
     gl.disable(gl.CULL_FACE); gl.depthMask(true); if (count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
