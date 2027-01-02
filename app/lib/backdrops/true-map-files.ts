@@ -21,8 +21,13 @@ const universeNow = (): number => cycleAt(universeMs(Date.now()), minutesNow()).
 
 /** Whether this tab shows the true map; pins it the first time it is asked. (Once asked for it stays, whatever a window does to the address. With THE BLOCK on too the map is a cut of the block, and has no table.) */
 export function trueMapHere(search: string): boolean {
+  if (blockAsked(search)) {
+    TRUE_MAP.on = TRUE_MAP.here = false;
+    PINNED.by = null;
+    return false;
+  }
   if (TRUE_MAP.on) return true;
-  const n = blockAsked(search) ? null : trueMapAsked(search, Date.now());
+  const n = trueMapAsked(search, Date.now());
   if (n === null) return false;
   TRUE_MAP.on = true;
   PINNED.by = { at: n + OPENS, from: Date.now(), minutes: minutesNow() };

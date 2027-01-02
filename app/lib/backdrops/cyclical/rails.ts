@@ -1349,7 +1349,7 @@ function railsBy(cycle: Ripples, keep: WeakMap<Float64Array, PatchRails>, mass: 
     if (HOME.on) for (const i of HOME_LIFE) for (const life of [rails.swallow, rails.by]) life[i] = life[HOME_LIFE[0]];
   }
   if (HOME.on && TRUE.has(cycle.ripples)) {
-    // (THE TRUE MAP: HOME's hour stays today's, until Luke says otherwise: its hole and its date are read from the same universe without the table.)
+    // (THE TRUE MAP: HOME's hour stays today's, until it is decided otherwise: its hole and its date are read from the same universe without the table.)
     const was = railsBy(withoutTable(cycle), keep, mass);
     for (const i of HOME_LIFE) {
       rails.owner[i] = was.owner[i];

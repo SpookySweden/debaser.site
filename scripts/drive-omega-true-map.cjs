@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE TRUE MAP's address on the real page (`?truemap=1`): at a CYCLE of 10, 60 and 180 minutes, by its number, with the knob turned, without a table, with a broken one, and without the address. Nothing live. The tables are the site's own (`public/truemap/`).
+ * THE TRUE MAP's address on the real page (`?truemap=1`): at a CYCLE of 10, 60 and 180 minutes, by its number, with the knob turned, with the address gone again, without a table, with a broken one, and without the address. Nothing live. The tables are the site's own (`public/truemap/`).
  *   --only ten     one of them. (Planted: with `PINNED.by !== null` in cycle.ts never true, `Temp/TRUE-WEB/planted-pin.cjs`, this has to be red.)
  */
 const path = require('node:path');
@@ -45,6 +45,14 @@ async function main() {
     await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 });
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
     await page.waitForTimeout(9000);
+    if (name === 'named') {
+      // (A link inside the site drops the question from the address, and the world is made again: the tab keeps its universe.)
+      await page.evaluate(() => history.replaceState(null, '', '/forum'));
+      for (const reducedMotion of ['reduce', 'no-preference']) {
+        await page.emulateMedia({ reducedMotion });
+        await page.waitForTimeout(5000);
+      }
+    }
     if (name === 'turned') {
       // (The CYCLE knob turned while it runs: the same universe, as far through as it was.)
       await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
