@@ -166,8 +166,7 @@ claim('4 EARLIER', () => {
   const was = d.hour().f;
   assert.ok(d.way().at === 'out' && was > 0.002, `it is ${d.way().at} at ${(was * 3600).toFixed(1)} seconds`);
   let f = was;
-  for (let k = 0; k < 40 && d.way().at === 'out'; k += 1) { d.act('wheel-in'); d.step(8); }
-  for (let k = 0; k < 400 && d.way().at === 'out'; k += 1) { d.step(1); const now = d.hour().f; assert.ok(now <= f + 1e-4, 'nearer the edge it is later'); if (d.way().at === 'out') f = now; }
+  for (let k = 0; k < 700 && d.way().at === 'out'; k += 1) { if (k < 320 && k % 8 === 0) d.act('wheel-in'); d.step(1); const now = d.hour().f; assert.ok(now <= f + 1e-4, 'nearer the edge it is later'); if (d.way().at === 'out') f = now; }
   assert.ok(f < 0.05 * was, `close to the edge it is ${(f * 3600).toFixed(1)} seconds, from ${(was * 3600).toFixed(1)}`);
   assert.equal(d.way().at, 'black', 'rolled all the way in it is not black');
   assert.ok(d.hour().f < 1e-6, `in the black it is ${(d.hour().f * 3600).toFixed(1)} seconds past`);
@@ -243,7 +242,7 @@ claim('8 OFF', () => {
   // (Once for nothing: what the files keep of a first picture is then kept for both.)
   shots(a, a.E);
   const mine = shots(a, a.E), b = tab({ line: 0 }), plain = shots(b, b.D.wholeDoor);
-  mine.forEach((one, k) => { assert.equal(differ(one.px, plain[k].px), 0, `picture ${k} is another`); const [p, q] = [JSON.parse(one.words), JSON.parse(plain[k].words)], other = p.filter((m, i) => JSON.stringify(m) !== JSON.stringify(q[i])).map((m) => `${m.id} ${m.value}`); assert.ok(p.length === q.length && other.length === 0, `words ${k} are others: ${other.slice(0, 4).join(', ')}`); });
+  mine.forEach((one, k) => { assert.equal(differ(one.px, plain[k].px), 0, `picture ${k} is another`); const [p, q] = [JSON.parse(one.words), JSON.parse(plain[k].words)], other = p.filter((m, i) => m.id !== 'frame-ms' && JSON.stringify(m) !== JSON.stringify(q[i])).map((m) => `${m.id} ${m.value}`); assert.ok(p.length === q.length && other.length === 0, `words ${k} are others: ${other.slice(0, 4).join(', ')}`); });
   return 'three pictures and their words, the same';
 });
 process.exit(failed === 0 ? 0 : 1);

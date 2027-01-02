@@ -124,7 +124,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     way.f += went;
     const was = way.q;
     way.to = Math.max(way.to, goneBy(way.f));
-    if (way.to >= CROSSING.dot) way.to = CROSSING.all;
+    // (A little farther than it has to, so that it arrives at full speed: an eased end would take longer than all the rest.)
+    if (way.to >= CROSSING.dot) way.to = CROSSING.all + 2;
     if (env.still === true) way.q = way.to;
     else {
       const { soft, most } = CROSSING;
