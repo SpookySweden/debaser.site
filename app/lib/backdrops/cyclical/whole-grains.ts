@@ -1,7 +1,7 @@
 import { BELTS } from './one-dark';
 import { EATS, lightIn, longIn, nearOf } from './whole-dark';
 import { dotOver, SCALE } from './whole-ink';
-import { ALL, ASKS, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, massOf, mixed, pointsOf, shareOf, sheetShare, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
+import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, pointsOf, roomFor, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { tonePlain, type Sheet } from './whole-paint';
 import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
@@ -14,7 +14,7 @@ export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown:
   /** How far before and behind the map's sheet matter shows, map widths (none said, or `ALL` and over: all of it). */ layer?: number;
   /** How much there is of the web at all, 0 to 1 (none said: all). */ light?: number;
   /** So many times its own light it is shown with (`gainAt`; none said: once): what was gathered, before it becomes ink. */ gain?: number;
-  /** The map's own picture as dots on its sheet, where the body's middle lies on the map, and how much there is of it. */ sheet?: { its: Sheet; off: readonly number[] } | null; maps?: number;
+  /** The map's own picture as dots on its sheet, where the body's middle lies on the map, and how much there is of it. */ sheet?: { its: Sheet; off: readonly number[]; /** It lies square to the eye, about what one looks at, and not in the map's own plane: `off` is then the place of it in the picture's middle. */ faces?: boolean } | null; maps?: number;
   /** THE ONE DARK inside it: its middles (places as the eye's own `at`), how far it reaches from each, and the band before its edge where things are seen to go. ONE middle from outside. From within it is the same one, met from every side, for all of it closes
    * on itself: eight of them, about the place farthest off, where the last light is. */ dark?: { at: readonly (readonly [number, number, number])[]; r: number; band: number } | null };
 export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; /** The map's own dots': the same three, and how much of the cell they cover. */ sheet: Uint32Array; points: number; galaxies: number };
@@ -26,7 +26,7 @@ export function betweenOf(grow: Float32Array, grown: number): { k: number; f: nu
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   return { k, f: Math.max(0, Math.min(1, moment - k)) };
 }
-const GONE = -9;
+export const GONE = -9;
 /** Drawn long by so much (`by`, towards the dark): never over its edge, and evenly, so that nothing piles up before it. */
 const longer = (off: number, by: number): number => (by > 0 ? (off * by) / (off + by) : by);
 const low = (v: number): number => (v << 16) >> 16;
@@ -71,8 +71,10 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   const scale = per * far;
   const mass = massOf(gap);
   const own = new Float32Array(8 * 5);
-  const corner = (X: number, Y: number, Z: number, c: number): number => (((Z + (c >> 2)) % side) * side + ((Y + ((c >> 1) & 1)) % side)) * side + ((X + (c & 1)) % side);
+  const corner = (X: number, Y: number, Z: number, c: number): number => (((Z + (c >> 2) + side) % side) * side + ((Y + ((c >> 1) & 1) + side) % side)) * side + ((X + (c & 1) + side) % side);
   const q = new Float32Array(5);
+  const goes = new Float32Array(3);
+  const four = new Int32Array(16);
   let [points, galaxies] = [0, 0];
   /** A place in the piece, from its eight dots. */
   const place = (u: number, v: number, t: number): void => {
@@ -146,37 +148,88 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     const here = Math.round(255 * thereOf(from[0], from[1], from[2]));
     if (here <= 5) continue;
     const there = here / 255;
-    // (On trial: how far this one piece is drawn together, as a byte of thickness.)
-    let drawn = 0;
-    if (LAW.own > 0) {
-      const way = (c: number, j: number): number => (own[35 + j] - own[j] + (c === 1 ? 1 : -1) * (own[5 + j] - own[30 + j]) + (c === 2 ? 1 : -1) * (own[10 + j] - own[25 + j]) + (c === 4 ? 1 : -1) * (own[20 + j] - own[15 + j])) / 4;
-      const [a, b, c] = [1, 2, 4].map((k) => [way(k, 0), way(k, 1), way(k, 2)]);
-      const holds = Math.abs(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]));
-      drawn = Math.max(0, Math.min(255, (Math.log2(gap ** 3 / Math.max(1e-15, holds)) + 4) * 16));
-    }
     const key = keyOf(X, Y, Z, n);
-    const many = pointsOf(long, g0, gap, Math.max(middle, nearest), fine);
-    const row = [0, 1, 2].map((c) => mixed(key, ASKS.row + c));
-    for (let s = 0; s < many; s += 1) {
-      const [u, v, t] = [0, 1, 2].map((c) => shareOf(LAW.loose > 0 ? mixed(row[c], s) : (row[c] + Math.imul(s, STRIDE[c])) >>> 0));
-      place(u, v, t);
-      const through = darkened(shareOf(mixed(key, 0x10000 + s)));
-      if (through === GONE) continue;
-      const away = q[2];
-      const comes = comesFrom(away, far) * shown() * lightIn(through);
-      if (comes <= 0) continue;
-      const g = scale / away;
-      const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
-      if (x < 0 || y < 0 || x >= w || y >= h) continue;
-      const thick = q[3] | 0;
-      const l = ((mass * there * Math.min(1, many - s)) / many) * TABLE[TABLES.light + (LAW.own > 0 ? (thick + (drawn - thick) * LAW.own) | 0 : thick)] * (g / LAW.per) ** 2 * comes * (1 - LAW.theirs * clear(thick, g, away)) * LAW.whole;
-      const o = ((y | 0) * w + (x | 0)) * 4;
-      const units = Math.min(SCALE.most, Math.floor(l + 0.5));
-      sums[o] += units;
-      sums[o + 1] += (units * Math.floor(q[4])) >>> 8;
-      sums[o + 2] += (units * deepOf(away, far)) >>> 8;
-      sums[o + 3] += (units * Math.floor(255 * nearOf(through))) >>> 8;
-      points += 1;
+    const told = toldAt(g0, gap);
+    // (Which of its threads can show at all: by its nearest and its thinnest.)
+    const close = Math.max(middle - long, nearest);
+    let thin = 255;
+    for (let c = 0; c < 8; c += 1) thin = Math.min(thin, own[c * 5 + 3]);
+    const most = roomFor(TABLE[TABLES.root + (thin | 0)], scale / close, close, 3, gap);
+    const wholly = toldAt(scale / close, gap) >= 1;
+    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine) / 3;
+    for (let way = 0; way < 3; way += 1) {
+      const column = columnOf(X, Y, Z, n, way);
+      const mine = keyOf(X, Y, Z, n + way);
+      for (let s = 0; s < Math.min(LAW.threads, Math.max(1, most)); s += 1) {
+        const rank = s + shareOf(mixed(column, ASKS.rank + s));
+        if (wholly && most < rank) break;
+        const [p, r] = [shareOf(mixed(column, ASKS.across + s)), shareOf(mixed(column, ASKS.along + s))];
+        // Its sixteen dots: four to each of four steps along it, round the box. (Where it is torn by that, far from what one looks at, or a dot is missing: the nearest there is.)
+        for (let j = 0; j < 4; j += 1) for (let c = 0; c < 4; c += 1) {
+          const dot = (step: number): number => which[corner(X + (way === 0 ? step : 0), Y + (way === 1 ? step : 0), Z + (way === 2 ? step : 0), ((c & 1) << ((way + 1) % 3)) | ((c >> 1) << ((way + 2) % 3)))] * 5;
+          const inner = dot(j < 2 ? 0 : 1);
+          const its = dot(j - 1);
+          four[j * 4 + c] = its >= 0 && Math.hypot(now[its] - now[inner], now[its + 1] - now[inner + 1], now[its + 2] - now[inner + 2]) <= LAW.torn ? its : inner;
+        }
+        const ends = [1, 2].map((j) => [0, 1, 2].map((k) => now[four[j * 4] + k] * (1 - p) * (1 - r) + now[four[j * 4 + 1] + k] * p * (1 - r) + now[four[j * 4 + 2] + k] * (1 - p) * r + now[four[j * 4 + 3] + k] * p * r));
+        const many = rowOf(few, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]) * g0, told);
+        const begins = mixed(mine, ASKS.luck + s);
+        const luck = shareOf(begins);
+        const each = (mass * there) / 3 / (many < 1 ? 0.85 * many : many);
+        const great = Math.max(0.15, 1 + LAW.ranks * told * TABLE[TABLES.like + (mixed(column, ASKS.like + s) >>> 24)]);
+        const level = levelOfRow(many);
+        for (let i = 0; i < (many < 1 ? 1 : 2 << level); i += 1) {
+          const part = many < 1 ? Math.min(1, (many - luck) / (0.3 * many)) : i < 1 << level ? 1 : many / (1 << level) - 1;
+          if (part <= 0) break;
+          const along = alongOf(begins, i, level);
+          const bends = bendOf(along / 16777216, told);
+          const lies = (u: number, v: number): void => {
+            const by = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
+            q.fill(0);
+            goes.fill(0);
+            for (let j = 0; j < 4; j += 1) for (let c = 0; c < 4; c += 1) for (let k = 0; k < 5; k += 1) {
+              const it = now[four[j * 4 + c] + k] * by[c];
+              q[k] += it * bends[j];
+              if (k < 3) goes[k] += it * bends[4 + j];
+            }
+            q[3] = Math.max(0, Math.min(255, q[3]));
+            q[4] = Math.max(0, Math.min(255, q[4]));
+          };
+          lies(p, r);
+          const drawn = Math.hypot(goes[0], goes[1], goes[2]) / gap;
+          // (Whether it has room, and whether it shows, goes by how thick matter lies on the thread itself.)
+          const own3 = q[3] | 0;
+          const tight = TABLE[TABLES.tight + own3];
+          if (tight < 1) {
+            const where = mixed(begins, along);
+            lies(p * tight + shareOf(where) * (1 - tight), r * tight + shareOf(mixed(where, 1)) * (1 - tight));
+          }
+          const through = darkened(shareOf(mixed(begins, ASKS.long + along)));
+          if (through === GONE) continue;
+          const away = q[2];
+          const comes = comesFrom(away, far) * shown() * lightIn(through);
+          if (comes <= 0) continue;
+          const g = scale / away;
+          const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
+          if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          const thick = q[3] | 0;
+          const R = toldAt(g, gap);
+          const may = roomFor(TABLE[TABLES.root + own3], g, away, drawn, gap);
+          const seen = R * ease((may - rank) / (0.4 * Math.min(1, may)));
+          const shows = (s > 0 ? seen : 1 - R + seen) * (1 - R * (1 - TABLE[TABLES.fold + own3]));
+          if (shows <= 0) continue;
+          const full = (each * TABLE[TABLES.light + thick] * (g / LAW.per) ** 2) / (1 - R + R * Math.min(1, may));
+          const cap = (LAW.bright * great * TABLE[TABLES.glow + thick]) / Math.max(1e-3, R * R);
+          const l = ((full * cap) / (full + cap)) * (1 - LAW.theirs * clear(thick, g, away)) * comes * part * shows * LAW.whole;
+          const o = ((y | 0) * w + (x | 0)) * 4;
+          const units = Math.min(SCALE.most, Math.floor(l + 0.5));
+          sums[o] += units;
+          sums[o + 1] += (units * Math.floor(q[4])) >>> 8;
+          sums[o + 2] += (units * deepOf(away, far)) >>> 8;
+          sums[o + 3] += (units * Math.floor(255 * nearOf(through))) >>> 8;
+          points += 1;
+        }
+      }
     }
     if (ask.noDots) continue;
     const mine = galaxiesIn(key, here, mass);
@@ -193,7 +246,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
       const alone = clear(thick, g, away);
       if (alone <= 0 || x < 0 || y < 0 || x >= w || y >= h) continue;
-      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * light * LAW.wholeDots * (LAW.hollow > 0 ? thickOf(thick) / (thickOf(thick) + LAW.hollow) : 1) * (1 - 0.5 * late);
+      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * light * LAW.wholeDots * TABLE[TABLES.dim + thick] * (1 - 0.5 * late);
       const old = Math.min(1, 0.1 + 0.5 * shareOf(mixed(key, from + 4)) + TABLE[TABLES.old + thick] + 0.7 * late);
       const ink = TABLE[TABLES.star + Math.floor(old * 255 + 0.5)];
       const o = ((y | 0) * w + (x | 0)) * 3;
@@ -208,16 +261,16 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
 function laySheet({ sheet, maps = 0, w, h, eye: { at, cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far, per } }: GrainAsk): Uint32Array {
   const out = new Uint32Array(w * h * 4);
   if (!sheet || maps <= 0) return out;
-  const { its, off } = sheet;
+  const { its, off, faces = false } = sheet;
   for (let i = 0; i < its.count; i += 1) {
     const l = sheetShare(its.inside[i], maps);
     if (l <= 0) continue;
-    const [x, y] = [its.x[i] - off[0] - at[0], its.y[i] - off[1] - at[1]];
-    const Z = -at[2] * ct - x * st;
-    const away = far + Z * cp + y * sp;
+    const [x, y] = [its.x[i] - off[0] - (faces ? 0 : at[0]), its.y[i] - off[1] - (faces ? 0 : at[1])];
+    const Z = faces ? 0 : -at[2] * ct - x * st;
+    const away = faces ? far : far + Z * cp + y * sp;
     if (away < SCALE.passed) continue;
     const g = (per * far) / away;
-    const [X, Y] = [w / 2 + (x * ct - at[2] * st) * g, h / 2 + (y * cp - Z * sp) * g];
+    const [X, Y] = [w / 2 + (faces ? x : x * ct - at[2] * st) * g, h / 2 + (faces ? y : y * cp - Z * sp) * g];
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
     const o = ((Y | 0) * w + (X | 0)) * 4;
     for (let c = 0; c < 3; c += 1) out[o + c] += Math.floor(((its.ink[i] >>> (c * 8)) & 255) * l * LAW.wholeDots + 0.5);

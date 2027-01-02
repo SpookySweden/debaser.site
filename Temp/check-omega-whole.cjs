@@ -15,7 +15,7 @@
  *  one:    the law of the one dark (`one-dark.ts`): it only grows, what it says it has taken is what lies within its reach, its edge comes to a place at the minute it says, and nothing falls over the edge;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam, side, keeps
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam, gap, side, keeps
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -37,6 +37,7 @@ const PLANTS = {
   keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
+  gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
   inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
 const planted = opt('--plant');
@@ -252,11 +253,13 @@ claim('road', () => {
 const boxOf = (side, by = 0, n = 500) => { const count = side ** 3, TAU = 2 * Math.PI, gone = Array.from({ length: P.MOMENTS }, (_, k) => { const g = new Int16Array(count * 3); for (let z = 0, i = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1, i += 1) { const [a, b, c] = [x + by, y, z].map((v) => (TAU * v) / side); g[i * 3] = 1024 * 0.02 * (k + 1) * Math.sin(3 * a + b); g[i * 3 + 1] = 1024 * 0.02 * (k + 1) * Math.sin(2 * b + c); g[i * 3 + 2] = 1024 * 0.02 * (k + 1) * Math.sin(4 * c + a); } return g; }); return { off: [0, 0], n, side, unit: 1024, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), count, gone, hot: new Uint8Array(count), which: Int32Array.from({ length: count }, (_, i) => i) }; };
 claim('box', () => {
   const M = e.lib('cyclical/whole-matter.ts'), G = e.lib('cyclical/whole-grains.ts'), R = e.lib('cyclical/whole-road.ts'), side = 32, [w, h] = [300, 162], table = (by) => boxOf(side, by);
-  const still = (matter, x) => G.layGrains(matter, { grown: 0.15, eye: R.eyeOn({ at: [x, 0.1, -0.2], wide: 0.8, turn: 0.3, tip: 0.2 }, w, h), w, h, lit: 1, left: 0.6, ground: [0, 0, 0], noDots: true }).sums;
+  const still = (matter, x, n = 1) => G.layGrains({ ...matter, n }, { grown: 0.15, eye: R.eyeOn({ at: [x, 0.1, -0.2], wide: 0.8, turn: 0.3, tip: 0.2 }, w, h), w, h, lit: 1, left: 0.6, ground: [0, 0, 0], noDots: true }).sums;
   const [here, rolled] = [M.matterOf(table(0)), M.matterOf(table(side / 2))], half = (s, from) => { let sum = 0; for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) sum += s[(y * w + x + from) * 4]; return sum; };
-  const [seam, middle, round] = [still(here, 1), still(rolled, 0), still(here, 3)];
-  assert.equal(count_(seam, round), 0, 'gone once round, one sees something else');
-  for (const from of [0, w / 2]) assert.ok(Math.abs(half(seam, from) / half(middle, from) - 1) < 0.04, `across the seam one half of the window has ${(half(seam, from) / half(middle, from)).toFixed(3)} of its light`);
+  assert.equal(count_(still(here, 1), still(here, 3)), 0, 'gone once round, one sees something else');
+  // (Threads have other numbers in the rolled one: one pair alone scatters by 3 to 5 in a hundred. So six universes together; twelve of them stood at 0.974 and 1.000, sure to 0.018 and 0.010.)
+  const sums = [0, 0, 0, 0];
+  for (let n = 1; n <= 6; n += 1) [still(here, 1, n), still(rolled, 0, n)].forEach((s, i) => [0, w / 2].forEach((from, j) => void (sums[i * 2 + j] += half(s, from))));
+  for (const j of [0, 1]) assert.ok(Math.abs(sums[j] / sums[2 + j] - 1) < 0.06, `across the seam one half of the window has ${(sums[j] / sums[2 + j]).toFixed(3)} of its light`);
 });
 claim('near', () => {
   const M = e.lib('cyclical/whole-matter.ts'), N = e.lib('cyclical/whole-near.ts'), R = e.lib('cyclical/whole-road.ts'), BC = e.lib('cyclical/block-cut.ts'), SV = e.lib('cyclical/survey.ts'), DV = e.lib('cyclical/dive.ts'), RA = e.lib('cyclical/rails.ts'), LI = e.lib('cyclical/whole-lives.ts');
