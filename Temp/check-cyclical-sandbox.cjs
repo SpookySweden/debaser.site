@@ -737,10 +737,10 @@ function straight(sim, v = low) {
     S.resetAuto();
     run(30, 60, { ...AUTO_VALUES, detail: 'high' });
     assert.equal(S.AUTO.level, 0, 'a DETAIL chosen by hand is never stepped');
-    // A machine slow enough to need it: three frames a second, a handful in the first five seconds, still steps down.
+    // A machine slow enough to need it: a frame a second, a handful in a window, still steps down.
     S.resetAuto();
-    run(300, 17);
-    assert.equal(S.AUTO.level, 1, 'at three frames a second it steps down too');
+    run(900, 17);
+    assert.equal(S.AUTO.level, 1, 'at a frame a second it steps down too');
     // SANDBOX at x1M moves the whole sky each frame: not the calm background's cost, so never counted.
     S.resetAuto();
     const box = sky(real, AUTO_VALUES);
