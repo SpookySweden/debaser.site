@@ -10,6 +10,7 @@ import { applyThemeToBackdrops, subscribeToApplyTheme } from './theme-pref';
 import { THEME_KEY } from './theme-switch';
 import { seenInNow, subscribeToSeenIn } from './seeing/seen-in';
 import { showingNow, subscribeToShow } from './show-view';
+import { SAME_FOR_ALL, sharedAsked } from './shared-universe/deeds';
 import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
 
 /** What OMEGA is seen in, among its values (`withWay`). Up here because the browser's copies are written back while this file is still loading. */
@@ -358,6 +359,17 @@ function withShow(id: string, values: Values): Values {
   return next;
 }
 
+/** ONE SHARED UNIVERSE (`?shared=1`): one length of cycle and one web for all, laid over OMEGA's values. Never stored. */
+const SAME = new WeakMap<Values, Values>();
+function withShared(id: string, values: Values): Values {
+  if (id !== 'cyclical' || !sharedAsked()) return values;
+  const kept = SAME.get(values);
+  if (kept !== undefined) return kept;
+  const next = { ...values, ...SAME_FOR_ALL };
+  SAME.set(values, next);
+  return next;
+}
+
 function withApplyTheme(values: Values): Values {
   const on = applyThemeToBackdrops();
   if (values[THEME_KEY] === on) return values;
@@ -411,7 +423,7 @@ export const backdropKnobsWorn = (): boolean => wornScene !== null;
 
 /** A background's settings as drawn: worn knobs ahead of eased ones ahead of the reader's own. The same object until one of its knobs changes. */
 export function backdropValues(id: string): Values {
-  return withShow(id, withWay(id, withApplyTheme(wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {})));
+  return withShow(id, withWay(id, withApplyTheme(withShared(id, wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {}))));
 }
 
 /** The reader's own settings for a background, whatever is worn: what is saved, and what the LOOK tab copies. */
