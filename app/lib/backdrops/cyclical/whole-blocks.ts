@@ -90,7 +90,8 @@ export function opensOf({ balls, grow, gap }: Pick<Matter, 'balls' | 'grow' | 'g
   const g = (per * far) / close;
   if (toldAt(g, gap) > 0 || (g * THINNEST) / Math.sqrt(close) > LAW.apart) return 0;
   const points = pointsOf(gap, (per * far) / away, gap, away, fine);
-  return points > 0.5 ? 0 : points > 0.25 ? 1 : points > 0.125 ? 2 : 3;
+  // (One that is opened gives one or two on each of its three ways: the opening is what costs.)
+  return points > 2 ? 0 : points > 1 ? 1 : points > 0.5 ? 2 : 3;
 }
 
 /** Which bunches the card has to ask about for this picture, into `list`, each with `opensOf`; how many. */
