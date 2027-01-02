@@ -84,20 +84,19 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   const darkened = (luck: number): number => {
     if (middles.length === 0) return 0;
     let gap = Infinity;
-    let by = middles[0];
     for (const m of middles) {
       const d = Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]) - reach;
-      if (d < gap) [gap, by] = [d, m];
+      gap = Math.min(gap, d);
     }
     if (gap <= 0) return -1;
     const near = Math.max(0, 1 - gap / band);
-    // (Each side of it pulls: between two of them it goes neither way, and nothing is torn there. And it is drawn long, along the way to the nearest.)
+    // (Each side of it pulls, and draws it long its own way: between two of them it goes neither way more, and nothing is torn there.)
     const [x, y, z] = q;
     for (const m of middles) {
       const d = Math.hypot(x - m[0], y - m[1], z - m[2]);
       const off = d - reach;
       const t = Math.max(0, 1 - off / EATS.falls);
-      const goes = (off * EATS.pull * t * t + (m === by ? Math.min(gap * 0.9, (luck - 0.5) * band * longIn(near)) : 0)) / d;
+      const goes = (off * EATS.pull * t * t + Math.min(gap * 0.5, (luck - 0.5) * band * longIn(Math.max(0, 1 - off / band)))) / d;
       if (goes === 0) continue;
       q[0] -= (x - m[0]) * goes;
       q[1] -= (y - m[1]) * goes;

@@ -48,8 +48,10 @@ const soft = (from: number, to: number, v: number): number => {
  * GOING IN IS A CHANGE OF STATE, NOT A LINE. Over a band `PHASE.wide` of the dark's own reach, from outside in: as it was; gold, where much is pressed together; drawn long towards the dark; red; its light gone, a dull brown; its form gone, only dust; one pale
  * speck here and there; nothing. `near`: 0 at the band's outer side, 1 at the dark itself. (Its inks: `inksAt`.)
  */
-export const PHASE = { wide: 0.18, /** So far, of the band, a thing is drawn long at most. */ long: 0.3 };
+export const PHASE = { wide: 0.18, /** ...and of what is left between the dark and the last place no more than this, so that to the very end something in there is as it was. */ leaves: 0.45, /** So far, of the band, a thing is drawn long at most. */ long: 0.3 };
 /** How much of its light a thing has there. Pressed together it has `EATS.glows` times its light more, and much of it where much lies: so threads flare, and what is thin does not. */
 export const lightIn = (near: number): number => (1 + EATS.glows * soft(0.02, 0.24, near) * (1 - soft(0.34, 0.58, near))) * (1 - 0.95 * soft(0.56, 0.76, near)) * (1 - 0.7 * soft(0.82, 0.97, near));
 /** How much it is drawn long. */
 export const longIn = (near: number): number => PHASE.long * soft(0.22, 0.45, near) * (1 - soft(0.72, 0.86, near));
+/** How wide the band is where the dark reaches `r`; `last`: how far off the last place is from its middle (the box closes on itself: half of it each way). */
+export const bandAt = (r: number, last = Math.sqrt(3)): number => Math.max(0.01, Math.min(PHASE.wide * r, PHASE.leaves * (last - r)));
