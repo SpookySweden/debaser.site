@@ -120,8 +120,8 @@ export function leftInks(left: Float32Array): Uint32Array {
   return out;
 }
 
-/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns. GALAXIES THAT LIVE: `there`, how much of its suns is there yet; `spent`, how far its hot suns have burnt out: what is left is amber and gold.) */
-export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown, there = 1, spent = 0): void {
+/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns. GALAXIES THAT LIVE: `there`, how much of its suns is there yet; `spent`, how far its hot suns have burnt out: what is left is amber and gold; `stays`, how much of each is left.) */
+export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown, there = 1, spent = 0, stays: ((n: number, far: number) => number) | null = null): void {
   const { cells, n: side } = d;
   const k = side / box;
   const { gives } = out;
@@ -138,7 +138,7 @@ export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: n
     const soft = 0.32 + 0.6 * luck * luck * luck;
     const bold = luck > 0.985 ? 1 : luck > 0.85 ? 0.85 : luck > 0.5 ? 0.6 : 0.4;
     const top = dwarf ? Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) : 255;
-    const thins = (dwarf ? 1 - glow * (1 - Math.min(1, top / 40)) : 1) * there;
+    const thins = (dwarf ? 1 - glow * (1 - Math.min(1, top / 40)) : 1) * there * (stays === null ? 1 : stays(n, Math.sqrt(dots.at[n * 3] ** 2 + dots.at[n * 3 + 2] ** 2)));
     const much = 255 * thins * (soft + (bold - soft) * (1 - glow));
     const hot = dots.heat[n] * cools;
     const ink = inks[((spent > 0 ? hot + ((OLD.from + OLD.by * dots.heat[n]) * (HEATS - 1) - hot) * spent : hot) + 0.5) | 0];

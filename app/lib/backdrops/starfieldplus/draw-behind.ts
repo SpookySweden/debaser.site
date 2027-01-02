@@ -488,7 +488,7 @@ export function* drawBehind(f: OpenFrame) {
     // (Those of them that are its dots from outside stand where those do.)
     const swarm = body > 0 ? swarmNow(portrait, form) : null;
     if (body > 0) drawBody(pixels, w, h, camera, swarm === null ? portrait : { ...portrait, grains: swarm.grains }, {
-      ...(born === null && swarm === null ? {} : { born: swarm === null ? born ?? undefined : bornIn(swarm, born, form === null ? 1 : 1 - 0.6 * form.rag, portrait.grains.n) }),
+      ...(born === null && swarm === null ? {} : { born: swarm === null ? born ?? undefined : bornIn(swarm, born, form === null ? 1 : 1 - 0.6 * form.rag, form === null ? 0 : 1 - form.arms, portrait.grains.n) }),
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
       count: Math.round((1 - bandNow.share ** 2) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,

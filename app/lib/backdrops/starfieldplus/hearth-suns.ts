@@ -69,6 +69,14 @@ export function standOf({ sort, out, round }: Shares, lie: Float32Array): Stand 
 
 /** How much of the way from one age to the next a sun takes for its own going. */
 const GOES = 0.5;
+const SPREADS = 0.7;
+/**
+ * How much of a sun is left when its arm has gone (`spent`, 0 to 1): most of an arm's suns are the great ones, which die with it. Of those that stay there are the fewer the farther out, as of any old disc's. By a luck
+ * of its own, so each goes once and for good. ESTIMATES, by the bench's old one.
+ */
+const STAYS = { near: 0.9, long: 0.38 } as const;
+export const staysBy = (shares: Shares, i: number, far: number, spent: number): number =>
+  shares.sort[i] !== 0 || spent <= 0 ? 1 : Math.max(0, Math.min(1, 4 * (STAYS.near * Math.exp(-far / STAYS.long) + (1 - spent) * 1.25 - shares.ends[i])));
 /**
  * The places themselves, into `at` (three numbers a sun; its height stays): the suns of a galaxy `along` the way from one of `stands` to the next (the grown one after the last; a stand not known yet is passed over), with so
  * much of its arms left. (`from`, `to`: these of them alone.)
@@ -84,7 +92,8 @@ export function stood(shares: Shares, stands: readonly (Stand | null)[], along: 
     const t = Math.max(0, Math.min(1, (on - (1 - GOES) * when[i]) / GOES));
     const s = t * t * (3 - 2 * t);
     const off = b.turn[i] - a.turn[i];
-    const r = a.far[i] + (b.far[i] - a.far[i]) * s;
+    // (As an arm goes its suns also spread in and out a little, or its end would stay as a rim.)
+    const r = (a.far[i] + (b.far[i] - a.far[i]) * s) * (sort[i] === 0 ? 1 + SPREADS * (1 - arms) * (when[i] - 0.65) : 1);
     // (The shorter way round; and an arm's suns along their circle as it goes.)
     const th = (a.turn[i] + (off - Math.round(off)) * s + (sort[i] === 0 ? (1 - arms) * (ends[i] - 0.5) : 0)) * TAU;
     at[i * 3] = r * Math.cos(th);
@@ -126,13 +135,14 @@ export function flown<G extends Flown>(swarm: Swarm<G>, lies: readonly (Float32A
   return grains;
 }
 /** Of a young one's grains those that are lit (`../cyclical/form-field.ts` bornGrains), but of the ones brought on so `much` of them, by a luck of their own: they stand where there is light. */
-export function bornIn({ which, shares, born }: Swarm<Flown>, bits: Uint32Array | null, much: number, n: number): Uint32Array {
-  const step = Math.round(much * 50) / 50;
+export function bornIn({ which, shares, born, at }: Swarm<Flown>, bits: Uint32Array | null, much: number, spent: number, n: number): Uint32Array {
+  const [lit, gone] = [Math.round(much * 50) / 50, Math.round(spent * 50) / 50];
+  const step = lit + 2 * gone;
   if (born.of === bits && born.much === step && born.bits.length > 0) return born.bits;
   const out = bits === null ? new Uint32Array((n + 31) >> 5).fill(0xffffffff) : Uint32Array.from(bits);
   for (let k = 0; k < which.length; k += 1) {
     const i = which[k];
-    if (shares.ends[k] < step) out[i >> 5] |= 1 << (i & 31);
+    if (shares.ends[k] < lit && (gone <= 0 || staysBy(shares, k, Math.sqrt(at[k * 3] ** 2 + at[k * 3 + 2] ** 2), gone) > 0.5)) out[i >> 5] |= 1 << (i & 31);
     else out[i >> 5] &= ~(1 << (i & 31));
   }
   Object.assign(born, { of: bits, much: step, bits: out });

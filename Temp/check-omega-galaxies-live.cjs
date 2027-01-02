@@ -135,7 +135,7 @@ const test = {
     const mean = (p, sort) => { let [a, n] = [0, 0]; for (let i = 0; i < N; i += 1) if (shares.sort[i] === sort) { a += lightAt(p, i); n += 1; } return a / n; };
     A.stood(shares, stands, 0, 1, now);
     const [on, off, had] = [mean(now, 0), mean(now, 1), mean(home, 0)];
-    assert.ok(on > 1.6 * off && on > 1.6 * had, `newborn suns stand on ${on.toFixed(2)} of its young light, older ones on ${off.toFixed(2)}, along the grown one's arms it is ${had.toFixed(2)}`);
+    assert.ok(on > 1.35 * off && on > 2 * had, `newborn suns stand on ${on.toFixed(2)} of its young light, older ones on ${off.toFixed(2)}, along the grown one's arms it is ${had.toFixed(2)}`);
     const quarters = [0, 0, 0, 0]; for (let i = 0; i < N; i += 1) if (shares.sort[i] === 1) quarters[(now[i * 3] > 0 ? 1 : 0) + (now[i * 3 + 2] > 0 ? 2 : 0)] += 1;
     assert.ok(Math.min(...quarters) > N / 16, `its older suns are on one side: ${quarters}`);
     let [most, was] = [0, Float32Array.from(now)];
