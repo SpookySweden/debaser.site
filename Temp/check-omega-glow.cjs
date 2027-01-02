@@ -10,7 +10,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
-const { side, at, force, light, dotOf, into, see, BASE } = require('./glow/kit.cjs'), { lawIn, shares, said } = require('./glow/law.cjs'), { loader, wheelOff, holesOff } = require('./no-hitch/kit.cjs');
+const { side, at, force, light, dotOf, into, see, BASE } = require('./glow/kit.cjs'), { lawIn, shares, said } = require('./glow/law.cjs'), { loader, wheelOff, holesOff, gridOff } = require('./no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const LAW = 'cyclical/glow.ts', DOTS = 'starfieldplus/hearth-dots.ts', DRESS = 'starfieldplus/hearth.ts', LIVE = 'starfieldplus/hearth-live.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
@@ -42,7 +42,7 @@ const test = {
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
       // (The way there is rolled as the commit it is held to rolled it: EVEN WHEEL off on both sides, for it moves the eye on every rolled way. What this claim asks is of ANOTHER switch.)
-      tick = 1000; const g = [], me = require('./hearth/kit.cjs').side(root, { hearth: true, plants: p, before: (L) => { wheelOff(L); holesOff(L); try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), keep = () => { me.draw(); g.push(hash(me.px)); };
+      tick = 1000; const g = [], me = require('./hearth/kit.cjs').side(root, { hearth: true, plants: p, before: (L) => { wheelOff(L); holesOff(L); gridOff(L); try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), keep = () => { me.draw(); g.push(hash(me.px)); };
       for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
       const s = into(me, dotOf(me, opt('--kind', 'spiral'), 1)); keep();
       for (let k = 0; k < 10; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 2) keep(); }
