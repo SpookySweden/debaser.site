@@ -1,8 +1,8 @@
 // THE PAGE ITSELF OPENED ONCE WITH THE SWITCH ON: its windows, its wheel, its mouse, by a real mouse in Chromium. Stills to look at, and what each hand did, each with what it must do.
-//   node Temp/gas-way/page-drive.cjs <the copy built with --on> <out folder> [the minute of the hour, 40]      (Its planted fault is minute 25.5: the galaxy is young then and this world not born, so the hands all answer over an empty sky.)
+//   node Temp/gas-way/page-drive.cjs <the copy built with --on> <out folder> [the minute of the hour, 24]      (Its planted fault is minute 25.5: the galaxy is young then and this world not born, so the hands all answer over an empty sky.)
 'use strict';
 setTimeout(() => process.exit(3), 175_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { open, toGas, where, nap } = require('./page-open.cjs'), [folder, out, minute = '40'] = process.argv.slice(2);
+const fs = require('node:fs'), path = require('node:path'), { open, toGas, where, nap } = require('./page-open.cjs'), [folder, out, minute = '24'] = process.argv.slice(2);
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const it = await open(folder, { address: '/forum?arcade=1', minute: +minute }), { page, sky } = it, said = [], [cx, cy] = [960, 470];
