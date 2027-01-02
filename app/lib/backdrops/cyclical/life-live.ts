@@ -107,7 +107,8 @@ export function withLifeWords(galaxy: StarState, under: readonly [number, number
   }
   const stages = known.worlds.filter((world) => world.system === k).map((world) => stageOf(world, years));
   const many = (stage: Stage, say: string): string => { const n = stages.filter((each) => each === stage).length; return n === 0 ? '' : ` · ${n} ${say}`; };
-  return `${words}${many('GREEN', 'GREEN')}${many('STIRRING', 'STIRRING')}${many('OVER', 'WHERE LIFE IS OVER')}`;
+  const said = `${many('GREEN', 'GREEN')}${many('STIRRING', 'STIRRING')}${many('OVER', 'WHERE LIFE IS OVER')}`;
+  return stages.length === 0 ? words : `${words}${said === '' ? ' · NO LIFE' : said}`;
 }
 
 /** Whether sun `k` is on show: the SKY dial's first so many, and any it must not hide; and whole. */

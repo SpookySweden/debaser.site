@@ -13,8 +13,8 @@ import { TILE, facePoint, type Tile, type WorldTiles } from './tiles';
 const WETNESS: ReadonlyMap<number, number> = new Map([[BIOME.WETLAND, 0], [BIOME.JUNGLE, 0.15], [BIOME.FOREST, 0.3], [BIOME.BOREAL, 0.5], [BIOME.TUNDRA, 0.65], [BIOME.GRASS, 0.8], [BIOME.SAVANNA, 1]]);
 const DRY = 0.9;
 const BARE: ReadonlyMap<number, number> = new Map(UNDER);
-/** What each cause counts for; `high`: a height over the sea past which a place is as late as any (planet.ts units: a temperate peak is about 4). */
-export const TURN = { height: 0.45, kind: 0.25, chance: 0.3, high: 2.2, sea: 0.6 } as const;
+/** What each cause counts for; `high`: a height over the sea past which a place is as late as any (planet.ts units: a temperate peak is about 4, and most land lies under 1). `from`, `to`: what the three come to on nearly all land, drawn out over the whole of the time. */
+export const TURN = { height: 0.45, kind: 0.25, chance: 0.3, high: 1.6, sea: 0.6, from: 0.14, to: 0.74 } as const;
 /** Turns are held inside these, so that a land is wholly bare at 0 and wholly alive at 1. */
 const [FIRST, LAST] = [0.004, 0.996];
 
@@ -22,7 +22,7 @@ const [FIRST, LAST] = [0.004, 0.996];
 export function turnOf(kind: number, height: number, chance: number): number {
   const by = kind === BIOME.SHELF
     ? TURN.sea * chance + (1 - TURN.sea) * Math.min(1, Math.max(0, -height) / 0.4)
-    : TURN.height * Math.sqrt(Math.min(1, Math.max(0, height) / TURN.high)) + TURN.kind * (WETNESS.get(kind) ?? DRY) + TURN.chance * chance;
+    : (TURN.height * Math.sqrt(Math.min(1, Math.max(0, height) / TURN.high)) + TURN.kind * (WETNESS.get(kind) ?? DRY) + TURN.chance * chance - TURN.from) / (TURN.to - TURN.from);
   return Math.min(LAST, Math.max(FIRST, by));
 }
 
@@ -34,8 +34,8 @@ function chanceAt(noise: Noise, x: number, y: number, z: number): number {
   return Math.min(1, Math.max(0, 0.5 + 0.75 * sum));
 }
 
-/** A tile's ground as it will be, each living spot's turn (2: not a living one), and what was written last. `of`: the very list it was read from: another one there, and the tile was baked anew. */
-type Kept = { of: Uint8Array; full: Uint8Array; turn: Float32Array; shown: Uint8Array; at: number; sea: number };
+/** A tile's ground as it will be, each living spot's turn (2: not a living one), and what was written last: where the tile has another kind than that, somebody else has been at it (it was baked anew, or a brook came). */
+type Kept = { full: Uint8Array; turn: Float32Array; shown: Uint8Array; at: number; sea: number };
 const KEPT = new WeakMap<Tile, Kept>();
 const NOISE = new WeakMap<WorldTiles, Noise>();
 const BARED = new WeakSet<WorldTiles>();
@@ -55,14 +55,14 @@ function learn(t: Tile, k: number, noise: Noise, kept: Kept): void {
 function growTile(t: Tile, grown: Grown, noise: Noise): boolean {
   let kept = KEPT.get(t);
   let fresh = false;
-  if (kept === undefined || kept.of !== t.biome) {
+  if (kept === undefined) {
     const n = t.biome.length;
-    kept = { of: t.biome, full: new Uint8Array(n), turn: new Float32Array(n), shown: new Uint8Array(n), at: -1, sea: -1 };
+    kept = { full: new Uint8Array(n), turn: new Float32Array(n), shown: new Uint8Array(n), at: -1, sea: -1 };
     for (let k = 0; k < n; k += 1) learn(t, k, noise, kept);
     KEPT.set(t, kept);
     fresh = true;
   } else {
-    // (A brook has come since, or a river's bank: that is what it will be from now on.)
+    // (Baked anew, or a brook has come since: that is what it will be from now on.)
     for (let k = 0; k < t.biome.length; k += 1) if (t.biome[k] !== kept.shown[k]) { learn(t, k, noise, kept); fresh = true; }
   }
   if (!fresh && kept.at === grown.share && kept.sea === grown.sea) return false;

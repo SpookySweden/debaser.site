@@ -18,7 +18,7 @@ const PLANTS = {
   'a shore alive before anything is': [4, LAND, '(full === BIOME.SHELF ? grown.sea : grown.share)', '(full === BIOME.SHELF ? 1 : grown.share)'],
   'green before its time': [4, LAND, 'if (kept.shown[k] === now) continue;', 'if (true) continue;'],
   'never whole again': [4, LAND, "    BARED.delete(wt);\n    grown = { share: 1, sea: 1, bears: true };", "    return false;"],
-  'a tile made anew forgets': [4, LAND, 'kept === undefined || kept.of !== t.biome', 'kept === undefined'],
+  'a tile made anew forgets': [4, LAND, 'if (t.biome[k] !== kept.shown[k]) {', 'if (false) {'],
   'a bare world in the colour of its life': [4, GROUND, 'mix(rock[k], pal[half * BIOMES * TONES + k], step);', 'pal[half * BIOMES * TONES + k];'],
   'no life under a sun that stands still': [1, 'life/where.ts', 'return clamp01(w.living) * wet;', 'return clamp01(w.living) * wet * (w.water < 0.4 ? 0.25 : 1);'],
   'the hover by another clock': [5, SKY, 'return world === undefined ? words : `${words} · ${whyOf(world, years)}`;', 'return world === undefined ? words : `${words} · ${whyOf(world, 0)}`;'],
@@ -102,7 +102,7 @@ if (asked(4)) {
   const [low, high] = [mean(sorted.slice(0, fifth)), mean(sorted.slice(-fifth))];
   for (const k of lands) { const near = lands.filter((q) => Math.abs(heights[q] - heights[k]) < 0.02 && today[q] === today[k]); if (near.length > 3 && Math.max(...near.map((q) => came1.get(q))) - Math.min(...near.map((q) => came1.get(q))) >= 8) patches += 1; }
   ok(came1.size === lands.length && back === 0 && most < 0.08, `spot by spot, a hundredth of its way at a time: at most ${(most * 100).toFixed(1)} in 100 of the land at once, and none goes back`);
-  ok(high - low > 15 && patches > lands.length * 0.5, `the shores and low plains at ${low.toFixed(0)} in 100, the heights at ${high.toFixed(0)}; and spots alike in height and kind come at different times (${patches} of ${lands.length})`);
+  ok(high - low > 15 && patches > lands.length * 0.5, `the shores and low plains at ${low.toFixed(0)} in 100, half the land by ${[...came1.values()].sort((p, q) => p - q)[lands.length >> 1]}, the heights at ${high.toFixed(0)}; and spots alike in height and kind come at different times (${patches} of ${lands.length})`);
   ok(JSON.stringify(was) === JSON.stringify(today) && AL.growLand(wt, { share: 1, sea: 1, bears: true }) === false, 'all grown it is the ground of today, and nothing is asked of it any more');
   grow(0.5, 1);
   wt.roots[0].biome = Uint8Array.from(wt.roots[0].full ?? today.slice(0, wt.roots[0].biome.length));

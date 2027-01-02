@@ -45,20 +45,35 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
     await page.mouse.move(798, 402); await sleep(600); await page.mouse.move(800, 400); await sleep(1500);
     const said = await page.evaluate(() => document.body.innerText.match(/[^\n]*· SUN ·[^\n]*/)?.[0] ?? null);
     await shot(page, '3-hover');
-    assert.match(said ?? '', /\d (GREEN|STIRRING|WHERE LIFE IS OVER)/);
+    assert.match(said ?? '', /\d (GREEN|STIRRING|WHERE LIFE IS OVER)|NO LIFE/);
     return said;
   });
   await claim('3b a world under the pointer', async () => {
-    // (Where its worlds stand just now nobody has told the drive: looked for, ring by ring round the sun.)
+    // (Where its worlds stand just now nobody has told the drive: the strongest colours near the sun are tried, each held for the half second the label waits.)
+    const places = await page.evaluate(() => {
+      const sky = document.querySelector('.backdrop-canvas'), copy = document.createElement('canvas');
+      copy.width = sky.width; copy.height = sky.height;
+      const pen = copy.getContext('2d');
+      pen.drawImage(sky, 0, 0);
+      const { data } = pen.getImageData(0, 0, copy.width, copy.height), per = window.innerWidth / copy.width, found = [];
+      for (let y = 0; y < copy.height; y += 1) for (let x = 0; x < copy.width; x += 1) {
+        const [px, py] = [(x + 0.5) * per, (y + 0.5) * per], out = Math.hypot(px - 800, py - 400);
+        if (out < 14 || out > 330 || py < 200 || py > 690) continue;
+        const i = (y * copy.width + x) * 4, high = Math.max(data[i], data[i + 1], data[i + 2]), low = Math.min(data[i], data[i + 1], data[i + 2]);
+        if (high > 120) found.push({ x: px, y: py, much: high - low });
+      }
+      const kept = [];
+      for (const one of found.sort((p, q) => q.much - p.much)) if (kept.length < 70 && kept.every((each) => Math.hypot(each.x - one.x, each.y - one.y) > 9)) kept.push(one);
+      return kept;
+    });
     const seen = new Map();
-    for (let r = 16; r <= 330 && seen.size < 3; r += 9) for (let n = 0, many = Math.max(8, Math.round(r / 5)); n < many && seen.size < 3; n += 1) {
-      const a = (2 * Math.PI * n) / many, x = 800 + r * Math.cos(a), y = 400 + r * Math.sin(a);
-      if (y < 200 || y > 690) continue;
-      await page.mouse.move(x, y); await sleep(45);
+    for (const { x, y } of places) {
+      if (seen.size >= 2) break;
+      await page.mouse.move(x, y); await sleep(720);
       const said = await page.evaluate(() => document.querySelector('[data-cyclical-label]')?.innerText ?? '');
-      if (/ PLANET /.test(said) && !seen.has(said)) { seen.set(said, 1); if (seen.size === 1) { await sleep(300); await shot(page, '3b-world'); } }
+      if (/ PLANET /.test(said) && !seen.has(said)) { seen.set(said, 1); await shot(page, `3b-world-${seen.size}`); }
     }
-    assert.ok(seen.size > 0, 'no world found under the pointer');
+    assert.ok(seen.size > 0, `no world found under the pointer in ${places.length} places`);
     for (const said of seen.keys()) assert.match(said, /(GREEN FOR|BARE: |LIFE STIRS: |LIFE IS OVER: )/);
     return [...seen.keys()].join(' || ');
   });
