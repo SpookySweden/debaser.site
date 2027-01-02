@@ -375,8 +375,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
 }
 /** OVER THE CROWNS: the floor under single trees, which is the country's, as so many times the line's own ink of wood. */
 const floorOf = (l: Look): number[] => [0, 1, 2].map((c) => (l.woods[6 + c] * FLOOR) / l.ink[12 + c]);
-/** How far a skirt hangs down, against the distance from which its node is its parent's shape. */
-export const SKIRT = 0.012;
+/** How far a skirt hangs down, against the distance from which its node is its parent's shape. (At 0.012 a real card showed single cells of sky where pieces of different fineness meet.) */
+export const SKIRT = 0.05;
 
 /**
  * HOW TALL THE LAND IS DRAWN, by the eye's height over the ground (metres): the site's ten times from high orbit, the bench's 3 at 400 km, 2 at 40, 1.25 at 4, and true from 200 m down. One smooth curve of the height's logarithm that only climbs.
