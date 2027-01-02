@@ -376,12 +376,13 @@ const YOUNG_ROCK = 0.68;
 /** The palette's places that differ between a world seen from orbit and from near the ground (SOFT), in both its halves. */
 export const SOFT_AT: readonly number[] = [...SOFT.keys()].flatMap((b) => [b, b + BIOMES].flatMap((h) => [2, 3, 4].map((n) => h * TONES + n)));
 
-export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false): Uint32Array {
+/** (`sunned`: its sun's heat, where that light colours the land; `null`: as under ours. by-sun.ts.) */
+export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false, sunned: number | null | undefined = heatBySun(w.sunHeat)): Uint32Array {
   const H = hueOf(w);
+  const heat = sunned ?? undefined;
   // (paletteOf reads only a world's seed and kind.)
-  const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near);
+  const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near, heat ?? null);
   // (WORLDS BY THEIR SUN: which ink a world's own ground has is its own affair and not its sun's: chosen as under ours, then lit.)
-  const heat = heatBySun(w.sunHeat);
   const plain = heat === undefined ? a : paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near, null);
   let inksH = inks;
   const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, plain[BIOME.FOREST * TONES + 2]) >= FROM_RING;
@@ -393,7 +394,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
     // with blue seas read the same as a natural one): its own ink if that is far enough, else the sun's, else the nearest dye.
     inksH = { ...inks, world: contrastInk(plain[BIOME.SEA * TONES + 2], [inks.world, inks.sun], dyes(), 0, TO_SEA) };
   }
-  const b = paletteOf(w as World, palette, inksH, 'world', near);
+  const b = paletteOf(w as World, palette, inksH, 'world', near, heat ?? null);
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);

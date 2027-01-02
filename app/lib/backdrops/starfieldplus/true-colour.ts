@@ -21,7 +21,8 @@ import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
 import { hueOf, huesApart, shareAt } from './terrain/hue';
 import { GROWN } from './terrain/grown/dry';
-import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
+import { heatBySun } from './terrain/by-sun';
+import { huedPaletteOf, LAND_COLOURS, paletteOf, TONES } from './terrain/palette';
 import { sharesOf, type First } from './terrain/climate-first';
 import { hueWorldOf, worldBasics, type HueWorld, type World, type WorldKind } from './terrain/planet';
 import { type StarSystem } from './universe';
@@ -91,11 +92,11 @@ export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: 
  * The colour a world of `kind` is from afar, its own ink `own` and its sun's `sun`; `hw` (the hue rule's reading of it) when
  * its land may be drawn in its own colour.
  */
-export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null): number {
+export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null, heat: number | null = heatBySun(hw?.sunHeat) ?? null): number {
   const faces = hw?.first !== undefined ? facesOf(hw.first) : kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
-  const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind, sunHeat: hw?.sunHeat } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
+  const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }, LAND_COLOURS.mode, false, heat) : huedPaletteOf(hw, palette, { world: own, sun }, false, heat);
   // (A green ink's world shows its forests with its sea; any other, its sea.)
   const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;
@@ -136,7 +137,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   return pixel(at(r), at(g), at(b));
 }
 
-type Kept = { kind: WorldKind; hw: HueWorld | null; look: number; palette: Palette | null; own: number; sun: number; ink: number };
+type Kept = { kind: WorldKind; hw: HueWorld | null; look: number; palette: Palette | null; own: number; sun: number; heat: number | null; ink: number };
 const KEPT = new WeakMap<TerrainState, Map<number, Kept>>();
 
 /**
@@ -144,17 +145,17 @@ const KEPT = new WeakMap<TerrainState, Map<number, Kept>>();
  * EDITOR, caches) when an EDIT on the rails may have changed its kind (a world's TYPE or AIR, its distance out, its sun's
  * heat: `edits.ts`'s LOOK.version moved).
  */
-export function trueInk(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number, palette: Palette, own: number, sun: number): number {
+export function trueInk(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number, palette: Palette, own: number, sun: number, heat: number | null = null): number {
   let kept = KEPT.get(ts);
   if (kept === undefined) KEPT.set(ts, (kept = new Map()));
   let known = kept.get(k * 16 + p);
-  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), hw: hueWorldAt(ts, systems, k, p), look: LOOK.version, palette: null, own: 0, sun: 0, ink: 0 }));
+  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), hw: hueWorldAt(ts, systems, k, p), look: LOOK.version, palette: null, own: 0, sun: 0, heat: null, ink: 0 }));
   if (known.look !== LOOK.version) {
     const kind = worldKindOf(ts, systems, k, p);
     known.look = LOOK.version;
     // (An edit may change what the hue rule reads too: its air, its sun's heat, its distance out.)
     Object.assign(known, { kind, hw: hueWorldAt(ts, systems, k, p), palette: null });
   }
-  if (known.palette !== palette || known.own !== own || known.sun !== sun) Object.assign(known, { palette, own, sun, ink: faceInk(known.kind, palette, own, sun, known.hw) });
+  if (known.palette !== palette || known.own !== own || known.sun !== sun || known.heat !== heat) Object.assign(known, { palette, own, sun, heat, ink: faceInk(known.kind, palette, own, sun, known.hw, heat) });
   return known.ink;
 }

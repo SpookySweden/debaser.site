@@ -18,6 +18,18 @@ export const OURS = 0.4;
 /** The heat a world's colours go by: none (undefined) with the switch off, or where its sun isn't known. */
 export const heatBySun = (sunHeat: number | undefined): number | undefined => (BY_SUN.on ? sunHeat : undefined);
 
+/**
+ * The heat of the sun as it is NOW (`../sun-now.ts`: it reddens with its years, swells red, is laid bare white), as the sky draws it: a world's colours go by the light that falls on it, not by the sun it was born under.
+ * In steps too small to see (a whole set of inks is made for each, in under a millisecond): a few dozen in a sun's life.
+ */
+export const heatShown = (heat: number): number => Math.round(Math.min(1, Math.max(0, heat)) * 64) / 64;
+
+/**
+ * The heat of the sun as it is NOW (`../sun-now.ts`: it reddens with its years, swells red, is laid bare white), as the sky draws it: a world's colours go by the light that falls on it, not by the sun it was born under.
+ * In steps too small to see (a whole set of inks is made for each, in under a millisecond): a few dozen in a sun's life.
+ */
+export const heatShown = (heat: number): number => Math.round(Math.min(1, Math.max(0, heat)) * 64) / 64;
+
 /** What lives, and which row of the table it follows. */
 const LIVING: ReadonlyMap<number, 'grass' | 'straw' | 'moss' | 'marsh' | 'broad' | 'needle'> = new Map([
   [BIOME.GRASS, 'grass'], [BIOME.SAVANNA, 'straw'], [BIOME.FOREST, 'broad'], [BIOME.JUNGLE, 'broad'], [BIOME.BOREAL, 'needle'], [BIOME.WETLAND, 'marsh'], [BIOME.TUNDRA, 'moss'],
