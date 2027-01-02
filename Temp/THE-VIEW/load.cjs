@@ -29,6 +29,7 @@ function loadTs(file) {
   if (cache.has(file)) return cache.get(file).exports;
   let source = (borrowed.get(file) ?? fs.readFileSync(file, 'utf8')).replace(/\r\n/g, '\n');
   if (edit !== null) source = edit(file, source);
+  // (By its name: without one it takes `<T>(` for the beginning of a tag.)
   const js = ts.transpileModule(source, { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} };
   cache.set(file, mod);
