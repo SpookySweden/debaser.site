@@ -2,7 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from 'react';
 import { roomScreenSound, subscribeToRoomScreenSound } from '../../lib/audio/room-screen-sound';
-import { floatingClock, floatingState, orderFloating, placeOf, subscribeToFloating, subscribeToFloatingClock, takesOrders, type FloatingEntry } from '../../lib/ui/floating-player';
+import { floatingClock, floatingState, orderFloating, subscribeToFloating, subscribeToFloatingClock, takesOrders, type FloatingEntry } from '../../lib/ui/floating-player';
 import { videoKey, worthKeeping } from '../../lib/video-notes/book';
 import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
 import { floatingForLink } from '../../lib/watch/own-screen';
@@ -23,6 +23,8 @@ export type OnNow = {
   inRoom: boolean;
   /** Whether it can be paused and moved from here. */
   orders: boolean;
+  /** Whether its player ever says where it is. */
+  tells: boolean;
   /** Null while its player has not said, or never does. */
   clock: () => Clock | null;
   listen: (listener: () => void) => () => void;
@@ -37,11 +39,11 @@ function inPlayer(entry: FloatingEntry): OnNow {
     key: videoKey(entry),
     inRoom: false,
     orders: takesOrders(entry),
+    tells: entry.player.kind === 'file' || (entry.player.kind === 'frame' && entry.player.timeFrom !== null),
     clock: () => {
       const said = floatingClock();
-      if (said !== null && said.play === entry.play) return { seconds: said.seconds, duration: Number.isFinite(said.duration) ? said.duration : null, paused: said.paused };
-      const place = placeOf(entry.id);
-      return place === null ? null : { seconds: place, duration: null, paused: false };
+      if (said === null || said.play !== entry.play) return null;
+      return { seconds: said.seconds, duration: Number.isFinite(said.duration) ? said.duration : null, paused: said.paused };
     },
     listen: subscribeToFloatingClock,
     order: orderFloating,
@@ -58,6 +60,7 @@ function inOwnRoom(element: Playable | null, entry: FloatingEntry): OnNow {
     key: videoKey(entry),
     inRoom: true,
     orders: element !== null,
+    tells: element !== null,
     clock: () => (element === null || element.readyState === 0 || !Number.isFinite(element.currentTime) ? null : { seconds: element.currentTime, duration: element.duration > 0 && Number.isFinite(element.duration) ? element.duration : null, paused: element.paused }),
     listen: (listener) => {
       for (const type of TOLD) element?.addEventListener(type, listener);

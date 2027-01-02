@@ -19,7 +19,7 @@ function howFar(watched: Watched): string {
 }
 
 /** Everything one watched in the site's player, newest first; a press puts it on again from where one was. */
-export default function WatchedList({ book, onPut }: { book: Book; onPut: (watched: Watched, seconds: number) => void }) {
+export default function WatchedList({ book, onPut, onTake }: { book: Book; onPut: (watched: Watched, seconds: number) => void; onTake: (watched: Watched) => void }) {
   const [words, setWords] = useState('');
   const [shown, setShown] = useState(SHOWN);
   const found = findIn(book, words);
@@ -70,6 +70,16 @@ export default function WatchedList({ book, onPut }: { book: Book; onPut: (watch
                   <span className="min-w-0 py-2 break-words whitespace-pre-wrap">{note.text}</span>
                 </p>
               ))}
+              <button
+                type="button"
+                onClick={() => onTake(watched)}
+                aria-label={`Take "${watched.title}" off the list`}
+                className={NOTE_KEY}
+                data-video-watched-take
+                {...explain('Takes this video off the list, and your notes on it with it.', 'UNDO then puts all of it back.')}
+              >
+                [ TAKE AWAY ]
+              </button>
             </li>
           );
         })}

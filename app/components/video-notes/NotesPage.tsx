@@ -4,8 +4,8 @@ import { useState, type Ref } from 'react';
 import { explain } from '../../lib/ui/explain';
 import { notePlace, playFloating } from '../../lib/ui/floating-player';
 import { isPhonePath } from '../../lib/phone/paths';
-import { askFrom, notesOf, type Book, type Note, type Watched } from '../../lib/video-notes/book';
-import { keepNote, takeNote } from '../../lib/video-notes/store';
+import { askFrom, notesOf, type Book, type Taken, type Watched } from '../../lib/video-notes/book';
+import { takeNote, takeWatched, undoTake } from '../../lib/video-notes/store';
 import { playInMainRoom } from '../../lib/watch/main-room-play';
 import { formatMediaTime } from '../../lib/watch/rules';
 import { NOTE_KEY } from './keys';
@@ -38,8 +38,8 @@ export default function NotesPage({
   keeps: boolean;
   draft: Draft | null;
   onDraft: (next: Draft | null) => void;
-  taken: Note | null;
-  onTaken: (next: Note | null) => void;
+  taken: Taken | null;
+  onTaken: (next: Taken | null) => void;
 }) {
   /** Where to go by hand, in a player that takes no orders. */
   const [byHand, setByHand] = useState<string | null>(null);
@@ -100,12 +100,32 @@ export default function NotesPage({
       </div>
       <div data-scroll-pane="video-notes" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 text-title">
         {keeps ? null : <p className="my-2 w-fit bg-bubble-pale px-1 text-ink-bar">THIS BROWSER KEEPS NOTHING: YOUR NOTES GO WHEN THIS PAGE DOES.</p>}
+        {taken === null ? null : (
+          <p className="my-2 flex flex-wrap items-center gap-2" data-video-note-taken>
+            {taken.watched === null || taken.notes.length === 0 ? 'TAKEN AWAY.' : taken.notes.length === 1 ? 'TAKEN AWAY WITH ITS NOTE.' : `TAKEN AWAY WITH ITS ${taken.notes.length} NOTES.`}
+            <button
+              type="button"
+              onClick={() => {
+                undoTake(taken);
+                onTaken(null);
+              }}
+              className={NOTE_KEY}
+              {...explain('Puts what you took away back where it was.')}
+            >
+              [ UNDO ]
+            </button>
+          </p>
+        )}
         {view === 'watched' ? (
           <WatchedList
             book={book}
             onPut={(watched, seconds) => {
               putOn(watched, seconds);
               onShut();
+            }}
+            onTake={(watched) => {
+              takeWatched(watched.key);
+              onTaken({ watched, notes: notesOf(book, watched.key) });
             }}
           />
         ) : (
@@ -121,22 +141,6 @@ export default function NotesPage({
             <p role="status" className={byHand === null ? '' : 'my-2 font-strong text-heading'} data-video-notes-by-hand>
               {byHand}
             </p>
-            {taken === null ? null : (
-              <p className="my-2 flex flex-wrap items-center gap-2" data-video-note-taken>
-                TAKEN AWAY.
-                <button
-                  type="button"
-                  onClick={() => {
-                    keepNote(taken);
-                    onTaken(null);
-                  }}
-                  className={NOTE_KEY}
-                  {...explain('Puts the note you took away back where it was.')}
-                >
-                  [ UNDO ]
-                </button>
-              </p>
-            )}
             <ul>
               {notes.map((note) => (
                 <li key={note.id} className="rule-pixel py-2" data-video-note={note.id}>
@@ -164,7 +168,7 @@ export default function NotesPage({
                       type="button"
                       onClick={() => {
                         takeNote(note.id);
-                        onTaken(note);
+                        onTaken({ watched: null, notes: [note] });
                       }}
                       aria-label={`Take away the note: ${note.text.slice(0, 40)}`}
                       className={NOTE_KEY}
@@ -187,7 +191,5 @@ export default function NotesPage({
 /** What this video's player cannot do for notes, in plain words; nothing where it can do all. */
 function PlayerSays({ on }: { on: OnNow | null }) {
   if (on === null || on.orders) return null;
-  const { player } = on.entry;
-  const silent = on.inRoom || (player.kind === 'frame' && player.timeFrom === null);
-  return <p className="my-2">{silent ? 'THIS PLAYER DOES NOT SAY WHERE IT IS: NOTES ON IT HAVE NO TIME.' : 'THIS PLAYER CANNOT BE PAUSED FROM HERE: PAUSE IT YOURSELF.'}</p>;
+  return <p className="my-2">{on.tells ? 'THIS PLAYER CANNOT BE PAUSED FROM HERE: PAUSE IT YOURSELF.' : 'THIS PLAYER DOES NOT SAY WHERE IT IS: NOTES ON IT HAVE NO TIME.'}</p>;
 }

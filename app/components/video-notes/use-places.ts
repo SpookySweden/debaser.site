@@ -50,9 +50,10 @@ function whereItIs(id: string | null, inRoom: boolean): Place {
  * Keeps the keys beside the player and the page of notes in the free part of the screen. Written straight to the elements each
  * frame, as the player's own layer is (`FloatingPlayer.tsx`), because rows push a video about without anything scrolling.
  *
- * In a row of the page the row's box is given room at its foot for the keys, so they lie over nothing.
+ * In a row of the page the row's box is given room at its foot for the keys, so they lie over nothing: from the start, so that
+ * nothing moves when they come. Until the video has begun (`begun`) they stand in the corner.
  */
-export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, inRoom: boolean, open: boolean): void {
+export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, inRoom: boolean, begun: boolean, open: boolean): void {
   useLayoutEffect(() => {
     let raf = 0;
     let roomed: HTMLElement | null = null;
@@ -72,15 +73,16 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       giveRoom(inPage && row.offsetWidth >= SMALLEST_ROW_BOX ? row : null, size.h);
       const around: ClipRect | null = stands?.getBoundingClientRect() ?? null;
       // (Nothing on, or out of sight: the keys stand in the corner.)
-      const at = placeKeys(around ?? { left: 0, right: 0, top: screen.h, bottom: screen.h }, size, screen, floor, inPage || around === null);
+      const beside = begun ? around : null;
+      const at = placeKeys(beside ?? { left: 0, right: 0, top: screen.h, bottom: screen.h }, size, screen, floor, inPage || beside === null);
       bar.style.left = `${at.x}px`;
       bar.style.top = `${at.y}px`;
       // Under a player that is part of the page, the keys are too: the site's windows lie over both.
-      bar.style.zIndex = inPage ? '1' : '';
+      bar.style.zIndex = inPage && begun ? '1' : '';
       const sheet = pageRef.current;
       if (sheet === null) return;
       const clear = picture?.getBoundingClientRect() ?? around;
-      const taken = clear === null ? null : { left: Math.min(clear.left, at.x), top: Math.min(clear.top, at.y), right: Math.max(clear.right, at.x + size.w), bottom: Math.max(clear.bottom, at.y + size.h) };
+      const taken = clear === null || beside === null ? clear : { left: Math.min(clear.left, at.x), top: Math.min(clear.top, at.y), right: Math.max(clear.right, at.x + size.w), bottom: Math.max(clear.bottom, at.y + size.h) };
       const free = placePage(taken, screen, floor, picture === null ? undefined : taken?.top);
       sheet.style.left = `${free.x}px`;
       sheet.style.top = `${free.y}px`;
@@ -100,5 +102,5 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       window.cancelAnimationFrame(raf);
       giveRoom(null, 0);
     };
-  }, [keysRef, pageRef, id, inRoom, open]);
+  }, [keysRef, pageRef, id, inRoom, begun, open]);
 }

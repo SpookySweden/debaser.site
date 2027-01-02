@@ -7,10 +7,11 @@
  * NOTE     the video waits, the note is kept at the second the player stands at, and the video goes on
  * JUMP     a press on a note takes the video to its second
  * RELOAD   the note is there after a reload, found by a word of it, and a press plays from its second
- * TAKE     taken away it is gone for good; UNDO puts it back
+ * TAKE     taken away it is gone for good; UNDO puts it back; a video off the list with its notes the same
+ * BEGUN    until a video runs the keys are away from the line under it that says how to start it; a player that never says its time has them after 20 s
  * LEFT     signing out leaves nothing to see; signed in again it is all there
  * NO ORDERS a player that takes none is not moved: the page says where to go
- * CLEAR    nothing of it lies over the player, its keys are 44 px and its words 18 px, nothing is pushed sideways
+ * CLEAR    nothing of it lies over the player, its keys are 44 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
  * On the phone a video plays in the site's one player, on the desktop on the screen of one's own room: PLAY on a row goes there.
  * Pages of our own stand in for the outside players: they say their time once a second and take the orders the real ones take; in the
  * room it is the drives' own stand-in for YouTube (youtube-stand-in.cjs).
@@ -46,10 +47,14 @@ async function until(ask, ms = 15000) {
 /** The outside player: YouTube's words, or VidSrc's, which hears nothing. It begins where its address says, else at 95 s. */
 const PLAYER = `<!doctype html><title>player</title><body style="margin:0;background:#246;color:#fff;font:700 28px sans-serif;display:grid;place-items:center;height:100vh"><p id="t"></p><script>
 const asked = new URLSearchParams(location.search), tube = location.hostname.includes('youtube');
-let at = Number(asked.get('start') ?? asked.get('startAt') ?? 95), from = performance.now(), runs = true;
+// (Our film player waits to be pressed; the third one never says anything.)
+const silent = location.hostname.includes('nontongo');
+let at = Number(asked.get('start') ?? asked.get('startAt') ?? 95), from = performance.now(), runs = tube;
+window.begin = () => { from = performance.now(); runs = true; };
 window.now = () => at + (runs ? (performance.now() - from) / 1000 : 0);
 window.runs = () => runs;
 const say = () => {
+  if (silent || (!tube && !runs)) return;
   t.textContent = now().toFixed(1) + (runs ? '' : ' II');
   parent.postMessage(tube ? JSON.stringify({ event: 'infoDelivery', info: { currentTime: now(), duration: 1800, playerState: runs ? 1 : 2 } }) : { type: 'PLAYER_EVENT', data: { player_progress: now(), player_duration: 5400, player_status: 'playing' } }, '*');
 };
@@ -101,7 +106,7 @@ async function visit(browser) {
   );
   await context.route(/^https:\/\//, (route) => {
     const url = route.request().url();
-    if (/^https:\/\/(www\.youtube-nocookie\.com|vidsrc\.sh)\//.test(url)) return route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
+    if (/^https:\/\/(www\.youtube-nocookie\.com|vidsrc\.sh|www\.nontongo\.win)\//.test(url)) return route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
     if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: YOUTUBE_STAND_IN });
     if (route.request().resourceType() === 'image') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: STILL });
     return route.abort();
@@ -151,7 +156,7 @@ async function watch(page, name = 'How to mend') {
   }
   return plays(page);
 }
-const playerFrame = (page) => page.frames().find((frame) => /^https:\/\/(www\.youtube-nocookie\.com\/embed|vidsrc\.sh)\//.test(frame.url())) ?? null;
+const playerFrame = (page) => page.frames().find((frame) => /^https:\/\/(www\.youtube-nocookie\.com\/embed|vidsrc\.sh|www\.nontongo\.win)\//.test(frame.url())) ?? null;
 const player = (page) => (phone() ? playerFrame(page).evaluate(() => ({ at: window.now(), runs: window.runs() })) : page.evaluate(() => { const { time, playing } = window.__yt.filter((each) => !each.state().gone).at(-1).state(); return { at: time, runs: playing }; }));
 const plays = (page) => until(async () => { const { at, runs } = await player(page); return runs && at > 1; }, 30000);
 
@@ -198,6 +203,14 @@ const faults = (page) =>
       for (const key of each.querySelectorAll('button')) {
         if (rect(key).height > 0 && (rect(key).height < 43.5 || rect(key).width < 43.5)) out.push(`"${key.textContent.trim()}" is ${Math.round(rect(key).width)}x${Math.round(rect(key).height)}`);
         if (!key.matches('[data-video-watched] > button') && parseFloat(getComputedStyle(key).fontSize) < 18) out.push(`"${key.textContent.trim()}" is ${getComputedStyle(key).fontSize}`);
+      }
+      // Words: every one of them 16 px or more, a title and a note's own 18.
+      const words = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+      while (words.nextNode()) {
+        const said = words.currentNode;
+        if (said.textContent.trim() === '') continue;
+        const size = parseFloat(getComputedStyle(said.parentElement).fontSize);
+        if (size < (said.parentElement.matches('h2, .font-strong, [class*=whitespace-pre-wrap]') ? 18 : 16)) out.push(`"${said.textContent.trim().slice(0, 30)}" is ${size}px`);
       }
       if (each.scrollWidth > each.clientWidth + 1) out.push(`${name} is wider than its place`);
     }
@@ -325,7 +338,24 @@ async function run(browser) {
     await page.locator('.way-parts button', { hasText: 'KINO' }).tap({ timeout: 15000 }).catch(() => undefined);
     await page.locator('.way-flip button, .way-film > button').first().tap({ timeout: 15000 });
     await until(async () => playerFrame(page)?.url().includes('vidsrc') && (await player(page)).at > 0, 30000);
-    await sleep(2500);
+    await sleep(4000);
+    // Whatever lies over the line under the picture, looked for along the whole of it.
+    const over = () =>
+      page.evaluate(() => {
+        const line = document.querySelector('.way-show-says');
+        const { left, right, top, bottom } = line.getBoundingClientRect();
+        const found = [];
+        for (let x = left + 2; x < right; x += 12) for (let y = top + 2; y < bottom; y += 8) if (!line.contains(document.elementFromPoint(x, y))) found.push(Math.round(x));
+        return { says: line.textContent, height: bottom - top, covered: found.length };
+      });
+    const waiting = { ...(await over()), keys: await page.locator(KEYS).innerText() };
+    ok('BEGUN: before the film runs, the line that says how to start it is free and the keys are away', /Press/.test(waiting.says) && waiting.height > 20 && waiting.covered === 0 && waiting.keys === '[ WATCHED ]', JSON.stringify(waiting));
+    await clear(page, 'beside a film that waits');
+    await shot(page, '8-film-waits');
+    await playerFrame(page).evaluate(() => window.begin());
+    ok('BEGUN: once it runs, the keys are there', await until(() => page.locator('[data-video-note-new]').isVisible(), 6000));
+    ok('BEGUN: they lie over nothing of the line then either', (await over()).covered === 0);
+    await sleep(1000);
     await press(page.locator('[data-video-note-new]'));
     await page.locator('[data-video-note-field] textarea').fill('A film note');
     const pressed = (await player(page)).at;
@@ -338,7 +368,37 @@ async function run(browser) {
     ok('NO ORDERS: the note has its time, the film is not moved, and the page says where to go', filmNote !== null && Math.abs(filmNote.seconds - pressed) < 4 && (await player(page)).at > pressed + 2 && /GO TO \d\d:\d\d IN IT/.test(says), `${filmNote?.seconds} of ${pressed.toFixed(1)}: ${says}`);
     await clear(page, 'beside a film');
     await shot(page, '8-film');
+
+    await press(page.locator('[data-video-notes-open]'));
+    await page.getByRole('button', { name: 'Player 3' }).tap({ timeout: 15000 });
+    await until(async () => playerFrame(page)?.url().includes('nontongo'));
+    await sleep(8000);
+    const early = await page.locator('[data-video-note-new]').count();
+    const late = await until(() => page.locator('[data-video-note-new]').isVisible(), 20000);
+    ok('BEGUN: a player that never says its time has the keys after 20 seconds', early === 0 && late === true, `${early} after 8 s`);
+    await press(page.locator('[data-video-note-new]'));
+    await page.locator('[data-video-note-field] textarea').fill('A note without a time');
+    await press(page.locator('[data-video-note-keep]'));
+    const timeless = await until(async () => (await mine(page)).notes.find((each) => each.text === 'A note without a time'));
+    ok('BEGUN: a note on it has no time, and the page says why', timeless?.seconds === null && /DOES NOT SAY WHERE IT IS/.test(await page.locator(PAGE).innerText()), JSON.stringify(timeless));
+    await clear(page, 'beside a player that says nothing');
   }
+
+  // ------------------------------------------------------------ a video off the list, and back
+  await go(page);
+  await watched(page);
+  await until(() => row.count());
+  const whole = await mine(page);
+  const named = whole.notes[0].video;
+  await press(page.locator(`[data-video-watched="${named}"] [data-video-watched-take]`));
+  const rest = await until(async () => { const now = await mine(page); return now.watched.length === whole.watched.length - 1 && now; });
+  ok('TAKE: a video is off the list with its notes', rest && !rest.notes.some((each) => each.video === named) && (await page.locator(`[data-video-watched="${named}"]`).count()) === 0 && /TAKEN AWAY WITH ITS/.test(await page.locator('[data-video-note-taken]').innerText()));
+  await clear(page, 'with one taken off');
+  await shot(page, '9-taken-off');
+  await press(page.locator('[data-video-note-taken] button'));
+  const given = await until(async () => { const now = await mine(page); return now.watched.length === whole.watched.length && now; });
+  const sorted = (notes) => JSON.stringify([...notes].sort((a, b) => a.id.localeCompare(b.id)));
+  ok('TAKE: UNDO puts it back where it was, notes and all', given && JSON.stringify(given.watched.map((each) => each.key)) === JSON.stringify(whole.watched.map((each) => each.key)) && sorted(given.notes) === sorted(whole.notes));
 
   // ------------------------------------------------------------ signed out and in
   const session = (id) => page.evaluate((to) => localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('debaser.auth.mock.v1')), sessionUserId: to })), id);

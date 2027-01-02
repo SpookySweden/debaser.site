@@ -1,6 +1,6 @@
 import { createStore, update, type UseStore } from 'idb-keyval';
 import type { FloatingEntry } from '../ui/floating-player';
-import { EMPTY_BOOK, gotTo, putOn, readBook, type Book, type Note } from './book';
+import { EMPTY_BOOK, giveBack, gotTo, putOn, readBook, takeOff, type Book, type Note, type Taken } from './book';
 
 /**
  * Where what one watched and wrote is kept: in this browser, per account, and sent nowhere.
@@ -75,11 +75,19 @@ export function keepPlace(key: string, seconds: number, duration: number | null)
   change((book) => gotTo(book, key, seconds, duration));
 }
 
-/** A new note, or the same one written anew; UNDO gives a taken one back this way. */
+/** A new note, or the same one written anew. */
 export function keepNote(note: Note): void {
   change((book) => ({ ...book, notes: [...book.notes.filter((each) => each.id !== note.id), note] }));
 }
 
 export function takeNote(id: string): void {
   change((book) => ({ ...book, notes: book.notes.filter((each) => each.id !== id) }));
+}
+
+export function takeWatched(key: string): void {
+  change((book) => takeOff(book, key));
+}
+
+export function undoTake(taken: Taken): void {
+  change((book) => giveBack(book, taken));
 }

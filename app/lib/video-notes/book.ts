@@ -136,6 +136,21 @@ export function askFrom(ask: FloatingAsk, seconds: number, origin: string): Floa
   return { ...ask, player: { ...player, src } };
 }
 
+/** Something taken away, whole, so that UNDO can give it back: a note, or a video off the list with all that was written on it. */
+export type Taken = { watched: Watched | null; notes: Note[] };
+
+/** Takes a video off the list. Its notes go with it: with no video to find them by, nobody would see them again. */
+export function takeOff(book: Book, key: string): Book {
+  return { watched: book.watched.filter((each) => each.key !== key), notes: book.notes.filter((note) => note.video !== key) };
+}
+
+/** Gives back what was taken, where it was. */
+export function giveBack(book: Book, { watched, notes }: Taken): Book {
+  const ids = new Set(notes.map((note) => note.id));
+  const list = watched === null || book.watched.some((each) => each.key === watched.key) ? book.watched : [...book.watched, watched].sort((a, b) => b.at - a.at);
+  return { watched: list, notes: [...book.notes.filter((each) => !ids.has(each.id)), ...notes] };
+}
+
 /** The second a note belongs to: where one pressed NOTE, or where the player says it then came to stand. */
 export function momentOf(pressed: number | null, clock: { seconds: number; paused: boolean } | null): number | null {
   if (pressed === null || clock === null || !clock.paused) return pressed;

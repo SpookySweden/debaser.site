@@ -78,6 +78,10 @@ const full = { ...held, notes };
 same(book.notesOf(full, 'youtube:bbbbbbbbbbb').map((note) => note.id), ['3', '1', '2'], 'in the order they come, the one without a second last');
 const find = (words) => book.findIn(full, words).map((each) => [each.watched.key.slice(8, 9), each.found.map((note) => note.id)]);
 same([find(''), find('CAFE scene'), find('cafe nothing')], [[['a', []], ['b', []]], [['b', ['1']]], []], 'every word, no matter the accents');
+const off = book.takeOff(full, 'youtube:bbbbbbbbbbb');
+same([off.watched.map((each) => each.key), off.notes], [['youtube:aaaaaaaaaaa'], []], 'a video taken off the list goes with its notes');
+same(book.giveBack(off, { watched: full.watched[1], notes }), full, 'UNDO gives all of it back, in its place');
+same(book.giveBack(off, { watched: full.watched[0], notes: [] }), off, 'one that is there again meanwhile is not there twice');
 same(book.readBook({ watched: [{ key: 1 }, held.watched[0]], notes: 'x' }), { watched: [held.watched[0]], notes: [] }, 'nonsense is left out');
 same(book.readBook(undefined), { watched: [], notes: [] }, 'nothing kept');
 
@@ -106,7 +110,7 @@ for (const [name, player, screen, floor, inPage] of [
 // ---------------------------------------------------------------- the pages as drawn
 same(renderToStaticMarkup(createElement(VideoNotesHost)), '', 'nothing is drawn by itself');
 const nothing = () => undefined;
-const on = (what, orders) => ({ mark: 'm', entry: what, key: 'youtube:bbbbbbbbbbb', inRoom: false, orders, clock: () => null, listen: () => nothing, order: nothing });
+const on = (what, orders) => ({ mark: 'm', entry: what, key: 'youtube:bbbbbbbbbbb', inRoom: false, orders, tells: what.player.timeFrom !== null, clock: () => null, listen: () => nothing, order: nothing });
 const drawn = (more) =>
   renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, on: on(B, true), book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
     .replace(/<!-- -->/g, '')
