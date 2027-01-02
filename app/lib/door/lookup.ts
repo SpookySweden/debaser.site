@@ -1,3 +1,4 @@
+import { withAppleSong } from '../audio/apple-song';
 import type { ImageResult } from '../watch/chat-images';
 import type { Picture, Song } from './try-store';
 import { SHELF } from './shelf';
@@ -80,7 +81,7 @@ export async function lookUpSongs(words: string): Promise<Found<Song>> {
     const key = `${each.trackName?.replace(/\s*[([].*$/, '')} ${each.artistName}`.toLowerCase();
     if (each.trackName === undefined || each.previewUrl === undefined || each.artworkUrl100 === undefined || seen.has(key)) return [];
     seen.add(key);
-    return [{ title: each.trackName, credit: each.artistName ?? '', cover: each.artworkUrl100.replace('100x100', '400x400'), hear: each.previewUrl }];
+    return [{ title: each.trackName, credit: each.artistName ?? '', cover: each.artworkUrl100.replace('100x100', '400x400'), hear: withAppleSong(each.previewUrl, each.trackId) }];
   });
   if (things.length === 0) return shelf(`Nothing found for “${words}”. Another word, or one of ours:`);
   return { things, from: 'Heard by courtesy of iTunes' };
