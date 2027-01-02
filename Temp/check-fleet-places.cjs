@@ -34,9 +34,13 @@ const here = 'https://github.com/owner/debaser.site.git';
   ok('one that could not be asked is not chosen', pick({ queued: 9, running: 9 }, null) === 'origin' && pick(null, { queued: 9, running: 9 }) === 'fleet2');
   ok('a tie stays here', pick({ queued: 2, running: 0 }, { queued: 1, running: 0 }) === 'origin');
 
+  ok('a further place where something has waited over ten minutes is full, however short its line', pick({ queued: 9, running: 12 }, { queued: 1, running: 0, stale: true }) === 'origin' && of3({ queued: 20, running: 9 }, { queued: 3, running: 9 }, { queued: 1, running: 0, stale: true }) === 'fleet2');
+  const ago = (min) => ({ total_count: 1, workflow_runs: [{ created_at: new Date(1e12 - min * 60000).toISOString() }] });
+  const staleAt = (min) => waiting(async (p) => (p.includes('queued') ? ago(min) : { total_count: 0 }), () => 1e12);
+  ok('it is told from the oldest waiting run: eleven minutes is, nine is not', (await staleAt(11)).stale === true && (await staleAt(9)).stale === false);
   const asks = [];
   const api = (answers) => async (p) => { asks.push(p); return answers(p); };
-  ok('a look is two asks: how many runs wait, how many run', JSON.stringify(await waiting(api((p) => ({ total_count: p.includes('queued') ? 3 : 7 })))) === '{"queued":3,"running":7}' && asks.length === 2);
+  ok('a look is two asks: how many runs wait, how many run', JSON.stringify(await waiting(api((p) => ({ total_count: p.includes('queued') ? 3 : 7 })))) === '{"queued":3,"running":7,"stale":false}' && asks.length === 2);
   ok('an answer that did not come is "could not be asked", never "nothing waits"', (await waiting(api((p) => (p.includes('queued') ? { total_count: 0 } : null)))) === null);
   const jobsApi = api((p) => (p.includes('/jobs') ? { jobs: [{ status: 'in_progress' }, { status: 'queued' }, { status: 'in_progress' }, { status: 'completed' }] } : { workflow_runs: p.includes('status=queued') ? [{ id: 3 }, { id: 2 }] : [{ id: 1 }, { id: 2 }] }));
   ok('counting by hand counts the jobs that run, in runs called "queued" too, and each run once', (await jobsRunning(jobsApi)) === 6);

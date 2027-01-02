@@ -27,11 +27,20 @@ function places(git) {
   return out;
 }
 
-/** How many runs wait and run there: two asks (`ask(path)`: that repository's API). Null when it cannot be told. */
-async function waiting(ask) {
-  const count = async (status) => (await ask(`actions/runs?status=${status}&per_page=1`))?.total_count;
-  const [queued, running] = [await count('queued'), await count('in_progress')];
-  return queued === undefined || running === undefined ? null : { queued, running };
+/** A further place where a run has waited this long is not moving: it counts as full (2027-01-02: one began jobs after 4 to 20 minutes). */
+const STALE_MS = 10 * 60_000;
+
+/**
+ * How many runs wait and run there, and how long the oldest waiting one has waited: two asks (`ask(path)`: that
+ * repository's API). Null when it cannot be told.
+ */
+async function waiting(ask, now = Date.now) {
+  const queuedList = await ask('actions/runs?status=queued&per_page=100');
+  const queued = queuedList?.total_count;
+  const running = (await ask('actions/runs?status=in_progress&per_page=1'))?.total_count;
+  if (queued === undefined || running === undefined) return null;
+  const made = (queuedList.workflow_runs ?? []).map((run) => Date.parse(run.created_at)).filter(Number.isFinite);
+  return { queued, running, stale: made.length > 0 && now() - Math.min(...made) > STALE_MS };
 }
 
 /**
@@ -64,7 +73,8 @@ function choose(found) {
   if (found.length < 2) return found[0];
   const weight = (p) => (p.load === null ? Infinity : (3 * p.load.queued + p.load.running) / p.limit);
   if (found[0].load && found[0].load.queued === 0) return found[0];
-  return found.reduce((best, p) => (weight(p) < weight(best) ? p : best), found[0]);
+  // (This repository stays the fallback however long its line is: a further place that does not move is never chosen.)
+  return found.slice(1).filter((p) => !p.load?.stale).reduce((best, p) => (weight(p) < weight(best) ? p : best), found[0]);
 }
 
 module.exports = { LIMITS, SPARE_REMOTES, choose, jobsRunning, places, repoOf, waiting };
