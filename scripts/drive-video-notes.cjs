@@ -63,8 +63,8 @@ addEventListener('message', (event) => {
 setInterval(say, 1000);
 </script>`;
 const clip = (n) => ({
-  id: `youtube:clip${n}`, platform: 'youtube', externalId: `clip${n}`, kind: 'video', url: `https://www.youtube.com/watch?v=clip${n}`, canonicalUrl: `https://www.youtube.com/watch?v=clip${n}`, title: `How to mend a bicycle, part ${n}`, creator: 'A Channel', durationSeconds: 1800,
-  thumbnailUrl: `https://i.ytimg.com/vi/clip${n}/hqdefault.jpg`, embedUrl: `https://www.youtube-nocookie.com/embed/clip${n}`, publishedAt: '2026-12-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z',
+  id: `youtube:mendbike${n}`, platform: 'youtube', externalId: `mendbike${n}`, kind: 'video', url: `https://www.youtube.com/watch?v=mendbike${n}`, canonicalUrl: `https://www.youtube.com/watch?v=mendbike${n}`, title: `How to mend a bicycle, part ${n}`, creator: 'A Channel', durationSeconds: 1800,
+  thumbnailUrl: `https://i.ytimg.com/vi/mendbike${n}/hqdefault.jpg`, embedUrl: `https://www.youtube-nocookie.com/embed/mendbike${n}`, publishedAt: '2026-12-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z',
 });
 const film = (n) => ({
   id: `media:tmdb-movie-${n}`, platform: 'kino', externalId: `tmdb-movie-${n}`, kind: 'video', url: `https://www.themoviedb.org/movie/${n}`, canonicalUrl: `https://www.themoviedb.org/movie/${n}`, title: `Film number ${n}`, publishedAt: '1999-05-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z',
@@ -132,11 +132,11 @@ async function watch(page) {
     const doors = page.locator('.way-doors > button');
     if ((await doors.count()) > 0) await doors.first().tap();
     await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap({ timeout: 15000 });
-    await page.locator('.way-tube button').first().tap({ timeout: 15000 });
+    await page.locator('.way-tube button', { hasText: 'How to mend' }).first().tap({ timeout: 15000 });
   } else {
     await page.getByPlaceholder(/^Words, a link/).fill('in:youtube bicycle');
     await page.keyboard.press('Enter');
-    const row = page.getByRole('button', { name: /^Play "How to mend/ }).first();
+    const row = page.locator('li', { hasText: 'How to mend' }).locator('[data-thumb-play]').first();
     await row.scrollIntoViewIfNeeded({ timeout: 60000 });
     await row.click();
   }
@@ -197,6 +197,8 @@ async function run(browser) {
     const { context, page, errors, loaded } = await visit(browser);
     await go(page);
     ok('a video plays', await watch(page));
+    console.log(`     ${where}: it plays in ${await page.evaluate(() => [...document.querySelectorAll('iframe')].map((each) => `${each.src.slice(0, 60)} of ${each.closest('[data-floating-player]') !== null ? 'the one player' : each.closest('[data-dock-window]')?.getAttribute('data-dock-window')}`).join(' + '))}`);
+    await shot(page, '0-off');
     await sleep(2500);
     const there = await page.evaluate(() => [...document.querySelectorAll('[data-video-notes-keys], [data-video-notes-page]')].length);
     ok('OFF: nothing of it is on the page, loaded or kept', there === 0 && loaded.length === 0 && (await kept(page)) === null, `${there} on the page, ${loaded.length} loaded`);

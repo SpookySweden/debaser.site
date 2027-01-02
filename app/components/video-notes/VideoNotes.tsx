@@ -68,7 +68,7 @@ export default function VideoNotes() {
 
   return (
     <>
-      <div ref={keys} role="group" aria-label="Notes on this video" className="frame fixed z-float flex w-max items-center bg-paper px-1 font-mono text-ink" data-video-notes-keys>
+      <div ref={keys} role="group" aria-label="Notes on this video" className="frame fixed z-float flex w-max items-center gap-2 bg-paper px-1 font-mono text-ink" data-video-notes-keys>
         {entry === null ? null : (
           <button type="button" onClick={write} className={NOTE_KEY} data-video-note-new {...explain('Opens a field for a note at this moment of the video.', 'The video waits while you write, where its player can be paused from here.')}>
             [ + NOTE ]
@@ -87,7 +87,7 @@ export default function VideoNotes() {
         </button>
       </div>
       {view === null ? null : (
-        <NotesPage ref={page} view={view} onView={setView} onShut={shut} onNew={entry === null ? null : write} entry={entry} videoOn={key} book={book} keeps={keeps} draft={draft} onDraft={setDraft} taken={taken} onTaken={setTaken} />
+        <NotesPage ref={page} view={view} onView={setView} onShut={shut} entry={entry} videoOn={key} book={book} keeps={keeps} draft={draft} onDraft={setDraft} taken={taken} onTaken={setTaken} />
       )}
     </>
   );

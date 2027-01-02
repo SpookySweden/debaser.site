@@ -7,7 +7,7 @@ import { notePlace, orderFloating, playFloating, takesOrders, type FloatingEntry
 import { askFrom, notesOf, type Book, type Note, type Watched } from '../../lib/video-notes/book';
 import { keepNote, takeNote } from '../../lib/video-notes/store';
 import { formatMediaTime } from '../../lib/watch/rules';
-import { NOTE_KEY, NOTE_KEY_MAIN } from './keys';
+import { NOTE_KEY } from './keys';
 import NoteField, { type Draft } from './NoteField';
 import WatchedList from './WatchedList';
 
@@ -19,7 +19,6 @@ export default function NotesPage({
   view,
   onView,
   onShut,
-  onNew,
   entry,
   videoOn,
   book,
@@ -33,7 +32,6 @@ export default function NotesPage({
   view: View;
   onView: (next: View) => void;
   onShut: () => void;
-  onNew: (() => void) | null;
   entry: FloatingEntry | null;
   /** The key of the video that is on. */
   videoOn: string | null;
@@ -113,11 +111,6 @@ export default function NotesPage({
                 <NoteField draft={draft} onDraft={onDraft} />
               </>
             )}
-            {draft === null && onNew !== null ? (
-              <button type="button" onClick={onNew} className={NOTE_KEY_MAIN} {...explain('Opens a field for a note at this moment of the video.')}>
-                [ + NOTE ]
-              </button>
-            ) : null}
             <PlayerSays entry={entry} />
             <p role="status" className={byHand === null ? '' : 'my-2 font-strong text-heading'} data-video-notes-by-hand>
               {byHand}
@@ -141,12 +134,15 @@ export default function NotesPage({
             <ul>
               {notes.map((note) => (
                 <li key={note.id} className="rule-pixel py-2" data-video-note={note.id}>
-                  <div className="flex flex-wrap items-center gap-x-2">
+                  <div className="flex items-start gap-2">
                     {note.seconds === null ? null : (
-                      <button type="button" onClick={() => goTo(note.seconds ?? 0)} aria-label={`Go to ${formatMediaTime(note.seconds)}`} className={NOTE_KEY} data-video-note-jump {...explain('Takes the video to the moment of this note and plays from there.')}>
+                      <button type="button" onClick={() => goTo(note.seconds ?? 0)} aria-label={`Go to ${formatMediaTime(note.seconds)}`} className={`${NOTE_KEY} shrink-0`} data-video-note-jump {...explain('Takes the video to the moment of this note and plays from there.')}>
                         [ ▶ {formatMediaTime(note.seconds)} ]
                       </button>
                     )}
+                    <p className="min-w-0 flex-1 py-2 text-heading break-words whitespace-pre-wrap select-text">{note.text}</p>
+                  </div>
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       // (A draft with words in it is not thrown away for another.)
@@ -172,7 +168,6 @@ export default function NotesPage({
                       [ TAKE AWAY ]
                     </button>
                   </div>
-                  <p className="text-heading break-words whitespace-pre-wrap select-text">{note.text}</p>
                 </li>
               ))}
             </ul>

@@ -107,7 +107,7 @@ for (const [name, player, screen, floor, inPage] of [
 same(renderToStaticMarkup(createElement(VideoNotesHost)), '', 'nothing is drawn by itself');
 const nothing = () => undefined;
 const drawn = (more) =>
-  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, onNew: nothing, entry: B, videoOn: 'youtube:bbbbbbbbbbb', book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
+  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, entry: B, videoOn: 'youtube:bbbbbbbbbbb', book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
     .replace(/<!-- -->/g, '')
     .replace(/<[^>]+>/g, '|');
 const has = (text, ...words) => words.map((word) => text.includes(word));
