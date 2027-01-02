@@ -49,7 +49,7 @@ function Running() {
 
   return (
     <>
-      {game.id === 'rounds' ? <GameFrame key={game.entered} covered={!game.away || settings} /> : null}
+      {game.frame === null ? null : <GameFrame key={game.frame} covered={game.id === null || !game.away || settings} leaving={game.id === null} />}
       {game.id === 'rounds' && settings ? <GameSettingsWindow /> : null}
       {game.id === null ? null : <KeysLine key={game.entered} />}
       {game.trouble === null ? null : <Trouble key={game.trouble} words={game.trouble} />}

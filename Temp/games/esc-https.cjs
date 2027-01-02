@@ -27,12 +27,13 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   try {
     let page;
     for (let n = 0; n < 40 && page === undefined; n += 1) { await sleep(500); page = (await fetch('http://127.0.0.1:9377/json/list').then((a) => a.json()).catch(() => [])).find((each) => each.type === 'page' && each.url.startsWith('https://example.com')); }
-    await sleep(1500);
     const line = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((done, no) => { line.onopen = done; line.onerror = no; });
     const asks = new Map();
-    line.onmessage = (event) => { const word = JSON.parse(event.data); asks.get(word.id)?.(word.result?.result?.value); };
+    line.onmessage = (event) => { const word = JSON.parse(event.data); if (word.result?.exceptionDetails) console.log('the page:', JSON.stringify(word.result.exceptionDetails.exception?.description ?? word.result.exceptionDetails.text)); asks.get(word.id)?.(word.result?.result?.value); };
     const run = (text, press = false) => new Promise((done) => { const id = asks.size + 1; asks.set(id, done); line.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: text, awaitPromise: true, returnByValue: true, userGesture: press } })); });
+    for (let n = 0; n < 40 && (await run("location.href.startsWith('https://example.com') && document.readyState === 'complete'")) !== true; n += 1) await sleep(300);
+    await sleep(1000);
     const leave = () => run("navigator.permissions.query({ name: 'keyboard-lock' }).then((p) => p.state, String)");
     console.log(await run('navigator.userAgent'));
     console.log('before:', await leave());

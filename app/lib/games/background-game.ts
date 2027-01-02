@@ -54,8 +54,14 @@ export const playTitle = (id: PlayId): string => PLAYS.find((play) => play.id ==
 /** The one line of keys: on entering for a few seconds, and for good in the settings and in the GAMES list. */
 export const GAME_KEYS = ['ESC SETTINGS', 'TAB THE SITE', 'F11 FULL SCREEN'] as const;
 
-/** One of a framed game's own settings, as it names them itself: the site draws the key and says when it was pressed. */
-export type FrameSetting = { id: string; label: string; kind: 'switch' | 'press'; on?: boolean };
+/** One of a framed game's own settings, as it names them itself: the site draws it and hands back what was set. `locked`: not now. */
+export type FrameSetting = { id: string; label: string; locked: boolean } & (
+  | { kind: 'press' }
+  | { kind: 'switch'; on: boolean }
+  | { kind: 'range'; value: number; from: number; to: number; step: number }
+  | { kind: 'choice'; value: string; options: readonly (readonly [string, string])[] }
+  | { kind: 'text'; value: string; most: number }
+);
 
 export type GameNow = {
   /** The game behind the site, or null. */
@@ -66,6 +72,8 @@ export type GameNow = {
   settings: boolean;
   /** Counts the games begun: the line of keys shows anew with each. */
   entered: number;
+  /** Which frame of a framed game stands on the page (its number in `entered`): a moment longer than the game, so that it can say goodbye. */
+  frame: number | null;
   /** A framed game: it has drawn its first picture, somebody far away plays in it, and the settings it offers. */
   ready: boolean;
   online: boolean;
@@ -76,7 +84,7 @@ export type GameNow = {
   trouble: string | null;
 };
 
-const NONE: GameNow = { id: null, away: false, settings: false, entered: 0, ready: false, online: false, offers: [], asks: false, trouble: null };
+const NONE: GameNow = { id: null, away: false, settings: false, entered: 0, frame: null, ready: false, online: false, offers: [], asks: false, trouble: null };
 
 let now: GameNow = NONE;
 const listeners = new Set<() => void>();
@@ -144,7 +152,7 @@ export function playGame(id: PlayId): void {
   setFootUp(false);
   // ROUNDS lies in a frame over the background, which stands still meanwhile (`backgroundCovered`, ../backdrops/runtime.ts).
   playBackdrop(id === 'cyclical' ? 'cyclical' : null);
-  set({ ...NONE, id, away: true, entered: now.entered + 1 });
+  set({ ...NONE, id, away: true, entered: now.entered + 1, frame: id === 'rounds' ? now.entered + 1 : null });
   enterSiteFullscreen();
 }
 
@@ -167,11 +175,26 @@ export function showSite(): void {
   liftSite(false);
 }
 
+/** How long a frame stays, unseen, after its game: a word sent to it arrives only while it is there. */
+const GOODBYE_MS = 400;
+/** What tells the frame that it goes (`../../components/games/GameFrame.tsx`). */
+let goodbye: (() => void) | null = null;
+export function onGoodbye(next: (() => void) | null): void {
+  goodbye = next;
+}
+
 /** Ends the game: the background, the settings window and the screen are as they were before it. */
 export function closeGame(trouble: string | null = null): void {
   if (now.id === null) return;
   const was = now.id;
-  set({ ...NONE, entered: now.entered, trouble });
+  const frame = now.frame;
+  goodbye?.();
+  set({ ...NONE, entered: now.entered, frame, trouble });
+  if (frame !== null) {
+    window.setTimeout(() => {
+      if (now.frame === frame && now.id === null) set({ frame: null });
+    }, GOODBYE_MS);
+  }
   setFootUp(false);
   playBackdrop(null);
   if (was === 'cyclical') {
@@ -193,7 +216,7 @@ export function askToCloseGame(): void {
 
 /** What a framed game says of itself. */
 export function frameSays(more: Partial<Pick<GameNow, 'ready' | 'online' | 'offers'>>): void {
-  if (now.id !== 'rounds') return;
+  if (now.id === null || now.frame === null) return;
   set(more.online === false ? { ...more, asks: false } : more);
 }
 

@@ -5,8 +5,9 @@
  *
  * ESC IN FULL SCREEN belongs to the browser, which leaves it. Chrome and Edge give it to a page that asks (`navigator.keyboard.lock`):
  * then only HOLDING ESC leaves, and F11 still does, which the page never hears in a tab (measured in Edge 159, in a tab and in a
- * window of its own: `Temp/games/esc-proof.cjs`). Where there is no such lock (Firefox, Safari) ESC leaves the full screen unheard, so
- * leaving it unasked opens the settings: one press, both things.
+ * window of its own: `Temp/games/esc-proof.cjs`). Where there is no such lock (Firefox, Safari), or it is refused, ESC leaves the full
+ * screen unheard, so leaving it unasked opens the settings: one press, both things. F11 leaves it unheard as well, but its key is heard
+ * coming up: then they shut again.
  */
 import { fullscreenBox, siteIsFullscreen, toggleSiteFullscreen } from '../ui/whole-site-fullscreen';
 import { smallThingOpen, smallThingsNow, watchHeldPointer, writingIn } from '../ui/small-things';
@@ -25,7 +26,7 @@ import {
 
 type KeyboardLock = { lock?: (keys?: string[]) => Promise<void>; unlock?: () => void };
 const keyboard = (): KeyboardLock | undefined => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
-export const canKeepEscape = (): boolean => typeof keyboard()?.lock === 'function';
+const canKeepEscape = (): boolean => typeof keyboard()?.lock === 'function';
 
 /** ESC has been given to this page (it is asked for whenever the site goes full screen with a game in it). */
 let kept = false;
@@ -53,6 +54,16 @@ function giveEscapeBack(): void {
   keyboard()?.unlock?.();
 }
 
+/** The full screen is being left by a key of ours, not by the browser. */
+let leavingOurselves = false;
+export function toggleGameScreen(): void {
+  leavingOurselves = siteIsFullscreen();
+  toggleSiteFullscreen();
+}
+
+/** An F11 that left the full screen is heard coming up within this, ms. */
+const LEFT_BY_F11_MS = 1500;
+
 /** How long after an ESC that something small should have taken it is asked whether it did, ms. */
 const DID_IT_MS = 120;
 
@@ -72,7 +83,7 @@ export function gameKey(event: { key: string; repeat: boolean; held: boolean; ta
   if (means === 'site') liftSite(!gameNow().away);
   if (means === 'settings') openGameSettings();
   if (means === 'shut settings') closeGameSettings();
-  if (means === 'screen') toggleSiteFullscreen();
+  if (means === 'screen') toggleGameScreen();
   // (The lock holds for a film too, so its ESC comes here instead of leaving it.)
   if (means === 'leave picture') void document.exitFullscreen().catch(() => undefined);
   return true;
@@ -138,6 +149,12 @@ export function startGameKeys(): () => void {
     event.stopImmediatePropagation();
   };
 
+  /** When the settings were opened by the full screen being left unheard. */
+  let openedAt = -Infinity;
+  const keyUp = (event: KeyboardEvent) => {
+    if (event.key === 'F11' && performance.now() - openedAt < LEFT_BY_F11_MS) closeGameSettings();
+  };
+
   let wasFull = siteIsFullscreen();
   const screen = () => {
     const full = siteIsFullscreen();
@@ -145,7 +162,11 @@ export function startGameKeys(): () => void {
     wasFull = full;
     if (!gameRunning()) return;
     // Left by an ESC that no page hears: it opens the settings as well. (With the lock ESC has opened them already.)
-    if (left && !kept && !canKeepEscape() && siteLifted()) openGameSettings();
+    if (left && !kept && siteLifted() && !gameSettingsOpen() && !leavingOurselves) {
+      openedAt = performance.now();
+      openGameSettings();
+    }
+    leavingOurselves = false;
     // (After whoever gives the keyboard back as their own picture goes.)
     window.setTimeout(keepEscape, 0);
   };
@@ -180,6 +201,7 @@ export function startGameKeys(): () => void {
   };
 
   window.addEventListener('keydown', key, { capture: true });
+  window.addEventListener('keyup', keyUp, { capture: true });
   document.addEventListener('fullscreenchange', screen);
   document.addEventListener('click', foot, { capture: true });
   const stopGame = subscribeToGame(changed);
@@ -188,6 +210,7 @@ export function startGameKeys(): () => void {
     stopGame();
     giveEscapeBack();
     window.removeEventListener('keydown', key, { capture: true });
+    window.removeEventListener('keyup', keyUp, { capture: true });
     document.removeEventListener('fullscreenchange', screen);
     document.removeEventListener('click', foot, { capture: true });
   };

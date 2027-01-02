@@ -720,6 +720,10 @@ html[data-game-away] .dock-hide {
   pointer-events: none;
 }
 
+.game-frame[data-leaving] {
+  visibility: hidden;
+}
+
 /* The line of keys as a game begins, in the lower part of the screen: the browser's own line about ESC stands at the top. */
 .game-line {
   position: fixed;
