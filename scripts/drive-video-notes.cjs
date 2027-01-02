@@ -1,0 +1,330 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+/*
+ * NOTES ON VIDEOS (app/lib/video-notes/), in a real browser against a LOCAL mock server only, on the desktop (1366x768) and as a phone (390x844):
+ *   node Temp/run-mock-drive.cjs scripts/drive-video-notes.cjs [--only desktop|phone] [--theme dark|default]
+ * OFF      without the switch nothing of it is on the page, loaded or kept
+ * WATCHED  a video watched is found again after a reload and goes on where it was
+ * NOTE     the video waits, the note is kept at the second the player stands at, and the video goes on
+ * JUMP     a press on a note takes the video to its second
+ * RELOAD   the note is there after a reload, found by a word of it, and a press plays from its second
+ * TAKE     taken away it is gone for good; UNDO puts it back
+ * LEFT     signing out leaves nothing to see; signed in again it is all there
+ * NO ORDERS a player that takes none is not moved: the page says where to go
+ * CLEAR    nothing of it lies over the player, its keys are 44 px and its words 18 px, nothing is pushed sideways
+ * Pages of our own stand in for the outside players: they say their time once a second and take the orders the real ones take.
+ */
+const { chromium } = require('playwright-core');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('local servers only');
+const ONLY = opt('--only', '');
+const THEME = opt('--theme', 'dark');
+const OUT = join(__dirname, '..', 'Temp/shots/video-notes');
+mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let where = '';
+let bad = 0;
+const ok = (name, pass, detail = '') => {
+  if (!pass) bad += 1;
+  console.log(`${pass ? 'ok   ' : 'FAIL '} ${where}: ${name}${detail === '' ? '' : `  -- ${detail}`}`);
+};
+async function until(ask, ms = 15000) {
+  for (const end = Date.now() + ms; ; await sleep(100)) {
+    const answer = await ask().catch(() => null);
+    if (answer || Date.now() > end) return answer;
+  }
+}
+
+/** The outside player: YouTube's words, or VidSrc's, which hears nothing. It begins where its address says, else at 95 s. */
+const PLAYER = `<!doctype html><title>player</title><body style="margin:0;background:#246;color:#fff;font:700 28px sans-serif;display:grid;place-items:center;height:100vh"><p id="t"></p><script>
+const asked = new URLSearchParams(location.search), tube = location.hostname.includes('youtube');
+let at = Number(asked.get('start') ?? asked.get('startAt') ?? 95), from = performance.now(), runs = true;
+window.now = () => at + (runs ? (performance.now() - from) / 1000 : 0);
+window.runs = () => runs;
+const say = () => {
+  t.textContent = now().toFixed(1) + (runs ? '' : ' II');
+  parent.postMessage(tube ? JSON.stringify({ event: 'infoDelivery', info: { currentTime: now(), duration: 1800, playerState: runs ? 1 : 2 } }) : { type: 'PLAYER_EVENT', data: { player_progress: now(), player_duration: 5400, player_status: 'playing' } }, '*');
+};
+addEventListener('message', (event) => {
+  if (!tube) return;
+  let said; try { said = JSON.parse(event.data); } catch { return; }
+  const go = (to, on) => { at = to; runs = on; from = performance.now(); };
+  if (said.func === 'pauseVideo') go(now(), false);
+  else if (said.func === 'playVideo') go(now(), true);
+  else if (said.func === 'seekTo') go(said.args[0], runs);
+  else if (said.event !== 'listening') return;
+  setTimeout(say, 150);
+});
+setInterval(say, 1000);
+</script>`;
+const clip = (n) => ({
+  id: `youtube:clip${n}`, platform: 'youtube', externalId: `clip${n}`, kind: 'video', url: `https://www.youtube.com/watch?v=clip${n}`, canonicalUrl: `https://www.youtube.com/watch?v=clip${n}`, title: `How to mend a bicycle, part ${n}`, creator: 'A Channel', durationSeconds: 1800,
+  thumbnailUrl: `https://i.ytimg.com/vi/clip${n}/hqdefault.jpg`, embedUrl: `https://www.youtube-nocookie.com/embed/clip${n}`, publishedAt: '2026-12-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z',
+});
+const film = (n) => ({
+  id: `media:tmdb-movie-${n}`, platform: 'kino', externalId: `tmdb-movie-${n}`, kind: 'video', url: `https://www.themoviedb.org/movie/${n}`, canonicalUrl: `https://www.themoviedb.org/movie/${n}`, title: `Film number ${n}`, publishedAt: '1999-05-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z',
+  thumbnailUrl: `https://image.tmdb.org/t/p/w342/movie${n}.jpg`,
+  media: { type: 'movie', tmdbId: n, copies: [], details: { title: `Film number ${n}`, date: '1999-05-01', overview: 'Somebody wants something, and somebody else does not want them to have it.', genres: ['Crime'], language: 'en', runtimeMinutes: 90 } },
+});
+const list = (make, from) => JSON.stringify({ items: Array.from({ length: 12 }, (_, n) => make(from + n)), statuses: [], next: null, nextCursor: null });
+const STILL = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#7a3b2e"/></svg>';
+
+const phone = () => where.startsWith('phone');
+const USER = '00000000-0000-4000-8000-0000000000b7';
+
+async function visit(browser) {
+  const context = await browser.newContext(
+    phone()
+      ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' }
+      : { viewport: { width: 1366, height: 768 } },
+  );
+  await context.addInitScript(
+    ([theme, id]) => {
+      if (window.location.protocol !== 'http:') return;
+      const keep = (name, value) => window.localStorage.getItem(name) === null && window.localStorage.setItem(name, value);
+      for (const [name, value] of Object.entries({ 'debaser.lost-account.never.v1': '1', 'debaser.tour.v2': 'skipped', 'debaser.disc.turned.v1': '1', 'debaser.disc.returned.v1': '1', 'debaser.site.theme.v3': theme, 'debaser.site.theme.v2': theme })) keep(name, value);
+      const user = { id, email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: '2026-12-01T00:00:00.000Z', salt: '', secretHash: '', hidden: true };
+      keep('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: id, bannedIds: [] }));
+    },
+    [THEME, USER],
+  );
+  await context.route(/^https:\/\//, (route) => {
+    const url = route.request().url();
+    if (/^https:\/\/(www\.youtube-nocookie\.com|vidsrc\.sh)\//.test(url)) return route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
+    if (route.request().resourceType() === 'image') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: STILL });
+    return route.abort();
+  });
+  await context.route(/\/api\/web\/(films|search)\?/, (route) => {
+    const url = new URL(route.request().url());
+    const films = url.pathname.endsWith('/films') && url.searchParams.get('source') === 'tmdb';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: films ? list(film, 601) : list(clip, url.searchParams.get('source') === 'archive' ? 500 : 100) });
+  });
+  const page = await context.newPage();
+  const errors = [];
+  const loaded = [];
+  page.on('pageerror', (error) => errors.push(error.message.slice(0, 300)));
+  page.on('request', (request) => /video-notes_(VideoNotes|NotesPage|WatchedList)_/.test(request.url()) && loaded.push(request.url()));
+  return { context, page, errors, loaded };
+}
+
+const press = (at) => (phone() ? at.tap({ timeout: 15000 }) : at.click({ timeout: 15000 }));
+const KEYS = '[data-video-notes-keys]';
+const PAGE = '[data-video-notes-page]';
+
+async function go(page, extra = '') {
+  await page.goto(`${BASE}${phone() ? '/m/disc/media?try=m' : '/media?'}${extra}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForSelector(phone() ? '.disc-root[data-ready]' : 'main [data-scroll-pane="page"]', { timeout: 120000 });
+  await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
+  await sleep(2500);
+}
+
+/** A YouTube video put on the way anybody would. */
+async function watch(page) {
+  if (phone()) {
+    const doors = page.locator('.way-doors > button');
+    if ((await doors.count()) > 0) await doors.first().tap();
+    await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap({ timeout: 15000 });
+    await page.locator('.way-tube button').first().tap({ timeout: 15000 });
+  } else {
+    const row = page.locator('li', { hasText: 'YOUTUBE' }).getByRole('button', { name: /^Play "/ }).first();
+    await row.scrollIntoViewIfNeeded({ timeout: 60000 });
+    await row.click();
+  }
+  return until(async () => playerFrame(page) !== null && (await playerFrame(page).evaluate(() => window.now())) > 0, 30000);
+}
+const playerFrame = (page) => page.frames().find((frame) => /^https:\/\/(www\.youtube-nocookie\.com\/embed|vidsrc\.sh)\//.test(frame.url())) ?? null;
+const player = (page) => playerFrame(page).evaluate(() => ({ at: window.now(), runs: window.runs() }));
+
+/** What this browser holds, read from its own store. */
+const kept = (page) =>
+  page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some((each) => each.name === 'debaser-video-notes')) return null;
+    const open = (request) => new Promise((done, fail) => { request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error); });
+    const db = await open(indexedDB.open('debaser-video-notes'));
+    const books = db.transaction('books').objectStore('books');
+    const names = await open(books.getAllKeys());
+    const all = await open(books.getAll());
+    db.close();
+    return Object.fromEntries(names.map((name, n) => [name, all[n]]));
+  });
+const mine = async (page) => (await kept(page))?.[USER] ?? { watched: [], notes: [] };
+
+/** What is wrong with where it stands and how large it is; empty when nothing is. */
+const faults = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const rect = (each) => each.getBoundingClientRect();
+    const layer = document.querySelector('[data-floating-player]');
+    for (const name of ['[data-video-notes-keys]', '[data-video-notes-page]']) {
+      const each = document.querySelector(name);
+      if (each === null) continue;
+      const a = rect(each);
+      if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) out.push(`${name} leaves the screen`);
+      if (layer !== null) {
+        const b = rect(layer);
+        const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (wide > 1 && high > 1) out.push(`${name} lies over the player by ${Math.round(wide)}x${Math.round(high)}`);
+      }
+      for (const key of each.querySelectorAll('button')) {
+        if (rect(key).height > 0 && (rect(key).height < 43.5 || rect(key).width < 43.5)) out.push(`"${key.textContent.trim()}" is ${Math.round(rect(key).width)}x${Math.round(rect(key).height)}`);
+        if (!key.matches('[data-video-watched] > button') && parseFloat(getComputedStyle(key).fontSize) < 18) out.push(`"${key.textContent.trim()}" is ${getComputedStyle(key).fontSize}`);
+      }
+      if (each.scrollWidth > each.clientWidth + 1) out.push(`${name} is wider than its place`);
+    }
+    if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('the page goes sideways');
+    return out;
+  });
+const clear = async (page, when) => {
+  const found = await faults(page);
+  ok(`CLEAR ${when}: beside the player, large enough, nothing sideways`, found.length === 0, found.join('; '));
+};
+const shot = (page, name) => page.screenshot({ path: join(OUT, `${phone() ? 'phone' : 'desktop'}-${THEME}-${name}.png`) });
+
+async function run(browser) {
+  // ------------------------------------------------------------ without the switch
+  {
+    const { context, page, errors, loaded } = await visit(browser);
+    await go(page);
+    ok('a video plays', await watch(page));
+    await sleep(2500);
+    const there = await page.evaluate(() => [...document.querySelectorAll('[data-video-notes-keys], [data-video-notes-page]')].length);
+    ok('OFF: nothing of it is on the page, loaded or kept', there === 0 && loaded.length === 0 && (await kept(page)) === null, `${there} on the page, ${loaded.length} loaded`);
+    ok('OFF: no page errors', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  const { context, page, errors } = await visit(browser);
+  await go(page, '&notes=1');
+  ok('with nothing on, one key opens what one watched', (await until(() => page.locator(KEYS).innerText())) === '[ WATCHED ]');
+  await clear(page, 'with nothing on');
+  await shot(page, '1-nothing-on');
+  await watch(page);
+  await until(() => page.locator('[data-video-note-new]').isVisible());
+  await sleep(1500);
+  console.log(`     ${where}: the player is ${await page.evaluate(() => { const r = document.querySelector('[data-floating-player]').getBoundingClientRect(); return `${document.querySelector('[data-floating-player]').getAttribute('data-floating-player')} ${[r.left, r.top, r.width, r.height].map(Math.round)}, in ${document.querySelector('[data-floating-player]').style.zIndex || 'the page'}`; })}`);
+  await clear(page, 'beside a playing video');
+  await shot(page, '2-playing');
+
+  // ------------------------------------------------------------ a note
+  await press(page.locator('[data-video-note-new]'));
+  await page.waitForSelector('[data-video-note-field] textarea', { timeout: 15000 });
+  await sleep(600);
+  const stood = await player(page);
+  ok('NOTE: the video waits', !stood.runs, JSON.stringify(stood));
+  ok('NOTE: one can type at once', await page.evaluate(() => document.activeElement?.tagName === 'TEXTAREA'));
+  await page.keyboard.type('Here he takes the wheel off');
+  await clear(page, 'while one writes');
+  await shot(page, '3-writing');
+  await press(page.locator('[data-video-note-keep]'));
+  const note = await until(async () => (await mine(page)).notes[0]);
+  ok('NOTE: kept at the second the player stands at', note?.text === 'Here he takes the wheel off' && Math.abs(note.seconds - stood.at) < 0.3, `${note?.seconds} of ${stood.at}`);
+  ok('NOTE: the video goes on', await until(async () => (await player(page)).runs, 3000));
+  await sleep(4000);
+
+  // ------------------------------------------------------------ a press jumps there
+  const before = (await player(page)).at;
+  await press(page.locator('[data-video-note-jump]').first());
+  await sleep(700);
+  const after = (await player(page)).at;
+  ok('JUMP: the video is at the second of the note', before - note.seconds > 2.5 && after - note.seconds >= 0 && after - note.seconds < 2, `${before.toFixed(1)} > ${after.toFixed(1)}, the note at ${note.seconds.toFixed(1)}`);
+  await clear(page, 'with a note');
+  await shot(page, '4-note');
+
+  // ------------------------------------------------------------ taken away, and back
+  await press(page.locator('[data-video-note-take]').first());
+  await until(async () => (await mine(page)).notes.length === 0);
+  ok('TAKE: taken away it is gone, from the list and the browser', (await page.locator('[data-video-note]').count()) === 0 && (await mine(page)).notes.length === 0);
+  await press(page.locator('[data-video-note-taken] button'));
+  const back = await until(async () => (await mine(page)).notes[0]);
+  ok('TAKE: UNDO puts the same note back', JSON.stringify(back) === JSON.stringify(note) && (await until(() => page.locator('[data-video-note]').count())) === 1);
+
+  // ------------------------------------------------------------ found again
+  await sleep(6000);
+  const left = (await player(page)).at;
+  await go(page);
+  ok('RELOAD: the switch is kept', (await until(() => page.locator(KEYS).innerText())) === '[ WATCHED ]');
+  await press(page.locator('[data-video-notes-open]'));
+  const row = page.locator('[data-video-watched]');
+  ok('WATCHED: the video is found again, once', (await until(() => row.count())) === 1, `${await row.count()} rows`);
+  await sleep(700);
+  await clear(page, 'what one watched');
+  await shot(page, '5-watched');
+  await press(row.locator('button').first());
+  await until(async () => playerFrame(page) !== null && (await player(page)).at > 0);
+  const on = (await player(page)).at;
+  ok('WATCHED: a press goes on where one was', on > left - 7 && on < left + 4, `left at ${left.toFixed(1)}, on at ${on.toFixed(1)}`);
+  await sleep(1200);
+  await clear(page, 'put on from the list');
+  await shot(page, '6-on-again');
+
+  await go(page);
+  await press(page.locator('[data-video-notes-open]'));
+  await page.locator('[data-video-notes-find]').fill('bicycle nowhere');
+  const none = await until(async () => (await row.count()) === 0);
+  await page.locator('[data-video-notes-find]').fill('WHEEL mend');
+  ok('RELOAD: the note is there, found by a word of it and one of the title', none && (await until(() => row.count())) === 1 && (await row.innerText()).includes('Here he takes the wheel off'));
+  await shot(page, '7-found');
+  await press(row.getByRole('button', { name: /^Play from / }));
+  await until(async () => playerFrame(page) !== null && (await player(page)).at > 0);
+  const again = (await player(page)).at;
+  ok('RELOAD: a press on it plays from its second', again >= Math.floor(note.seconds) && again < note.seconds + 4, `${again.toFixed(1)}, the note at ${note.seconds.toFixed(1)}`);
+
+  // ------------------------------------------------------------ a player that takes no orders
+  if (phone()) {
+    await go(page);
+    await page.locator('.way-parts button', { hasText: 'KINO' }).tap({ timeout: 15000 }).catch(() => undefined);
+    await page.locator('.way-flip button, .way-film > button').first().tap({ timeout: 15000 });
+    await until(async () => playerFrame(page)?.url().includes('vidsrc') && (await player(page)).at > 0, 30000);
+    await sleep(2500);
+    await press(page.locator('[data-video-note-new]'));
+    await page.locator('[data-video-note-field] textarea').fill('A film note');
+    const pressed = (await player(page)).at;
+    await press(page.locator('[data-video-note-keep]'));
+    const filmNote = await until(async () => (await mine(page)).notes.find((each) => each.text === 'A film note'));
+    await sleep(3000);
+    await press(page.locator('[data-video-note-jump]').first());
+    await sleep(500);
+    const says = await page.locator('[data-video-notes-by-hand]').innerText();
+    ok('NO ORDERS: the note has its time, the film is not moved, and the page says where to go', filmNote !== null && Math.abs(filmNote.seconds - pressed) < 4 && (await player(page)).at > pressed + 2 && /GO TO \d\d:\d\d IN IT/.test(says), `${filmNote?.seconds} of ${pressed.toFixed(1)}: ${says}`);
+    await clear(page, 'beside a film');
+    await shot(page, '8-film');
+  }
+
+  // ------------------------------------------------------------ signed out and in
+  const session = (id) => page.evaluate((to) => localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('debaser.auth.mock.v1')), sessionUserId: to })), id);
+  const count = (await mine(page)).notes.length;
+  await session(null);
+  await go(page);
+  await press(page.locator('[data-video-notes-open]'));
+  await sleep(1200);
+  const guest = await row.count();
+  await session(USER);
+  await go(page);
+  await press(page.locator('[data-video-notes-open]'));
+  const home = await until(() => row.count());
+  ok('LEFT: signed out nothing of it shows, signed in again it is all there', guest === 0 && home > 0 && (await mine(page)).notes.length === count, `${guest} rows signed out, ${home} signed in, ${count} notes`);
+  ok('no page errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  for (const each of ['desktop', 'phone']) {
+    if (ONLY !== '' && ONLY !== each) continue;
+    where = `${each} ${THEME}`;
+    await run(browser).catch(async (error) => {
+      ok('ran to its end', false, error.message.slice(0, 500));
+      for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: join(OUT, `${each}-${THEME}-stopped.png`) }).catch(() => undefined);
+    });
+    for (const context of browser.contexts()) await context.close();
+  }
+  await browser.close();
+  console.log(bad === 0 ? 'all passed' : `${bad} FAILED`);
+  process.exit(bad === 0 ? 0 : 1);
+})();

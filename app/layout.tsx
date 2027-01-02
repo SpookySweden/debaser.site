@@ -4,6 +4,7 @@ import ArcadeWindow from './components/ArcadeWindow';
 import Contained from './components/Contained';
 import PageErrorEars from './components/PageErrorEars';
 import FloatingPlayer from './components/FloatingPlayer';
+import VideoNotesHost from './components/video-notes/VideoNotesHost';
 import ForYouRadio from './components/ForYouRadio';
 import MusicRoomKeeper from './components/MusicRoomKeeper';
 import SiteHistoryKeeper from './components/SiteHistoryKeeper';
@@ -295,6 +296,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                           the reader walks the site. It sits over its row's box, or floats in a corner. Kept on the phone's
                           screens too: your room's videos play in it (MusicRoomKeeper), so leaving it out there would stop them. */}
                       <Contained name="the floating video"><FloatingPlayer /></Contained>
+                      {/* Your notes on that video and what you watched: only for a browser that asked with `?notes=1`. */}
+                      <Contained name="the notes on videos"><VideoNotesHost /></Contained>
                       {/* Your place on each page, for the arrows in the nav. Draws nothing. */}
                       <Contained name="the arrows' history"><SiteHistoryKeeper /></Contained>
                       {/* Settings that follow the account (SPEC-forum-v3.md, F1B): tells the sync who is signed in. Draws nothing. */}
