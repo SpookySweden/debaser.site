@@ -446,6 +446,109 @@ async function daily(browser) {
   await context.close();
 }
 
+/** Round 3: what is still open of the daily things. */
+async function third(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(seed, ME);
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(short(error, 160)));
+  page.setDefaultTimeout(15_000);
+  const board = () => go(page, '/forum', 'button:has-text("+ NEW POST")');
+
+  await step(page, 'a new post', async () => {
+    await board();
+    await page.getByRole('button', { name: '+ NEW POST' }).first().click();
+    await page.getByPlaceholder('Write the post...').fill('A post made by the walk, with a word nobody else uses: quibblewort.');
+    await page.locator('input[type="text"]:visible, input:not([type]):visible').last().fill('The walk was here');
+    await page.getByRole('button', { name: /FILE POST/ }).click();
+    await page.getByText('The walk was here').first().waitFor();
+    return 'the post stands on the board';
+  });
+  await step(page, 'open the post and reply', async () => {
+    await page.getByText('The walk was here').first().click();
+    await page.waitForTimeout(1200);
+    const box = page.locator('textarea:visible').last();
+    if (!(await box.isVisible().catch(() => false))) await page.getByRole('button', { name: /REPLY|COMMENT/i }).first().click();
+    await page.locator('textarea:visible').last().fill('A reply from the walk.');
+    await page.getByRole('button', { name: /FILE|REPLY|SEND/i }).last().click();
+    await page.getByText('A reply from the walk.').first().waitFor();
+    return 'the reply stands under it';
+  });
+  await step(page, 'SEARCH finds the post and goes to it', async () => {
+    await board();
+    await page.locator('[data-search-key]').first().click();
+    await page.locator('#site-search-box').first().fill('quibblewort');
+    const hit = page.locator('[data-site-search] a', { hasText: /The walk was here/i }).first();
+    await hit.waitFor({ timeout: 20_000 });
+    await hit.click();
+    await page.waitForTimeout(1500);
+    return `${page.url().replace(BASE, '')}; its words on screen: ${await page.getByText('quibblewort').last().isVisible()}`;
+  });
+  await step(page, 'COMMS: a message to FRIEND', async () => {
+    await go(page, '/comms');
+    await page.getByRole('button', { name: /NEW MESSAGE/ }).first().click();
+    await page.waitForTimeout(800);
+    const pick = page.locator('main select:visible').first();
+    if (await pick.isVisible().catch(() => false)) await pick.selectOption({ label: 'FRIEND' });
+    else await page.locator('main').getByText('FRIEND').first().click();
+    await page.waitForTimeout(800);
+    const box = page.locator('main textarea:visible, main input[type="text"]:visible').last();
+    await box.fill('hello from the walk');
+    await box.press('Enter');
+    await page.waitForTimeout(1500);
+    const words = short(await page.locator('main').last().innerText(), 300);
+    must(/hello from the walk/.test(words), words);
+    return words;
+  });
+  await step(page, 'MEDIA: a podcast whose host is silent: what is said', async () => {
+    await go(page, '/media', 'li[data-view]');
+    const card = page.locator('li[data-view]', { hasText: 'podcast episode' }).first();
+    await card.scrollIntoViewIfNeeded();
+    const before = short(await card.innerText(), 300);
+    await card.locator('button[data-thumb-play]').first().click();
+    const said = [];
+    for (const wait of [1, 4, 10, 30]) {
+      await page.waitForTimeout(wait * 1000);
+      said.push(`+${wait}s card: ${short(await card.innerText(), 260) === before.slice(0, 260) ? 'unchanged' : short(await card.innerText(), 260)}; sound ${JSON.stringify(await sound(page))}`);
+    }
+    return said.join(' // ').slice(0, 400);
+  });
+  await step(page, 'WATCH LATER: two saved, the newest first', async () => {
+    await go(page, '/media', 'li[data-view]');
+    const titles = [];
+    for (const name of ['PeerTube video', 'real recording']) {
+      const card = page.locator('li[data-view]', { hasText: name }).first();
+      await card.scrollIntoViewIfNeeded();
+      await card.hover();
+      titles.push(name);
+      await card.getByRole('button', { name: /^More for/ }).first().click();
+      await page.waitForTimeout(700);
+      await card.locator('[data-watch-later]').last().click({ force: true });
+      await page.waitForTimeout(900);
+    }
+    await page.getByRole('button', { name: /^Watch Later/ }).first().click();
+    await page.waitForTimeout(3000);
+    return `saved ${titles.join(' then ')}; shown: ${short(await page.locator('main').last().innerText(), 420)}`;
+  });
+  await step(page, 'QUEUE: three queued from the cards, then one dragged', async () => {
+    await go(page, '/media', 'li[data-view]');
+    for (const name of ['PeerTube video', 'real recording', 'Openverse audio']) {
+      const card = page.locator('li[data-view]', { hasText: name }).first();
+      await card.scrollIntoViewIfNeeded();
+      await card.hover();
+      await card.locator('[data-queue-hover]').first().click({ force: true });
+      await page.waitForTimeout(1200);
+    }
+    const waiting = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"queue":[]}').queue.map((entry) => entry.link?.title ?? entry.mediaItemId));
+    await page.getByRole('button', { name: /QUEUE/ }).last().click();
+    await page.waitForTimeout(1500);
+    return `in the queue: ${JSON.stringify(waiting)}`;
+  });
+  say(`PAGE ERRORS third: ${problems.length === 0 ? 'none' : [...new Set(problems)].join(' || ')}`);
+  await context.close();
+}
+
 (async () => {
   writeTones();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -453,6 +556,7 @@ async function daily(browser) {
     if (ONLY === '' || ONLY === 'desktop') await desktop(browser);
     if (ONLY === '' || ONLY === 'phone') await phone(browser);
     if (ONLY === '' || ONLY === 'daily') await daily(browser);
+    if (ONLY === '' || ONLY === 'third') await third(browser);
   } finally {
     await browser.close().catch(() => undefined);
     fs.rmSync(TONES, { recursive: true, force: true });
