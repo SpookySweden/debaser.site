@@ -9,6 +9,7 @@ import {
   openArcade,
   subscribeToArcadeWindow,
 } from '../lib/games/arcade-window';
+import { gamesOn, gamesOnServer, subscribeToGamesOn } from '../lib/games/games-on';
 import DockWindow from './DockWindow';
 import GamesHub from './GamesHub';
 
@@ -26,6 +27,7 @@ import GamesHub from './GamesHub';
  */
 export default function ArcadeWindow() {
   const state = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
+  const plays = useSyncExternalStore(subscribeToGamesOn, gamesOn, gamesOnServer);
   const search = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -62,7 +64,7 @@ export default function ArcadeWindow() {
   // (`CHALLENGE // NAME`), so the window title does not say it again (SPEC-efficiency.md).
   return (
     <DockWindow
-      title="ARCADE"
+      title={plays ? 'GAMES' : 'ARCADE'}
       foldKey="arcade"
       onClose={close}
       dock="bottom"

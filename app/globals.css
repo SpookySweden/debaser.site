@@ -656,7 +656,7 @@ html[data-omega-whole] .backdrop-canvas ~ p {
 
 /* (The page filling the screen covers the sky, `backgroundCovered` in runtime.ts, and the names left standing with it.) */
 @media (min-width: 768px) {
-  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) :is([data-storm-tags], [data-post-names]) {
+  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up'], [data-game-away]) :is([data-storm-tags], [data-post-names]) {
     display: none;
   }
 }
@@ -682,6 +682,68 @@ html[data-sandbox] [data-dock] * {
 html[data-sandbox] .cyclical-readout-label {
   top: calc(var(--spacing) * 3);
   bottom: auto;
+}
+
+/* A GAME BEHIND THE SITE (app/lib/games/background-game.ts) with the site lifted away: everything of the page but the game, the sky and
+   its words, the dock and the bars at the foot (which hide and rise, THE FOOT HIDES) and the game's settings is out of sight. Not moved,
+   closed or stopped: TAB brings it back as it was. A bar plucked out to float is the site's, and goes with it. */
+html[data-game-away] body > :not(.aquarium, [data-backdrop-scene], [data-sandbox-keep], [data-game-keep], [data-dock], [data-bars-foot], [data-foot-strip], [data-foot-edge], .z-cursor, script, style),
+html[data-game-away] body > :not(.aquarium, [data-backdrop-scene], [data-sandbox-keep], [data-game-keep], [data-dock], [data-bars-foot], [data-foot-strip], [data-foot-edge], .z-cursor, script, style) *,
+html[data-game-away] [data-bars-foot] > .bars-slot[data-bar-floating],
+html[data-game-away] [data-bars-foot] > .bars-slot[data-bar-floating] * {
+  visibility: hidden !important;
+}
+
+html[data-game='cyclical'][data-game-away] [data-dock-window='aquarium'],
+html[data-game='cyclical'][data-game-away] [data-dock-window='aquarium'] *,
+html[data-game-away] [data-dock-window='game'],
+html[data-game-away] [data-dock-window='game'] * {
+  visibility: visible !important;
+}
+
+/* (The dock's own arrow says how the foot stands without a game: in one it always hides.) */
+html[data-game-away] .dock-hide {
+  display: none;
+}
+
+/* The framed game: the whole window, over the sky. Covered by the site or its settings it takes no press. */
+.game-frame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background-color: var(--color-hardware);
+}
+
+.game-frame[data-covered] {
+  pointer-events: none;
+}
+
+/* The line of keys as a game begins, in the lower part of the screen: the browser's own line about ESC stands at the top. */
+.game-line {
+  position: fixed;
+  left: 50%;
+  bottom: 18vh;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - var(--spacing) * 8);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  color: var(--color-ink-bar);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The running game's tile in the dock with its close key beside it. */
+.dock-game {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dock-game-close {
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+  cursor: pointer;
 }
 
 /* The block's strip (OmegaBlock.tsx): right across the foot, its large words over a row of keys. The first words hold their room, so the

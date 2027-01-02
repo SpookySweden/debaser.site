@@ -9,6 +9,8 @@ import { useWindowDrag } from '../lib/ui/use-window-drag';
 import { holdPlace } from '../lib/ui/hold-place';
 import { foldWindow, isFolded, mayFold, subscribeToFolded, type FoldKey } from '../lib/ui/folded-windows';
 import { Resting } from '../lib/ui/resting';
+import { gameRunning } from '../lib/games/background-game';
+import { siteOpened } from '../lib/games/game-keys';
 import { WindowKey, WindowKeys } from './WindowKey';
 import {
   beginMove,
@@ -183,6 +185,8 @@ function keepsEscape(target: EventTarget | null): boolean {
 /** Closes the front window, as its own [ × ] would, and only that one. */
 function escapeFrontWindow(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented) return;
+  // While a game is the background ESC is the game's settings, and shuts no window (`../lib/games/game-keys.ts`).
+  if (gameRunning()) return;
   // A dialogue or the tour is over everything and takes the key itself (heard on the way down, so it is still there to see),
   // and so does an open panel or card that folds on ESC wherever the keyboard is. Only one that is showing (`edge-swipe.ts`'s
   // own test): the loading screen (`./LoadingGate.tsx`) is a dialogue in every page, hidden by its stylesheet once entered.
@@ -256,6 +260,8 @@ export default function DockWindow({
     if (!desktop) return;
     registerWindow(id, { min: minSize, size: defaultSize, dock, fill, tall, aboveBar: aboveBottomBar });
     windowOpened(id);
+    // (Asked for from the bar with the site lifted away over a game: the site comes back with it.)
+    if (domId !== 'aquarium' && domId !== 'game') siteOpened();
     return () => windowClosed(id);
     // The sizes are per-window constants; re-registering on every render would only churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,7 +300,10 @@ export default function DockWindow({
   // Unfolded, it comes back on top: a window opened while it was folded away would otherwise cover it.
   const wasAway = useRef(away);
   useEffect(() => {
-    if (wasAway.current && !away && managed) bringToFront(id);
+    if (wasAway.current && !away && managed) {
+      bringToFront(id);
+      siteOpened();
+    }
     wasAway.current = away;
   }, [away, managed, id]);
 

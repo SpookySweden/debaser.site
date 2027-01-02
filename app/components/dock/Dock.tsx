@@ -34,6 +34,8 @@ import { useMusicPlayer } from '../MusicPlayerProvider';
 import { SIDE_MUSIC } from '../SiteNav';
 import { useVisitorPlaces, VISITOR_WHAT } from '../use-visitor-places';
 import { useAuth } from '../AuthProvider';
+import GameTile from '../games/GameTile';
+import { showSite, siteLifted } from '../../lib/games/background-game';
 import { foldedOnServer, foldedWindows, pressDockWindow, subscribeToFolded, type FoldKey } from '../../lib/ui/folded-windows';
 
 /**
@@ -224,6 +226,17 @@ export default function Dock() {
     return href !== undefined && !hidden && onPage(pathname, href);
   };
 
+  /** In a game with the site lifted away, a button brings the site back with what it stands for: never shut or folded unseen. */
+  const pressOver = (key: DockKey) => () => {
+    if (!siteLifted() || key === 'player') {
+      press[key]();
+      return;
+    }
+    const there = lit(key);
+    showSite();
+    if (!there) press[key]();
+  };
+
   return (
     <div
       ref={dock}
@@ -237,6 +250,8 @@ export default function Dock() {
     >
       {/* `data-surface`: a CONSTITUTION's material reaches the plate as it reaches a window (app/theme/constitution.css). */}
       <nav aria-label="DOCK" data-surface="window" className="dock-plate frame bg-sun-pale">
+        {/* A game behind the site (games/GameBackground.tsx): its name and its close key, while one runs. */}
+        <GameTile mark={pixel('arcade')} />
         {/* VISITOR (SPEC-visitor-operator.md): the four places in plain words and the way to everything, in place of the row. */}
         {simple ? <VisitorRow hidden={hidden} accountOpen={open.account} /> : null}
         {shown.map((def) => {
@@ -250,7 +265,7 @@ export default function Dock() {
                 key={def.key}
                 def={def}
                 on={on}
-                onPress={press.room}
+                onPress={pressOver('room')}
                 name={tip}
                 hook={folded !== null ? { 'data-room-shelf-key': folded.live ? 'live' : 'ended' } : room.door !== null && !roomOpen ? { 'data-own-room-door': room.door } : {}}
                 mark={<ArtMark src={TV_SRC} size={SHELF_MARK} fallback={pixel('room')} />}
@@ -265,7 +280,7 @@ export default function Dock() {
                 key={def.key}
                 def={def}
                 on={on}
-                onPress={press.os}
+                onPress={pressOver('os')}
                 name={hidden ? 'OS: BRING BACK THE SITE WINDOW' : 'OS: PUT THE SITE WINDOW AWAY'}
                 // `data-restore-window`: the globe key's hook, while the window is away.
                 hook={hidden ? { 'data-restore-window': '' } : {}}
@@ -295,7 +310,7 @@ export default function Dock() {
           const away = folded.has(def.key);
           const windowed = def.key in open || def.key === 'modules';
           const name = away ? `${def.label}: FOLDED AWAY, PRESS TO BRING IT BACK` : windowed && on ? `${def.label}: OPEN, PRESS TO FOLD IT AWAY` : def.label;
-          return <Tile key={def.key} def={def} on={on} folded={away} onPress={press[def.key]} name={name} mark={drawnOrPixel(def.key)} />;
+          return <Tile key={def.key} def={def} on={on} folded={away} onPress={pressOver(def.key)} name={name} mark={drawnOrPixel(def.key)} />;
         })}
         {simple ? <FullDesktopKey /> : null}
         {!simple && newcomerHere ? <SimpleDesktopKey /> : null}
@@ -342,7 +357,10 @@ function VisitorRow({ hidden, accountOpen }: { hidden: boolean; accountOpen: boo
           key={place.id}
           def={{ key: `visitor-${place.id}`, label: place.label, what: VISITOR_WHAT[place.id] }}
           on={!hidden && (visitor.isOn(place) || (place.id === 'you' && accountOpen))}
-          onPress={() => visitor.press(place)}
+          onPress={() => {
+            showSite();
+            visitor.press(place);
+          }}
           name={place.label}
           mark={pixel(VISITOR_MARKS[place.id])}
           hint="Every page and the rest of the desktop are one press away: FULL DESKTOP."

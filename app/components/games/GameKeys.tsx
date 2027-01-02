@@ -1,0 +1,42 @@
+'use client';
+
+import { useSyncExternalStore } from 'react';
+import { askToCloseGame, gameNow, gameOnServer, GAME_KEYS, resumeGame, showSite, subscribeToGame } from '../../lib/games/background-game';
+import { PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
+import { explain } from '../../lib/ui/explain';
+import { siteCanFullscreen, siteIsFullscreen, subscribeToSiteFullscreen, toggleSiteFullscreen } from '../../lib/ui/whole-site-fullscreen';
+
+const never = () => () => undefined;
+
+/**
+ * The head of a running game's settings: back into it, the site, the full screen, and out of it, each by the mouse alone, and the line
+ * of keys that do the same. In CYCLICAL OMEGA's it stands over the background's own sheet (`../BackdropSettingsWindow.tsx`), in a
+ * framed game's over what the game offers (`./GameSettingsWindow.tsx`).
+ */
+export default function GameKeys() {
+  const game = useSyncExternalStore(subscribeToGame, gameNow, gameOnServer);
+  const full = useSyncExternalStore(subscribeToSiteFullscreen, siteIsFullscreen, () => false);
+  const can = useSyncExternalStore(never, siteCanFullscreen, () => true);
+  if (game.id === null) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2 text-key text-ink" role="group" aria-label="THE GAME" data-game-keys="">
+      <button type="button" className={PLATE} onClick={resumeGame} data-game-key="resume" {...explain('Shuts the settings and goes back into the game.', 'The site is out of the way; TAB brings it back.')}>
+        [ RESUME ]
+      </button>
+      <button type="button" className={game.away ? PLATE : PLATE_PRESSED} aria-pressed={!game.away} onClick={game.away ? showSite : resumeGame} data-game-key="site" {...explain(game.away ? 'Brings the rest of the site back over the game, as you left it.' : 'Puts the rest of the site out of the way again, as it is.', 'TAB does the same.')}>
+        {game.away ? '[ SHOW THE SITE ]' : '[ THE SITE ]'}
+      </button>
+      {can ? (
+        <button type="button" className={full ? PLATE_PRESSED : PLATE} aria-pressed={full} onClick={toggleSiteFullscreen} data-game-key="screen" data-site-fullscreen-key={full ? 'leave' : 'enter'} {...explain(full ? 'Leaves full screen; the game stays.' : 'Goes full screen again.', 'F11 does the same.')}>
+          [ FULL SCREEN ]
+        </button>
+      ) : null}
+      <button type="button" className={PLATE} onClick={askToCloseGame} data-game-key="close" {...explain('Ends the game: the background and the site are as they were before it.', game.online ? 'Somebody far away is playing with you: it asks once more.' : undefined)}>
+        {game.asks ? '[ LEAVE THE MATCH? ]' : '[ CLOSE GAME ]'}
+      </button>
+      <span className="text-label" data-game-line-kept="">
+        {GAME_KEYS.join(' · ')}
+      </span>
+    </div>
+  );
+}

@@ -67,6 +67,7 @@ import { constitutionBootScript } from './lib/ui/constitution-slot';
 import Aquarium from './components/Aquarium';
 import Backdrops from './components/backdrops/LazyBackdrops';
 import BackdropThreads from './BackdropThreads';
+import GameBackground from './components/games/GameBackground';
 import BackdropSettingsWindow, { BackdropKey } from './components/BackdropSettingsWindow';
 import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
@@ -159,6 +160,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <BackdropThreads />
             <Backdrops />
           </Contained>
+          {/* A game as the background (`?games=1`): over the sky, under the page. Draws nothing without one. */}
+          <Contained name="the game behind the site"><GameBackground /></Contained>
           {/* The sky flies in behind the loading screen while it is up; draws nothing. */}
           <Contained name="the sky behind the loading screen"><GateSky /></Contained>
           {/* PRESENTABLE: a slow machine's STARFIELDPLUS steps down once, quietly, never saved; draws nothing. */}

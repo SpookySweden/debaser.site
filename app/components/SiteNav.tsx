@@ -138,6 +138,9 @@ export const SIDE_ARCADE: NavItem = {
   href: '/forum?arcade=1',
 };
 
+/** The same key as GAMES, for who has them (`../lib/games/games-on.ts`): the window holds the games that become the site's background. */
+export const SIDE_GAMES: NavItem = { ...SIDE_ARCADE, label: 'GAMES' };
+
 /**
  * The plain "open the arcade" key is off the screen (Luke, 2026-11-14: "remove the arcade button but dont delete the code"). Everything
  * else stays: the window, its addresses (`/forum?arcade=1`, `?invite=`, `?challenge=`), a game invitation from the bell or a message,

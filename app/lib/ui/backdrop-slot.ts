@@ -69,8 +69,15 @@ const slot = createWindowSlot<BackdropState>({ id: typeof window === 'undefined'
 let worn: BackdropState | null = null;
 const wornListeners = new Set<() => void>();
 
-/** The background as drawn now (a worn one ahead of the reader's own), for `useSyncExternalStore`. */
-export const backdropState = (): BackdropState => worn ?? slot.state();
+/** A game that is the background while it runs (`../games/background-game.ts`): ahead of both, and never saved. */
+let played: BackdropState | null = null;
+
+/** The background as drawn now (a game's ahead of a worn one, that ahead of the reader's own), for `useSyncExternalStore`. */
+export const backdropState = (): BackdropState => {
+  const under = worn ?? slot.state();
+  // (The very same object where the game is the background already: nothing behind the site hears of it, and nothing starts again.)
+  return played === null || played.id === under.id ? under : played;
+};
 
 /** The reader's own background, whatever is worn: what is saved, and what PREFERENCES and the LOOK tab start from. */
 export const savedBackdropState = slot.state;
@@ -93,6 +100,13 @@ export function wearBackdrop(id: BackdropId | null): void {
   if ((worn?.id ?? null) === id) return;
   worn = id === null ? null : { id };
   for (const listener of wornListeners) listener();
+}
+
+/** Lays a game over the background, or takes it away with `null`. What was chosen, and what a profile wears, stay as they are. */
+export function playBackdrop(id: BackdropId | null): void {
+  const was = backdropState();
+  played = id === null ? null : { id };
+  if (backdropState() !== was) for (const listener of wornListeners) listener();
 }
 
 /** Puts the stored background on the document and applies every later write, as `initCursor` does. */

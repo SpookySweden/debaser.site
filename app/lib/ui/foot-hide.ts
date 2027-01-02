@@ -54,7 +54,7 @@ function tell(): void {
 function otherTabChanged(event: StorageEvent): void {
   if (event.key !== STORAGE_KEY && event.key !== null) return;
   hides = read();
-  mark(MARK, hides);
+  mark(MARK, hides || byGame);
   if (!hides) setFootUp(false);
   tell();
 }
@@ -68,13 +68,28 @@ export function subscribeToFootHide(listener: () => void): () => void {
   };
 }
 
-/** Whether the foot hides (HIDES) or stands (STAYS). */
+/** What the reader chose: the foot hides (HIDES) or stands (STAYS). What the windows' places and PREFERENCES go by. */
 export function footHides(): boolean {
   if (hides === null) {
     hides = read();
-    mark(MARK, hides);
+    mark(MARK, hides || byGame);
   }
   return hides;
+}
+
+/**
+ * A game lies open with the site lifted away (`../games/background-game.ts`): the foot hides whatever was chosen, and rises at the
+ * edge as always. The choice is not touched, and the windows keep the room they have (`footHides`), so nothing unseen moves.
+ */
+let byGame = false;
+export const footHidesNow = (): boolean => footHides() || byGame;
+
+export function setFootHiddenByGame(next: boolean): void {
+  if (byGame === next) return;
+  byGame = next;
+  mark(MARK, footHides() || next);
+  if (!next) setFootUp(false);
+  tell();
 }
 
 export const footHidesOnServer = (): boolean => false;
@@ -96,7 +111,7 @@ export function setFootUp(next: boolean): void {
  */
 export function setFootHides(next: boolean, keepUp = false): void {
   hides = next;
-  mark(MARK, next);
+  mark(MARK, next || byGame);
   setFootUp(next && keepUp);
   try {
     if (next) window.localStorage.setItem(STORAGE_KEY, ON);

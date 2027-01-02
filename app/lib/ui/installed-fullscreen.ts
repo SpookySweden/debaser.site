@@ -111,6 +111,7 @@ export function armInstalledFullscreen(): () => void {
     }
   }
 
+  armed = true;
   watchLeaving();
   if (siteIsFullscreen()) entered = true;
   if (entered) return () => undefined;
@@ -138,6 +139,13 @@ export function armInstalledFullscreen(): () => void {
   return cleanup;
 }
 
+/** Whether this window is one that goes fullscreen with its first press, and has not been left: a game closed in it stays fullscreen. */
+export function installedGoesFullscreen(): boolean {
+  return armed && !entered && !readSession(LEFT_KEY);
+}
+
+/** This page is an installed window's, and was armed. */
+let armed = false;
 /** The site has been fullscreen in this page load (shared by every mount of the key). */
 let entered = false;
 let watching = false;

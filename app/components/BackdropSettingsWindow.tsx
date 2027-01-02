@@ -74,6 +74,7 @@ import { BandStrip, MINI, MINI_ON, Sparkline, XYPad } from './backdrops/Backdrop
 import OmegaSettings from './backdrops/OmegaSettings';
 import { OMEGA_SIZE } from '../lib/backdrops/cyclical/settings-sheet';
 import DockWindow from './DockWindow';
+import GameKeys from './games/GameKeys';
 import { explain } from '../lib/ui/explain';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -852,6 +853,8 @@ export default function BackdropSettingsWindow() {
         </>
       }
     >
+      {/* While it is a game (games/GameBackground.tsx), this window is the game's settings: the ways in and out stand over the sheet. */}
+      <GameKeys />
       <BackdropKnobs key={scene} id={scene} head={!wide} />
     </DockWindow>
   );

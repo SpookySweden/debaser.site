@@ -29,6 +29,26 @@ export function toggleSiteFullscreen(): void {
   });
 }
 
+/** The screen is full, by the site's own key or by the browser's F11 (which no page is told of but by its stylesheet). */
+export function screenIsFull(): boolean {
+  return siteIsFullscreen() || window.matchMedia('(display-mode: fullscreen)').matches;
+}
+
+/** For a game (`../games/background-game.ts`), which is a wish of its own: in, or out, whatever was before. */
+export function enterSiteFullscreen(): void {
+  if (!siteCanFullscreen() || document.fullscreenElement !== null) return;
+  document.documentElement.requestFullscreen().catch(() => {
+    /* refused by the browser: the game runs in the window */
+  });
+}
+
+export function leaveSiteFullscreen(): void {
+  if (!siteIsFullscreen()) return;
+  document.exitFullscreen().catch(() => {
+    /* it was left already */
+  });
+}
+
 /**
  * Esc leaves it by itself. F11 is the browser's own key: where it hands the press to the page, it leaves the site's fullscreen
  * instead of putting the browser's on top of it.

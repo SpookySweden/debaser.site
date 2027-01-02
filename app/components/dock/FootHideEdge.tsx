@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { fullscreenBox } from '../../lib/ui/whole-site-fullscreen';
-import { FOOT_DROP_MS, FOOT_PARTS, FOOT_RISE_MS, footHides, footHidesOnServer, footUp, footUpOnServer, setFootUp, subscribeToFootHide } from '../../lib/ui/foot-hide';
+import { siteLifted } from '../../lib/games/background-game';
+import { FOOT_DROP_MS, FOOT_PARTS, FOOT_RISE_MS, footHidesNow, footHidesOnServer, footUp, footUpOnServer, setFootUp, subscribeToFootHide } from '../../lib/ui/foot-hide';
 
 /**
  * THE FOOT HIDES, the bottom edge (`../../lib/ui/foot-hide.ts`). Drawn only while the reader has HIDES on: a thin unseen strip
@@ -22,7 +23,7 @@ import { FOOT_DROP_MS, FOOT_PARTS, FOOT_RISE_MS, footHides, footHidesOnServer, f
 const pictureFull = (): boolean => fullscreenBox() !== null;
 
 export default function FootHideEdge() {
-  const hides = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
+  const hides = useSyncExternalStore(subscribeToFootHide, footHidesNow, footHidesOnServer);
   const up = useSyncExternalStore(subscribeToFootHide, footUp, footUpOnServer);
   /** How far down the screen the pointer last was (-1: not seen yet): a pointer resting still sends nothing more. */
   const pointerY = useRef(-1);
@@ -129,19 +130,28 @@ function FootEdge() {
     };
     const rest = (event: PointerEvent) => {
       window.clearTimeout(timer);
-      if (event.pointerType === 'touch') return;
+      // (In a game one aims along the edge: with a button down nothing rises, and it has to come to rest there.)
+      if (event.pointerType === 'touch' || (siteLifted() && event.buttons !== 0)) return;
       timer = window.setTimeout(rise, FOOT_RISE_MS);
+    };
+    const along = (event: PointerEvent) => {
+      if (siteLifted() && Math.abs(event.movementX) + Math.abs(event.movementY) > 2) rest(event);
+    };
+    const down = (event: PointerEvent) => {
+      if (!siteLifted() || event.pointerType === 'touch') rise();
     };
     const left = () => window.clearTimeout(timer);
     edge.addEventListener('pointerenter', rest);
     edge.addEventListener('pointerleave', left);
-    edge.addEventListener('pointerdown', rise);
+    edge.addEventListener('pointermove', along);
+    edge.addEventListener('pointerdown', down);
     edge.addEventListener('dragenter', rise);
     return () => {
       window.clearTimeout(timer);
       edge.removeEventListener('pointerenter', rest);
       edge.removeEventListener('pointerleave', left);
-      edge.removeEventListener('pointerdown', rise);
+      edge.removeEventListener('pointermove', along);
+      edge.removeEventListener('pointerdown', down);
       edge.removeEventListener('dragenter', rise);
     };
   }, []);

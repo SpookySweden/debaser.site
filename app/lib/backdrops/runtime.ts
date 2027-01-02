@@ -25,7 +25,9 @@ const seconds = () => (typeof performance === 'undefined' ? 0 : performance.now(
 
 /** The reader has put the site window away (`app/lib/ui/site-hidden.ts` writes this mark on `<html>`; the stylesheet hides the window from it). */
 function siteWindowAway(): boolean {
-  return document.documentElement.getAttribute('data-site-hidden') === 'on';
+  const root = document.documentElement;
+  // (Or the whole site lifted away over a game: `../games/background-game.ts`.)
+  return root.getAttribute('data-site-hidden') === 'on' || (root.getAttribute('data-game-away') ?? null) !== null;
 }
 
 /**
@@ -49,6 +51,8 @@ export function backgroundCovered(): boolean {
   // Something is fullscreen (a video): only what is inside it shows. The copy of the background drawn inside it
   // (`StageBackdrop`) does not ask this.
   if (fullscreenBox() !== null) return true;
+  // A game in a frame of its own lies over the whole of it (ROUNDS: it needs the computer for itself).
+  if (document.documentElement.getAttribute('data-game') === 'rounds') return true;
   // THE LOADING SCREEN (`../ui/gate.ts`): the windows are hidden behind it and the sky is all there is to see.
   if (document.documentElement.getAttribute('data-gate') === 'up') return false;
   // The site window put away (HIDE WINDOW): the background is all there is to see, whatever FILL WINDOW says and whatever

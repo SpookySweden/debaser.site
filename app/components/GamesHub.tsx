@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ARCADE_DEFAULT_GAME, type ArcadeFocus } from '../lib/games/arcade-window';
 import { gameById, GAME_CATALOGUE } from '../lib/games/catalogue';
 import { answerChallenge, challengeRefusal, sendChallenge } from '../lib/games/challenges';
@@ -17,6 +17,8 @@ import { useNotifications } from './NotificationsProvider';
 import { usePresenceDirectory } from './PresenceProvider';
 import UserDirectoryRow from './UserDirectoryRow';
 import { explain, explainFrom, NOTE, type Explanation } from '../lib/ui/explain';
+import { gamesOn, gamesOnServer, subscribeToGamesOn } from '../lib/games/games-on';
+import PlayList from './games/PlayList';
 
 /** What the arcade window was opened to do. */
 type GamesHubProps = {
@@ -53,6 +55,8 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
   const presence = usePresenceDirectory();
   const { notifyInvited } = useNotifications();
   const repository = useMemo(() => getGamesRepository(), []);
+
+  const plays = useSyncExternalStore(subscribeToGamesOn, gamesOn, gamesOnServer);
 
   const userId = user?.id ?? null;
   const me = useMemo(() => ({ id: userId ?? 'guest', displayName: user?.displayName ?? 'Anonymous' }), [user, userId]);
@@ -368,11 +372,14 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
         />
       )}
 
+      {/* The games that become the site's background, over the two small ones that stay in this window. */}
+      {plays ? <PlayList /> : null}
+
       {/* `GAMES` rather than `ARCADE n GAMES`: the window is already titled ARCADE, and the cards are
           right below to be counted (SPEC-efficiency.md). */}
       <section className={PANEL}>
         <div className={TITLE_BAR_INACTIVE}>
-          <span>GAMES</span>
+          <span>{plays ? 'SMALL GAMES' : 'GAMES'}</span>
         </div>
 
         <div className="grid gap-2 p-2 sm:grid-cols-2">

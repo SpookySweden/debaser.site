@@ -1,0 +1,194 @@
+/**
+ * A game's hands on the page (`./background-game.ts` has the rules): the keyboard, the full screen, and the focus. Started once, by
+ * `../../components/games/GameBackground.tsx`, as the page wakes: so it hears ESC and TAB before any window that opens later. With no
+ * game running every listener here does nothing.
+ *
+ * ESC IN FULL SCREEN belongs to the browser, which leaves it. Chrome and Edge give it to a page that asks (`navigator.keyboard.lock`):
+ * then only HOLDING ESC leaves, and F11 still does, which the page never hears in a tab (measured in Edge 159, in a tab and in a
+ * window of its own: `Temp/games/esc-proof.cjs`). Where there is no such lock (Firefox, Safari) ESC leaves the full screen unheard, so
+ * leaving it unasked opens the settings: one press, both things.
+ */
+import { fullscreenBox, siteIsFullscreen, toggleSiteFullscreen } from '../ui/whole-site-fullscreen';
+import { smallThingOpen, smallThingsNow, watchHeldPointer, writingIn } from '../ui/small-things';
+import {
+  closeGameSettings,
+  gameNow,
+  gameRunning,
+  gameSettingsOpen,
+  keyMeans,
+  liftSite,
+  openGameSettings,
+  showSite,
+  siteLifted,
+  subscribeToGame,
+} from './background-game';
+
+type KeyboardLock = { lock?: (keys?: string[]) => Promise<void>; unlock?: () => void };
+const keyboard = (): KeyboardLock | undefined => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+export const canKeepEscape = (): boolean => typeof keyboard()?.lock === 'function';
+
+/** ESC has been given to this page (it is asked for whenever the site goes full screen with a game in it). */
+let kept = false;
+/** The game asked the lock, so it is the game that gives it back. */
+let asked = false;
+
+function keepEscape(): void {
+  // (REMOTE asks for the keyboard itself while its picture is full screen, and for more of it: that is left alone.)
+  if (!gameRunning() || !siteIsFullscreen() || !canKeepEscape()) return;
+  asked = true;
+  keyboard()
+    ?.lock?.(['Escape'])
+    .then(() => {
+      kept = true;
+    })
+    .catch(() => {
+      kept = false;
+    });
+}
+
+function giveEscapeBack(): void {
+  if (!asked) return;
+  asked = false;
+  kept = false;
+  keyboard()?.unlock?.();
+}
+
+/** How long after an ESC that something small should have taken it is asked whether it did, ms. */
+const DID_IT_MS = 120;
+
+/** What a press from the page or handed up by a framed game does. True: it was the game's. */
+export function gameKey(event: { key: string; repeat: boolean; held: boolean; target: EventTarget | null }): boolean | 'pass' {
+  const means = keyMeans({
+    key: event.key,
+    repeat: event.repeat,
+    held: event.held,
+    writing: writingIn(event.target),
+    small: smallThingOpen(event.target),
+    picture: fullscreenBox() !== null,
+    settings: gameSettingsOpen(),
+  });
+  if (means === null) return false;
+  if (means === 'pass') return 'pass';
+  if (means === 'site') liftSite(!gameNow().away);
+  if (means === 'settings') openGameSettings();
+  if (means === 'shut settings') closeGameSettings();
+  if (means === 'screen') toggleSiteFullscreen();
+  // (The lock holds for a film too, so its ESC comes here instead of leaving it.)
+  if (means === 'leave picture') void document.exitFullscreen().catch(() => undefined);
+  return true;
+}
+
+/** What had the keyboard when the site was lifted away: it has it again when the site is back. */
+let had: HTMLElement | null = null;
+/** The framed game's own window, which has the keyboard while the site is away. */
+let framed: Window | null = null;
+export function setFramed(next: Window | null): void {
+  framed = next;
+  handKeyboard();
+}
+
+/** The keyboard goes to ONE of the two: the game while the site is away and its settings are shut, else the site. */
+function handKeyboard(): void {
+  const active = document.activeElement;
+  if (siteLifted()) {
+    // (Something unseen must not go on hearing what is typed: the browser drops it from the focus only later.)
+    if (active instanceof HTMLElement && active !== document.body && !(active instanceof HTMLIFrameElement && active.contentWindow === framed) && getComputedStyle(active).visibility === 'hidden') active.blur();
+    if (framed !== null && !gameSettingsOpen()) framed.focus();
+    return;
+  }
+  if (framed !== null && active instanceof HTMLIFrameElement && active.contentWindow === framed) {
+    active.blur();
+    window.focus();
+  }
+}
+
+/** When something in the dock or the player bar was last pressed. */
+let footAt = -Infinity;
+/** How long after such a press a window it opens counts as opened by it, ms. */
+const OPENED_BY_FOOT_MS = 2500;
+export function footWasPressed(): void {
+  footAt = performance.now();
+}
+/** A window of the site's has opened (or a page was gone to). Asked for from the bar while the site is away, the site comes back with it: it would have opened unseen. */
+export function siteOpened(): void {
+  if (siteLifted() && performance.now() - footAt < OPENED_BY_FOOT_MS) showSite();
+}
+
+/** Starts listening. Returns the way to stop. */
+export function startGameKeys(): () => void {
+  const stopPointer = watchHeldPointer();
+
+  const key = (event: KeyboardEvent) => {
+    if (!gameRunning() || event.isComposing) return;
+    const took = gameKey({ key: event.key, repeat: event.repeat, held: event.shiftKey || event.ctrlKey || event.altKey || event.metaKey, target: event.target });
+    if (took === false) return;
+    if (took === 'pass') {
+      if (event.repeat) return;
+      // Something small is open and has this ESC. Should it turn out to do nothing with it, it is the settings' after all.
+      const was = smallThingsNow();
+      const settings = gameSettingsOpen();
+      window.setTimeout(() => {
+        if (!gameRunning() || event.defaultPrevented || smallThingsNow() !== was || gameSettingsOpen() !== settings) return;
+        if (settings) closeGameSettings();
+        else openGameSettings();
+      }, DID_IT_MS);
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
+  let wasFull = siteIsFullscreen();
+  const screen = () => {
+    const full = siteIsFullscreen();
+    const left = wasFull && document.fullscreenElement === null;
+    wasFull = full;
+    if (!gameRunning()) return;
+    // Left by an ESC that no page hears: it opens the settings as well. (With the lock ESC has opened them already.)
+    if (left && !kept && !canKeepEscape() && siteLifted()) openGameSettings();
+    // (After whoever gives the keyboard back as their own picture goes.)
+    window.setTimeout(keepEscape, 0);
+  };
+
+  let ran = gameRunning();
+  let away = siteLifted();
+  let settings = gameSettingsOpen();
+  const changed = () => {
+    const running = gameRunning();
+    if (running !== ran) {
+      ran = running;
+      if (running) keepEscape();
+      else giveEscapeBack();
+    }
+    const lifted = siteLifted();
+    if (lifted !== away) {
+      if (lifted) had = document.activeElement instanceof HTMLElement && document.activeElement !== document.body && !(document.activeElement instanceof HTMLIFrameElement) ? document.activeElement : null;
+      away = lifted;
+      handKeyboard();
+      if (!lifted) {
+        if (had?.isConnected === true && document.activeElement !== had) had.focus({ preventScroll: true });
+        had = null;
+      }
+    }
+    if (gameSettingsOpen() !== settings) {
+      settings = gameSettingsOpen();
+      handKeyboard();
+    }
+  };
+  const foot = (event: Event) => {
+    if (siteLifted() && event.target instanceof Element && event.target.closest('[data-dock], [data-bars-foot], [data-foot-strip]') !== null) footWasPressed();
+  };
+
+  window.addEventListener('keydown', key, { capture: true });
+  document.addEventListener('fullscreenchange', screen);
+  document.addEventListener('click', foot, { capture: true });
+  const stopGame = subscribeToGame(changed);
+  return () => {
+    stopPointer();
+    stopGame();
+    giveEscapeBack();
+    window.removeEventListener('keydown', key, { capture: true });
+    document.removeEventListener('fullscreenchange', screen);
+    document.removeEventListener('click', foot, { capture: true });
+  };
+}
