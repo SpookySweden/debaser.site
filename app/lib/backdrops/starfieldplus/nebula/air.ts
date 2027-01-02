@@ -190,7 +190,10 @@ function isWalked(q: Ball, w: number, h: number, c: From): boolean {
   return false;
 }
 /** Walks through the ball round (bx, by, bz) along a line for every `APART` cells: what it gives and lets through, seen from the camera. `other`: the next age's air, `part` of the lines already its. */
+/** Those of its lines that were wanted when it was walked last (null: all). */
+let walkedOnly: Uint8Array | null = null;
 function walk(ball: Ball, w: number, h: number, c: From): void {
+  walkedOnly = null;
   const { air, other, part } = ball;
   const all = ball.all === true;
   const close = closeAt(ball.much);
@@ -207,6 +210,7 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
   const quick = walkedByKernel(ball, w, h, APART, across, down, steps, [c.x, c.y, c.z, c.fx, c.fy, c.fz, c.rx, c.ry, c.rz, c.ux, c.uy, c.uz, c.focal, bx, by, bz, reach.to, 1 / (reach.to - reach.from), close * close, much, NEARER.forward, SKYLIT.heart * (1 - SKYLIT.core * before_), -SKYLIT.thick * (1 + (SKYLIT.sooner - 1) * before_), SKYLIT.rim, ball.much * SKYLIT.aside]);
   if (quick !== null) {
     lines = quick;
+    walkedOnly = ball.only ?? null;
     return;
   }
   if (lines.length < (across * (down + 1) + 2) * 4) lines = new Float32Array((across * (down + 1) + 2) * 4);
@@ -341,7 +345,9 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
 }
 
 /** An open sky's ball: whose air, round where (the cloud's own places), how much of it (`march.ts` `insideAt` there), and the next age's. */
-export type Ball = { readonly air: Air; readonly other: Air | null; readonly part: number; readonly x: number; readonly y: number; readonly z: number; readonly much: number; /** All of the cloud, and no ball: there is no kept sky behind it. */ readonly all?: boolean };
+export type Ball = { readonly air: Air; readonly other: Air | null; readonly part: number; readonly x: number; readonly y: number; readonly z: number; readonly much: number; /** All of the cloud, and no ball: there is no kept sky behind it. */ readonly all?: boolean; /** Only these of its lines are wanted (one for every `LINES_APART` cells across and down, 1 where it is): what the others say nobody looks at. */ readonly only?: Uint8Array };
+/** How many cells lie between two lines through all of a cloud. */
+export const LINES_APART = APARTS[1];
 export type AirLaid = { readonly tones: Tones; readonly ground: number; readonly light: number; readonly hides: number; /** Which cells (their own of `scatter`, 0 to 256). */ readonly least: number; readonly most: number; readonly big: 0 | 1; readonly levels: number; /** 64 by 64 numbers from 0 to 255, no two alike side by side (`kept.ts` `WHICH`). */ readonly scatter: Uint8Array; readonly veil: number; readonly reds: number };
 /**
  * The ball's gas over a kept sky, both still light and no ink (`stack`: three times eight bits and what is hidden behind it, as `kept.ts` stacks its depths), made into the page's tones on `sheet`, on every `every`th row from `first` on. `ball` null: the sky alone.
@@ -350,7 +356,7 @@ export function layAir(sheet: Int32Array, stack: Int32Array, w: number, h: numbe
   const { ground, big, light, levels, scatter, veil, reds, least, most: end_ } = how;
   if (ball !== null) APART = APARTS[ball.all === true ? 1 : big];
   // (A picture gone over in several goes looks through it once.)
-  if (ball !== null && !isWalked(ball, w, h, c)) walk(ball, w, h, c);
+  if (ball !== null && (!isWalked(ball, w, h, c) || (walkedOnly !== null && walkedOnly !== ball.only))) walk(ball, w, h, c);
   const airy = ball !== null;
   // (Of all of a cloud there is nothing on the stack.)
   if (airByKernel(sheet, ball?.all === true ? null : stack, w, h, airy ? lines : null, across, APART, first, every, how, MANY / FULL)) return;

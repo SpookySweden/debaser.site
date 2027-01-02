@@ -32,7 +32,7 @@ import type { Making } from './makers';
 import { expOf, eyeSets, insideAt, lentBy, nearAt, OWN, paleAt, strengthOf } from './march';
 import type { Lamp } from './volume';
 import { sheetIn } from './sheets';
-import { forgetAirs, grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
+import { forgetAirs, grainsIn, LINES_APART, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
 import { restLaying } from './laying';
 import { MET } from '../../cyclical/clouds-switch';
 
@@ -926,12 +926,12 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     putKept(to, v, p, near);
   };
   /** The cloud looked through anew. */
-  const putSoft = (to: Int32Array, c: Cloud, of: readonly (readonly number[])[] = rows): void => {
+  const putSoft = (to: Int32Array, c: Cloud, of: readonly (readonly number[])[] = rows, only?: Uint8Array): void => {
     const { soft, e, off } = c;
     if (soft === null) return;
     c.laid.soft = true;
     const much = insideAt(off);
-    const how: Laid = { light: thereYet(c) * nightAt(off, now.night ?? 0), hides: hidesAt(off) * thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, sky: { off, inside: much, expose: now.expose, dark: c.stood.making.kind === 'dark', sets: setsIn(c, e), ball: { air: mixedAir(soft.within, soft.before, 1 - much), other: null, part: 0, x: 0, y: 0, z: 0, much, all: true } } };
+    const how: Laid = { light: thereYet(c) * nightAt(off, now.night ?? 0), hides: hidesAt(off) * thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, sky: { off, inside: much, expose: now.expose, dark: c.stood.making.kind === 'dark', sets: setsIn(c, e), ball: { air: mixedAir(soft.within, soft.before, 1 - much), other: null, part: 0, x: 0, y: 0, z: 0, much, all: true, ...(only === undefined ? {} : { only }) } } };
     for (const [first, every] of of) layAlone(to, w, h, e, first, every, how);
   };
   /** The one or two made ahead that are nearest to where you are: from the one into the other by the place alone, so however you roll nothing jumps. */
@@ -948,7 +948,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       // (Of all rows every other one: it is soft, and at the rim alone.)
       const half = rows.length === 1 && rows[0][1] === 1 ? [[0, 2]] : rows;
       for (const [first, every] of half) for (let j = first; j < h; j += every) soft.set(to.subarray(j * w, j * w + w), j * w);
-      putSoft(soft, c, half);
+      putSoft(soft, c, half, wantedOf(bare));
       if (half !== rows) for (let j = 1; j < h; j += 2) soft.copyWithin(j * w, (j - 1) * w, j * w);
     }
     for (const [first, every] of rows) cells += layBetween(to, w, h, c.e, a, b, much, 0, 256, first, every, how);
@@ -968,6 +968,19 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       if (mine >= 1) continue;
       out ??= new Float32Array(kw * kh).fill(256);
       out[j * kw + i] = mine * 256;
+    }
+    return out;
+  };
+  /** Of the soft look's lines those that say something of a cell that is bare (`filled`): at the rim of a picture it was worked out for the whole screen, a third of what the dearest pictures on the way out cost (2027-01-02). */
+  const wantedOf = (bare: Float32Array): Uint8Array => {
+    const [kw, across, down] = [Math.ceil(w / BARE.knot) + 1, Math.ceil(w / LINES_APART) + 1, Math.ceil(h / LINES_APART) + 1];
+    const out = new Uint8Array(across * down);
+    for (let j = 0; j * BARE.knot < h; j += 1) for (let k = 0; k * BARE.knot < w; k += 1) {
+      const p = j * kw + k;
+      if (bare[p] >= 256 && bare[p + 1] >= 256 && bare[p + kw] >= 256 && bare[p + kw + 1] >= 256) continue;
+      const [left, right] = [Math.floor((k * BARE.knot) / LINES_APART), Math.min(across - 1, Math.floor(((k + 1) * BARE.knot) / LINES_APART) + 1)];
+      const [top, foot] = [Math.floor((j * BARE.knot) / LINES_APART), Math.min(down - 1, Math.floor(((j + 1) * BARE.knot) / LINES_APART) + 1)];
+      for (let y = top; y <= foot; y += 1) out.fill(1, y * across + left, y * across + right + 1);
     }
     return out;
   };

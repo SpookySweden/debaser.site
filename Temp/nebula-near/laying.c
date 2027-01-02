@@ -590,6 +590,9 @@ EX(blend) void blend(const u16 *x, const u16 *y, u16 *to, int knots) {
 #define LAST2(at) X2(wasm_i32x4_make((at)[4], (at)[4 + page], 0, 0))
 #define MOST 64
 /* a line for every `gap` cells: what it gives and lets through (`walk`). `part` 16ths of the lines are the second air's. Two steps at a time, and those with no gas about them left out before anything dear is worked out: they give nothing and stop nothing */
+/* (told one by one which of them anybody looks at; the others are left as if they met nothing) */
+static u8 ONLY[32768]; static int SOME = 0;
+EX(only) u8 *only(int on) { SOME = on; return ONLY; }
 EX(walk) void walk(int w, int h, int gap, int across, int down, int steps, int n, int dark, int two, f64 part, const u16 *cells1, int many1, const u16 *cells2, int many2, f32 *lines) {
   const int row = n * HAS, page = n * n * HAS; const f64 last = n - 1.001, wide = (n - 1) / 2.0, g = F[FORWARD], much = F[MUCH], near2 = F[NEAR2], span = F[SPAN], to_ = F[REACH];
   const f64 ox = F[CX] - F[BX], oy = F[CY] - F[BY_], oz = F[CZ] - F[BZ], inner = ox * ox + oy * oy + oz * oz - to_ * to_; f64 throws[TURNS + 2];
@@ -599,6 +602,7 @@ EX(walk) void walk(int w, int h, int gap, int across, int down, int steps, int n
     const f64 a = (i * gap - w / 2.0) / F[FOCAL], b = (h / 2.0 - j * gap) / F[FOCAL], q = 1 / __builtin_sqrt(1 + a * a + b * b);
     const f64 dx = (F[FX] + F[RX] * a + F[UX] * b) * q, dy = (F[FY] + F[RY] * a + F[UY] * b) * q, dz = (F[FZ] + F[RZ] * a + F[UZ] * b) * q;
     lines[o] = lines[o + 1] = lines[o + 2] = 0; lines[o + 3] = 1;
+    if (SOME && !ONLY[j * across + i]) continue;
     const f64 mid = -(ox * dx + oy * dy + oz * dz), root = mid * mid - inner;
     if (root <= 0) continue;
     const f64 half = __builtin_sqrt(root), first = mid - half > 0 ? mid - half : 0, lengthy = mid + half - first;

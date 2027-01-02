@@ -29,7 +29,7 @@ type Kernel = {
   mix(a: number, b: number, w: number, i0: number, i1: number, from: number, j1: number, every: number, mine: number): void;
   airs(which: number): number;
   blend(a: number, b: number, to: number, knots: number): void;
-  walk(w: number, h: number, gap: number, across: number, down: number, steps: number, n: number, dark: number, two: number, part: number, cells: number, lamps: number, cells2: number, lamps2: number, lines: number): void;
+  only(on: number): number; walk(w: number, h: number, gap: number, across: number, down: number, steps: number, n: number, dark: number, two: number, part: number, cells: number, lamps: number, cells2: number, lamps2: number, lines: number): void;
   air(sheet: number, stack: number, lines: number, across: number, gap: number, w: number, h: number, first: number, every: number, big: number, least: number, most: number, ground: number, levels: number, light: number, hides: number, to: number, from: number, many: number, unit: number): void;
   tones(sheet: number, stack: number, clears: number, w: number, i0: number, i1: number, from: number, j1: number, every: number, big: number, scattered: number, least: number, most: number, page: number, light: number, dust: number): void;
 };
@@ -289,6 +289,8 @@ function blended(k: Kernel, { p, q }: Mixed, from: readonly number[], to: number
   k.blend(from[0], from[1], to, knots);
 }
 /** `air.ts` `walk` by the kernel: the lines, in its memory; null: not by it. `says`: the eye and the ball, in the order `laying.c` names them. */
+/** As many lines as `laying.c` can be told one by one whether they are wanted. */
+const ONLY = 32768;
 export function walkedByKernel(ball: Ball, w: number, h: number, gap: number, across: number, down: number, steps: number, says: readonly number[]): Float32Array | null {
   const { air, other, part } = ball;
   const long = (across * (down + 1) + 2) * 4;
@@ -309,6 +311,10 @@ export function walkedByKernel(ball: Ball, w: number, h: number, gap: number, ac
   const { buffer } = k.memory;
   both.forEach((q, n) => new Float64Array(buffer, k.airs(n), 5 + LAMPS * 4).set([...q.by.subarray(0, 5), ...q.lamps.flatMap((l) => [l.x, l.y, l.z, l.power])]));
   new Float64Array(buffer, k.says(), 40).set(says);
+  // (The lines nobody looks at are left out.)
+  const some = ball.only !== undefined && across * down <= ONLY && ball.only.length === across * down ? ball.only : null;
+  const only = k.only(some === null ? 0 : 1);
+  if (some !== null) new Uint8Array(buffer, only, some.length).set(some);
   k.walk(w, h, gap, across, down, steps, air.n, air.dark === true ? 1 : 0, other === null ? 0 : 1, part, at[0], air.lamps.length, at[1] ?? 0, other?.lamps.length ?? 0, r.lines);
   return new Float32Array(buffer, r.lines, long);
 }
