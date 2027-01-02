@@ -21,7 +21,13 @@ export const TRUE_MAP = {
   /** The heights (`lift.ts`) from the table too, as they are half way through the hour: about a third of those the map has by its own law. Off (for a comparison): the map's own. */
   heights: true as boolean,
 };
-export const trueMapAsked = (search: string): boolean => new URLSearchParams(search).get('truemap') === '1';
+/** The universes that have a table on the site, kept for looking. */
+export const KEPT: readonly number[] = [674, 678, 679];
+/** Which of them the address asks for: `?truemap=1`, one of them, another every hour and the same for everybody; `?truemap=674`, that one. Null: none, and the page is as ever. */
+export function trueMapAsked(search: string, real: number): number | null {
+  const asked = new URLSearchParams(search).get('truemap');
+  return asked === '1' ? KEPT[Math.floor(real / 3_600_000) % KEPT.length] : (KEPT.find((n) => String(n) === asked) ?? null);
+}
 
 /** One cycle's table: the eight growths (`web-cloth.ts`'s, twice the map's own `movesAt`), for each the sheet, two whole numbers a piece (x, y), UNIT to a map's width, and each piece's height at 27:00. */
 export type TrueTable = { readonly n: number; readonly cols: number; readonly rows: number; readonly grow: Float32Array; readonly sheet: Int16Array; readonly high: Int16Array };

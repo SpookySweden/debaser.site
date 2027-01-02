@@ -1,0 +1,2 @@
+/* A fault put in, in a throwaway copy only (GitHub's): the pin is never looked at, so the page goes by the hour's own universe. Then `drive-omega-true-map.cjs --built --only ten` has to be RED. */
+'use strict'; if (!process.env.GITHUB_ACTIONS) throw Error('only in a throwaway copy'); const fs = require('node:fs'), f = 'app/lib/backdrops/cyclical/cycle.ts', s = fs.readFileSync(f, 'utf8'), a = 'PINNED.by !== null ?'; if (s.split(a).length !== 2) throw Error('not found once'); fs.writeFileSync(f, s.replace(a, 'PINNED.by !== null && real < 0 ?')); console.log('planted');

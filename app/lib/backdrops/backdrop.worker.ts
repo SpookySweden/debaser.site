@@ -1,6 +1,6 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { omegaDoor } from './cyclical/block-door';
-import { CYCLE_EPOCH } from './cyclical/cycle';
+import { CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
@@ -34,9 +34,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** THE TRUE MAP's tables, the same way. */ truemap?: readonly ArrayBuffer[] }
-  /** THE TRUE MAP: the next universe's table, once there is one. */
-  | { type: 'truemap'; files: readonly ArrayBuffer[] }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true; /** THE TRUE MAP's tables, the same way. */ truemap?: { readonly files: readonly ArrayBuffer[]; readonly pin: Pin | null } }
   | {
       type: 'step';
       steps: number;
@@ -145,7 +143,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       PACE.on = ONE_TIME.on && message.pace === true;
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
       TRUE_MAP.on = message.engine === 'cyclical' && message.truemap !== undefined;
-      for (const file of message.truemap ?? []) putTable(file);
+      PINNED.by = message.engine === 'cyclical' ? (message.truemap?.pin ?? null) : null;
+      for (const file of message.truemap?.files ?? []) putTable(file);
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');
@@ -178,18 +177,16 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
       return;
     }
-    // (Kept whether or not there is a world yet.)
-    if (message.type === 'truemap') {
-      for (const file of message.files) putTable(file);
-      return;
-    }
     if (engine === null || state === null) {
       // The hover label waits for its answer before it asks again: one asked before the thread has a picture is told "nothing".
       if (message.type === 'probe') say({ type: 'probed', id: message.id, text: null });
       return;
     }
     if (message.type === 'step') {
-      if (message.values !== undefined) values = message.values;
+      if (message.values !== undefined) {
+        values = message.values;
+        if (typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+      }
       if (message.palette !== undefined) palette = message.palette;
       if (message.ground !== undefined) ground = message.ground;
       if (message.loud !== undefined) loud = message.loud;

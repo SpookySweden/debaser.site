@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
-import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
+import { CYCLE_EPOCH, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
 import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
 import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
@@ -21,7 +21,7 @@ import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
-import { fetchTables, tablesHere, trueMapWanted, trueMapWords, universeNow } from '../../lib/backdrops/true-map-files';
+import { fetchTables, tablesHere, trueMapHere, trueMapWords } from '../../lib/backdrops/true-map-files';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -135,17 +135,16 @@ const drawnHere = new WeakSet<HTMLCanvasElement>();
  */
 function Running<State>({ engine, still, stage, onPage, restart }: { engine: Engine<State>; still: boolean; stage: boolean; onPage: boolean; restart: (onPage: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  /** THE TRUE MAP, by `?truemap=1`: the universe whose table has been asked for (the world is made after that; nobody else waits). */
-  const [tabled, setTabled] = useState(-1);
+  /** THE TRUE MAP, by `?truemap=1`: its tables have been asked for (the world is made after that; nobody else waits). */
+  const [tabled, setTabled] = useState(false);
 
   useEffect(() => {
     const element = canvas.current;
     if (element === null) return;
-    const byTable = engine.id === 'cyclical' && trueMapWanted(window.location.search);
-    const tableFor = byTable ? universeNow() : -1;
-    if (byTable && tabled !== tableFor) {
+    const byTable = engine.id === 'cyclical' && trueMapHere(window.location.search);
+    if (byTable && !tabled) {
       let gone = false;
-      void fetchTables(true).then(() => void (gone || setTabled(tableFor)));
+      void fetchTables().then(() => void (gone || setTabled(true)));
       return () => void (gone = true);
     }
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
@@ -315,7 +314,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byTable ? { truemap: tablesHere() } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -378,14 +377,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       });
     };
     build();
-    // THE TRUE MAP: its line, and the next universe's table as soon as there is one.
+    // THE TRUE MAP: its line, looked at again as one universe follows another.
     if (byTable) landLine(trueMapWords());
-    let left = false;
-    const trueTimer = !byTable ? null : setInterval(() => void fetchTables(false).then((files) => {
-      if (left) return;
-      if (files.length > 0 && thread !== null) tell({ type: 'truemap', files });
-      landLine(trueMapWords());
-    }), 60_000);
+    const trueTimer = byTable ? setInterval(() => landLine(trueMapWords()), 2000) : null;
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
@@ -528,6 +522,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           waiting = null;
           const was = values;
           values = drawnValues(engine.id);
+          if (byTable && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
           // (Only what it is seen through: the same world looked at another way, never made again.)
           const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
           if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
@@ -623,6 +618,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       values = drawnValues(engine.id);
+      if (byTable && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
       retheme();
       // A new grain size is a new grid: the world starts again at it.
       const wanted = cellNow();
@@ -747,7 +743,6 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
       line?.remove();
-      left = true;
       if (trueTimer !== null) clearInterval(trueTimer);
       if (hourly !== null) {
         clearInterval(hourly);

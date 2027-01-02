@@ -125,7 +125,7 @@ async function main() {
     await context.route(/\/truemap\//, async (route) => { const file = require('node:path').join(opt('--tables', __dirname), require('node:path').basename(new URL(route.request().url()).pathname)); await (require('node:fs').existsSync(file) ? route.fulfill({ status: 200, contentType: 'application/octet-stream', body: require('node:fs').readFileSync(file) }) : route.fulfill({ status: 404, body: '' })); });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    await page.goto(`${BASE}/forum${{ off: '', true: '?truemap=1', beat: '?hand=beat', on: '?hand=1' }[way]}`, { waitUntil: 'load', timeout: 120_000 });
+    await page.goto(`${BASE}/forum${{ off: '', true: `?truemap=${CYCLE}`, beat: '?hand=beat', on: '?hand=1' }[way]}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 30_000 }).catch(() => {});
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
@@ -210,7 +210,7 @@ async function main() {
       // (The page's practising of near views is over some fifteen seconds after the first picture.)
       await sleep(WARM * 1000);
       const line = await one.page.evaluate(() => [...document.querySelectorAll('p')].map((p) => p.textContent).find((t) => t.startsWith('TRUE MAP')) ?? 'no line');
-      if (way === 'true' ? !line.startsWith('TRUE MAP · GALAXIES') : line !== 'no line') wrong.push(`${way}: the corner says ${line}`);
+      if (way === 'true' ? !line.startsWith('TRUE MAP · UNIVERSE') : line !== 'no line') wrong.push(`${way}: the corner says ${line}`);
       const r = await ride(one);
       threw[way].push(...one.errors);
       console.log(`DETAIL asked ${opt('--detail', 'high')}, drawn at (s: 3 HIGH, 2 MEDIUM, 1 LOW): ${(await one.page.evaluate(() => window.__levels ?? [])).map(([s, l]) => `${s}: ${l}`).join(', ')}`);
