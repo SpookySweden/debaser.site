@@ -60,8 +60,8 @@ export const lights = (): void => {
   WARM.cold = Math.round((L.cold * 256 * 64 * 256) / 255);
 };
 lights();
-/** THE EYE GETS USED TO THE DARK: so many times the light at so many map widths across the window. Against what it sees at one, a doubling and a half more for each halving, and half a one less where the window is twice as wide. */
-export const usedTo = (wide: number): number => 2 ** (Math.log2(1 / wide) * (wide > 1 ? 0.5 : 1.5));
+/** THE EYE GETS USED TO THE DARK: so many times the light at so many map widths across the window. Against what it sees at one, a doubling and a half more for each halving; and one more each time the window is twice as wide, for from outside all of it is small and far. */
+export const usedTo = (wide: number): number => (wide > 1 ? wide : wide ** -1.5);
 const F = new Float32Array(1);
 const I = new Int32Array(F.buffer);
 export const levelOf = (gathered: number): number => {

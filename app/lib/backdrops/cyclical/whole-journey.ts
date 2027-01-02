@@ -381,8 +381,8 @@ const DARK = [3, 7, 5] as const;
 const websAt = (open: number): number => ease(open / 0.3);
 const mapsAt = (open: number): number => 1 - ease((open - 0.06) / 0.4);
 const layerAt = (open: number): number => VIEW.thin * (2 / VIEW.thin) ** ease((open - 0.3) / 0.7);
-/** In the map of a place the threads its galaxies lie on go on beneath it, and are gone by twice as near as where the road ends: by then the galaxies are things of their own, and the card has no more of them. */
-const threadsAt = (wide: number): number => 1 - ease(Math.log(ROAD.least / wide) / Math.LN2);
+/** In the map of a place the threads its galaxies lie on go on beneath it, whole for a notch, and are gone by a little over twice as near as where the road ends: by then the galaxies are things of their own, and the card has no more of them. */
+const threadsAt = (wide: number): number => 1 - ease((Math.log(ROAD.least / wide) - 0.22) / 0.6);
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const out = OUTS.get(state);
   if (out === undefined || out.road === null) return omegaDoor.render(state, values, pixels, palette, env);
