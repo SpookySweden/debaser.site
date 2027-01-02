@@ -61,6 +61,18 @@ const swallowed = (heat: number): number => 1 - SWALLOWS * Math.min(1, Math.max(
 const OUR_SKY = pixel(78, 106, 186);
 const MIRRORS = 0.6;
 
+/**
+ * FROM OLIVE TO PLUM (between the tables' orange and red columns): with less light to live on a leaf takes more of all of it, so it darkens evenly toward black, and only once it is dark does its hue go over to the breath of wine. Mixed straight across, as
+ * the table does between two columns, it went through rust, which no leaf does.
+ */
+const RED_AT = 0.05, ORANGE_AT = 0.1, LATE = 0.6;
+function leafLit(row: keyof ReturnType<typeof litBy>, heat: number): readonly number[] {
+  if (heat <= RED_AT || heat >= ORANGE_AT) return litBy(heat)[row];
+  const ink = (c: readonly number[]): number => pixel(c[0], c[1], c[2]), t = (heat - RED_AT) / (ORANGE_AT - RED_AT), plum = ink(litBy(RED_AT)[row]), olive = ink(litBy(ORANGE_AT)[row]);
+  const hue = mix(plum, olive, Math.min(1, t / LATE)), want = light(plum) * (light(olive) / Math.max(1, light(plum))) ** t, c = shade(hue, want / Math.max(1, light(hue)));
+  return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+}
+
 /** The ink of a kind of ground, `ink` under our sun, under one of such heat. */
 export function kindUnder(kind: number, ink: number, heat: number): number {
   if (OWN_LIGHT.has(kind)) return ink;
@@ -75,7 +87,7 @@ export function kindUnder(kind: number, ink: number, heat: number): number {
   }
   const row = LIVING.get(kind) ?? WATER.get(kind);
   if (row === undefined) return litBySun(ink, heat) as number;
-  const now = litBy(heat)[row], ours = litBy(OURS)[row];
+  const now = LIVING.has(kind) ? leafLit(row, heat) : litBy(heat)[row], ours = litBy(OURS)[row];
   const by = (c: number): number => (now[c] === ours[c] ? (ink >>> (c * 8)) & 255 : Math.round(un((lin((ink >>> (c * 8)) & 255) * lin(now[c])) / Math.max(1e-4, lin(ours[c])))));
   const out = pixel(by(0), by(1), by(2));
   // (Water swallows red light within a few metres, and a red sun has little else to give: its open sea is nearly black. In the table's own wine it was the colour of its meadows, and no coast could be seen.)
@@ -96,4 +108,4 @@ export const whiteBySun = (white: number, heat: number | undefined): number => (
 /** A thing's own colour in that sun's light; itself with no heat given, and under ours (`inLight` holds what is nearly white a little under it: no more than that sun is far from ours). */
 export const litBySun = (ink: number, heat: number | undefined): number => (heat === undefined ? ink : mix(ink, inLight(ink, heat), leafWins(heat)));
 /** How far a sun is from ours, 0 to 1: how much of a thing's turning there is. */
-const leafWins = (heat: number): number => 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2));
+export const leafWins = (heat: number): number => 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2));

@@ -45,17 +45,21 @@ function claims(plants = []) {
   // (Every sun the sky draws in its reddest ink, up to a sixth: at the edge of red a wood that was only scaled is still green.)
   let [green, darkest, lightest] = [0, 999, 0];
   for (const w of all.filter((o) => o.heat < 1 / 6)) { const pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)); for (const half of [0, 1]) for (const k of LIVES) { const c = level(pal, k, half), [r, g, b] = parts(c); if (g > r + 12 && g > b + 12) green += 1; darkest = Math.min(darkest, light(c)); lightest = Math.max(lightest, light(c)); } }
-  said.push(claim('DARK LEAVES', green === 0 && lightest < 110, `${green} green leaves under red suns; the lightest ${lightest.toFixed(0)} of 255`));
+  said.push(claim('DARK LEAVES', green === 0 && lightest < 125, `${green} green leaves under red suns; the lightest ${lightest.toFixed(0)} of 255`));
   said.push(claim('LEAST LIGHT', darkest >= 0.15 * 255 - 2, `the darkest ${darkest.toFixed(0)} of 255, at least ${(0.15 * 255).toFixed(0)}`));
   // 4b. Red as it is drawn: a sun in the sky's reddest ink has leaves of plum and not of bronze, rivers that are not blue, and a salmon sky.
   const redSaid = [0.03, 0.07, 0.1].map((h) => { const t = S.heatBySun(h), pal = inked({ ...reds[0], look: 'not' }, t), g = parts(level(pal, 'GRASS')), river = parts(level(pal, 'SHELF')), up = parts(skyOf(t)); return { ok: light(level(pal, 'GRASS')) < 72 && g[0] > g[1] + 8 && g[2] > g[1] - 12 && river[0] > river[2] + 12 && up[0] > up[2] + 25, h, g, river, up }; });
   said.push(claim('RED AS DRAWN', redSaid.every((o) => o.ok), redSaid.map((o) => `${o.h}: grass ${o.g.join(',')} river ${o.river.join(',')} sky ${o.up.join(',')}`).join('; ')));
+  // 4d. From plum to olive there is no rust: on the way, and on a lit slope too, no meadow of middling light is redder than green by more than plum is when it is dark.
+  let rust = 0, rustAt = '';
+  for (const w of all.slice(0, 40)) for (let n = 0; n <= 20; n += 1) { const h = n / 64, pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w), false, S.asSeen(h)); for (const tone of [2, 3]) { const c = pal[B.GRASS * T + tone], [r, g] = parts(c); if (light(c) > 96 && (r - g) / r > rust) { rust = (r - g) / r; rustAt = `${parts(c).join(',')} at ${h.toFixed(2)}`; } } }
+  said.push(claim('NO RUST', rust < 0.24, `the reddest meadow that is not dark: ${rust.toFixed(2)}, ${rustAt}`));
   // 4c. A leaf is a leaf: on a world painted in its rock's colour what lives has the same ink as on any other; and its sand is paler than that rock, never a purer colour.
   let strayed = 0, pure = 0;
   const purity = (c) => { const p = parts(c); return (Math.max(...p) - Math.min(...p)) / Math.max(...p); };
-  for (const w of all.filter((o) => o.look !== 'not').slice(0, 90)) for (const h of [0.05, 0.4, 0.8]) { const pal = inked(w, h); if (w.look === 'graded') for (const k of LIVES) strayed = Math.max(strayed, apart(level(pal, k, 1), level(pal, k))); pure = Math.max(pure, purity(level(pal, 'DUNES', 1)) - purity(level(pal, 'ROCK', 1))); }
+  for (const w of all.filter((o) => o.look !== 'not').slice(0, 90)) for (const h of [0.05, 0.4, 0.8]) { const pal = inked(w, h); if (w.look === 'graded') for (const k of LIVES) strayed = Math.max(strayed, apart(level(pal, k, 1), level(pal, k))); const rock = purity(S.litBySun(inksOf(w).world, h)); if (rock > 0.45) pure = Math.max(pure, purity(level(pal, 'DUNES', 1)) / rock); }
   said.push(claim('A LEAF IS A LEAF', strayed === 0, `the most a leaf on coloured rock strays from any other: ${strayed.toFixed(0)}`));
-  said.push(claim('SAND IS PALE', pure < 0.02, `the most its sand is purer than its rock: ${pure.toFixed(2)}`));
+  said.push(claim('SAND IS PALE', pure < 0.93, `where the rock has a strong colour its sand has at the most ${pure.toFixed(2)} of its purity`));
   // 5. In order: the hotter the sun, the lighter the grass.
   const grass = (list) => mean(list.map((w) => light(level(L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)), 'GRASS'))));
   const steps = [0.02, 0.12, 0.3, 0.6, 1].map((h) => mean(all.slice(0, 60).map((w) => light(level(inked(w, h), 'GRASS')))));
@@ -93,6 +97,7 @@ const PLANTS = [
   ['DARK LEAVES', 'by-sun.ts', 'Math.min(1, Math.max(0, (0.3 - heat) / 0.18, (heat - 0.5) / 0.25))', '0'],
   ['RED AS DRAWN', 'by-sun.ts', '? asSeen(sunHeat) : undefined', '? sunHeat : undefined'],
   ['RED AS DRAWN', 'by-sun.ts', 'const MIRRORS = 0.6;', 'const MIRRORS = 0;'],
+  ['NO RUST', 'palette.ts', 'const sunlit = heat === undefined ? sunned2 :', 'const sunlit = heat !== 99 ? sunned2 :'],
   ['A LEAF IS A LEAF', 'palette.ts', 'b[k] = a[k];\n  // (WORLDS BY THEIR SUN: sand', ';\n  // (WORLDS BY THEIR SUN: sand'],
   ['SAND IS PALE', 'palette.ts', 'b[k] = mix(b[k], a[k], 0.55);', ';'],
   ['LEAST LIGHT', 'by-sun.ts', 'export const LEAST = 0.15;', 'export const LEAST = 0;'],

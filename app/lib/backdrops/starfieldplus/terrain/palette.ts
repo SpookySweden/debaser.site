@@ -12,7 +12,7 @@
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, isSeaIce, meansOf } from './biome';
-import { airUnder, heatBySun, iceUnder, kindUnder, litBySun, lives } from './by-sun';
+import { airUnder, heatBySun, iceUnder, kindUnder, leafWins, litBySun, lives } from './by-sun';
 import { GROWN, brineLives } from './grown/dry';
 import { rockOf } from './grown/frost';
 import { OUT, RELIEF, sample, type HueWorld, type World } from './planet';
@@ -289,7 +289,9 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     // and shade is all the relief they show.)
     const steps = STEP_LIT.has(b);
     // (A SALT world's sand and rock too: a sand part pink, part gold is a colour too many.)
-    const sunlit = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    const sunned2 = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    // (WORLDS BY THEIR SUN: its light is in the ink already, so a lit slope is only lighter: lit twice, an olive meadow was rust.)
+    const sunlit = heat === undefined ? sunned2 : (c: number, by: number) => mix(sunned2(c, by), litBy(c, inks.sun, by, white), leafWins(heat));
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, bright), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, bright), water ? 0.16 : 0.2), out[k + 3], white);
     const crust = b === BIOME.CRUST;
