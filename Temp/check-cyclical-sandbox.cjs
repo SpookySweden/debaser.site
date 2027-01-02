@@ -673,13 +673,15 @@ function straight(sim, v = low) {
   const AUTO_VALUES = values;
   S.CYCLICAL_CLOCK.perf = () => p;
   const real = base + 0.4 * LENGTH;
+  let frames = 0;
   const run = (cost, seconds, v = AUTO_VALUES, s = sky(real, v)) => {
     // Frames every 33 ms, or back to back when one costs more than that; `seconds` of the made-up clock.
     for (const end = p + seconds * 1000; p < end; ) {
-      p += Math.max(1, 33 - cost);
+      const took = typeof cost === 'function' ? cost((frames += 1)) : cost;
+      p += Math.max(1, 33 - took);
       S.CYCLICAL_CLOCK.now = () => real;
       S.cyclicalEngine.step(s.state, s.v, s.e);
-      p += cost;
+      p += took;
       S.cyclicalEngine.render(s.state, s.v, s.pixels, PALETTE, s.e);
     }
     return s;
@@ -689,19 +691,29 @@ function straight(sim, v = low) {
     S.resetAuto();
     run(3, 6);
     assert.equal(S.AUTO.level, 0, 'fast frames over the first five seconds leave AUTO at HIGH');
+    // (Fewer galaxies is another universe: none goes while the picture keeps up with the screen. It went at 8 ms until 2 January 2027.)
     S.resetAuto();
-    let s = run(12, 4);
-    assert.equal(S.AUTO.level, 0, 'nothing is decided before its first five seconds are up');
-    s = run(12, 2, AUTO_VALUES, s);
-    assert.equal(S.AUTO.level, 1, 'slow frames over the first five seconds step it down one');
-    s = run(12, 1 / 30, AUTO_VALUES, s);
+    run(14, 60);
+    assert.equal(S.AUTO.level, 0, 'pictures of 14 ms are in time for every beat: every galaxy stays');
+    S.resetAuto();
+    run((k) => (k % 12 === 0 ? 20 : 12), 60);
+    assert.equal(S.AUTO.level, 0, 'one picture in twelve late: under a tenth of the beats, every galaxy stays');
+    S.resetAuto();
+    run((k) => (k % 6 === 0 ? 20 : 12), 60);
+    assert.ok(S.AUTO.level > 0, 'one in six late: over a tenth of the beats missed, it steps down');
+    S.resetAuto();
+    let s = run(20, 24);
+    assert.equal(S.AUTO.level, 0, 'nothing is decided while a new sky still gets ready (20 s), nor before a window of five seconds is up');
+    s = run(20, 3, AUTO_VALUES, s);
+    assert.equal(S.AUTO.level, 1, 'then late pictures step it down one');
+    s = run(20, 1 / 30, AUTO_VALUES, s);
     assert.equal(s.state.detail, 'medium', 'to MEDIUM');
     assert.equal(S.cyclicalMeters(s.state).find((m) => m.id === 'detail').value, 2, 'and the DETAIL meter says so');
-    s = run(12, 1);
+    s = run(20, 1);
     assert.equal(S.AUTO.level, 1, 'a sky started again (a new grid) keeps the step');
-    s = run(12, 6, AUTO_VALUES, s);
-    assert.equal(S.AUTO.level, 2, 'still slow, the next window steps it again');
-    s = run(12, 1 / 30, AUTO_VALUES, s);
+    s = run(20, 26, AUTO_VALUES, s);
+    assert.equal(S.AUTO.level, 2, 'still late once it is ready, it steps again');
+    s = run(20, 1 / 30, AUTO_VALUES, s);
     assert.equal(s.state.detail, 'low', 'to LOW');
     run(40, 140, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 2, 'and no further (the 4-pixel grid is the page\'s)');
@@ -714,9 +726,9 @@ function straight(sim, v = low) {
     run(1, 70, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 0, 'and another, back to HIGH');
     S.resetAuto();
-    s = run(12, 6);
+    s = run(20, 27);
     assert.equal(S.AUTO.level, 1, 'one step down again');
-    run(6, 200, AUTO_VALUES, s);
+    run(10, 200, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 1, 'frames in the dead band (0.6 to 1 of the bound) never climb it back: no flapping');
     S.resetAuto();
     run(30, 7, { ...AUTO_VALUES, detail: 'high' });

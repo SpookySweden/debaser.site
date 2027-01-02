@@ -9,6 +9,7 @@
  *   6. a time jump over 2 s resets the window instead of counting as a slow frame;
  *   7. it never goes outside 0..rungs-1;
  *   8. feed allocates nothing per call (1M feeds, heap compared with a control loop).
+ *   9. by beats missed (the map's AUTO): in time for every beat, nothing goes; over a tenth of the beats empty, it steps down.
  * The module is transpiled in memory (no files written). GOVERNOR_SRC names another source to test (the mutate script's plants).
  * Run: node Temp/check-cyclical-governor.cjs
  */
@@ -78,6 +79,22 @@ function downTo(opts, rung, sim, rand) {
   assert.equal(G.rungOf(d), 0, 'starts at the best rung');
   assert.doesNotThrow(() => structuredClone(d), 'plain data: structured-clone safe');
   assert.deepEqual(structuredClone(d), d);
+}
+
+// 9. By beats missed (the map's AUTO): what is in time for every beat stays, however near the line; over a tenth of the beats empty steps down; the climb goes by the median as ever.
+{
+  const opts = { rungs: 3, budgetMs: 14, window: 5000, least: 5, quietMs: 60000, backoff: 2, beat: { ms: 16, missed: 0.1 } };
+  const ride = (cost, ms = 30_000, seed = 9) => { const g = G.newGovernor(opts); let k = 0; drive(g, { t: 0 }, ms, () => cost((k += 1)), rng(seed)); return G.rungOf(g); };
+  assert.equal(ride(() => 15), 0, '9: 15 ms, in time for every beat: nothing goes');
+  assert.equal(ride((k) => (k % 12 === 0 ? 20 : 9)), 0, '9: one picture in twelve late is under a tenth');
+  assert.ok(ride((k) => (k % 6 === 0 ? 20 : 9)) > 0, '9: one in six late is over a tenth');
+  assert.ok(ride((k) => (k % 15 === 0 ? 40 : 9)) > 0, '9: a picture over two beats long leaves two empty');
+  assert.equal(ride((k) => (k === 400 ? 900 : 9)), 0, '9: one long stumble in a minute is none');
+  const g = G.newGovernor(opts), sim = { t: 0 }, rand = rng(10);
+  drive(g, sim, 12_000, () => 25, rand);
+  assert.equal(G.rungOf(g), 2);
+  assert.equal(drive(g, sim, 200_000, () => 12, rand).length, 0, '9: in time, but not at ease: no climb');
+  assert.ok(drive(g, sim, 62_000 + 2 * opts.window, () => 6, rand).length === 1, '9: a quiet minute at ease: one climb');
 }
 
 for (const { name, budget } of BUDGETS) {
