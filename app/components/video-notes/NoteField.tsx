@@ -42,10 +42,11 @@ export default function NoteField({ draft, on, onDraft }: { draft: Draft; on: On
     onDraft(null);
     waiting?.order('play');
   };
-  const empty = draft.text.trim() === '';
+  // (A drawing may stand without words.)
+  const empty = draft.text.trim() === '' && draft.old?.drawing === undefined;
   const keep = () => {
     if (empty) return;
-    keepNote({ id: draft.id, video: draft.video, seconds: secondOf(draft, waiting), text: draft.text.trim(), at: draft.old?.at ?? Date.now() });
+    keepNote({ id: draft.id, video: draft.video, seconds: secondOf(draft, waiting), text: draft.text.trim(), at: draft.old?.at ?? Date.now(), ...(draft.old?.drawing === undefined ? {} : { drawing: draft.old.drawing }) });
     done();
   };
 
