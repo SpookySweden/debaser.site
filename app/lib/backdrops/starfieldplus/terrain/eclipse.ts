@@ -81,11 +81,12 @@ export function leftAt(e: Eclipse, x: number, y: number, z: number): number {
 
 /**
  * THE EYE. What is left where the whole face is hidden: the light of the air outside the shadow, about a sixteen-thousandth of the day under air like ours, next to none without any. The picture shows light by its own power (`SHOWN`), against
- * what the eye has opened to, and the eye never makes up for all of it: the darkest noon still looks like deep dusk.
+ * what the eye has opened to, and the eye never makes up for all of it: the darkest noon still looks like deep dusk. The deeper the dark one stands in, the more the eye takes each part of what it sees for itself (`PARTS`): land far out
+ * that has a hundredth of its sun again is a glow under the edge of the sky, and no noon.
  */
-const AIRLIT = 6e-5, AIRLESS = 3e-6, SHOWN = 1 / 2.2, KEEPS = 0.12;
+const AIRLIT = 6e-5, AIRLESS = 3e-6, SHOWN = 1 / 2.2, KEEPS = 0.12, PARTS = 0.2;
 /** How bright a place with `left` of its light is shown, to an eye that stands in `eye` of its own. */
-export const shownAt = (left: number, eye: number): number => (left / eye) ** SHOWN * eye ** KEEPS;
+export const shownAt = (left: number, eye: number): number => (left / eye) ** (SHOWN + (PARTS - SHOWN) * darkOf(eye, AIRLIT)) * eye ** KEEPS;
 /** The same for one who stands in it, his eye opened to that very light (`air`: how thick there): how bright his land is shown, and how much of that is the sun's own light (the rest the sky's, which throws no shadow). 1 and 1 by day. */
 export function standingIn(left: number, air: number): { shown: number; direct: number } {
   const least = AIRLESS + (AIRLIT - AIRLESS) * clamp(air / 0.5), eye = Math.max(least, left);
@@ -139,16 +140,16 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
     const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz), s = j * wide + i;
     dx *= n; dy *= n; dz *= n;
     const b = ox * dx + oy * dy + oz * dz, disc = b * b - c0, t = b >= 0 ? 0 : disc >= 0 ? -b - Math.sqrt(disc) : -b, gx = ox + t * dx, gy = oy + t * dy, gz = oz + t * dz, gl = Math.sqrt(gx * gx + gy * gy + gz * gz);
-    const under = leftAt(e, gx / gl, gy / gl, gz / gl); ground[s] = shownBy(under, LEFT.day);
+    const under = leftAt(e, gx / gl, gy / gl, gz / gl); ground[s] = Math.min(1, shownBy(under, LEFT.day));
     if (!overSky) { sky[s] = ground[s]; warm[s] = 0; continue; }
     // (The sky toward a way is the air that way: near overhead, hundreds of kilometres off low down.)
     const up = dx * ux + dy * uy + dz * uz, a = clamp((up - dip) / (1 - dip)), side = Math.sqrt(Math.max(1e-9, 1 - up * up)), flat = Math.sqrt(1 - a * a) / side, wx = (dx - up * ux) * flat + a * ux, wy = (dy - up * uy) * flat + a * uy, wz = (dz - up * uz) * flat + a * uz;
     let air = 0;
     for (const [h, much] of SHELLS) { const go = -a + Math.sqrt(a * a + 2 * h + h * h); air += much * leftAt(e, ux + go * wx, uy + go * wy, uz + go * wz); }
-    // (No brighter than that sky is by day; and red by the way its light has come through the low air, as at sunset.)
+    // (No brighter than that sky is by day; and red by how long a way through the low air its light has come, as at sunset: low down only.)
     const there = shownBy(air / AIR_ALL, LEFT.day);
     sky[s] = Math.min(1, there);
-    warm[s] = dark * dark * smooth(0.35, 1.4, there) * LEFT.day;
+    warm[s] = dark * dark * smooth(0.35, 0.8, there) * Math.exp(-((a / 0.13) ** 2)) * LEFT.day;
   }
   const cold = [1 - 0.1 * dark, 1, 1 + 0.16 * dark], grey = 0.35 * dark;
   /** Little light has little colour, and that is bluish. */
@@ -199,7 +200,15 @@ function face(pixels: Uint32Array, sun: Faced, d: Drawn, ink: number, eye: numbe
   let plain = pixel(0, 0, 0);
   if (overSky) { const out = Math.ceil(Math.max(s.r, ...over.map((b) => b.r + Math.hypot(b.x - s.x, b.y - s.y)))) + 2; for (const way of [-1, 1]) { const [x, y] = [Math.round(s.x + way * out), Math.round(s.y)]; if (bare(x, y)) { plain = pixels[y * width + x]; break; } } }
   for (let y = Math.max(0, Math.floor(s.y - reach)); y <= Math.min(height - 1, s.y + reach); y += 1) for (let x = Math.max(0, Math.floor(s.x - reach)); x <= Math.min(width - 1, s.x + reach); x += 1) {
-    if (!bare(x, y) || d.clouded?.(x, y) === true) continue;
+    if (!bare(x, y)) continue;
+    if (d.clouded?.(x, y) === true) {
+      // (Behind cloud there is its glow in it, which goes as it does: the cloud a little farther out stands there instead.)
+      const [ax, ay] = [x + 0.5 - s.x, y + 0.5 - s.y], away = Math.hypot(ax, ay), out = s.r + 9;
+      if (dark <= 0 || away >= out) continue;
+      const [qx, qy] = [Math.round(s.x + (ax / (away || 1)) * out), Math.round(s.y + (ay / (away || 1)) * out)];
+      if (bare(qx, qy)) pixels[y * width + x] = mix(pixels[y * width + x], pixels[qy * width + qx], dark);
+      continue;
+    }
     let [bright, air, hidden] = [0, 0, 0];
     const near = Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) < Math.max(s.r, ...over.map((b) => b.r)) + 3, fine = near ? 5 : 1;
     for (let q = 0; q < fine * fine; q += 1) {
