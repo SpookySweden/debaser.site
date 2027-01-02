@@ -1051,6 +1051,111 @@ async function seventh(browser) {
   await context.close();
 }
 
+/** Round 8: what round 7 pressed wrongly on the phone: the record's rim, a song, FIND, the room's own chat, EDIT PROFILE. */
+async function eighth(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+    extraHTTPHeaders: { 'Sec-CH-UA-Mobile': '?1' },
+  });
+  await context.addInitScript(seed, ME);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => say(`PAGE ERROR ${short(error, 160)}`));
+  page.setDefaultTimeout(12_000);
+  const touch = await context.newCDPSession(page);
+  const keys = (most = 420) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select, textarea')].filter((key) => { const box = key.getBoundingClientRect(); return box.width > 0 && box.bottom > 0 && box.top < innerHeight && getComputedStyle(key).visibility !== 'hidden'; }).map((key) => `${(key.getAttribute('aria-label') ?? (key.textContent || key.getAttribute('placeholder')) ?? '').trim().slice(0, 26)}@${Math.round(key.getBoundingClientRect().top)}`).join(' | ')).then((all) => all.slice(0, most));
+  const named = (words) => page.locator('button:visible, a:visible').filter({ hasText: words }).first();
+  const arc = async (fromDegrees, toDegrees) => {
+    const hub = await page.locator('[data-disc-hub]').boundingBox();
+    const [cx, cy, r] = [hub.x + hub.width / 2, hub.y + hub.height / 2, 150];
+    const at = (degrees) => ({ x: cx + r * Math.cos((degrees * Math.PI) / 180), y: cy + r * Math.sin((degrees * Math.PI) / 180) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(fromDegrees)] });
+    for (let n = 1; n <= 24; n += 1) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(fromDegrees + ((toDegrees - fromDegrees) * n) / 24)] }); await page.waitForTimeout(20); }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(2500);
+  };
+
+  await step(page, 'thumb: the record turned by its rim, both ways', async () => {
+    await go(page, '/');
+    await page.locator('[data-disc-hub]').waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(3000);
+    const top = () => page.locator('[data-disc-hub]').getAttribute('aria-label');
+    const seen = [await top()];
+    await arc(-45, -100);
+    seen.push(await top());
+    await arc(-100, -45);
+    seen.push(await top());
+    must(seen[0] !== seen[1], `it did not turn: ${seen.join(' > ')}`);
+    return seen.join(' > ');
+  });
+  await step(page, 'thumb: LISTEN, a song, HOME and it goes on', async () => {
+    await go(page, '/media');
+    await page.waitForTimeout(6000);
+    await named(/^\s*LISTEN/).tap();
+    await page.waitForTimeout(9000);
+    const list = await keys(260);
+    await page.locator('button:visible, a:visible').filter({ has: page.locator('img') }).first().tap().catch(async () => page.getByText(/\d+:\d\d/).first().tap());
+    await page.waitForTimeout(9000);
+    const playing = await sound(page);
+    const shown = `${short(await text(page), 160)}; ${await keys(260)}`;
+    await named(/^\s*HOME\s*$/).tap();
+    await page.waitForTimeout(4000);
+    const after = await sound(page);
+    must(playing.playing || after.playing, `no sound: ${JSON.stringify(playing)}; list ${list}; then ${shown}`);
+    return `${JSON.stringify(playing)} then at ${page.url().replace(BASE, '')} ${JSON.stringify(after)}; ${shown}`;
+  });
+  await step(page, 'thumb: FIND finds the post', async () => {
+    await go(page, '/forum');
+    await page.waitForTimeout(4000);
+    await page.locator('textarea:visible, input:visible').last().tap();
+    await page.waitForTimeout(600);
+    await page.locator('textarea:visible').last().fill('Written with one thumb: quibblewort.');
+    await named(/^\s*\[?\s*(POST|SEND|FILE POST)\s*\]?\s*$/i).tap();
+    await page.waitForTimeout(1500);
+    await named(/^\s*FIND\s*$/).tap();
+    await page.waitForTimeout(2500);
+    const box = page.locator('input[type="search"]:visible, input[type="text"]:visible, input:not([type]):visible').last();
+    await box.fill('quibblewort');
+    await page.waitForTimeout(5000);
+    const words = short(await text(page), 320);
+    must(/Written with one thumb/.test(words), `${page.url().replace(BASE, '')}: ${words}`);
+    return `${page.url().replace(BASE, '')}: ${words}`;
+  });
+  await step(page, "thumb: my room, its settings put away, its own chat", async () => {
+    await go(page, '/stream');
+    await page.waitForTimeout(5000);
+    await named(/GO LIVE/).tap();
+    await page.waitForTimeout(4000);
+    await page.getByRole('button', { name: 'Close window' }).first().tap();
+    await page.waitForTimeout(1200);
+    const before = await keys();
+    await page.getByPlaceholder(/Say something/i).or(named(/Say something/i)).first().tap();
+    await page.waitForTimeout(1000);
+    const box = page.locator('textarea:visible, input[type="text"]:visible, input:not([type]):visible').last();
+    await box.fill('said from the thumb');
+    await box.press('Enter');
+    await page.waitForTimeout(2000);
+    const words = await text(page);
+    must(/said from the thumb/.test(words), `not said; ${before}; then ${await keys()}`);
+    return `it stands in the chat; ${short(words, 260)}`;
+  });
+  await step(page, 'thumb: EDIT PROFILE, a word, saved', async () => {
+    await go(page, `/profile/${ME}`);
+    await page.waitForTimeout(4000);
+    await named(/EDIT PROFILE/).tap();
+    await page.waitForTimeout(2500);
+    const before = await keys();
+    await page.locator('textarea:visible').first().fill('Walks with one thumb.');
+    await named(/SAVE|DONE/).tap();
+    await page.waitForTimeout(2000);
+    await go(page, `/profile/${ME}`);
+    await page.waitForTimeout(4000);
+    must(/Walks with one thumb/.test(await text(page)), `not kept; ${before}`);
+    return 'the words stand there after a reload';
+  });
+  await context.close();
+}
+
 (async () => {
   writeTones();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -1063,6 +1168,7 @@ async function seventh(browser) {
     if (ONLY === '' || ONLY === 'fifth') await fifth(browser);
     if (ONLY === '' || ONLY === 'sixth') await sixth(browser);
     if (ONLY === '' || ONLY === 'seventh') await seventh(browser);
+    if (ONLY === '' || ONLY === 'eighth') await eighth(browser);
   } finally {
     await browser.close().catch(() => undefined);
     fs.rmSync(TONES, { recursive: true, force: true });
