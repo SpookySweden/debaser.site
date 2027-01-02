@@ -12,7 +12,7 @@ export type Span = { from: Year; to: Year };
 /** Every kind of cause there is. Whoever puts them in words must have a line for each (`words.ts`). */
 export const CAUSE_KINDS = [
   // nobody chose these
-  'woke', 'woke-by-works', 'woke-by-traffic', 'lean-age', 'tired-ground', 'too-many', 'lost-goods', 'lost-suns', 'sun-out', 'no-way-home', 'far-from-home', 'came-apart', 'starved', 'faded', 'laid-waste',
+  'woke', 'woke-by-works', 'woke-by-traffic', 'lean-age', 'tired-ground', 'too-many', 'lost-goods', 'lost-suns', 'sun-out', 'sickness', 'forgot', 'no-way-home', 'far-from-home', 'came-apart', 'starved', 'faded', 'laid-waste',
   // going out
   'room', 'hunger', 'wonder', 'refuge', 'nothing-left', 'drew-in',
   // others

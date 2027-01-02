@@ -42,6 +42,8 @@ const WHY: Record<CauseKind, Say> = {
   'lost-goods': (who, whom, sun) => `the war at ${sun} cut off the goods ${whom} lived by`,
   'lost-suns': (who) => `${who} had lost the suns that fed them`,
   'sun-out': (_, __, sun) => `the sun of ${sun} had gone out`,
+  sickness: (who, whom, sun) => (whom === 'nobody' ? `a sickness broke out at ${sun}, among too many on worn ground` : `a sickness came to ${who === 'they' ? 'them' : who} along the lanes, from ${whom}`),
+  forgot: (who) => `${who} were few and far from others, and forgot what they had known`,
   'no-way-home': (_, __, sun) => `${sun} was cut off from the old home`,
   'far-from-home': (_, __, sun) => `${sun} lies too many years from the old home`,
   'came-apart': (_, whom) => `${whom} had had no foe and nothing new before them for so long that little still held them together`,

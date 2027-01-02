@@ -128,7 +128,11 @@ function draw(t) {
     const spot = px(DATA.suns[n[2]]);
     const x = spot[0];
     let z = spot[1];
-    const wide = g.measureText(n[3]).width, left = x + 18 + wide > MAP - 8 ? x - 18 - wide : x + 18;
+    const wide = g.measureText(n[3]).width;
+    // (Not where a front burns: then on the other side of its sun.)
+    const burns = (from) => DATA.fronts.some((r) => on(r, y) && [0.35, 0.5, 0.65].some((v) => { const [a, b] = [px(DATA.suns[r[2]]), px(DATA.suns[r[3]])]; return Math.abs(a[1] + (b[1] - a[1]) * v - z) < 30 && a[0] + (b[0] - a[0]) * v > from - 12 && a[0] + (b[0] - a[0]) * v < from + wide + 12; }));
+    const [right, other] = [x + 18, x - 18 - wide];
+    const left = right + wide > MAP - 8 || (burns(right) && !burns(other) && other > 8) ? other : right;
     // (Two names never lie on each other: the later one goes under.)
     for (const q of put) if (Math.abs(q[1] - z) < 42 && left < q[0] + q[2] + 12 && q[0] < left + wide + 12) z = q[1] + 42;
     put.push([left, z, wide, n[3]]);

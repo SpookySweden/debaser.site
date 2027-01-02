@@ -6,7 +6,7 @@ import { curve } from '../core/sim/brainMath';
 import { Memories, chemistry, type MindsData } from '../core/sim/Memories';
 import { judged, type Act, type ActsData, type Values, type ValuesData } from '../core/sim/Values';
 import { seeded } from '../where';
-import { ACTS, GROUND, LIKES, MEMORY, ONE, SWING, type ActName, type MemoryName } from './laws';
+import { ACTS, GOODS, GROUND, LIKES, MEMORY, ONE, SWING, type ActName, type MemoryName } from './laws';
 import { across, DARK, walk, type Realm, type Walk } from './realm';
 import type { Bond, Burnt, Cause, CauseKind, Closed, Hold, Light, People, PeoplesHistory, War, Way, Within, Work, Year } from './facts';
 
@@ -40,6 +40,8 @@ export type Folk = {
   numbers: number;
   room: number;
   food: number;
+  /** What it has been used to eating (slowly following). */
+  wont: number;
   /** 0 to 1: what is left for it to reach for (things to know, suns it has never lived by). */
   ahead: number;
   weary: number;
@@ -116,6 +118,9 @@ export type State = {
   campaigns: Campaign[];
   met: Map<number, Year>;
   closed: Map<number, number[]>;
+  /** The suns where there is sickness now (since which cause), and until when each is spared. */
+  sick: Map<number, number>;
+  spared: Float64Array;
   /** Goes up whenever a sun changes hands. */
   ground_: number;
   names: Map<string, number>;
@@ -200,7 +205,7 @@ export function begin(s: State, home: number, values: Values, know: number, pare
   const row: People = { from: s.year, to: Infinity, cause, end: -1, name: named(s, home), home, parent, values: [values.LIFE, values.SHARING, values.LOYALTY, values.STRENGTH] };
   s.out.peoples.push(row);
   const f: Folk = {
-    id, row, alive: true, home, values, mind: new Memories(MIND, { min: -10, max: 10 }), know, heart: 0.8, numbers: 0, room: 0, food: 0, ahead: 1, weary: 0, one: ONE.start, danger: 0, remembered: -1e9,
+    id, row, alive: true, home, values, mind: new Memories(MIND, { min: -10, max: 10 }), know, heart: 0.8, numbers: 0, room: 0, food: 0, wont: 0, ahead: 1, weary: 0, one: ONE.start, danger: 0, remembered: -1e9,
     suns: [], been: new Set([home]), reach: null, reachKnow: 0, touch: new Map(), touchAt: -1, next: s.year, rolls: 0, last: { kind: '', on: -1 }, tried: new Map(), known: [], wars: [], bonds: [],
     within: -1, seat: -1, young: 0, hunger: -1, strain: new Map(), pressed: new Map(), raid: [], lostGoods: null, lostSuns: null, shut: new Map(), builds: null,
   };
@@ -449,6 +454,44 @@ export function shareOf(s: State, k: number): number {
   const y = s.youngAt[k];
   if (y < 0) return 1;
   return s.out.within[s.folk[y].within].stance === 'use' ? 0.58 : s.folk[s.owner[k]]?.home === k ? 0.6 : 0.13;
+}
+
+/** What a trade is worth to each side now: more the longer it has gone on. */
+export function goodsOf(s: State, row: number): number {
+  const b = s.out.bonds[row];
+  const [p, q] = [s.folk[b.sides[0]], s.folk[b.sides[1]]];
+  return GOODS.gain * (1 + GOODS.more * Math.min(1, (s.year - b.from) / GOODS.deep)) * Math.min(p.numbers, q.numbers);
+}
+
+/** Whether a people has less than it has been used to: hungry, and not only many. */
+export const isShort = (f: Folk): boolean => f.hunger >= 0 || (f.wont > 0 && f.food < f.wont * 0.93);
+
+/** The worst that has befallen a people's table, and what is behind that: made when hard times begin, or when they are the reason for a deed. */
+export function hungerOf(s: State, f: Folk): number {
+  if (f.hunger >= 0) return f.hunger;
+  let [lean, tired, best] = [0, 0, 0];
+  const at = f.within >= 0 ? [f.seat] : f.suns;
+  let [worst, low] = [at[0] ?? f.home, 9];
+  for (const k of at) {
+    const g = s.realm.green[k];
+    best += g;
+    lean += g * (1 - s.swing[k]);
+    tired += g * (1 - s.ground[k]);
+    if (g > 0 && s.swing[k] * s.ground[k] < low) [worst, low] = [k, s.swing[k] * s.ground[k]];
+  }
+  const fresh = (l: { cause: number; year: Year; much: number } | null): number => (l === null || s.year - l.year > 5_000 ? 0 : l.much * 1.5);
+  const ways: [CauseKind, number, number][] = [
+    ['lean-age', lean / Math.max(0.05, best), -1],
+    ['tired-ground', tired / Math.max(0.05, best), -1],
+    ['lost-goods', fresh(f.lostGoods), f.lostGoods?.cause ?? -1],
+    ['lost-suns', fresh(f.lostSuns), f.lostSuns?.cause ?? -1],
+    ['too-many', 0.06, -1],
+  ];
+  const [kind, much, known] = ways.reduce((a, b) => (b[1] > a[1] ? b : a));
+  // (Ground is worn by the many on it; and they may be so many there because they lost other suns.)
+  const behind = kind === 'tired-ground' ? because(s, 'too-many', { who: f.id, sun: worst, much, because: f.lostSuns !== null && s.year - f.lostSuns.year < 20_000 ? f.lostSuns.cause : -1 }) : known;
+  // (What took the goods is itself the cause the hungry name.)
+  return kind === 'lost-goods' && known >= 0 ? known : because(s, kind, { who: f.id, sun: worst, much, because: behind });
 }
 
 /** How desperate a people is, by its heart (the characters' own curve); 0: not in hard times. */
