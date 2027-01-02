@@ -116,6 +116,8 @@ async function visit(browser) {
   const errors = [];
   const loaded = [];
   page.on('pageerror', (error) => errors.push(error.message.slice(0, 300)));
+  // (A piece of the page that breaks is taken away by itself and says so only here.)
+  page.on('console', (said) => said.type() === 'error' && /video-notes|Maximum update|getSnapshot/.test(said.text()) && errors.push(said.text().slice(0, 300)));
   page.on('request', (request) => /video-notes_(VideoNotes|NotesPage|WatchedList)_/.test(request.url()) && loaded.push(request.url()));
   return { context, page, errors, loaded };
 }

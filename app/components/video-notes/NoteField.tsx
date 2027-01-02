@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { explain } from '../../lib/ui/explain';
 import { momentOf, type Note } from '../../lib/video-notes/book';
 import { keepNote } from '../../lib/video-notes/store';
@@ -28,12 +28,13 @@ function secondOf(draft: Draft, waiting: OnNow | null): number | null {
   return draft.old === null ? momentOf(draft.pressed, clock) : draft.old.seconds;
 }
 
-const unheard = () => () => undefined;
-
 export default function NoteField({ draft, on, onDraft }: { draft: Draft; on: OnNow | null; onDraft: (next: Draft | null) => void }) {
   /** The video that waits for this note, while it is still the one that is on. */
   const waiting = on !== null && on.mark === draft.goOn ? on : null;
-  const second = useSyncExternalStore(waiting?.listen ?? unheard, () => secondOf(draft, waiting), () => draft.pressed);
+  // (Drawn again when its player speaks, and not read as a store: a room's player moves on between two looks.)
+  const [, hear] = useReducer((times: number) => times + 1, 0);
+  useEffect(() => waiting?.listen(hear), [waiting]);
+  const second = secondOf(draft, waiting);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => field.current?.focus(), [draft.id]);
 
