@@ -66,8 +66,11 @@ const TABLES = new WeakMap<object, Tables>();
 export function tablesFor(field: Field, lit: number = LIT): Tables {
   return TABLES.get(field) ?? (made(field, SIDE, lit) as Tables);
 }
-/** ...or some rows of them: a galaxy one only comes near to has them made ahead, a little in every picture, so that they are there when its suns come. (All at once they take some 50 to 70 ms.) */
-const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 4;
+/** ...or some rows of them: a galaxy one only comes near to has them made ahead, a little in every picture, so that they are there when its suns come. (All at once they take some 50 to 70 ms.)
+ * Who is among them before the tables are (`SOON` rows a picture then) has the sky as it is without the crowd till they are, and then it comes in over `RISES` seconds: no picture waits. */
+const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 4, SOON = 12, RISES = 0.6;
+/** When a galaxy's tables were done that somebody was waiting for (seconds of its state). */
+const RISEN = new WeakMap<object, number>();
 function made(field: Field, rows: number, lit: number): Tables | null {
   let by = BEGUN.get(field);
   if (by === undefined) BEGUN.set(field, (by = tablesBy(field, LY_PER_UNIT, lit)));
@@ -103,16 +106,26 @@ function nearestLy(state: StarState, camera: Camera): number {
   return Math.sqrt(near) * LY_PER_UNIT;
 }
 
-/** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. (A browser without the kernel keeps today's sky: nothing goes where nothing would come.) */
-export function crowdShare(state: StarState, camera: Camera, outside: number): number {
+/** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. (A browser without the kernel keeps today's sky: nothing goes where nothing would come.) `still`: one picture and no more, so it is whole. */
+export function crowdShare(state: StarState, camera: Camera, outside: number, still = false): number {
   const field = state.portrait?.field as unknown as Field | undefined;
   if (!ANY_SUN.on || state.features.omega !== true || field?.kind !== 'spiral' || open() === null) return 0;
   const lived = livedBy(state);
   if (lived === null) return 0;
   const t = Math.max(0, Math.min(1, (ANY_SUN.from - nearestLy(state, camera)) / (ANY_SUN.from - ANY_SUN.whole)));
   const share = t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
-  if (share <= 0 && !TABLES.has(field)) made(field, ROWS, litOf(lived.book));
-  return share;
+  if (TABLES.has(field)) return share <= 0 || still ? share : share * risen(field, state.t + state.heldT);
+  if (share > 0 && still) return share;
+  if (made(field, share > 0 ? SOON : ROWS, litOf(lived.book)) !== null && share > 0) RISEN.set(field, state.t + state.heldT);
+  return 0;
+}
+function risen(field: Field, at: number): number {
+  const from = RISEN.get(field);
+  if (from === undefined) return 1;
+  const t = (at - from) / RISES;
+  // (Another visit's clock begins anew: its suns are there.)
+  if (!(t >= 0 && t < 1)) { RISEN.delete(field); return 1; }
+  return t * t * (3 - 2 * t);
 }
 /** The step a galaxy's first suns lit at. */
 const litOf = (book: { readonly from?: number }): number => book.from ?? LIT;

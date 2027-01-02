@@ -473,7 +473,7 @@ export function* drawBehind(f: OpenFrame) {
     const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) }) : null;
     hearth = asked?.by ?? 0;
     cloudsLeft = asked?.clouds ?? 1;
-    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth);
+    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth, still);
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = asked?.body ?? 1;
