@@ -167,7 +167,7 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
     for (let i = 0; i < matter.n && dot < 0; i += 1) if (galaxySeed(0, N, matter, i) === held.seed) dot = i;
     for (const one of [t, other]) { back.clock.now = back.moment(N, 0.45); O.dive(one, dot, back.values, back.env); back.step(one, 40); }
     const gone = (one) => one.galaxy.systems.flatMap((_, k) => (one.galaxy.sb.how[k] === 1 ? [k] : []));
-    ok(!gone(other).includes(held.k) && gone(t).includes(held.k) && gone(t).length === gone(other).length + 1 && t.galaxy.visit?.system !== held.k, `from outside its place in its galaxy is empty, and every other sun is there (${gone(other).length} gone there by themselves, ${gone(t).length} with it)`);
+    ok(!gone(other).includes(held.k) && gone(t).includes(held.k) && gone(t).length === gone(other).length + 1 && t.galaxy.visit?.system !== held.k, `from outside its place in its galaxy is empty, and every other sun is there (${gone(other).length} gone there by themselves, ${gone(t).length} with it: ${gone(other)}; ${gone(t)}; its own ${held.k}, record ${t.device?.held?.state}, at ${t.seed === held.seed ? 'its galaxy' : 'another'}, universe ${t.cosmos.n}, looking at ${t.galaxy.visit?.system})`);
   }
   if (asked(9)) {
     const said = s.ask(state, X.DEVICE_SAYS.ahead);
@@ -175,14 +175,16 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
     const at = state.galaxy?.visit?.system ?? -1;
     ok(said?.why === '' && state.rung === 'galaxy' && at >= 0 && state.galaxy !== null && state.galaxy.systems[at].planets.length === held.pattern.worlds.length, `looking ahead one is at a sun with its ${held.pattern.worlds.length} worlds (${state.galaxy?.systems[at]?.name})`);
     // Whoever rolls into that galaxy from the map finds the very same.
-    const there = JSON.stringify(state.galaxy?.systems);
     const now = s.clock.now;
     const by = s.begin(0.4, N + 1);
     s.clock.now = now;
     by.device = state.device;
     O.dive(by, state.dot, s.values, s.env);
     s.step(by, 40);
-    ok(by.galaxy !== null && by.seed === state.seed && JSON.stringify(by.galaxy.systems) === there, `and who goes into that galaxy by hand finds the same, number for number (${there.length} letters of them)`);
+    ok(by.galaxy !== null && by.seed === state.seed && by.galaxy.systems === state.galaxy.systems, 'and who goes into that galaxy by hand finds that very system in it');
+    // Another browser, the same record, the same universe: the same, number for number.
+    const grown = [0, 1].map(() => { const one = fresh(); const t = one.begin(0.4, N + 1); const laid = one.V.layDown(t, JSON.parse(JSON.stringify(held)), held.place); return JSON.stringify([laid.seed, laid.k, laid.systems]); });
+    ok(grown[0] === grown[1] && grown[0].length > 1e5, `worked out twice from the record alone it is the same, number for number (${grown[0].length} letters)`);
   }
 }
 if (asked(10)) {

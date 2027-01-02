@@ -47,8 +47,8 @@ if (require.main === module) {
   save('2-just-before-its-galaxy-goes', state);
   s.go(state, N, Math.min(at, 0.85) + 0.004, 100);
   save('3-just-after', state);
-  for (const f of [0.86, 0.95, 0.9995]) { s.go(state, N, f, 400); save(`4-end-${f}`, state); }
-  s.D.pourOf(state.cosmos.next.cycle, Infinity);
+  for (const f of [0.86, 0.95, 0.998]) { s.go(state, N, f, 400); save(`4-end-${f}`, state); }
+  s.D.pourOf((state.cosmos.next ?? state.cosmos).cycle, Infinity);
   for (const f of [0.001, 0.003, 0.01, 0.03]) { s.go(state, N + 1, f, 100); save(`5-next-${f}`, state); }
   s.makeSoup(state);
   for (const f of [0.055, 0.07, 0.15, 0.3, 0.45]) { s.go(state, N + 1, f, 400); save(`6-next-${f}`, state); }

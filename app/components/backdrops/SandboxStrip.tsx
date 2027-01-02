@@ -119,9 +119,10 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
 
   // THE DEVICE, by `?device=1`: SANDBOX opens by itself, with its row. (Once asked for it stays, whatever a window does to the address.)
   useEffect(() => {
-    if (DEVICE.on || !deviceAsked(window.location.search)) return;
+    if (sandboxNow().on || !deviceAsked(window.location.search)) return;
     DEVICE.on = true;
-    enter(false);
+    const soon = window.setTimeout(() => enter(false), 0);
+    return () => window.clearTimeout(soon);
   }, [enter]);
 
   // The settings window's key. The sky's own copies of SANDBOX (`sandbox {...}`) come by the same road and are not this.
