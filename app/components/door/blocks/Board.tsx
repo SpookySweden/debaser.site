@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { add, before, canAdd, put, resize, seated, sizeOf, step, takeOff, underHead } from '../../../lib/door/arrange';
 import type { Picture } from '../../../lib/door/try-store';
 import { DEFAULT_PROFILE_LAYOUT, layoutRows, withBoxWords, withFramePicture, withShowcasePicks, type ProfileBlockKind, type ProfileLayout, type ProfileLayoutBlock } from '../../../lib/profile/layout';
+import { explain } from '../../../lib/ui/explain';
 import DoorSheet from '../DoorSheet';
 import { dyeOf } from '../Face';
 import LookSheet from './LookSheet';
@@ -160,7 +161,6 @@ export default function Board({ name, dye, own, held, save, offered, show, pictu
         ref={grid}
         className="door-blocks-grid"
         style={{ '--rows': layoutRows(blocks) } as CSSProperties}
-        onClick={(event) => (event.target === event.currentTarget ? setChosen(null) : undefined)}
         data-blocks-grid
         data-carrying={lifted !== null || undefined}
       >
@@ -302,7 +302,7 @@ export default function Board({ name, dye, own, held, save, offered, show, pictu
 
 function Key({ words, what, onPress, off = false, main = false, wide = false }: { words: string; what: string; onPress: () => void; off?: boolean; main?: boolean; /** Only where there is a grid. */ wide?: boolean }) {
   return (
-    <button type="button" className="door-blocks-key" aria-disabled={off} onClick={() => (off ? undefined : onPress())} data-main={main || undefined} data-wide={wide || undefined} data-block-key={words} data-explain={what}>
+    <button type="button" className="door-blocks-key" aria-disabled={off} onClick={() => (off ? undefined : onPress())} data-main={main || undefined} data-wide={wide || undefined} data-block-key={words} {...explain(what)}>
       {words}
     </button>
   );

@@ -156,7 +156,7 @@ export function resize(layout: ProfileLayout, id: string, by: -1 | 1): ProfileLa
   const block = underHead(layout).find((each) => each.id === id);
   const sizes = block === undefined ? [] : (SIZES[block.kind] ?? []);
   if (block === undefined) return null;
-  const next = by === 1 ? sizes.find(([w, h]) => w * h > areaOf(block)) : sizes.findLast(([w, h]) => w * h < areaOf(block));
+  const next = by === 1 ? sizes.find(([w, h]) => w * h > areaOf(block)) : [...sizes].reverse().find(([w, h]) => w * h < areaOf(block));
   return next === undefined ? null : put(layout, id, { ...block, w: next[0], h: next[1] });
 }
 

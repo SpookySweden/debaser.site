@@ -334,6 +334,9 @@ const PARTS = {
     const under = await wide.page.evaluate(() => { const page = document.querySelector('.door-desk').getBoundingClientRect(); return { page: page.bottom, high: window.innerHeight, on: document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 20)?.closest('.door-desk') !== null }; });
     ok('and the site’s player is not under the page', under.page < under.high - 30 && !under.on, JSON.stringify(under));
     await look(wide.page, 'desk');
+    await wide.page.evaluate(() => document.querySelector('[data-blocks-grid]').scrollIntoView());
+    await sleep(500);
+    await look(wide.page, 'desk-blocks');
     await wide.context.close();
     const mine = await phone(browser, 'real', { 'drive-c': { song: song('/drive-audio/song-1.wav') } });
     await go(mine.page, '/m/disc/you?try=real');

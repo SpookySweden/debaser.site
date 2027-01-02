@@ -1,6 +1,6 @@
 /*
  * Check for arranging the blocks of the one-page profile (app/lib/door/arrange.ts), run from the root:
- *   npx tsc app/lib/door/arrange.ts --outDir Temp/door-blocks-render --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/door/arrange.ts --outDir Temp/door-blocks-render --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-door-blocks.cjs
  *
  * What it holds, over the page everybody begins with, an odd one, and 400 made up by chance:
