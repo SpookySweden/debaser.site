@@ -47,7 +47,8 @@ function ride(N, f, zoom, times, see, still = false, both = [true, false]) {
   const pulse = pulseFrom(N, f), E = own.V.surveyEngine, sides = both.map((on) => {
     const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: 0, ...(still ? { still: true } : {}) }, values = own.values({ minutes: 10 }), px = new Uint32Array(w * h);
     own.clock.now = pulse + times[0] - 100;
-    const state = E.init(env, values), { root, rails } = state.cosmos, rest = 1 / own.spreadAt(rails.f);
+    const state = E.init(env, values), { root, rails } = state.cosmos, rest = 1 / own.spreadAt(f);
+    // (One view for the sky, whenever a ride of it opens: the map still spreads.)
     let big = 0; rails.holeMass.forEach((mass, k) => { if (mass > rails.holeMass[big]) big = k; });
     root.cam = zoom === 1 ? { x: 0.5, y: 0.25, z: rest, lift: 0 } : { x: rails.holeX[big], y: rails.holeY[big], z: rest * zoom, lift: 0 };
     root.camTo = { ...root.cam }; root.roamed = true;
