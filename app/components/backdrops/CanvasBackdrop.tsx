@@ -142,10 +142,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const element = canvas.current;
     if (element === null) return;
     const byTable = engine.id === 'cyclical' && trueMapWanted(window.location.search);
-    const universe = byTable ? universeNow() : -1;
-    if (byTable && tabled !== universe) {
+    const tableFor = byTable ? universeNow() : -1;
+    if (byTable && tabled !== tableFor) {
       let gone = false;
-      void fetchTables(true).then(() => void (gone || setTabled(universe)));
+      void fetchTables(true).then(() => void (gone || setTabled(tableFor)));
       return () => void (gone = true);
     }
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
