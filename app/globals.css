@@ -1103,6 +1103,15 @@ html[data-sandbox] .home-arrival {
   color: var(--color-hardware);
 }
 
+/* THE DEVICE (`?device=1`): where everybody's universe is now, on a strip that is somewhere else. */
+.sandbox-shared {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: var(--border-width-line) solid var(--dye-amber);
+  pointer-events: none;
+}
+
 .sandbox-mark {
   position: absolute;
   left: 0;
