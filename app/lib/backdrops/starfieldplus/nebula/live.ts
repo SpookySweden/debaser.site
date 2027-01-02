@@ -1145,10 +1145,10 @@ function tell(clouds: readonly Cloud[], tick: number): void {
   const seen = (globalThis as Record<string, unknown>).__debaserDriveSeen as Record<string, unknown> | undefined;
   if (seen === undefined || held === null) return;
   const most = clouds.reduce<Cloud | null>((best, c) => (c.stood.making.kind !== 'dark' && c.view.here && (best === null || c.cells > best.cells || (c.cells === best.cells && c.off < best.off)) ? c : best), null);
-  if (most === null) return void (seen.nebulae = { ...NEBULAE_SEEN, most: null });
+  if (most === null) return void (seen.nebulae = { ...NEBULAE_SEEN, met: anyMet(), most: null });
   const { e, view, stood } = most;
   const shot = (holds(held.round, stood.name) ? held.round : view).shown?.a;
-  seen.nebulae = { ...NEBULAE_SEEN, tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took: (held.round.members.includes(most) ? held.round : view).took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
+  seen.nebulae = { ...NEBULAE_SEEN, met: anyMet(), tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took: (held.round.members.includes(most) ? held.round : view).took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
 /** How the eye has set itself at a place of a cloud (its own places): by what its small air told. */
