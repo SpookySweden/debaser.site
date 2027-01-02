@@ -329,15 +329,15 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   private cast(gl: WebGL2RenderingContext, eye: Eye, way: Way): number { const { faces, nodes, levels, finest, step, faint } = this.told; this.land(gl, eye, false, way); const n = this.told.faces; Object.assign(this.told, { faces, nodes, levels, finest, step, faint }); return n; }
   /** Whether this card can keep what lies past either end of its depth (`EXT_depth_clamp`), asked once. */
   private ends: { gl: WebGL2RenderingContext; clamp: number | null } | null = null;
-  /** The faces themselves, into what is bound, with its depth. `count`: each look adds one step of red instead. `way`: seen from the sun instead, what lies in that square. */
   /**
    * The pieces drawn by one call, in a store of their own that begins with them. (They lay one lot after another in ONE store, and each call was told where its lot begins: on a real card, by Direct3D, some calls then drew nothing, and whole pieces of ground were missing
-   * while land came in; the same picture drawn by software had them all.)
+   * while land came in; the same picture drawn by software had them all. A store that was made anew in place, `bufferData` once more, did the same from then on: so one that gets too small is given up, and another made.)
    */
   private lot(gl: WebGL2RenderingContext, c: NonNullable<Round['card']>, m: number, rows: Float32Array, from: number, many: number): void {
-    let L = c.lots[m]; if (L === undefined) { L = c.lots[m] = { mesh: gl.createVertexArray() as WebGLVertexArrayObject, each: gl.createBuffer() as WebGLBuffer, room: 0 }; gl.bindVertexArray(L.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, c.index); gl.bindBuffer(gl.ARRAY_BUFFER, L.each); for (let k = 0; k < 5; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, k * 16); gl.vertexAttribDivisor(k, 1); } }
-    gl.bindVertexArray(L.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, L.each); if (L.room < many) { L.room = Math.max(16, 2 ** Math.ceil(Math.log2(many))); gl.bufferData(gl.ARRAY_BUFFER, L.room * 80, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, from * 20, many * 20);
+    let L = c.lots[m]; if (L === undefined || L.room < many) { if (L !== undefined) { gl.deleteVertexArray(L.mesh); gl.deleteBuffer(L.each); } L = c.lots[m] = { mesh: gl.createVertexArray() as WebGLVertexArrayObject, each: gl.createBuffer() as WebGLBuffer, room: Math.max(32, 2 ** Math.ceil(Math.log2(many))) }; gl.bindVertexArray(L.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, c.index); gl.bindBuffer(gl.ARRAY_BUFFER, L.each); gl.bufferData(gl.ARRAY_BUFFER, L.room * 80, gl.DYNAMIC_DRAW); for (let k = 0; k < 5; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, k * 16); gl.vertexAttribDivisor(k, 1); } }
+    gl.bindVertexArray(L.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, L.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, from * 20, many * 20);
   }
+  /** The faces themselves, into what is bound, with its depth. `count`: each look adds one step of red instead. `way`: seen from the sun instead, what lies in that square. */
   land(gl: WebGL2RenderingContext, eye: Eye, count = false, way: Way | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
     const { rows, told, hand } = this; let look = this.look, q = 0, faces = 0; told.levels = []; told.finest = 0; told.step = this.step; told.faint = this.faint;
