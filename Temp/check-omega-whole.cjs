@@ -309,7 +309,7 @@ claim('into', () => {
   const s = atMap(), { cosmos } = s.state, M = e.lib('cyclical/whole-matter.ts'), R = e.lib('cyclical/whole-road.ts'), SV = e.lib('cyclical/survey.ts'), its = cosmos.cycle;
   // (A card that draws nothing, and keeps what it was asked for last.)
   let asked = null;
-  const card = { lost: false, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
+  const card = { lost: false, ms: () => 0, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
   Object.assign(s.out, { drawer: { state: 'card', why: '', card, matter: null, at: 0, of: '', sheet: null } });
   Object.assign(s.out.bodies, { here: null, cloth: M.matterOf(boxOf(128, 0, cosmos.n)), wants: 'cloth', asked: cosmos.n });
   roll(s, 'wheel-out', 9);
