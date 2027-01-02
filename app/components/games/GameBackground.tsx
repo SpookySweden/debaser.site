@@ -29,6 +29,9 @@ function Running() {
   const game = useSyncExternalStore(subscribeToGame, gameNow, gameOnServer);
   const settings = useSyncExternalStore(subscribeToGameSettings, gameSettingsOpen, () => false);
 
+  // Gone with the desktop (a page of the phone's, or this piece broke): the game goes too, or the page would stay out of sight.
+  useEffect(() => () => closeGame(), []);
+
   // Gone to another page, or the site window brought back, from the bar: the site comes back with it.
   const pathname = usePathname();
   const was = useRef(pathname);

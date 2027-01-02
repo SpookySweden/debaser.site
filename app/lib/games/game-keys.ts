@@ -117,9 +117,6 @@ function handKeyboard(): void {
 let footAt = -Infinity;
 /** How long after such a press a window it opens counts as opened by it, ms. */
 const OPENED_BY_FOOT_MS = 2500;
-export function footWasPressed(): void {
-  footAt = performance.now();
-}
 /** A window of the site's has opened (or a page was gone to). Asked for from the bar while the site is away, the site comes back with it: it would have opened unseen. */
 export function siteOpened(): void {
   if (siteLifted() && performance.now() - footAt < OPENED_BY_FOOT_MS) showSite();
@@ -197,7 +194,7 @@ export function startGameKeys(): () => void {
     }
   };
   const foot = (event: Event) => {
-    if (siteLifted() && event.target instanceof Element && event.target.closest('[data-dock], [data-bars-foot], [data-foot-strip]') !== null) footWasPressed();
+    if (siteLifted() && event.target instanceof Element && event.target.closest('[data-dock], [data-bars-foot], [data-foot-strip]') !== null) footAt = performance.now();
   };
 
   window.addEventListener('keydown', key, { capture: true });

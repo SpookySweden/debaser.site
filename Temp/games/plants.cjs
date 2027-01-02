@@ -1,0 +1,77 @@
+/**
+ * A FAULT FOR EACH CLAIM of scripts/drive-games.cjs: plants one in the code, runs the part that should see it, and wants that very claim
+ * red. The code is put back afterwards. Each needs a server of its own, so at GitHub, side by side:
+ *
+ *   node Temp/games/plants.cjs --list
+ *   node scripts/fleet.cjs GAMES-PLANTS --single -- "node Temp/games/plants.cjs tab-focus" "node Temp/games/plants.cjs esc-shuts" ...
+ */
+const { spawnSync } = require('node:child_process');
+const { readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const ROOT = join(__dirname, '..', '..');
+const GAME = 'app/lib/games/background-game.ts';
+const KEYS = 'app/lib/games/game-keys.ts';
+const FRAME = 'app/components/games/GameFrame.tsx';
+const EDGE = 'app/components/dock/FootHideEdge.tsx';
+const SLOT = 'app/lib/ui/backdrop-slot.ts';
+
+/** name: [the part, words of the claim that must be red, [file, what stands there, what is planted]...] */
+const PLANTS = {
+  'sky-anew': ['whole', 'the very same sky goes on', [GAME, `playBackdrop(id === 'cyclical' ? 'cyclical' : null);`, `playBackdrop('sand');`]],
+  'site-in-sight': ['whole', 'the whole site is out of sight', ['app/globals.css', `html[data-game-away] [data-bars-foot] > .bars-slot[data-bar-floating] * {\n  visibility: hidden !important;`, `html[data-game-away] [data-bars-foot] > .bars-slot[data-bar-floating] * {\n  visibility: inherit;`]],
+  'tab-focus': ['whole', 'exactly as it was', [KEYS, `if (had?.isConnected === true && document.activeElement !== had) had.focus({ preventScroll: true });`, ``]],
+  'line-stays': ['whole', 'the line goes by itself', ['app/components/games/GameBackground.tsx', `const LINE_MS = 7000;`, `const LINE_MS = 70000;`]],
+  'screen-stays': ['whole', 'no game, no full screen', [GAME, `if (!before.full) leaveSiteFullscreen();`, ``]],
+  'f11-closes': ['whole', 'the game stays', [KEYS, `if (means === 'screen') toggleGameScreen();`, `if (means === 'screen') { toggleGameScreen(); if (!siteLifted()) return true; liftSite(false); }`]],
+  'writes-over': ['other', 'is not written over', [SLOT, `  if (backdropState() !== was) for (const listener of wornListeners) listener();`, `  if (id !== null) window.localStorage.setItem(STORAGE_KEY, id);\n  if (backdropState() !== was) for (const listener of wornListeners) listener();`]],
+  'screen-forgets': ['other', 'it is full after it', [GAME, `if (!before.full) leaveSiteFullscreen();`, `leaveSiteFullscreen();`]],
+  'window-forgets': ['other', 'and is back after it', [GAME, `if (before.window) openBackdropWindow();\n    else closeBackdropWindow();`, `closeBackdropWindow();`]],
+  'esc-shuts': ['small', 'shut none of the windows', [KEYS, `    event.preventDefault();\n    event.stopImmediatePropagation();\n  };`, `  };`], ['app/components/DockWindow.tsx', `  if (gameRunning()) return;`, ``]],
+  'small-last': ['small', 'nothing else: the settings stay shut', [GAME, `    if (facts.small) return 'pass';`, ``]],
+  'esc-held': ['small', 'ESC held down is one press', [GAME, `    if (facts.repeat) return 'hold';\n    return facts.settings`, `    return facts.settings`]],
+  'edge-button': ['foot', 'with a button held it does not rise', [EDGE, ` || (siteLifted() && event.buttons !== 0)`, ``]],
+  'edge-passing': ['foot', 'only passes along it', [EDGE, `if (siteLifted() && Math.abs(event.movementX) + Math.abs(event.movementY) > 2) rest(event);`, ``]],
+  'folds-unseen': ['foot', 'not folded away unseen', ['app/components/dock/Dock.tsx', `    if (!there) press[key]();`, `    press[key]();`]],
+  'opens-unseen': ['foot', 'the site comes back with MEDIA open', ['app/components/dock/Dock.tsx', `    if (!siteLifted() || key === 'player') {`, `    if (key !== undefined) {`], ['app/components/DockWindow.tsx', `    if (!ofGame) siteOpened();`, ``]],
+  'tab-writing': ['states-writing', 'each where it should lead', [GAME, `if (facts.key !== 'Tab' || facts.picture || facts.writing) return null;`, `if (facts.key !== 'Tab' || facts.picture) return null;`]],
+  'never-waits': ['rounds', 'it waits and says PAUSED', [FRAME, `if (ready.current) frame.current?.contentWindow?.postMessage({ game: covered ? 'cover' : 'play' }, window.location.origin);`, ``]],
+  'never-asks': ['rounds', 'closing asks once', [GAME, `  if (!now.online || now.asks) {`, `  if (now.id !== null) {`]],
+  'frame-keys': ['rounds', 'ESC from inside the frame', [FRAME, `if (said.rounds === 'key' && typeof said.key === 'string') {`, `if (said.rounds === 'never') {`]],
+  'says-nothing': ['rounds-not', 'the site is back by itself', [FRAME, `if (said.rounds === 'cannot')`, `if (said.rounds === 'never')`]],
+  'for-all': ['nobody', 'no key in the side panel', ['app/lib/games/games-on.ts', `const FOR_ALL = false;`, `const FOR_ALL: boolean = true;`]],
+};
+
+const name = process.argv[2];
+if (name === '--list' || name === undefined) {
+  for (const [each, [part, claim]] of Object.entries(PLANTS)) console.log(`${each.padEnd(16)} ${part.padEnd(16)} ${claim}`);
+  process.exit(0);
+}
+if (PLANTS[name] === undefined) {
+  console.error(`plants: none is called ${name}`);
+  process.exit(2);
+}
+const [part, claim, ...edits] = PLANTS[name];
+const was = new Map();
+try {
+  for (const [file, there, planted] of edits) {
+    const path = join(ROOT, file);
+    const text = readFileSync(path, 'utf8');
+    if (!was.has(path)) was.set(path, text);
+    const plain = text.replace(/\r\n/g, '\n');
+    if (plain.split(there).length !== 2) throw new Error(`${file} does not hold once: ${there.slice(0, 80)}`);
+    writeFileSync(path, plain.replace(there, () => planted));
+  }
+  const run = spawnSync(process.execPath, ['Temp/run-mock-drive.cjs', 'scripts/drive-games.cjs', '--part', part], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const red = run.stdout.split('\n').filter((line) => line.startsWith('  BAD '));
+  const caught = red.some((line) => line.includes(claim));
+  console.log(`${caught ? 'CAUGHT' : 'NOT CAUGHT'} ${name} (${part}): ${claim}`);
+  for (const line of red) console.log(line.slice(0, 400));
+  if (!caught) console.log(run.stdout.slice(-3000), run.stderr.slice(-1500));
+  process.exitCode = caught ? 0 : 1;
+} catch (error) {
+  console.error(`plants: ${error.message}`);
+  process.exitCode = 2;
+} finally {
+  for (const [path, text] of was) writeFileSync(path, text);
+}

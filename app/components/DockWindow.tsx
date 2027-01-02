@@ -118,6 +118,8 @@ type DockWindowProps = {
   titleAfter?: ReactNode;
   /** The title line without its two ruled lines either side of the name: the name sits at the left (the room window, R1206-04). */
   titleUnruled?: boolean;
+  /** It is the running game's own window: it stays in sight while the rest of the site is lifted away (`../lib/games/background-game.ts`). */
+  ofGame?: boolean;
   /** Half see-through, frame and all: for a window whose whole job is to change what is behind it (the AQUARIUM window). */
   seeThrough?: boolean;
   children: ReactNode;
@@ -247,6 +249,7 @@ export default function DockWindow({
   titleAfter,
   titleUnruled = false,
   seeThrough = false,
+  ofGame = false,
   children,
 }: DockWindowProps) {
   // Everything below speaks to the layout store by this name; the page knows the window by `domId`.
@@ -261,9 +264,9 @@ export default function DockWindow({
     registerWindow(id, { min: minSize, size: defaultSize, dock, fill, tall, aboveBar: aboveBottomBar });
     windowOpened(id);
     // (Asked for from the bar with the site lifted away over a game: the site comes back with it.)
-    if (domId !== 'aquarium' && domId !== 'game') siteOpened();
+    if (!ofGame) siteOpened();
     return () => windowClosed(id);
-    // The sizes are per-window constants; re-registering on every render would only churn.
+    // The sizes are per-window constants; re-registering on every render would only churn. (So is `ofGame`, for as long as it is open.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desktop, id]);
 
@@ -397,6 +400,7 @@ export default function DockWindow({
       inert={away && !pictureOut}
       onPointerDownCapture={managed ? () => bringToFront(id) : undefined}
       data-dock-window={domId}
+      data-game-keep={ofGame ? '' : undefined}
       data-grouped={grouped ? 'true' : undefined}
       data-minimized={away ? 'true' : undefined}
       data-headroom={headroom}

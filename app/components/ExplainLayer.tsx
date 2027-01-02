@@ -188,7 +188,7 @@ function ExplainBox() {
   return (
     <div
       ref={boxRef}
-      id={EXPLAIN_BOX_ID}
+      id={EXPLAIN_BOX_ID} data-game-keep=""
       role="tooltip"
       data-explain-box=""
       className="frame pointer-events-none fixed left-0 top-0 z-overlay w-max max-w-sm bg-sun-pale px-2 py-1.5 text-prose text-ink"

@@ -694,13 +694,6 @@ html[data-game-away] [data-bars-foot] > .bars-slot[data-bar-floating] * {
   visibility: hidden !important;
 }
 
-html[data-game='cyclical'][data-game-away] [data-dock-window='aquarium'],
-html[data-game='cyclical'][data-game-away] [data-dock-window='aquarium'] *,
-html[data-game-away] [data-dock-window='game'],
-html[data-game-away] [data-dock-window='game'] * {
-  visibility: visible !important;
-}
-
 /* (The dock's own arrow says how the foot stands without a game: in one it always hides.) */
 html[data-game-away] .dock-hide {
   display: none;

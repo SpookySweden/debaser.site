@@ -103,7 +103,7 @@ const look = (page) =>
       frame: box(document.querySelector('[data-site-window="frame"]') ?? root),
       frameSeen: seen(document.querySelector('[data-site-window="frame"]')),
       scrolled: [...document.querySelectorAll('*')].filter((el) => el.scrollTop > 0 && !own(el)).map((el) => `${el.tagName}.${String(el.className).slice(0, 24)}:${Math.round(el.scrollTop)}`),
-      focus: at === null || at === document.body ? 'page' : `${at.tagName} ${at.getAttribute('aria-label') ?? at.getAttribute('placeholder') ?? at.textContent?.trim().slice(0, 20)}`,
+      focus: at === null || at === document.body ? 'page' : `${at.tagName} ${at.getAttribute('data-play-key') ?? at.getAttribute('aria-label') ?? at.getAttribute('placeholder') ?? at.textContent?.trim().slice(0, 20)}`,
       words: at instanceof HTMLInputElement ? at.value : '',
       film: video === undefined ? null : { at: video.currentTime, on: !video.paused },
       chosen: localStorage.getItem(key),
@@ -163,6 +163,7 @@ const parts = {
       document.querySelector('[data-backdrop-scene] canvas').__mine = 1;
       for (const el of document.querySelectorAll('[data-dock-window="arcade"] *, [data-scroll-pane="page"]')) if (el.scrollHeight > el.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = 20;
     });
+    await page.locator('[data-play-key="cyclical"]').focus();
     const before = await look(page);
     say(before.sameSky && before.scene === 'cyclical', 'the universe is the background already');
 
