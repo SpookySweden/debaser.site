@@ -877,15 +877,14 @@ function layAllHeld(state: CyclicalState, pixels: Uint32Array, held: Held, givin
   HELD.ink = null;
   c.n = 0;
 }
-/** THE ONE CENTRE: what goes into its dark, and the dark. */
-function drawTheEnding(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, low: View): void {
+/** THE ONE CENTRE: its dark, and what is left along it of the holes that went in. (What goes into it is laid with the web, under the holes, which bend it: `renderPane`.) */
+function drawTheEnding(state: CyclicalState, pixels: Uint32Array, w: number, h: number, low: View): void {
   const { cycle, rails } = state;
   if (centreAt(cycle, rails.f) === null) return;
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   // (The whole map repeats its border rows, and there a hole's second copy gives way to the picture without holes, `Round`: the dark is on that one as well, or it would have bites out of it.)
   const bare = state.root.round?.bare;
   for (const on of bare !== undefined && bare.length === pixels.length ? [bare, pixels] : [pixels]) {
-    if (BY_CELLS.is) paintBand(on, w, h, view, cycle, rails, floor, (i) => inkOf(state, i, null));
     drawGreatDark(on, w, h, low, cycle, rails);
     // (Outside the dark, and along it: laid after it, so that a swelling beside it hides none.)
     paintRecords(on, w, h, low, cycle, rails, floor);
@@ -2645,6 +2644,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     atHoles = null;
     holding = null;
   }
+  if (BY_CELLS.is && BANDED !== null) paintBand(pixels, w, h, view, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground, (i) => inkOf(state, i, null));
   if (holes !== null && held === null) for (const { i, part } of giving) {
     let [x, y] = [rails.matterX[i] * view.s - view.ox, rails.matterY[i] * view.s - view.oy];
     if (view.free) [x, y] = [fold(x, view.ws), fold(y, view.hs)];
@@ -2676,7 +2676,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
     pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
-    drawTheEnding(state, pixels, w, h, view, low);
+    drawTheEnding(state, pixels, w, h, low);
     if (SEEING.layer !== 'weight') return;
     weighLight(pixels, w, palette, state.ground);
     return;
@@ -2741,7 +2741,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
-  drawTheEnding(state, pixels, w, h, view, low);
+  drawTheEnding(state, pixels, w, h, low);
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main && !dropsHidden) {
     const real = CYCLICAL_CLOCK.now();
