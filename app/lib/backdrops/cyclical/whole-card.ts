@@ -3,6 +3,7 @@ import { betweenOf, type GrainAsk } from './whole-grains';
 import { BAYER, DOTS, DOUBLINGS, FINE, inksAt, LEVELS, LITS, NEARS, SCALE, shadesAt, STEP, WARM } from './whole-ink';
 import { ALL, ASKS, EACH, LAW, massOf, STRIDE, TABLES, tablesOf } from './whole-laws';
 import type { Matter } from './whole-matter';
+import type { Sheet } from './whole-paint';
 
 /**
  * THE WHOLE ROAD on the graphics card (WebGPU): `whole-laws.ts`, step by step as `whole-grains.ts` has it, in whole-number sums, so that the order in which a card does its work changes nothing. In turn: every dot of the cloth as the eye has
@@ -17,11 +18,11 @@ const LIST = 1 << 18;
 /** Points to a place on the list, and places that are laid together: a card works sixty-four at a time, and a piece seldom has so many. */
 const PART = 16;
 const TOGETHER = 64 / PART;
-/** Numbers a cell gathers: light, warm, far back, near the dark; the dots' red, green, blue. */
-const CELL = 8;
+/** Numbers a cell gathers: light, warm, far back, near the dark; the galaxies' red, green, blue; one left over; the map's own dots' red, green, blue, and how much of it they cover. */
+export const CELL = 12;
 
 const HEAD = `
-struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, spare: f32 };
+struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, s0: u32, s1: u32, s2: u32 };
 @group(0) @binding(0) var<uniform> u: U;
 fn clamp01(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn ease(x: f32) -> f32 { let t = clamp01(x); return t * t * (3.0 - 2.0 * t); }
@@ -114,6 +115,16 @@ const LAY = `${LAYS('workgroup', TOGETHER)}
   workgroupBarrier();
   let i = first + k / ${PART}u; if (i >= all) { return; } let its = list[i]; b0 = (k / ${PART}u) * 8u; let p = pieceOf(pieces[its.x]); let n = its.y + k % ${PART}u; if (f32(n) < p.many) { point(p, n); }
 }`;
+/** The map's own dots (`laySheet`). */
+const SHEET = `${HEAD}
+@group(0) @binding(1) var<storage, read> its: array<vec4f>; @group(0) @binding(2) var<storage, read_write> cells: array<atomic<u32>>;
+@compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= u.sheets) { return; } let d = its[id.x]; let rim = min(1.0, (1.0 - u.maps) * 5.0); let l = u.maps * min(1.0, u.maps * ${f(LAW.together)}) * (1.0 - rim * (1.0 - ease(d.z / ${f(LAW.rim)}))); if (l <= 0.0) { return; }
+  let Z = -u.at.z * u.turn.x - d.x * u.turn.y; let away = u.far + Z * u.turn.z + d.y * u.turn.w; if (away < ${f(SCALE.passed)}) { return; } let g = u.scale / away;
+  let at = u.size * 0.5 + vec2f(d.x * u.turn.x - u.at.z * u.turn.y, d.y * u.turn.z - Z * u.turn.w) * g; if (at.x < 0.0 || at.y < 0.0 || at.x >= u.size.x || at.y >= u.size.y) { return; }
+  let o = (u32(at.y) * u32(u.size.x) + u32(at.x)) * ${CELL}u + 8u; let ink = u32(d.w);
+  for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[o + c], u32(f32((ink >> (c * 8u)) & 255u) * l * ${f(LAW.wholeDots)} + 0.5)); } atomicAdd(&cells[o + 3u], u32(l * ${f(LAW.covers)} + 0.5));
+}`;
 /** `inkOf` and `dotOver` of `whole-ink.ts`, line for line: from equal sums the same colours. */
 const INK = `${HEAD}
 @group(0) @binding(1) var<storage, read> cells: array<u32>; @group(0) @binding(2) var<storage, read> T: array<f32>; @group(0) @binding(3) var<storage, read_write> shown: array<u32>;
@@ -132,6 +143,8 @@ fn byteOf(sum: u32, units: f32) -> i32 { return i32(min(255.0, f32(sum) * 256.0 
   }
   let dot = vec3u(cells[o + 4], cells[o + 5], cells[o + 6]); let most = min(65280u, max(max(dot.x, dot.y), dot.z));
   if (most > 0u) { let keep = 65280u - ((most * ${DOTS}u) >> 8u); c = min(vec3u(255u), (c * keep + min(vec3u(65280u), dot) * 255u) / 65280u); }
+  let there = f32(cells[o + 11]) / ${f(LAW.covers)};
+  if (there > 0.0) { c = vec3u(floor(min(vec3f(255.0), vec3f(c) * max(0.0, 1.0 - there) + vec3f(f32(cells[o + 8]), f32(cells[o + 9]), f32(cells[o + 10])) * (select(1.0, 1.0 / sqrt(there), there > 1.0) / ${f(LAW.wholeDots)})))); }
   shown[n] = 0xff000000u | (c.z << 16u) | (c.y << 8u) | c.x;
 }`;
 const SHOW = `${HEAD}
@@ -139,7 +152,7 @@ const SHOW = `${HEAD}
 @vertex fn v(@builtin(vertex_index) k: u32) -> @builtin(position) vec4f { return vec4f(vec2f(f32(k & 1u), f32(k >> 1u)) * 4.0 - 1.0, 0.0, 1.0); }
 @fragment fn f(@builtin(position) at: vec4f) -> @location(0) vec4f { return unpack4x8unorm(shown[u32(at.y) * u32(u.size.x) + u32(at.x)]); }`;
 
-const PASSES = ['eye', 'deal', 'room', 'lay', 'ink'] as const;
+const PASSES = ['eye', 'deal', 'room', 'lay', 'sheet', 'ink'] as const;
 type Name = (typeof PASSES)[number];
 type Sized = { w: number; h: number; cells: GpuBuffer; shown: GpuBuffer };
 
@@ -152,10 +165,12 @@ export class WholeCard {
   private canvas: OffscreenCanvas | HTMLCanvasElement | null = null;
   private matter: { its: Matter; home: GpuBuffer; dots: GpuBuffer; pieces: GpuBuffer; which: GpuBuffer; now: GpuBuffer } | null = null;
   private sized: Sized | null = null;
+  /** The map's own dots as they lie at the card, and room for how many. */
+  private sheet: { of: Sheet | null; off: string; room: number; at: GpuBuffer };
   private groups: (Record<Name, object> & { show: object }) | null = null;
   private inked = '';
   private readonly fixed: { u: GpuBuffer; tables: GpuBuffer; list: GpuBuffer; listed: GpuBuffer; much: GpuBuffer };
-  private readonly words = new ArrayBuffer(112);
+  private readonly words = new ArrayBuffer(128);
   private readonly tables = new Float32Array(T.all);
   private readonly queries: { set: object; into: GpuBuffer } | null;
   private readonly spare: GpuBuffer[] = [];
@@ -166,16 +181,17 @@ export class WholeCard {
     const mod = (label: string, code: string) => on.createShaderModule({ label, code });
     const sum = (label: string, code: string) => on.createComputePipelineAsync({ label, layout: 'auto', compute: { module: mod(label, code) } });
     const show = mod('show', SHOW);
-    const [eye, deal, room, lay, ink, shows] = await Promise.all([sum('eye', EYE), sum('deal', DEAL), sum('room', ROOM), sum('lay', LAY), sum('ink', INK), on.createRenderPipelineAsync({ label: 'show', layout: 'auto', vertex: { module: show }, fragment: { module: show, targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list' } })]);
-    return new WholeCard(on, { eye, deal, room, lay, ink, show: shows }, clock);
+    const [eye, deal, room, lay, sheet, ink, shows] = await Promise.all([sum('eye', EYE), sum('deal', DEAL), sum('room', ROOM), sum('lay', LAY), sum('sheet', SHEET), sum('ink', INK), on.createRenderPipelineAsync({ label: 'show', layout: 'auto', vertex: { module: show }, fragment: { module: show, targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list' } })]);
+    return new WholeCard(on, { eye, deal, room, lay, sheet, ink, show: shows }, clock);
   }
   private constructor(private readonly on: GpuDevice, private readonly lines: Record<Name | 'show', GpuPipeline>, clock: boolean) {
     const B = BUFFER;
-    this.fixed = { u: this.buffer(112, B.UNIFORM | B.TO), tables: this.buffer(T.all * 4, B.STORAGE | B.TO), list: this.buffer(LIST * 8, B.STORAGE), listed: this.buffer(16, B.STORAGE | B.TO | B.FROM), much: this.buffer(16, B.STORAGE | B.INDIRECT) };
+    this.fixed = { u: this.buffer(128, B.UNIFORM | B.TO), tables: this.buffer(T.all * 4, B.STORAGE | B.TO), list: this.buffer(LIST * 8, B.STORAGE), listed: this.buffer(16, B.STORAGE | B.TO | B.FROM), much: this.buffer(16, B.STORAGE | B.INDIRECT) };
     this.queries = clock ? { set: on.createQuerySet({ type: 'timestamp', count: PASSES.length * 2 }), into: this.buffer(PASSES.length * 16, B.QUERY | B.FROM) } : null;
     this.tables.set(tablesOf());
     this.tables.set(LEVELS, T.levels);
     this.tables.set(shadesAt(1), T.shades);
+    this.sheet = { of: null, off: '', room: 1, at: this.buffer(16, B.STORAGE | B.TO) };
     void on.lost.then(() => { this.gone = true; });
     // (A card that refuses something would show a wrong picture or none: as good as taken away.)
     on.addEventListener('uncapturederror', (e) => { if (!this.gone) console.warn(`THE WHOLE, the card: ${e.error.message.slice(0, 400)}`); this.gone = true; });
@@ -213,7 +229,7 @@ export class WholeCard {
   private bind(s: Sized, m: NonNullable<WholeCard['matter']>): NonNullable<WholeCard['groups']> {
     const { u, tables, list, listed, much } = this.fixed;
     const group = (name: Name | 'show', ...what: GpuBuffer[]) => this.on.createBindGroup({ layout: this.lines[name].getBindGroupLayout(0), entries: what.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-    return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), ink: group('ink', u, s.cells, tables, s.shown), show: group('show', u, s.shown) };
+    return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), sheet: group('sheet', u, this.sheet.at, s.cells), ink: group('ink', u, s.cells, tables, s.shown), show: group('show', u, s.shown) };
   }
 
   /** What the card has to know of this picture. */
@@ -231,14 +247,33 @@ export class WholeCard {
     }
     new Float32Array(this.words).set([...at, far, cosTurn, sinTurn, cosTip, sinTip, s.w, s.h, per * far, between, its.gap, its.step, massOf(its.gap), ask.fine ?? 1]);
     new Uint32Array(this.words).set([its.count, its.side, k, its.n], 16);
-    new Float32Array(this.words, 80).set([...ask.ground, ask.noDots ? 0 : 1, ask.layer ?? ALL, light, at[2], 0]);
+    new Float32Array(this.words, 80).set([...ask.ground, ask.noDots ? 0 : 1, ask.layer ?? ALL, light, at[2], ask.maps ?? 0]);
+    new Uint32Array(this.words, 112).set([ask.sheet?.its.count ?? 0]);
     queue.writeBuffer(this.fixed.u, 0, new Uint8Array(this.words));
+  }
+  /** The map's own dots to the card, whenever it has been drawn anew. */
+  private putSheet({ sheet, eye: { at } }: GrainAsk): void {
+    if (!sheet) return;
+    const { its, off } = sheet;
+    const from = [off[0] + at[0], off[1] + at[1]];
+    if (this.sheet.of === its && this.sheet.off === from.join()) return;
+    const words = new Float32Array(Math.max(1, its.count) * 4);
+    for (let i = 0; i < its.count; i += 1) words.set([its.x[i] - from[0], its.y[i] - from[1], its.inside[i], its.ink[i] & 0xffffff], i * 4);
+    if (its.count > this.sheet.room) {
+      this.sheet.at.destroy();
+      this.sheet.room = its.count * 2;
+      this.sheet.at = this.buffer(this.sheet.room * 16, BUFFER.STORAGE | BUFFER.TO);
+      this.groups = null;
+    }
+    this.on.queue.writeBuffer(this.sheet.at, 0, words);
+    Object.assign(this.sheet, { of: its, off: from.join() });
   }
   draw(ask: GrainAsk, show = true): void {
     const { matter: m, sized: s } = this;
     if (m === null || s === null) throw new Error('no matter, or no room made');
     const { its } = m;
     this.tell(ask, its, s);
+    this.putSheet(ask);
     this.groups ??= this.bind(s, m);
     const { groups } = this;
     const e = this.on.createCommandEncoder();
@@ -257,6 +292,9 @@ export class WholeCard {
     go('deal', (c) => c.dispatchWorkgroups(Math.ceil(its.pieces.length / 64)));
     go('room', (c) => c.dispatchWorkgroups(1));
     go('lay', (c) => c.dispatchWorkgroupsIndirect(this.fixed.much, 0));
+    const { sheet } = ask;
+    // (Asked even where there is none of it, so that the clock has all its parts.)
+    go('sheet', (c) => sheet && (ask.maps ?? 0) > 0 && c.dispatchWorkgroups(Math.ceil(sheet.its.count / 256)));
     go('ink', (c) => c.dispatchWorkgroups(Math.ceil(s.w / 8), Math.ceil(s.h / 8)));
     if (show && this.paper !== null) {
       const c = e.beginRenderPass({ colorAttachments: [{ view: this.paper.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });

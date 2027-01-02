@@ -23,7 +23,7 @@ fn lo(v: u32) -> f32 { return f32(extractBits(i32(v), 0u, 16u)); } fn hi(v: u32)
   let a = points[i]; let b = points[i + 1u]; let c = points[i + 2u]; let d = points[i + 3u]; let e = points[i + 4u];
   let p = mix(vec3f(lo(a), hi(a), lo(b)), vec3f(lo(c), hi(c), lo(d)), u.f) / 24000.0 + round - u.at; let Z = p.z * u.turn.x - p.x * u.turn.y; let z = u.far + Z * u.turn.z + p.y * u.turn.w; if (z < 0.2 * u.far) { return; }
   let g = u.scale / z; let q = u.size * 0.5 + vec2f(p.x * u.turn.x + p.z * u.turn.y, p.y * u.turn.z - Z * u.turn.w) * g; if (q.x < 0.0 || q.y < 0.0 || q.x >= u.size.x || q.y >= u.size.y) { return; }
-  let thick = u32(mix(f32(b >> 16u), f32(d >> 16u), u.f)); let near = g / 157.0; let l = f32(e & 255u) / 75.0 * T[thick] * near * near * exp(-abs(z / u.far - 1.0)) * 1024.0; let o = (u32(q.y) * u32(u.size.x) + u32(q.x)) * 8u;
+  let thick = u32(mix(f32(b >> 16u), f32(d >> 16u), u.f)); let near = g / 157.0; let l = f32(e & 255u) / 75.0 * T[thick] * near * near * exp(-abs(z / u.far - 1.0)) * 1024.0; let o = (u32(q.y) * u32(u.size.x) + u32(q.x)) * ${C.CELL}u;
   atomicAdd(&cells[o], i32(l + 0.5)); atomicAdd(&cells[o + 1u], i32(l * f32(e >> 8u) / 240.0)); atomicAdd(&cells[o + 2u], i32(l * (z / u.far - 1.0) * 0.5)); }`;
   let card, list, lines, many, groups = new Map(), set, into, count;
   window.begin = async () => {

@@ -25,7 +25,9 @@ export const LAW = {
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
   dot: 0.16, great: 0.13,
   /** Light is added up in whole numbers (`whole-ink.ts`), so many to one: the same whatever order it comes in, on the card and off it. */
-  whole: SCALE.unit, wholeDots: 256,
+  whole: SCALE.unit, wholeDots: 256, /** How much of a cell the map's own dots cover: so many are all of it. */ covers: 4096,
+  /** The map's own dots as one leaves it: so much more of them than of the map, as they run together; and so far in from its edge (map widths) they have their full light. */
+  together: 1.15, rim: 0.15,
 } as const;
 /** How much matter a piece of the cloth stands for: one, where the dots stand a 64th of a map apart. */
 export const massOf = (gap: number): number => (gap * 64) ** 3;
@@ -53,6 +55,11 @@ const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** How far back a thing lies, as a byte of its ink's coldness. */
 export const deepOf = (away: number, far: number): number => Math.floor(255 * clamp((Math.max(-1, Math.min(1, away / far - 1)) * 0.5 - SCALE.deepFrom) / SCALE.deepOver));
 export const ease = (t: number): number => clamp(t) * clamp(t) * (3 - 2 * clamp(t));
+/** How much there is of one of the map's own dots, `inside` from the map's nearest edge, where there is `maps` of the map: one leaves it, and it has no edge to be seen, and nothing of it shown again beside itself. */
+export function sheetShare(inside: number, maps: number): number {
+  const rim = Math.min(1, (1 - maps) * 5);
+  return maps * Math.min(1, maps * LAW.together) * (1 - rim * (1 - ease(inside / LAW.rim)));
+}
 /** How much of its light comes to the eye from `away`, where what one looks at is `far` off. */
 export function comesFrom(away: number, far: number): number {
   const t = away / far;
