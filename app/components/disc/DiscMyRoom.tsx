@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import PhoneRoom from '../phone/rooms/PhoneRoom';
+import { useSeat } from '../phone/rooms/seat/use-seat';
 import { useOwnRoom } from './DiscFace';
 
 /**
@@ -11,7 +12,9 @@ import { useOwnRoom } from './DiscFace';
  */
 export default function DiscMyRoom() {
   const own = useOwnRoom();
+  const seated = useSeat();
   // One's own room is never left, only turned away from (it plays on): no LEAVE key.
+  if (own.roomId !== null && seated) return <PhoneRoom roomId={own.roomId} />;
   if (own.roomId !== null)
     return (
       <div className="disc-my-room">

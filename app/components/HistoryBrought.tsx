@@ -8,6 +8,7 @@ import { forgetWords } from '../lib/history/visits/account-guards';
 import { SOURCE_WORDS, type BroughtSource, type SiteRule } from '../lib/history/visits/types';
 import { PLATE, PLATE_PRESSED, FIELD_TIGHT } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
+import OwnHistoryRow from './OwnHistoryRow';
 import { FILTER_KEY, FILTER_KEY_ON } from './WebFilterFold';
 
 /**
@@ -131,6 +132,7 @@ export function BringIn({ canKeep, held, signedOut }: { canKeep: boolean; held: 
                 <span className="text-label text-ink">OR DROP THEM HERE</span>
               </div>
             )}
+            {signedOut ? null : <OwnHistoryRow />}
             {progress !== null ? (
               <div className="flex flex-wrap items-center gap-2" data-history-bring-progress>
                 <progress className="h-3 w-48" max={Math.max(1, progress.total)} value={progress.done} aria-label="Reading your file" />
