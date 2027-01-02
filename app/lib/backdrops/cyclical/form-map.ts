@@ -81,9 +81,12 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
     const r = (Math.sqrt(X * X + Z * Z) / (BOX / 2)) * RINGS;
     const R = Math.min(RINGS - 1, Math.floor(r));
     const s = Math.min(1, r - R);
+    // (Evened out, its light thins to nothing well before its maps end, or their edge would be seen round it.)
+    const rim = Math.max(0, Math.min(1, (1.2 - r * (BOX / 2 / RINGS)) / 0.45));
+    const thins = rim * rim * (3 - 2 * rim);
     for (let k = 0; k < MAPS; k += 1) {
       const own = (map[c + k] * (1 - a) + map[c + MAPS + k] * a) * (1 - b) + (map[c + n * MAPS + k] * (1 - a) + map[c + (n + 1) * MAPS + k] * a) * b;
-      const all = rings[R * MAPS + k] * (1 - s) + rings[(R + 1) * MAPS + k] * s;
+      const all = (rings[R * MAPS + k] * (1 - s) + rings[(R + 1) * MAPS + k] * s) * thins;
       out[q + k] = own + (all - own) * even;
     }
     if (rag <= 0) continue;
