@@ -167,6 +167,36 @@ function judge(where, kind, state, seen) {
   for (const each of wrong) faults.push(`${where} ${kind} ${state}: ${each}`);
 }
 
+/**
+ * The pointer brought to the foot and left there, on the thin strip and just above it (where the woken bar is, and the
+ * player again once it sleeps): the bar must wake, sleep once and stay asleep, and the player's page is never loaded anew.
+ */
+async function rest(page, where, kind, width, height) {
+  const frame = page.locator('[data-dock-window="stream"] iframe[data-watch-embed]').first();
+  const born = () => frame.elementHandle().then((element) => element.contentFrame()).then((inside) => inside.evaluate(() => performance.timeOrigin));
+  const first = await born();
+  await frame.evaluate((element) => (element.dataset.fitSeen = 'yes'));
+  for (const up of [3, 20]) {
+    await page.mouse.move(width / 2, height / 2 + 200);
+    await sleep(200);
+    await page.mouse.move(width / 2, height - up);
+    const seen = await page.evaluate(async () => {
+      const states = [];
+      for (let at = 0; at < 45; at += 1) {
+        const state = document.querySelector('[data-watch-bar="shown"]')?.getAttribute('data-watch-bar-awake');
+        if (states.at(-1) !== state) states.push(state);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      return states;
+    });
+    const same = (await born()) === first && (await frame.getAttribute('data-fit-seen')) === 'yes';
+    const calm = seen.join('>') === 'awake>asleep' || seen.join('>') === 'asleep';
+    console.log(`  ${calm && same ? 'rests ' : 'FAULT'} ${where} ${kind} pointer ${up}px up: bar ${seen.join('>')}, player ${same ? 'not reloaded' : 'LOADED ANEW'}`);
+    if (!calm) faults.push(`${where} ${kind}: the bar does not settle with the pointer ${up}px up (${seen.join('>')})`);
+    if (!same) faults.push(`${where} ${kind}: the player was loaded anew`);
+  }
+}
+
 async function look(page, where, kind, state) {
   await page.mouse.move(40, 40);
   await page.mouse.move(60, 60);
@@ -220,6 +250,7 @@ async function look(page, where, kind, state) {
           await page.mouse.move(width / 2, height - 3);
           await sleep(600);
           judge(where, kind.name, 'fullscreen-woken', await measure(page));
+          if (await page.locator('[data-dock-window="stream"] iframe[data-watch-embed]').count()) await rest(page, where, kind.name, width, height);
           await page.evaluate(() => document.exitFullscreen());
           await sleep(600);
         } else faults.push(`${where} ${kind.name}: no FULL key`);
