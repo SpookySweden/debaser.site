@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { searchEverywhere } from '../../../../lib/web/everywhere-client';
 import type { WebItem } from '../../../../lib/web/types';
-import type { ShelfName } from '../../../../lib/web/shelf';
+import type { ShelfName, SoundShelf } from '../../../../lib/web/shelf';
+import { ofSound, type Sound } from './sounds';
 import { ofShelf, type Reading } from './readings';
 import { toWatch, type Watch } from './things';
 
@@ -93,9 +94,10 @@ export function useList<T extends Thing = Watch>(key: string | null, ask: Ask<T>
 }
 
 /** Films or series: TMDB's popular ones, or those of a name (`/api/web/films`, the desktop's own MOVIES and SHOWS). */
-export async function askFilms(part: 'movies' | 'shows', words: string, page: string | null, signal: AbortSignal, source: 'tmdb' | 'youtube' | 'archive' = 'tmdb'): Promise<Page> {
+export async function askFilms(part: 'movies' | 'shows', words: string, page: string | null, signal: AbortSignal, source: 'tmdb' | 'youtube' | 'archive' = 'tmdb', decade: number | null = null): Promise<Page> {
   const params = new URLSearchParams({ part, source });
   if (words !== '') params.set('q', words);
+  if (decade !== null) params.set('decade', String(decade));
   if (page !== null) params.set('page', page);
   const answer = await fetch(`/api/web/films?${params.toString()}`, { credentials: 'omit', signal });
   const body = (await answer.json().catch(() => null)) as { items?: WebItem[]; next?: string | null; problem?: string | null } | null;
@@ -103,14 +105,25 @@ export async function askFilms(part: 'movies' | 'shows', words: string, page: st
   return { things: body.items.map(toWatch), next: body.next ?? null, failed: body.items.length === 0 && body.problem ? `The list does not answer now (${body.problem.toLowerCase()}).` : null };
 }
 
-/** A shelf of books or old papers (`/api/web/shelf`): what stands there before anybody has searched, and old papers by name. */
-export async function askShelf(ask: { of: ShelfName; sort?: string; day?: string; decade?: number; q?: string }, kind: 'book' | 'paper', page: string | null, signal: AbortSignal): Promise<Page<Reading>> {
+async function shelfAnswer(ask: { of: ShelfName; sort?: string; day?: string; decade?: number; q?: string }, page: string | null, signal: AbortSignal): Promise<Page<WebItem>> {
   const params = new URLSearchParams(Object.entries(ask).map(([name, value]) => [name, String(value)]));
   if (page !== null) params.set('page', page);
   const answer = await fetch(`/api/web/shelf?${params.toString()}`, { credentials: 'omit', signal });
   const body = (await answer.json().catch(() => null)) as { items?: WebItem[]; next?: string | null; problem?: string | null } | null;
   if (!answer.ok || body === null || !Array.isArray(body.items)) throw new Error('no answer');
-  return { things: body.items.map((item) => ofShelf(item, kind)).filter((each): each is Reading => each !== null), next: body.next ?? null, failed: body.items.length === 0 && body.problem ? 'The library does not answer now.' : null };
+  return { things: body.items, next: body.next ?? null, failed: body.items.length === 0 && body.problem ? 'The library does not answer now.' : null };
+}
+
+/** A shelf of books or old papers (`/api/web/shelf`): what stands there before anybody has searched, and old papers by name. */
+export async function askShelf(ask: { of: ShelfName; sort?: string; day?: string; decade?: number; q?: string }, kind: 'book' | 'paper', page: string | null, signal: AbortSignal): Promise<Page<Reading>> {
+  const answer = await shelfAnswer(ask, page, signal);
+  return { ...answer, things: answer.things.map((item) => ofShelf(item, kind)).filter((each): each is Reading => each !== null) };
+}
+
+/** What one hears (the same address): by sort, or by words of a name or of who made it. */
+export async function askSounds(ask: { of: SoundShelf; sort?: string; q?: string }, page: string | null, signal: AbortSignal): Promise<Page<Sound>> {
+  const answer = await shelfAnswer(ask, page, signal);
+  return { ...answer, things: answer.things.map((item) => ofSound(item, ask.of)).filter((each): each is Sound => each !== null) };
 }
 
 /** Any book by its name or writer (MEDIA's own BOOKS search): works first, library scans after them. */

@@ -1,4 +1,5 @@
 import { PHONE_ROOT } from '../phone/paths';
+import { askWho, sketchOn } from './try-store';
 
 /**
  * Somebody without a name wants to do what needs one; `what` is the word for it ("ANSWER", "POST"), for the walk to say. True: there is a name now, go on.
@@ -7,6 +8,11 @@ import { PHONE_ROOT } from '../phone/paths';
  */
 export async function needName(what: string, { named, go }: { named: boolean; go: (href: string) => void }): Promise<boolean> {
   if (named) return true;
+  // The door's sketches: the walk comes up here. Whoever comes in there is nobody yet, so what they do is never let through.
+  if (sketchOn()) {
+    await askWho(what);
+    return false;
+  }
   go(`${PHONE_ROOT}/account`);
   return false;
 }

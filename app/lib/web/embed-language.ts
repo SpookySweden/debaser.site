@@ -38,6 +38,17 @@ export function addressForViewer(url: string, prefs: LanguagePrefs = readLanguag
 }
 
 /**
+ * What a source honestly says about languages BEFORE one presses it, so a viewer can choose between them. None of the
+ * three says which a title has, or takes a sound language, so the words say that. VidSrc alone takes the subtitle picked.
+ */
+export function sourceLanguageNote(source: string, subtitle: LanguageTag | null): string {
+  const picked = SUBTITLE_CHOICES.find((choice) => choice.code === subtitle?.split('-')[0]);
+  if (source === 'vidsrc') return picked ? `SUBTITLES: STARTS IN ${picked.name}, IF IT HAS IT. SOUND: NOT SAID.` : 'SUBTITLES: LIST INSIDE ITS PLAYER. SOUND: NOT SAID.';
+  if (source === 'vidlink') return 'SUBTITLES: LIST INSIDE ITS PLAYER. SOUND: NOT SAID.';
+  return 'SUBTITLES AND SOUND: NOT SAID.';
+}
+
+/**
  * VidLink above VidSrc: when English subtitles are wanted, VidLink has them on by itself and plays the next episode
  * without a press. For any other language VidSrc stays first, since only it starts in the one chosen.
  */

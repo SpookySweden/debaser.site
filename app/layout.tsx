@@ -70,6 +70,7 @@ import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
 import { sidePanelBootScript } from './lib/ui/side-panel-place';
 import { footHideBootScript } from './lib/ui/foot-hide';
+import DoorHost from './components/door/DoorHost';
 import DockMount from './components/dock/DockMount';
 import DesktopOnly from './components/phone/DesktopOnly';
 import MediaWarm from './components/MediaWarm';
@@ -311,6 +312,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </PresenceProvider>
           </ModerationProvider>
         </AuthProvider>
+        {/* THE DOOR, two sketches of it: draws nothing without `?try=` in the address (`app/lib/door/try-store.ts`). */}
+        <Contained name="the door"><DoorHost /></Contained>
       </body>
     </html>
   );

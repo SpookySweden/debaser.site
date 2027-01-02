@@ -77,16 +77,17 @@
   font-size: var(--text-heading);
 }
 
+/* (They take what the words leave, so they never lie over them.) */
 .way-door-pics {
-  position: absolute;
-  left: var(--way-side);
-  bottom: calc(var(--spacing) * 3);
+  flex: 1;
+  min-height: 0;
   display: flex;
   gap: calc(var(--spacing) * 2);
-  height: 42%;
+  margin: calc(var(--spacing) * 3) 0;
 }
 
 .way-door-pics .way-pic {
+  flex: none;
   width: auto;
   height: 100%;
 }
@@ -94,6 +95,51 @@
 .way-doors > button:active {
   color: var(--dye-black);
   background: var(--dye-flavine);
+}
+
+/* What one was in the middle of stands over the doors: small, so that all three are still seen. */
+.way-all {
+  flex: none;
+  padding: 0 var(--way-side) calc(var(--spacing) * 2);
+  border-bottom: var(--border-width-thick) solid currentColor;
+}
+
+.way-all h3 {
+  margin: calc(var(--spacing) * 2) 0;
+  font-size: var(--text-heading);
+}
+
+.way-all .way-goon {
+  padding-block: 0;
+  list-style: none;
+}
+
+.way-all .way-goon :is(button, .way-opens) {
+  display: block;
+  width: 21vw;
+}
+
+.way-all li {
+  flex: none;
+}
+
+.way-all .way-goon .way-pic {
+  aspect-ratio: 1;
+}
+
+.way-all .way-goon :is(button, .way-opens) > :is(b, i) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.way-doors > .way-all ~ button {
+  padding-top: calc(var(--spacing) * 3);
+}
+
+.way-all ~ button .way-door-pics {
+  margin-block: calc(var(--spacing) * 2);
 }
 
 /* ------------------------------------------------------------------------------------------ words one can touch */
@@ -180,6 +226,10 @@
   aspect-ratio: 2 / 3;
   overflow: hidden;
   background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.way-pic[data-square] {
+  aspect-ratio: 1;
 }
 
 .way-pic[data-wide] {
@@ -417,8 +467,8 @@
   outline: var(--border-width-thick) solid var(--dye-flavine);
 }
 
-/* (Four words in a row: each as wide as it needs.) */
-.way-read .way-parts button {
+/* (Long words in a row: each as wide as it needs.) */
+:is(.way-read, .way-listen) .way-parts button {
   flex: auto;
   padding: 0 calc(var(--spacing) * 1);
   font-size: var(--text-heading);
@@ -619,6 +669,190 @@
   overflow: hidden;
   font-size: var(--text-title);
   line-height: 1.25;
+}
+
+/* ------------------------------------------------------------------------------------------ LISTEN */
+.way-sound > button {
+  display: grid;
+  grid-template-columns: calc(var(--spacing) * 18) minmax(0, 1fr);
+  gap: calc(var(--spacing) * 3.5);
+  align-items: center;
+  width: calc(100% + var(--way-side) * 2);
+  margin: 0 calc(var(--way-side) * -1);
+  padding: calc(var(--spacing) * 2.5) var(--way-side);
+  text-align: left;
+}
+
+.way-sounds[data-large] .way-sound > button {
+  grid-template-columns: calc(var(--spacing) * 24) minmax(0, 1fr);
+}
+
+.way-sound b,
+.way-sound i,
+.way-sound em {
+  display: block;
+}
+
+.way-sound span > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: calc(var(--text-headline) * 0.92);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.way-sound i,
+.way-sound em {
+  margin-top: calc(var(--spacing) * 1);
+  font-size: var(--text-heading);
+  line-height: 1.25;
+}
+
+/* The one that is on: the whole row, so that it is seen from far. */
+.way-sound[data-on] > button,
+.way-sound > button:active {
+  color: var(--dye-black);
+  background: var(--dye-flavine);
+}
+
+.way-goon-sounds button {
+  width: 32vw;
+}
+
+.way-now {
+  position: sticky;
+  bottom: calc(var(--disc-foot) - env(safe-area-inset-bottom) - var(--spacing) * 6);
+  display: flex;
+  align-items: stretch;
+  margin: 0 calc(var(--way-side) * -1);
+  color: var(--dye-black);
+  background: var(--dye-flavine);
+}
+
+/* (Over what FIND finds it lies as well: the list leaves it room.) */
+.way-find ~ .way-now {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--disc-foot);
+  margin: 0;
+}
+
+.disc-root[data-keyboard] .way-now {
+  display: none;
+}
+
+.way-listen[data-hears] .way-find-found {
+  padding-bottom: calc(var(--spacing-tap) * 1.8);
+}
+
+.way-now button {
+  flex: none;
+  min-width: calc(var(--spacing-tap) * 1.3);
+  min-height: calc(var(--spacing-tap) * 1.2);
+  font-size: var(--text-heading);
+}
+
+.way-now .way-now-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--way-side);
+  text-align: left;
+}
+
+.way-now-name b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.way-hear-top {
+  display: grid;
+  grid-template-columns: 38vw minmax(0, 1fr);
+  gap: calc(var(--spacing) * 4);
+  padding-top: calc(var(--spacing) * 4);
+}
+
+.way-hear-top p {
+  font-size: var(--text-heading);
+}
+
+.way-hear-part {
+  margin: calc(var(--spacing) * 4) 0 0;
+  font-size: var(--text-heading);
+  line-height: 1.3;
+}
+
+.way-hear input[type='range'] {
+  display: block;
+  width: 100%;
+  height: var(--spacing-tap);
+  margin-top: calc(var(--spacing) * 3);
+  accent-color: var(--dye-flavine);
+}
+
+.way-hear-clock {
+  display: flex;
+  justify-content: space-between;
+  min-height: calc(var(--spacing) * 6);
+  margin: 0;
+  font-size: var(--text-heading);
+}
+
+.way-hear-keys {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: calc(var(--spacing) * 2);
+  margin-top: calc(var(--spacing) * 2);
+}
+
+.way-hear-keys button {
+  min-height: calc(var(--spacing-tap) * 1.5);
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  border: var(--border-width-thick) solid currentColor;
+}
+
+.way-hear-keys button[data-main],
+.way-hear-keys button:active,
+.way-hear-parts button[aria-pressed='true'] {
+  color: var(--dye-black);
+  background: var(--dye-flavine);
+}
+
+.way-hear-keys button:disabled {
+  opacity: 0.5;
+}
+
+.way-hear-record {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.way-hear-parts {
+  margin: 0 calc(var(--way-side) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.way-hear-parts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 4);
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.2);
+  padding: calc(var(--spacing) * 2) var(--way-side);
+  font-size: var(--text-heading);
+  line-height: 1.25;
+  text-align: left;
+  border-top: var(--border-width-line) solid color-mix(in srgb, currentColor 45%, transparent);
 }
 
 /* ------------------------------------------------------------------------------------------ what comes, what is not there */
