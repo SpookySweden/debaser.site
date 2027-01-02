@@ -7,6 +7,7 @@
  *   5 a picture's step says its form back, and the whole self's step is the stamp every galaxy had before, cell for cell
  *   6 each spiral lies its own way, by its seed alone: the sines spread evenly from its least to open, none on its very edge; what the map, the way in and the meeting read is that one; off, they all lie as they did
  *   7 a young one's newborn suns stand on its gas, and its older ones all round; a grown one's stand where they always stood; none leaps on the way; and as its arms go their suns are spread round their circle
+ *   9 the dates of a galaxy's life (`galaxy-dates.ts`) are those the law has: each outburst begins and ends where its heart does, every meeting is told, the same at LOW and HIGH
  *   8 a spiral's heart is quiet at first, blazes once as its lumps sink, blows its middle clear and goes quiet while gas comes back; again at a meeting with gas left, not at one without; the same whichever way one came
  * Run: node Temp/check-omega-galaxies-live.cjs    node Temp/check-omega-galaxies-live.cjs --plants (each planted fault must be caught)
  */
@@ -31,6 +32,8 @@ const PLANTS = {
   always: [HEART, '4 * rag * (1 - rag)', '0.9', '8'],
   starved: [HEART, 'Math.min(1, 2.4 * Math.sqrt(gas))', '1', '8'],
   hollow: [HEART, '* Math.exp(-long / fills)', '* 1', '8'],
+  late: ['cyclical/galaxy-dates.ts', '[from, most, at] = [edge(f - STEP, f), 0, f]', '[from, most, at] = [f + 0.01, 0, f]', '9'],
+  alone: ['cyclical/galaxy-dates.ts', 'meetings: meetingsOfPatch(meetings, patch)', 'meetings: meetingsOfPatch(null, patch)', '9'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
 };
 if (argv.includes('--plants')) {
@@ -166,6 +169,28 @@ const test = {
     for (const kind of ['dwarf', 'giant']) assert.ok(run(life(kind)).every((h) => h.feeds + h.blaze + h.clear === 0), `a ${kind} lives by this too`);
     const again = A.heartAt(life('spiral'), 0.35); A.heartAt(life('spiral'), 0.6); assert.deepEqual(A.heartAt(life('spiral'), 0.35), again);
     return `it blazes ${((lit[lit.length - 1].f - lit[0].f) * 100).toFixed(1)} hundredths of a cycle, its middle at most ${(100 * peak.clear).toFixed(0)} in 100 clear`;
+  },
+  9() {
+    const D = L('cyclical/galaxy-dates.ts'), A = L(HEART), cycles = ['high', 'low'].map((detail) => R.makeCycle(0, 900, { detail })), all = cycles.map((c) => G.meetingsOf(c));
+    const told = cycles.map((c, k) => { const by = new Map(); for (let i = 0; i < c.matter.n; i += k === 0 ? 5 : 1) { const life = D.galaxyLife(c, i, all[k]); by.set(life.patch, { life, dates: D.galaxyDates(life) }); } return by; });
+    let same = 0, bursts = 0, spirals = 0, stirred = 0, long = 0;
+    for (const [patch, { life, dates }] of told[0]) {
+      const low = told[1].get(patch);
+      if (low) { same += 1; assert.deepEqual(low.dates, dates, `patch ${patch}: other dates at LOW`); }
+      assert.equal(dates.meets.length, all[0].filter((m) => m.i === patch || m.j === patch).length, `patch ${patch}: not all its meetings`);
+      if (life.kind !== 'spiral') { assert.equal(dates.outbursts.length, 0, 'only a spiral blazes by this law'); continue; }
+      spirals += 1;
+      let before = life.ignite - 1e-3;
+      for (const o of dates.outbursts) {
+        assert.ok(o.from > before && o.to > o.from && o.at >= o.from && o.at <= o.to && o.most > 0.5, `patch ${patch}: out of order ${JSON.stringify(o)}`);
+        assert.ok(A.heartAt(life, o.from + 1e-5).blaze > 0.5 && A.heartAt(life, o.from - 1e-5).blaze <= 0.5, `patch ${patch}: it does not begin at ${o.from}`);
+        if (o.to < 1) assert.ok(A.heartAt(life, o.to - 1e-5).blaze > 0.5 && A.heartAt(life, o.to + 1e-5).blaze <= 0.5, `patch ${patch}: it does not end at ${o.to}`);
+        if (o.by !== null) stirred += 1;
+        before = o.to; bursts += 1; long += o.to - o.from;
+      }
+    }
+    assert.ok(same > 300 && spirals > 500 && bursts > spirals * 0.5 && stirred > 0, `${same} compared, ${spirals} spirals, ${bursts} outbursts, ${stirred} by a meeting`);
+    return `${bursts} outbursts of ${spirals} spirals, ${stirred} of them by a meeting, ${((100 * long) / bursts).toFixed(1)} hundredths of a cycle each; ${same} galaxies the same at LOW and HIGH`;
   },
 };
 let red = 0;
