@@ -65,6 +65,7 @@ async function main() {
     if (want === null ? seen.line !== null || asked.length > 0 : !(seen.line ?? '').startsWith(want)) wrong.push(`${name}: the corner says ${seen.line}, asked ${asked}`);
     if (seen.drawn < 4) wrong.push(`${name}: the map is all but empty`);
     if (errors.length > 0) wrong.push(`${name}: the page threw ${errors.slice(0, 3).join(' | ')}`);
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
     await context.close();
   }
   await browser.close();
