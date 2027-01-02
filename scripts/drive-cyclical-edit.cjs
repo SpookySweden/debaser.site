@@ -305,6 +305,8 @@ async function main() {
       assert.match((await undo.getAttribute('data-explain-why')) ?? '', /SURFACE OF /, 'and says what it takes back');
       await undo.click();
       await until(like(heavy), `[ UNDO ]: SURFACE back, still heavier (${JSON.stringify(heavy)})`);
+      assert.match((await page.locator('[data-inspect-said]').innerText()).trim(), /^SURFACE OF .+ PUT BACK$/, 'and it says so');
+      await picture('b8-card-undone');
       await page.keyboard.press('Control+z');
       await until(like(made), `CTRL + Z: as made (${JSON.stringify(made)})`);
       await until(async () => undo.isDisabled(), 'nothing left to undo');

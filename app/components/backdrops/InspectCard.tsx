@@ -25,6 +25,8 @@ export type InspectCardProps = {
   onReset: () => void;
   /** BODY EDITOR B8. `undo`: what `[ UNDO ]` takes back (none: its key is off). `copied`: what was copied last; `onPaste` given: it can be put on this body. */
   undo?: string;
+  /** What the last of these keys did, in words (till the next change). */
+  said?: string;
   onUndo?: () => void;
   onCopy?: () => void;
   copied?: string;
@@ -157,7 +159,7 @@ function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: str
   );
 }
 
-export default function InspectCard({ card, onEdit, onReset, undo, onUndo, onCopy, copied, onPaste, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
+export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo, onCopy, copied, onPaste, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
   const [tab, setTab] = useState<Group>(initialTab ?? memory.tab);
   // Bumped by a unit picked (the picks themselves are the page's memory).
   const [, setPicks] = useState(0);
@@ -420,7 +422,7 @@ export default function InspectCard({ card, onEdit, onReset, undo, onUndo, onCop
       )}
       {card.gone !== true && (
         <div className="inspect-word" role="status" data-inspect-word="">
-          {word !== null && word.card === card.id && <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span>}
+          {word !== null && word.card === card.id ? <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span> : said !== undefined && <span className="w-fit bg-bubble-pale px-1 text-ink-bar" data-inspect-said="">{said}</span>}
         </div>
       )}
     </section>

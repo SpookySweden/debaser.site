@@ -31,8 +31,8 @@ import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
  */
 
 /** The card the page shows, with whether `[ FOLLOW ]` is offered (a body of a system, on its rails or off them). */
-/** BODY EDITOR B8: `undo`: what `[ UNDO ]` takes back next (none: nothing to); `copied`: what `[ PASTE ]` puts here, `fits`: whether it can. */
-export type EditCard = { card: Card; follow: boolean; undo?: string; copied?: string; fits?: boolean };
+/** BODY EDITOR B8: `undo`: what `[ UNDO ]` takes back next (none: nothing to); `copied`: what `[ PASTE ]` puts here, `fits`: whether it can; `said`: what the last of these keys did. */
+export type EditCard = { card: Card; follow: boolean; undo?: string; said?: string; copied?: string; fits?: boolean };
 
 export type EditLive = {
   /** The system (-1: a body POWERS added, on its own). */
@@ -43,6 +43,8 @@ export type EditLive = {
   taken: boolean;
   /** Each card body's free body, once taken. */
   bound: Map<string, Free>;
+  /** BODY EDITOR B8: what `[ UNDO ]`, `[ COPY ]` or `[ PASTE ]` just did, in words, till the next change. */
+  said?: string;
   /** A lone added body as it was when its card opened, for `[ RESET ]`. */
   was: { kind: number; m: number; r: number; heat: number; vx: number; vy: number; vz: number } | null;
   /** Bumped by every change; the page is sent the card when it differs from `sent`, and every `LIVE_EVERY` steps while taken. */
@@ -705,7 +707,7 @@ function fresh(live: EditLive, galaxy: StarState): void {
  * One step back. `loose`: it was done to a body off its rails. `there`: whether it can still be taken back (its body has not been swallowed); `back`: does it. `at`: when it was done last
  * (one drag of a slider, or one key pressed on and on, is one step). `done`: told once the edit is made.
  */
-type Step = { id: string; key: string; what: string; loose: boolean; at: number; done: (live: EditLive) => void; there: (live: EditLive) => boolean; back: (live: EditLive) => void };
+type Step = { id: string; key: string; /** `SPEED OF KORE III`. */ what: string; loose: boolean; at: number; done: (live: EditLive) => void; there: (live: EditLive) => boolean; back: (live: EditLive) => void };
 /** How many steps are kept, and how soon after the last the same row set again is the same step (ms). */
 export const UNDO = { steps: 20, same: 700, now: (): number => performance.now() };
 /** By galaxy, then by system: kept while the card is shut. A body on its own: by that body. */
@@ -729,6 +731,7 @@ function record(live: EditLive, galaxy: StarState, key: string, what: string, ru
   const same = last !== undefined && last.id === live.id && last.key === key && key !== 'moons' && now - last.at < UNDO.same;
   const step = same ? last : { id: live.id, key, what, at: now, ...(live.taken ? offRails(live, galaxy, MOVES.has(key.split(' ')[0] as RowKey)) : onRails(live, galaxy)) };
   if (!run()) return;
+  delete live.said;
   step.at = now;
   step.done(live);
   if (same) return;
@@ -828,6 +831,7 @@ export function undoLive(live: EditLive, galaxy: StarState): void {
   // (On that body first: where it is kept in view goes by whose card it is.)
   live.id = step.id;
   step.back(live);
+  live.said = `${step.what} PUT BACK`;
 }
 function lastStep(live: EditLive, galaxy: StarState): Step | undefined {
   const steps = stepsOf(live, galaxy);
@@ -840,13 +844,16 @@ let copied: Copied | null = null;
 export function copyLive(live: EditLive, galaxy: StarState): void {
   fresh(live, galaxy);
   copied = copyOf(live.es, live.id) ?? copied;
+  live.said = copied === null ? undefined : `${copied.name} COPIED`;
   live.version += 1;
 }
 /** `[ PASTE ]`: one step, as one edit. */
 export function pasteLive(live: EditLive, galaxy: StarState): void {
   const from = copied;
-  if (from === null) return;
-  record(live, galaxy, 'paste', `[ PASTE ] ON ${cardOf(live.es, live.id)?.name ?? ''}`, () => change(live, galaxy, 'type', (state) => pasteOn(state, live.id, from)));
+  if (from === null || !canPaste(live.es, live.id, from)) return;
+  const name = cardOf(live.es, live.id)?.name ?? '';
+  record(live, galaxy, 'paste', `ALL OF ${name}`, () => change(live, galaxy, 'type', (state) => pasteOn(state, live.id, from)));
+  live.said = `${name} MADE LIKE ${from.name}`;
 }
 
 /** An edit of the open body, `make`, done in the sky: whether it changed anything. `key`: the row it goes by. */
@@ -930,6 +937,7 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
 export function resetLive(live: EditLive, galaxy: StarState): void {
   const sb = galaxy.sb;
   live.version += 1;
+  live.said = live.k < 0 ? undefined : 'EVERYTHING PUT BACK';
   stepsOf(live, galaxy).length = 0;
   if (live.k < 0) {
     const f = live.bound.get(live.id);
@@ -995,7 +1003,7 @@ export function cardLive(live: EditLive, galaxy: StarState): EditCard | null | u
   // `[ FOLLOW ]` stays once the system is loose (BODY EDITOR F1): it moves the camera onto the card's body.
   if (card === null) return null;
   const undo = lastStep(live, galaxy)?.what;
-  return { card, follow: live.k >= 0, ...(undo === undefined ? {} : { undo }), ...(copied === null || card.gone === true ? {} : { copied: copied.name, fits: canPaste(live.es, live.id, copied) }) };
+  return { card, follow: live.k >= 0, ...(undo === undefined ? {} : { undo }), ...(live.said === undefined ? {} : { said: live.said }), ...(copied === null || card.gone === true ? {} : { copied: copied.name, fits: canPaste(live.es, live.id, copied) }) };
 }
 
 /** Whether anything on the card differs from its rails (for the check). */

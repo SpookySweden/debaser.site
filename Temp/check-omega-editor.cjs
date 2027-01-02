@@ -76,6 +76,7 @@ function run(plant) {
       const { undo } = sent(live);
       assert.ok(undo !== undefined && undo.includes(sent(live).card.name), `says what it takes back: ${undo}`);
       EL.undoLive(live, sky);
+      assert.equal(sent(live).said, `${undo} PUT BACK`, 'and says what it did');
       assert.equal(numbers(k), was, `${edits[edits.length - 1 - n][0]} taken back`);
       if (marked !== null) assert.equal(marks(live), marked, `${edits[edits.length - 1 - n][0]}: what the card marks`);
       step(1);

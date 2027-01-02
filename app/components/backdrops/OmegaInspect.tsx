@@ -8,7 +8,7 @@ import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import InspectCard from './InspectCard';
 
 /** What CYCLICAL OMEGA's `Engine.card` sends (`edit-live.ts`'s `EditCard`). */
-type Sent = { card: Card; follow: boolean; undo?: string; copied?: string; fits?: boolean };
+type Sent = { card: Card; follow: boolean; undo?: string; said?: string; copied?: string; fits?: boolean };
 
 const isSent = (value: unknown): value is Sent => typeof value === 'object' && value !== null && 'card' in value && 'follow' in value;
 
@@ -118,7 +118,7 @@ export default function OmegaInspect() {
   }, [shown]);
 
   if (!isSent(sent)) return null;
-  const { card, follow, undo, copied, fits } = sent;
+  const { card, follow, undo, said, copied, fits } = sent;
 
   const grab = (event: ReactPointerEvent<HTMLElement>) => {
     const box = holder.current;
@@ -159,6 +159,7 @@ export default function OmegaInspect() {
         onEdit={(key, value) => fireBackdropAction('cyclical', editAction(card.id, key, value))}
         onReset={() => fireBackdropAction('cyclical', EDIT_RESET)}
         undo={undo}
+        said={said}
         onUndo={() => fireBackdropAction('cyclical', EDIT_UNDO)}
         onCopy={() => fireBackdropAction('cyclical', EDIT_COPY)}
         copied={copied}
