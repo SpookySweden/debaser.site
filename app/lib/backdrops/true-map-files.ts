@@ -1,5 +1,6 @@
 import { blockAsked } from './cyclical/block-words';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, keepPin, PINNED, realNow, STILL_FROM, universeMs } from './cyclical/cycle';
+import { endingAsked, MASS } from './cyclical/ending-switch';
 import { readSandboxAction, SHARED, simNow, speedNow, type SimClock } from './cyclical/sandbox';
 import { SCENE_LOAD } from './cyclical/scene-words';
 import { giveTable, KEPT, type Made, madeLately, readTable, TABLE_VERSION, TABLED, TRUE_FOR_ALL, TRUE_MAP, trueMapAsked } from './cyclical/true-map';
@@ -68,10 +69,10 @@ const inReach = (n: number): boolean => {
   return hasOne(n) && off >= -REACH.back * 60 && off <= REACH.ahead * 60;
 };
 
-/** Whether this tab shows the true map; pins it the first time a kept universe is asked for. (Once asked for it stays, whatever a window does to the address. With THE BLOCK on too the map is a cut of the block, and has no table.) */
+/** Whether this tab shows the true map; pins it the first time a kept universe is asked for. (Once asked for it stays, whatever a window does to the address. With THE BLOCK on too the map is a cut of the block, and has no table. And a tab of THE ENDING's keeps the map it was chosen on, the older one, whatever else is asked: on gravity's own its web is loose dots. Till the new web carries it.) */
 export function trueMapHere(search: string): boolean {
   const asked = trueMapAsked(search, Date.now());
-  if (blockAsked(search) || asked === 'off') {
+  if (blockAsked(search) || asked === 'off' || endingAsked(search) || MASS.on) {
     TRUE_MAP.on = TRUE_MAP.here = byAddress = false;
     // (A moment THE ONE CENTRE or ANOTHER LINE pinned is not this map's to let go.)
     if (way !== null) PINNED.by = null;
