@@ -381,8 +381,9 @@ by the light that can't leave it: its energy is what its own sun has left to bur
 | `cyclical/device-store.ts` | the page's half, no React: the one that keeps and writes the record, follows SANDBOX's clock, tells the sky each second, does the keys, and runs the universe through its end with time for the black and the opening (`PARTS`) |
 | `app/components/backdrops/DeviceShelf.tsx` | the row: what it shows, the years large |
 
-`dive.ts` asks it in about a dozen places (`isWithin`, `isAlone`, `deviceStep`, `ownSun`, `clockHere`, `laidHere`, ...), each of which gives the old answer while there is no record. Its end is asked of `goneAt` (`way-out.ts`) and of
-nothing else, so a new law of the ending reaches it by itself. One flag in the sky itself, `StarState.alone` (`draw-behind.ts`): space is as black about its sun as about any, with no galaxy round it. Not built: several at once, others seeing it, its way back into the universe there is now. Its picture is a slot (`assets/sprites/omega-device.png`).
+`dive.ts` asks it in about a dozen places (`isWithin`, `isAlone`, `deviceStep`, `ownSun`, `clockHere`, `laidHere`, ...), each of which gives the old answer while there is no record. LET IN (`letInto`, `seated`): the shell opened at any moment of any universe; from then on it is a part of it, by that universe's own time, in its own place or as one more sun no dial hides (`seatsIn`): the earlier, the more
+of its sun has burnt by now. Its end is asked of `goneAt` (`way-out.ts`) and of
+nothing else, so a new law of the ending reaches it by itself. One flag in the sky itself, `StarState.alone` (`draw-behind.ts`): space is as black about its sun as about any, with no galaxy round it. Not built: several at once, others seeing it. Its picture is a slot (`assets/sprites/omega-device.png`).
 
 Proof: `Temp/check-omega-device.cjs` (`--plants`); the same pictures without it `Temp/THE-DEVICE/same.cjs`; stills `Temp/THE-DEVICE/bench.cjs`; in a browser `scripts/drive-omega-device-key.cjs`.
 

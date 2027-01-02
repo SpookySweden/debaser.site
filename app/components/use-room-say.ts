@@ -5,6 +5,7 @@ import { AUTO_FILED_BODY, autoThreadTitle } from '../lib/forum/anchors';
 import type { MediaItem } from '../lib/media/types';
 import { chatPicture } from '../lib/watch/chat-picture';
 import { keepGuestReturn } from '../lib/watch/guest-return';
+import { ownRoomWritten } from '../lib/watch/own-room-written';
 import { noteAddedHere } from '../lib/watch/outside-pictures';
 import type { Playable } from '../lib/watch/playable';
 import { remarkBody } from '../lib/watch/remarks';
@@ -57,8 +58,9 @@ export function useRoomSay({ read, item, videoRef }: { read: WatchRoomRead; item
     setBusy(true);
     setError(null);
     try {
+      const roomId = await ownRoomWritten(read.room.id);
       const message = await repository.sendMessage({
-        roomId: read.room.id,
+        roomId,
         queueEntryId: read.room.currentEntryId,
         mediaItemId: item?.id ?? null,
         author: { id: speaker.id, label: speaker.label },
@@ -68,7 +70,7 @@ export function useRoomSay({ read, item, videoRef }: { read: WatchRoomRead; item
       // An outside picture you sent shows for you at once, as one you pasted into a queue does (`outside-pictures.ts`).
       const picture = chatPicture(body, false);
       if (picture !== null && picture.outside) noteAddedHere(picture.url);
-      applyLocalChange(read.room.id, { kind: 'message', message });
+      applyLocalChange(roomId, { kind: 'message', message });
       fileDiscussThread(speaker.id);
       return true;
     } catch (failure) {

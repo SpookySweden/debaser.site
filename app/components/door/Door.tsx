@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SIDE_A, SIDE_B } from '../../lib/disc/places';
 import { Vinyl, type Ink } from '../../lib/disc/vinyl';
 import { hush, useHeard } from '../../lib/door/hear';
-import { NAME_MAX, PEOPLE } from '../../lib/door/try-people';
-import { comeIn, dyeFor, walk, type Step } from '../../lib/door/try-store';
+import { NAME_MAX, PEOPLE, personCalled } from '../../lib/door/try-people';
+import { comeIn, dyeFor, useSketch, walk, type Step } from '../../lib/door/try-store';
+import SongName from '../SongName';
 import Face, { dyeOf } from './Face';
 import BackSheet from './BackSheet';
 import { FaceLookUp, SongLookUp } from './LookUp';
@@ -129,6 +130,9 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
     if (!phone) field.current?.focus();
   }, [phone]);
 
+  // With accounts behind it the door goes when the key has worked and everything is kept.
+  const { which, arrived } = useSketch();
+
   const goIn = () => {
     hush();
     over();
@@ -136,10 +140,16 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
     gone.current = performance.now();
     // (Never at once: the walk's own step back has to be gone first.)
     window.setTimeout(() => {
-      comeIn();
+      if (which !== 'real') comeIn();
       onIn();
     }, stillAsked() ? 200 : IN_MS);
   };
+
+  useEffect(() => {
+    if (which !== 'real' || arrived !== true || gone.current !== null) return;
+    const timer = window.setTimeout(() => goIn(), 0);
+    return () => window.clearTimeout(timer);
+  });
 
   return (
     <div ref={box} className="door door-a" role="dialog" aria-modal="true" aria-label="Come in" style={{ ...dyeOf(dye), height: seen ?? undefined }} data-step={step} data-going={going || undefined} data-low={(seen !== null && seen < 560) || undefined}>
@@ -184,12 +194,12 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
       </div>
       <div ref={panel} className="door-panel">
         {step === 'name' ? null : <h2 className="door-asks">{ASKS[step].asks}</h2>}
-        {step === 'song' ? <p className="door-chosen">{draft.song === null ? 'Touch one and you hear it.' : draft.song.title}</p> : null}
+        {step === 'song' ? <p className="door-chosen">{draft.song === null ? 'Touch one and you hear it.' : <SongName title={draft.song.title} src={draft.song.hear} cut />}</p> : null}
         {step === 'face' ? <FaceLookUp taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
         {step === 'song' ? <SongLookUp taken={draft.song} onTake={(song) => walk({ song })} /> : null}
         <div className="door-foot">
           <Waits />
-          {step === 'name' && onAway === undefined ? (
+          {step === 'name' && onAway === undefined && lately !== null ? (
             <p className="door-lately" aria-live="off">
               <strong>{lately.who}</strong> {lately.words}
             </p>
@@ -210,7 +220,7 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
           ) : null}
         </div>
       </div>
-      {back ? <BackSheet who={taken ?? PEOPLE[0]} onClose={() => setBack(false)} /> : null}
+      {back ? <BackSheet who={which === 'real' ? null : (personCalled(name) ?? PEOPLE[0])} onClose={() => setBack(false)} /> : null}
     </div>
   );
 }

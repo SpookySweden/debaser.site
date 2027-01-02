@@ -1406,3 +1406,32 @@ fn the_maps_stand_as_they_were_built() {
         );
     }
 }
+
+/// What the page is told, in the order it happens; and that telling changes nothing.
+#[test]
+fn what_happens_is_noted() {
+    let mut world = duel();
+    let quiet = Input::default();
+    let mut all: std::vec::Vec<What> = vec![];
+    for frame in 0..SECOND {
+        let input = match frame {
+            0 => shooting(RIGHT),
+            40 => press(0.0, true),
+            _ => quiet,
+        };
+        both(&mut world, 1, input, quiet);
+        all.extend(world.marks().iter().map(|mark| mark.what));
+    }
+    for wanted in [What::Shot, What::Hit, What::Jump, What::Land] {
+        assert!(all.contains(&wanted), "{wanted:?} is not in {all:?}");
+    }
+    let mut one = about(1);
+    one.land.shot(1, math::v2(-6.0, 1.0), V2::UP, 55.0, 0.0);
+    assert_eq!(one.marks().last().unwrap().what, What::Breaks);
+    let (mut a, mut b) = (about(1), about(1));
+    a.land.marks.note(What::Cut, 0, V2::ZERO, 0.0, 0.0);
+    assert_eq!(a.checksum(), b.checksum());
+    run(&mut a, 9, quiet);
+    run(&mut b, 9, quiet);
+    assert_eq!(a.checksum(), b.checksum());
+}

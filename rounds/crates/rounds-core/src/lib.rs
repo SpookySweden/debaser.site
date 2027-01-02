@@ -17,6 +17,7 @@ mod checksum;
 mod gun;
 mod land;
 mod legs;
+mod marks;
 mod math;
 mod pick;
 mod player;
@@ -31,6 +32,7 @@ use checksum::Checksum;
 use gun::Bullet;
 pub use land::SeenThing;
 use land::{Land, Mask, Thing};
+pub use marks::{Mark, What};
 use math::V2;
 use pick::Pick;
 use player::{Around, Player};
@@ -182,13 +184,22 @@ impl World {
             _ => SPEED,
         };
         let time = FRAME * speed;
+        self.land.marks.0.clear();
         self.owed += FRAME_TICKS;
         while self.owed >= BODY_TICKS {
             self.owed -= BODY_TICKS;
-            let mut against = Vec::new();
+            let (mut against, mut landed) = (Vec::new(), Vec::new());
             self.each_player(speed, |i, player, around| {
+                let (stood, air) = (player.grounded, player.since_ground);
                 player.body_step(around, |thing| against.push((i, thing)));
+                if !stood && player.grounded && air > LANDS_AFTER {
+                    landed.push((i, player.pos, air));
+                }
             });
+            for (i, at, air) in landed {
+                let marks = &mut self.land.marks;
+                marks.note(What::Land, i as i32, at, air, 0.0);
+            }
             for (i, thing) in against {
                 self.land
                     .walked_into(thing as usize, &mut self.players[i], speed);
@@ -241,6 +252,15 @@ impl World {
         self.players[i].chasing = self.chases(i);
         let player = &mut self.players[i];
         let (fires, blocks) = player.frame_step(time);
+        let marks = &mut self.land.marks;
+        if player.since_jump == 0.0 {
+            marks.note(What::Jump, i as i32, player.pos, 0.0, 0.0);
+        }
+        if fires {
+            let damage = BULLET_DAMAGE * player.stats.damage;
+            let way = marks::angle(player.gun.way);
+            marks.note(What::Shot, i as i32, player.gun.pos, way, damage);
+        }
         let waited = player.block.held_up.map(|wait| wait - FRAME);
         player.block.held_up = waited.filter(|wait| *wait > 0.0);
         if fires {
@@ -463,6 +483,9 @@ impl World {
 
     /// BlockTrigger, the first part: what comes before everything else.
     fn block_begins(&mut self, i: usize) {
+        let at = self.players[i].pos;
+        let marks = &mut self.land.marks;
+        marks.note(What::Block, i as i32, at, 0.0, 0.0);
         self.teleport(i);
         let player = &mut self.players[i];
         if player.stats.has(Does::ShieldCharge) {
@@ -552,6 +575,8 @@ impl World {
             .into_iter()
             .find(|place| free(*place))
             .unwrap_or(from);
+        let marks = &mut self.land.marks;
+        marks.note(What::Teleport, i as i32, from, to.x, to.y);
         let player = &mut self.players[i];
         player.pos = to;
         player.was = to;
@@ -582,8 +607,10 @@ impl World {
         match self.stage {
             Stage::Picking => self.choose(),
             Stage::Playing => {
-                for player in &mut self.players {
+                for (i, player) in self.players.iter_mut().enumerate() {
                     if player.up() && player.health < 0.0 {
+                        let marks = &mut self.land.marks;
+                        marks.note(What::Dies, i as i32, player.pos, 0.0, 0.0);
                         // HealthHandler.RPCA_Die_Phoenix, or the end.
                         if player.lives_left > 0 {
                             player.lives_left -= 1;
@@ -743,13 +770,18 @@ impl World {
         })
     }
 
+    /// What has happened in the last frame.
+    pub fn marks(&self) -> &[Mark] {
+        &self.land.marks.0
+    }
+
     /// The boxes, balls, saws, platforms and smashers of the map, as they are now.
     pub fn seen_things(&self) -> impl Iterator<Item = SeenThing> + '_ {
         self.land.seen(self.owed as f32 / BODY_TICKS as f32)
     }
 
     /// The two ends of each rope.
-    pub fn seen_ropes(&self) -> impl Iterator<Item = [f32; 4]> + '_ {
+    pub fn seen_ropes(&self) -> impl Iterator<Item = [f32; 5]> + '_ {
         self.land.seen_ropes(self.owed as f32 / BODY_TICKS as f32)
     }
 

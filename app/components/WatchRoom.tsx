@@ -81,7 +81,7 @@ import { StageBackdrop } from './backdrops/LazyBackdrops';
 import StageKey from './StageKey';
 import { noteRoomStart, roomStartFor } from '../lib/watch/room-start';
 import { streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';
-import { expandWatch, subscribeToWatchWindow, watchWindowState } from '../lib/watch/watch-window';
+import { expandWatch, openWatch, subscribeToWatchWindow, watchWindowState } from '../lib/watch/watch-window';
 import {
   MESSAGE_MAX_LENGTH,
   TAKE_OVER_RETRY_MS,
@@ -114,6 +114,7 @@ import {
   queueRights,
 } from '../lib/watch/rules';
 import { NOTHING_QUEUED, nextUpTitle } from '../lib/watch/queue-says';
+import { ownRoomWritten } from '../lib/watch/own-room-written';
 import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
@@ -309,6 +310,19 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const accountHosts = me !== null && room.hostId === me.id;
   /** Somebody's music room (SPEC-music-queues.md): its owner always hosts, it is switched off rather than ended, and it is not on the board. */
   const music = room.origin === 'music';
+  // Your own room is written as soon as it is open in front of you: what is said in it, its settings and its board go to it by its id, and
+  // until then there is no such room (own-room-written.ts). Another of your devices may have made it meanwhile: the window goes there.
+  const openOwn = music && accountHosts && !visitorRoom;
+  useEffect(() => {
+    if (!openOwn) return;
+    void ownRoomWritten(roomId)
+      .then((held) => {
+        const shown = watchWindowState();
+        if (held !== roomId && shown.open && shown.focus?.kind === 'room' && shown.focus.roomId === roomId) openWatch({ kind: 'room', roomId: held });
+      })
+      // Out of reach: each thing written asks again, and says so.
+      .catch(() => undefined);
+  }, [openOwn, roomId]);
   /**
    * Announced (SPEC-rooms-perpetual.md): a stream room, or a main room after GO LIVE. Only then does the host keep the
    * 3-second beat (a private main room writes on play, pause and seek only), can the room be taken over, and does it
@@ -1041,18 +1055,19 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const playHere = useEffectEvent((source: MainRoomSource, startAt: number | null) => {
     if (me === null || !takeLead()) return;
     const queue = read.queue;
-    const added = source.link !== undefined
-      ? repository.addToQueue({ roomId, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, link: source.link })
-      : repository.addToQueue({ roomId, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, mediaItemId: source.mediaItemId });
-    void added
+    const added = (to: string) =>
+      source.link !== undefined
+        ? repository.addToQueue({ roomId: to, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, link: source.link })
+        : repository.addToQueue({ roomId: to, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, mediaItemId: source.mediaItemId });
+    void ownRoomWritten(roomId)
+      .then(added)
       .then((entry) => {
         // From where the viewer had got to, when the caller knew (`[ WATCH IN ROOM ]`).
         noteRoomStart(entry.id, startAt);
         hostEntry.current = entry.id;
         goingBlack.current = false;
-        return repository.startEntry(roomId, entry.id, nextPlayIndex(queue));
+        return repository.startEntry(entry.roomId, entry.id, nextPlayIndex(queue)).then(() => applyLocalChange(entry.roomId, { kind: 'refresh' }));
       })
-      .then(() => applyLocalChange(roomId, { kind: 'refresh' }))
       .catch((failure: unknown) => {
         hostEntry.current = null;
         setFault(failure instanceof Error ? failure.message : 'THAT COULD NOT BE PUT ON.');
@@ -1446,31 +1461,34 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (heldBackByDevices() || !takeLead()) return;
     const queue = read.queue;
     const crowned = hasCrown(read.crowns, me.id);
-    void repository
-      .playNow({ roomId, by: me.id, link: songLink(first), position: nextQueuePosition(queue), playIndex: nextPlayIndex(queue) })
+    void ownRoomWritten(roomId)
+      .then((to) => repository.playNow({ roomId: to, by: me.id, link: songLink(first), position: nextQueuePosition(queue), playIndex: nextPlayIndex(queue) }))
       .then(async (entry) => {
+        const to = entry.roomId;
         fromTop.current = entry.id;
         hostEntry.current = entry.id;
-        applyLocalChange(roomId, { kind: 'entry', entry });
-        applyLocalChange(roomId, { kind: 'refresh' });
-        if (rest.length === 1) await repository.addToQueue({ roomId, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, link: songLink(rest[0]) });
-        else if (rest.length > 1) await repository.addSeriesToQueue({ roomId, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, seriesTitle: first.credit || first.title, links: rest.map(songLink) });
-        if (rest.length > 0) applyLocalChange(roomId, { kind: 'refresh' });
+        applyLocalChange(to, { kind: 'entry', entry });
+        applyLocalChange(to, { kind: 'refresh' });
+        if (rest.length === 1) await repository.addToQueue({ roomId: to, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, link: songLink(rest[0]) });
+        else if (rest.length > 1) await repository.addSeriesToQueue({ roomId: to, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, seriesTitle: first.credit || first.title, links: rest.map(songLink) });
+        if (rest.length > 0) applyLocalChange(to, { kind: 'refresh' });
       })
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'IT COULD NOT BE PLAYED IN THE ROOM.'));
   });
   // The host's ADD TO QUEUE / PLAY NEXT write into the room, by the crown rule: crowned, straight in; else their list.
   const enqueueFromOutside = useEffectEvent((track: AudioTrack, where: 'end' | 'next') => {
     if (me === null) return;
-    void repository
-      .addToQueue({
-        roomId,
-        addedBy: me.id,
-        position: where === 'next' ? frontPosition(read.queue) : nextQueuePosition(read.queue),
-        inQueue: hasCrown(read.crowns, me.id),
-        link: songLink(track),
-      })
-      .then((entry) => applyLocalChange(roomId, { kind: 'entry', entry }))
+    void ownRoomWritten(roomId)
+      .then((to) =>
+        repository.addToQueue({
+          roomId: to,
+          addedBy: me.id,
+          position: where === 'next' ? frontPosition(read.queue) : nextQueuePosition(read.queue),
+          inQueue: hasCrown(read.crowns, me.id),
+          link: songLink(track),
+        }),
+      )
+      .then((entry) => applyLocalChange(entry.roomId, { kind: 'entry', entry }))
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'IT COULD NOT BE ADDED.'));
   });
   // The room's songs still to play are the host's up-next while they host (what PLAY FOR YOU counts and tops up).
@@ -1767,9 +1785,14 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     setFallingBack(true);
     void pressCard(next).catch(() => setFallingBack(false));
   };
+  /** That something was passed over is said for a few seconds: it takes its lines from the talk, and what is on now is another thing. */
+  const sayForAMoment = (note: string) => {
+    setNotice(note);
+    window.setTimeout(() => setNotice((now) => (now === note ? null : now)), FALLBACK_NOTE_MS);
+  };
   const moveToFallBack = useEffectEvent(() => {
     setFallingBack(false);
-    setNotice(`SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
+    sayForAMoment(`SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
     moveOn(true);
   });
   const waitingNow = upcoming(read.queue).length;
@@ -1781,7 +1804,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const skipDead = useEffectEvent(() => {
     if (upcoming(read.queue).length === 0) return;
     if (seriesStopped()) return;
-    setNotice(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
+    sayForAMoment(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
     moveOn(true);
   });
   useEffect(() => {

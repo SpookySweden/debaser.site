@@ -32,6 +32,47 @@
   transition: height 160ms steps(6, end);
 }
 
+/* What did not come along, said at the door, and on one's own page afterwards. */
+.door-stuck {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 5);
+  padding: calc(var(--spacing) * 6);
+  overflow: auto;
+  font-size: var(--text-display);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-stuck > * {
+  flex: none;
+  max-width: 28rem;
+}
+
+.door-stuck h2 {
+  font-family: var(--font-strong);
+  font-size: var(--text-5xl);
+  line-height: 1;
+}
+
+.door-waits {
+  padding: calc(var(--spacing) * 4);
+  font-size: var(--text-heading);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-waits p {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
 /* Words to press. */
 .door-root button,
 .door-person button,
@@ -331,6 +372,12 @@
   display: none;
 }
 
+/* (The way to a song from Apple is there wherever it is heard.) */
+.door[data-low] .door-chosen:has(.apple-box) {
+  display: block;
+  position: static;
+}
+
 .door[data-low] .door-look-kinds {
   position: static;
 }
@@ -432,6 +479,12 @@
   min-height: 1.35em;
   padding: 0 calc(var(--spacing) * 4);
   font-size: var(--text-title);
+}
+
+/* The song chosen in a sheet, when it is from Apple: its name, and the way to it. */
+.door-sheet-song {
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
 }
 
 .door-things {
@@ -608,6 +661,17 @@
 
 :root[data-scheme='light'] .door .door-title {
   color: var(--dye-black);
+}
+
+/* Beside everybody made up. */
+.door-example {
+  justify-self: start;
+  width: fit-content;
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2);
+  font-style: normal;
+  font-weight: bold;
+  color: var(--dye-black);
+  background: var(--dye-daffodil);
 }
 
 .door-lately {
@@ -1210,6 +1274,11 @@ button.door-person-face {
 
 .door-desk {
   background: none;
+}
+
+/* The site's own question to somebody new is answered over the page, not behind it. */
+:root:has(.door-desk) [data-dock-window='privacy-first-look'] {
+  z-index: calc(var(--z-index-overlay) + 1) !important;
 }
 
 /* On the light theme the record lies on one's own colour: what is chosen there is white on black. */

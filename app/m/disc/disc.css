@@ -339,6 +339,20 @@
   right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
 }
 
+/* Over PLAY and PAUSE, while half a minute from Apple is on: its name, and the way to it. */
+.disc-apple {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 4 + var(--spacing-tap) * 1.1);
+  z-index: var(--z-index-dock);
+  max-width: 48vw;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
 /* The keyboard is up: the page has the whole of what is left. */
 .disc-root[data-keyboard] :is(.disc-dome, .disc-key, .disc-video) {
   display: none;
@@ -361,15 +375,25 @@
   content-visibility: hidden;
 }
 
-/* How high the row of parts is; a place of one part has none. */
+/* How high what stands under the head's first line is: the row of parts (a place of one part has none), and the name of a song from
+   Apple while it is on. */
 .disc-root {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
+  --disc-row: var(--disc-tabs);
   /* How high the line at a place's foot is, the phone's own bar with it: for whoever ends something there. */
   --disc-foot: calc(var(--spacing-tap) * 1.1 + var(--spacing) * 3 + var(--border-width-thick) + env(safe-area-inset-bottom));
 }
 
 .disc-root[data-row]:not([data-keyboard]) {
-  --disc-row: calc(var(--spacing-tap) + var(--spacing) * 2);
+  --disc-tabs: calc(var(--spacing-tap) + var(--spacing) * 2);
+}
+
+.disc-root[data-apple]:not([data-keyboard]) {
+  --disc-row: calc(var(--disc-tabs) + var(--spacing-tap));
+}
+
+.disc-root[data-keyboard] .disc-head-song {
+  display: none;
 }
 
 /* The place's head: the record's rim seen from inside, black as vinyl, the name flown onto it. It moves with the record. */
@@ -442,6 +466,19 @@
   color: var(--disc-dye);
 }
 
+/* The song's name, where half a minute of it from Apple is on. */
+.disc-head-song {
+  position: relative;
+  height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 3.5);
+  line-height: var(--spacing-tap);
+  text-align: right;
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  --apple-down: 1rem;
+}
+
 /* The way home stands apart from the other words: a key, as the keys on the whole record are. */
 .disc-word-home {
   margin-left: calc(var(--spacing) * 1);
@@ -457,7 +494,7 @@
 .disc-parts {
   position: relative;
   display: flex;
-  height: var(--disc-row);
+  height: var(--disc-tabs);
   padding: 0 calc(var(--spacing) * 1.5);
   overflow-x: auto;
   overflow-y: hidden;
