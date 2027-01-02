@@ -4,7 +4,7 @@
  * from the helper thread (a second worker beside the sky's), sharpens, and changes while the page is left alone. Pictures kept; no page errors;
  * how long till the first cloud is there, and the longest the sky went without a picture meanwhile (no verdict on speed: a machine with no graphics card).
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70] [--cycle 425: the same moment of the same cycle again] [--find 2: how many great clouds to look at]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70] [--cycle 425: the same moment of the same cycle again] [--find 2: how many great clouds to look at] [--in: and right into one]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -124,6 +124,27 @@ function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(),
     console.log(`       star ${k + 1}: ${JSON.stringify(v)}`);
     await shot(`2-cloud-${found}`, true);
     best = Math.max(best, v?.cells ?? 0);
+  }
+  // (`--in`: and right into one: on from star to star till one stands deep in a cloud; then left alone till the sky round it is there, and, where that is switched on (`nebula/live.ts` MET), open.)
+  if (process.argv.includes('--in')) {
+    let deep = null;
+    for (let k = 0; k < 40 && deep === null; k += 1) {
+      await press('next');
+      await sleep(4500);
+      await page.mouse.move(WIDE / 2, TALL / 2);
+      for (let n = 0; n < 5; n += 1) { await page.mouse.wheel(0, -100); await sleep(150); }
+      await sleep(1500);
+      v = await seen();
+      if (v?.within > 0 && v.most?.off < 0.7) deep = v;
+    }
+    const t1 = Date.now();
+    for (let k = 0; k < 90 && deep !== null && !(v?.open === true); k += 1) { await sleep(500); v = await seen(); }
+    say(deep !== null, `right in a cloud: ${v?.most?.off?.toFixed(2)} of its size from its middle, the sky round you ${v?.sky ? 'up' : 'not up'}, ${v?.open ? `open ${((Date.now() - t1) / 1000).toFixed(0)} s after, with ${v.grains} grains and wisps` : 'kept whole'}`);
+    await sleep(8000);
+    await shot('4-within', true);
+    await page.mouse.move(WIDE / 2, TALL * 0.45); await page.mouse.down(); await page.mouse.move(WIDE / 2 - 260, TALL * 0.45, { steps: 12 }); await page.mouse.up();
+    await sleep(3000);
+    await shot('5-within-turned', true);
   }
   say(best > 2000, `a great cloud in view: ${best} cells looked up`);
   const age = v?.most?.age, looks = v?.looks;

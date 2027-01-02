@@ -41,7 +41,7 @@ function loader(root, swaps = []) {
     new Function('module', 'exports', 'require', 'performance', 'Date', `${js}\n//# sourceURL=${file.replace(/\\/g, '/')}`)(mod, mod.exports, req, performance, FakeDate);
     return mod.exports;
   };
-  return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: clock.tick };
+  return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: clock.tick, now: clock.now, aside: clock.aside };
 }
 
 const N = 'starfieldplus/nebulae.ts';
