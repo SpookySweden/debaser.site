@@ -61,7 +61,27 @@ async function main() {
       if (process.argv.includes('--card') && (await who()) !== 'card') wrong.push(`the card does not draw: ${await page.evaluate(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? `${a.info?.vendor} ${a.info?.architecture}` : 'no WebGPU here'; })}`);
       await page.mouse.move(SIZE[0] * 0.44, SIZE[1] * 0.42);
       let inside = false;
+      // (In the map of a place the wheel goes into the galaxy it is on, as on the map: so the hand seeks the brightest spot near the window's middle.)
+      const galaxy = async () => {
+        const { data, info } = await require('sharp')(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true });
+        let best = [0, SIZE[0] / 2, SIZE[1] / 2];
+        for (let y = Math.round(SIZE[1] * 0.12); y < SIZE[1] * 0.78; y += 8) for (let x = Math.round(SIZE[0] * 0.1); x < SIZE[0] * 0.9; x += 8) {
+          let sum = 0;
+          for (let j = -16; j < 16; j += 4) for (let i = -16; i < 16; i += 4) sum += data[((y + j) * info.width + x + i) * info.channels];
+          const score = sum * (1 - 0.6 * Math.hypot(x / SIZE[0] - 0.5, y / SIZE[1] - 0.45));
+          if (score > best[0]) best = [score, x, y];
+        }
+        return best.slice(1);
+      };
+      let clicked = false;
       for (let n = 1; n <= 22; n += 1) {
+        if ((await who()) === 'the web') {
+          const [x, y] = await galaxy();
+          await page.mouse.move(x, y);
+          say('   on a galaxy at', x, y);
+          // (Clicked once one flies to it, and again one goes in.)
+          if (n > 10 || clicked) { await page.mouse.click(x, y); clicked = true; await page.waitForTimeout(2500); }
+        }
         await roll(-1, 3);
         await page.waitForTimeout(2600);
         await look(`in-${String(n).padStart(2, '0')}`);

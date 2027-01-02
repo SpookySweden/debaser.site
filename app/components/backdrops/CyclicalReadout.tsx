@@ -236,7 +236,7 @@ export default function CyclicalReadout() {
         <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {across !== undefined ? (
-          <div className="font-strong" data-cyclical-whole={meters.some((meter) => meter.id === WHOLE_CARD && meter.value === 1) ? 'card' : 'hand'}>{wholeLine(across.value / 1000, meters.some((meter) => meter.id === WHOLE_OUT && meter.value === 1), waits)}</div>
+          <div className="font-strong" data-cyclical-whole={meters.some((meter) => meter.id === WHOLE_CARD && meter.value === 1) ? 'card' : 'hand'}>{wholeLine(across.value / 1000, meters.some((meter) => meter.id === WHOLE_OUT && meter.value === 1), waits, f)}</div>
         ) : survey ? (
           <div className="font-strong" data-cyclical-survey="">{wayOn ? ON_LINE : 'THE WHOLE UNIVERSE. W TAKES YOU BACK'}</div>
         ) : null}
