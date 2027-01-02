@@ -11,7 +11,7 @@ const { story } = require('./THE-DEVICE/bench.cjs');
 const [LAW, SKY, GROUND] = ['life/worlds.ts', 'cyclical/life-live.ts', 'terrain/alive.ts'];
 const PLANTS = {
   'life without air': [1, LAW, "  if (!facts.thick) return none('air');\n", ''],
-  'life on fire': [1, LAW, "  if (habitability(facts, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');\n", ''],
+  'life on fire': [1, LAW, "  if (habitability({ ...facts, outAt: null }, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');\n", ''],
   'green at once': [2, LAW, 'return t * t * (3 - 2 * t); };', 'return u > 0 ? 1 : 0; };'],
   'never over': [2, LAW, "  if (w.endsAt !== null && years >= w.endsAt) return 'OVER';\n", ''],
   'on for everybody': [3, 'cyclical/life-switch.ts', 'LIFE = { on: false }', 'LIFE = { on: true }'],
@@ -95,7 +95,8 @@ if (asked(5)) {
   ok(wrong === 0 && /^X.* · \d GREEN/.test(LL.withLifeWords(galaxy, [sun, -1], 'X')), `every world's hover says what it is at this moment (${years / 1e9 | 0} billion years): ${LL.withLifeWords(galaxy, [sun, known.worlds.find((one) => one.system === sun).planet], 'IT')}`);
 }
 if (asked(6)) {
-  const state = at(), count = 40;
+  const state = at();
+  s.draw(state);
   const plain = new Uint32Array(w * h), marked = new Uint32Array(w * h), few = new Uint32Array(w * h);
   say(state, SW.LIFE_SAYS.plain); s.step(state, 2);
   LL.drawLife(state.galaxy, false, 9999, () => null, plain, s.palette, w, h, 0);
@@ -104,7 +105,7 @@ if (asked(6)) {
   LL.drawLife(state.galaxy, false, 9999, () => null, marked, s.palette, w, h, 0);
   LL.drawLife(state.galaxy, false, 0, () => null, few, s.palette, w, h, 0);
   const lit = (px) => px.reduce((n, c) => n + (c !== 0 ? 1 : 0), 0);
-  ok(lit(plain) === 0 && lit(marked) > 100 && lit(few) === 0, `the key's marks: ${lit(marked)} cells up, ${lit(plain)} put away, ${lit(few)} where no sun is on show (${count})`);
+  ok(lit(plain) === 0 && lit(marked) > 100 && lit(few) === 0, `the key's marks: ${lit(marked)} cells up, ${lit(plain)} put away, ${lit(few)} where no sun is on show`);
 }
 console.log(`LIFE: ${claims - bad} of ${claims} claims hold`);
 process.exit(bad === 0 ? 0 : 1);

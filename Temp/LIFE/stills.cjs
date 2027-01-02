@@ -10,39 +10,52 @@ const s = story({ w, h, N });
 const [W, LL, SW, C, ST, O] = ['../life/worlds', 'cyclical/life-live', 'cyclical/life-switch', 'cyclical/cosmology', 'starfieldplus/sim', 'cyclical/dive'].map((name) => s.lib(`${name}.ts`));
 const say = (state, word) => s.E.action(state, word, s.values, s.env);
 const minute = () => (((s.clock.now - s.moment(N, 0)) / 600_000) * 10).toFixed(2);
-const save = (name, state, what) => { let px = null; for (let k = 0; k < 50; k += 1) { s.step(state, 1, 1000 / 60); px = s.draw(state); } png(path.join(out, `${name}.png`), px, w, h, 2, s.ground); console.log(`PICTURE ${name}: universe ${N}, minute ${minute()} of 10, ${what}`); return px; };
+// (A flight takes time, and at this pace seconds are a billion years: the moment is set again before each picture, and hardly goes on while it is drawn.)
+const save = (name, state, what, f = null) => { let px = null; if (f !== null) s.clock.now = s.moment(N, f); for (let k = 0; k < 50; k += 1) { s.step(state, 1, 0.001); px = s.draw(state); } if (typeof what === 'function') what = what(); png(path.join(out, `${name}.png`), px, w, h, 2, s.ground); console.log(`PICTURE ${name}: universe ${N}, minute ${minute()} of 10, ${what}`); return px; };
 const at = (f = 0.4) => { const state = s.begin(f); s.ask(state, s.X.DEVICE_SAYS.find); s.step(state, 40); say(state, SW.LIFE_SAYS.marked); s.step(state, 2); return state; };
 const laid = (state) => O.galaxyValues(state, s.values);
 
 if (part === 'all' || part === 'galaxy') {
-  for (const f of [0.34, 0.36, 0.4, 0.5, 0.6]) {
-    const state = at();
+  for (const f of [0.34, 0.4, 0.6]) {
+    const state = at(f);
     s.go(state, N, f, 300);
     if (state.galaxy === null) { console.log('gone at', f); continue; }
     const { visit } = state.galaxy;
-    if (visit !== null) visit.zoom = visit.shown = ST.zoomMost(state.galaxy, visit, laid(state)) * 0.98;
-    s.step(state, 60);
-    const counts = LL.lifeReadings(state.galaxy, laid(state).systems);
-    save(`galaxy-${f}`, state, `the whole galaxy, marks up. ${SW.lifeWords(counts)}`);
-    if (f === 0.4) { say(state, SW.LIFE_SAYS.plain); save(`galaxy-${f}-plain`, state, 'the same, marks away'); }
+    const counts = () => SW.lifeWords(LL.lifeReadings(state.galaxy, laid(state).systems));
+    for (const [far, share] of f === 0.4 ? [['whole', 0.25], ['part', 0.06]] : [['whole', 0.25]]) {
+      if (visit !== null) Object.assign(visit, { pitch: 1.0, zoom: ST.zoomMost(state.galaxy, visit, laid(state)) * share, shown: ST.zoomMost(state.galaxy, visit, laid(state)) * share });
+      s.step(state, 60, 0.001);
+      save(`galaxy-${f}-${far}`, state, () => `over the ${far} galaxy, marks up. ${counts()}`, f);
+      if (f === 0.4) { say(state, SW.LIFE_SAYS.plain); save(`galaxy-${f}-${far}-plain`, state, 'the same, marks away', f); say(state, SW.LIFE_SAYS.marked); }
+    }
   }
 }
 // The sun with the most living worlds, and one of its worlds that turns green.
-const pick = () => { const state = at(); const { worlds } = LL.livingWorlds(state.galaxy), count = new Map(); for (const one of worlds) if (one.greenAt !== null) count.set(one.system, (count.get(one.system) ?? 0) + 1); const [k] = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]; return { state, k, world: worlds.filter((one) => one.system === k && one.greenAt !== null).sort((a, b) => b.facts.living - a.facts.living || a.planet - b.planet)[0] }; };
+const pick = () => { const state = at(); const { worlds } = LL.livingWorlds(state.galaxy), count = new Map(); for (const one of worlds) if (one.greenAt !== null) count.set(one.system, (count.get(one.system) ?? 0) + 1); const [k] = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]; return { state, k, world: worlds.filter((one) => one.system === k && one.greenAt !== null)[0] }; };
+/** A world by name of its kind and look: a temperate one whose land is in natural inks, or in its own. */
+const worldOf = (state, look) => { const TC = s.lib('starfieldplus/true-colour.ts'), HU = s.lib('starfieldplus/terrain/hue.ts'); return LL.livingWorlds(state.galaxy).worlds.find((one) => one.kind === 'temperate' && one.greenAt !== null && one.greenAt < 30e9 && one.facts.water < 0.62 && HU.hueOf(TC.hueWorldAt(state.galaxy.terrain, state.galaxy.systems, one.system, one.planet)).look === look); };
+const bright = (px) => { let sum = 0; for (let y = (h * 0.3) | 0; y < h * 0.7; y += 2) for (let x = (w * 0.4) | 0; x < w * 0.6; x += 2) { const c = px[y * w + x]; sum += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); } return sum; };
+/** Turned to its day side, by looking. */
+const toDay = (state) => { const { visit } = state.galaxy; let [best, most] = [visit.yaw, -1]; for (let n = 0; n < 12; n += 1) { visit.yaw = (n * Math.PI) / 6; s.step(state, 3, 0.001); const much = bright(s.draw(state)); if (much > most) [best, most] = [visit.yaw, much]; } visit.yaw = best; s.step(state, 3, 0.001); };
 if (part === 'all' || part === 'system') {
   const { state, k, world } = pick();
   for (const [name, years] of [['stirs', world.stirsAt + 60e6], ['green', world.greenAt + 3e9]]) {
     s.go(state, N, C.fOfYears(years), 300);
-    ST.goTo(state.galaxy, k, laid(state), -1); s.step(state, 400);
-    save(`system-${name}`, state, `at ${state.galaxy.systems[k].name}: ${LL.livingWorlds(state.galaxy).worlds.filter((one) => one.system === k).map((one) => W.whyOf(one, years)).join(' | ')}`);
+    ST.goTo(state.galaxy, k, laid(state), -1); s.step(state, 400, 0.001);
+    Object.assign(state.galaxy.visit, { pitch: 0.6 });
+    save(`system-${name}`, state, () => `at ${state.galaxy.systems[k].name}: ${LL.livingWorlds(state.galaxy).worlds.filter((one) => one.system === k).map((one) => W.whyOf(one, years)).join(' | ')}`, C.fOfYears(years));
   }
 }
-if (part === 'all' || part === 'orbit') {
-  const { state, k, world } = pick();
-  for (const [name, years] of [['0-before', world.greenAt - 20e6], ['1-a-third', world.greenAt + 55e6], ['2-two-thirds', world.greenAt + 95e6], ['3-green', world.greenAt + 400e6]]) {
-    s.go(state, N, C.fOfYears(years), 200);
+if (part === 'all' || part.startsWith('orbit')) for (const look of part === 'all' ? ['not', 'fully'] : [part.slice(6)]) {
+  const state = at(), world = worldOf(state, look);
+  if (world === undefined) { console.log('no such world', look); continue; }
+  for (const [name, years] of [['0-before', world.greenAt - 5e6], ['1-a-third', world.greenAt + 58e6], ['2-two-thirds', world.greenAt + 92e6], ['3-green', world.greenAt + 400e6]]) {
+    const f = C.fOfYears(years);
+    s.go(state, N, f, 200);
     say(state, SW.LIFE_SAYS.plain);
-    ST.goTo(state.galaxy, k, laid(state), world.planet); s.step(state, 500);
-    save(`orbit-${name}`, state, `${state.galaxy.systems[k].name} ${world.id} (${world.kind}) filling the window, its ground ${(W.greenOf(world, years) * 100).toFixed(0)} in 100 grown: ${W.whyOf(world, years)}`);
+    ST.goTo(state.galaxy, world.system, laid(state), world.planet); s.step(state, 500, 0.001);
+    s.clock.now = s.moment(N, f);
+    toDay(state);
+    save(`orbit-${look}-${name}`, state, () => `${state.galaxy.systems[world.system].name} ${world.id} (${world.kind}, land ${look === 'not' ? 'in natural inks' : 'in its own colour'}), its ground ${(state.galaxy.terrain.alive(world.system, world.planet) * 100).toFixed(0)} in 100 grown: ${W.whyOf(world, years)}`, f);
   }
 }

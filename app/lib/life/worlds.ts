@@ -41,7 +41,8 @@ export function livingWorld(ask: WorldAsk): LivingWorld {
   if (!facts.thick) return none('air');
   if (litAt === null) return none('sun');
   if (facts.water <= 0) return none('water');
-  if (habitability(facts, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');
+  // (What its ground is, asked of a sun that burns: how long it burns is the next question.)
+  if (habitability({ ...facts, outAt: null }, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');
   const green = greenAt(facts);
   const stirsAt = Math.max(litAt, LIFE_YEARS.igniteFrom);
   if (green === null || (outAt !== null && stirsAt >= outAt)) return none('short');
