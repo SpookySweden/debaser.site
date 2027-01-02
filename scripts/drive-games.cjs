@@ -11,6 +11,7 @@
  *                                                  --part foot      the bar at the bottom edge, and what is pressed there
  *                                                  --part rounds    ROUNDS in its frame
  *                                                  --part rounds-not   ROUNDS can't start: the site is back by itself, and says so
+ *                                                  --part no-lock   a browser that keeps ESC for itself in full screen (Firefox)
  *                                                  --part nobody    without the address nothing of it is there
  * ESC in a browser's own full screen can't be pressed by a script: that is Temp/games/esc-proof.cjs, in a real Edge.
  * `Temp/games/plants.cjs` plants a fault for each claim and wants it caught here.
@@ -487,6 +488,40 @@ const parts = {
     const after = await look(page);
     say(!after.away && !after.full && after.chosen === before.chosen && after.scene === before.scene, 'everything as before', after);
     await page.screenshot({ path: join(SHOTS, '7-not-started.png') });
+  },
+
+  async 'no-lock'(browser) {
+    const { context, page, errors } = await open(browser);
+    console.log('A BROWSER THAT KEEPS ESC FOR ITSELF');
+    await context.addInitScript(() => Object.defineProperty(navigator, 'keyboard', { value: undefined }));
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-dock][data-dock-settled]', { state: 'attached', timeout: 60_000 });
+    await sleep(1200);
+    await begin(page, 'cyclical');
+    say(await until(page, 'full'), 'the game goes full screen all the same');
+    // What the browser does on ESC there: it leaves, and tells no page of the key.
+    await page.evaluate(() => document.exitFullscreen());
+    say(await until(page, 'settings'), 'ESC leaves the full screen and opens the settings, in one press');
+    await page.keyboard.press('Escape');
+    say(await until(page, 'settings', false), 'the next ESC shuts them');
+    await page.keyboard.press('F11');
+    await until(page, 'full');
+    // ...and on F11, whose key is heard coming up.
+    await page.evaluate(() => document.exitFullscreen());
+    await until(page, 'full', false);
+    await page.keyboard.up('F11');
+    await sleep(400);
+    const now = await look(page);
+    say(!now.full && !now.settings && now.game === 'cyclical' && now.away, 'F11 leaves the full screen, and the settings do not stay open', now);
+    await page.keyboard.press('F11');
+    await until(page, 'full');
+    await page.keyboard.press('Escape');
+    await until(page, 'settings');
+    await page.locator('[data-game-key="screen"]').click();
+    await until(page, 'full', false);
+    await page.locator('[data-game-key="close"]').click();
+    say(await until(page, 'game', false), 'FULL SCREEN and CLOSE GAME by the mouse');
+    say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 
   async nobody(browser) {
