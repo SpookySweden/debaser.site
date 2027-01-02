@@ -67,6 +67,8 @@ function heartOfAge(palette: Palette, giant: boolean, age: number): Heart {
   if (heart === undefined) HEARTS_KEPT.set(key, (heart = heartTable(inksAt((name) => dye(palette, name), old), giant ? 'giant' : 'disc')));
   return heart;
 }
+/** How the band's share rises as the suns that stay go: 1 less what is left of them, to this power. */
+const RISES = 2.5;
 /** The band's sky made a little further, for the sun one follows: begun when that is chosen, long before one is there. Gives how much of it is to be seen in this picture. */
 function stepSkyBand(f: DrawBodies): number {
   const { state, still } = f, { portrait, visit } = state;
@@ -214,7 +216,9 @@ export function drawLast(f: DrawBodies): void {
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
   // never keeps it.
-  const banded = stepSkyBand(f);
+  // (The two are one light: by this curve what the suns lose at a roll the band gains, measured on a young and a grown galaxy, `docs/omega-files.md`.)
+  const banded = stepSkyBand(f) * (1 - bandNow.stays ** RISES);
+  bandNow.stays = 0;
   if (blooming) {
     bloomKeepNone(h);
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
