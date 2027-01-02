@@ -8,13 +8,16 @@
  *
  * Red when:
  *   1. the list is not true to the code (a listed place is gone or changed, or its id is not beside it);
- *   2. a watched file holds a number (or a line of words with a unit in it) that is neither listed nor in not-real.json;
+ *   2. (strict only) a watched file holds a number, or a line of words with a unit in it, that is neither listed nor in not-real.json;
  *   3. a gap goes under a word (TRUE but more than twice off; any other mark without what it needs);
  *   4. two of our own numbers disagree and that is not known, or a known pair agrees and was not struck off;
- *   5. the piles grow (OVERSIGHT, or unsorted numbers): lower the ceiling freely, never raise it without a line saying who allowed it.
+ *   5. the pile of OVERSIGHT grows, or (strict only) the pile of unsorted numbers: lower a ceiling freely, never raise it without a line saying who allowed it.
+ *
+ * THE SWITCH: "strict" in numbers.json. Off while many lanes add numbers every hour: a number nobody has sorted is then a yellow
+ * line, named and counted, and stops nobody. Turn it on when the lanes are quiet, after sorting what is yellow.
  * 6 is a yellow line only: docs/cosmology.md changed since the entries were last read against it.
  *
- * It then plants seven faults in what it reads (never on disk) and fails if one of them passes.
+ * It then plants faults in what it reads (never on disk) and fails if one of them passes.
  *
  * It reads every file under app/ it needs with readdirSync from 'app/lib', so `checks:changed` picks it for any change of 'app'.
  */
@@ -183,6 +186,9 @@ function problems() {
   const list = json(LIST);
   const notReal = json(NOT_REAL);
   const red = [];
+  const unmarked = [];
+  // Where a number or words that nobody has sorted go: red when strict, else yellow.
+  const open = list.strict === true ? red : unmarked;
   const ids = new Map(list.rows.map((row) => [row.id, row]));
   if (ids.size !== list.rows.length) red.push('two rows share an id');
 
@@ -221,13 +227,13 @@ function problems() {
       if (sorted.get(name) === 'unsorted' && !seen.has(name)) unsorted += 1;
       seen.add(name);
       if (!sorted.has(name)) {
-        red.push(`a new number: ${file} line ${line + 1}, ${name}. Give it a row in numbers.json, or if it stands for nothing real add "${name}" to not-real.json under this file (cells, ms, look or seed)`);
+        open.push(`a new number: ${file} line ${line + 1}, ${name}. Give it a row in numbers.json, or if it stands for nothing real add "${name}" to not-real.json under this file (cells, ms, look or seed)`);
         sorted.set(name, 'reported');
       }
     }
     const said = new Set(notReal.words[file] ?? []);
     for (const { text, line } of words)
-      if (!on.has(line) && !said.has(text)) red.push(`new words with a unit: ${file} line ${line + 1}, ${JSON.stringify(text)}. A row in numbers.json, or this text in not-real.json under "words"`);
+      if (!on.has(line) && !said.has(text)) open.push(`new words with a unit: ${file} line ${line + 1}, ${JSON.stringify(text)}. A row in numbers.json, or this text in not-real.json under "words"`);
   }
 
   /* 3: no gap goes under a word */
@@ -257,7 +263,7 @@ function problems() {
   /* 5: the piles only shrink */
   const oversights = list.rows.filter((row) => row.mark === 'OVERSIGHT').length;
   if (oversights > list.oversightMost) red.push(`${oversights} numbers nobody asked about, ${list.oversightMost} allowed`);
-  if (unsorted > list.unsortedMost) red.push(`${unsorted} unsorted numbers, ${list.unsortedMost} allowed: sort the new one (cells, ms, look, seed) or give it a row`);
+  if (list.strict === true && unsorted > list.unsortedMost) red.push(`${unsorted} unsorted numbers, ${list.unsortedMost} allowed: sort the new one (cells, ms, look, seed) or give it a row`);
 
   /* 6: the goal grew */
   const goal = crypto.createHash('sha1').update(read('docs/cosmology.md')).digest('hex').slice(0, 12);
@@ -265,7 +271,7 @@ function problems() {
 
   const marks = {};
   for (const row of list.rows) marks[row.mark] = (marks[row.mark] ?? 0) + 1;
-  return { red, yellow, marks, unsorted, pairs: computed };
+  return { red, yellow, unmarked, marks, unsorted, pairs: computed };
 }
 
 /* ---------------------------------------------------------------- the planted faults */
@@ -280,33 +286,49 @@ const B = 'app/lib/backdrops/';
 const PLACES = `${B}cyclical/places.ts`;
 const FAULTS = [
   ['224 suns made 225', PLACES, (t) => t.replace('systems: 224', 'systems: 225'), /C1: .*no longer holds/],
-  ['a new number in fated.ts', `${B}cyclical/fated.ts`, (t) => `${t}\nconst COMETS_A_YEAR = 12;\n`, /a new number: .*COMETS_A_YEAR/],
   ['224 suns called TRUE', LIST, row('C1', (r) => ({ ...r, mark: 'TRUE' })), /C1 \(TRUE\): ours 224 is more than twice off/],
   ["the owner's choice with no day", LIST, row('C1', (r) => ({ ...r, mark: 'CHOICE' })), /C1 \(CHOICE\)/],
   ['STARS_TRUE made 212', `${B}starfieldplus/stretch.ts`, (t) => t.replace('STARS_TRUE = 211', 'STARS_TRUE = 212'), /C3: .*no longer holds/],
   ['one more nobody asked about', LIST, row('C1', (r) => ({ ...r, mark: 'OVERSIGHT' })), /nobody asked about/],
   ['the id taken from the code', PLACES, (t) => t.replace(/(\/\* REAL [A-Z0-9 ]*?) C1\b/g, '$1'), /C1: the id is not beside/],
 ];
-// (The sixth: the ceiling one lower is the same as one OVERSIGHT more.)
-FAULTS[5] = ['one more nobody asked about', LIST, (t) => t.replace(/"oversightMost": (\d+)/, (_, n) => `"oversightMost": ${n - 1}`), /nobody asked about/];
+// (The fifth: the ceiling one lower is the same as one OVERSIGHT more.)
+FAULTS[4] = ['one more nobody asked about', LIST, (t) => t.replace(/"oversightMost": (\d+)/, (_, n) => `"oversightMost": ${n - 1}`), /nobody asked about/];
 
-function planted() {
-  return FAULTS.map(([name, file, change, expected]) => {
+/** A new number, looked at with the switch each way: strict it is red; not strict it is named in yellow and nothing is red. */
+const FATED = `${B}cyclical/fated.ts`;
+const NEW_NUMBER = /a new number: .*COMETS_A_YEAR/;
+const strictly = (on) => (text) => text.replace(/"strict": (true|false)/, `"strict": ${on}`);
+
+function withPlants(changes, look) {
+  for (const [file, change] of changes) {
     const was = read(file);
     const now = change(was);
-    assert.notEqual(now, was, `the planted fault "${name}" no longer changes ${file}`);
+    assert.ok(now !== was || file === LIST, `a planted fault no longer changes ${file}`);
     PLANTED.set(file, now);
-    const { red } = problems();
-    PLANTED.clear();
-    return [name, red.some((line) => expected.test(line))];
-  });
+  }
+  const found = look(problems());
+  PLANTED.clear();
+  return found;
+}
+const comets = [FATED, (t) => `${t}\nconst COMETS_A_YEAR = 12;\n`];
+
+function planted() {
+  const faults = FAULTS.map(([name, file, change, expected]) => [name, withPlants([[file, change]], ({ red }) => red.some((line) => expected.test(line)))]);
+  return [
+    ...faults,
+    ['a new number, strict: red', withPlants([comets, [LIST, strictly(true)]], ({ red }) => red.some((line) => NEW_NUMBER.test(line)))],
+    ['a new number, not strict: yellow and not red', withPlants([comets, [LIST, strictly(false)]], ({ red, unmarked }) => unmarked.some((line) => NEW_NUMBER.test(line)) && !red.some((line) => NEW_NUMBER.test(line)))],
+  ];
 }
 
 module.exports = { scan, watchedFiles, listedLines, problems, read, LIST, NOT_REAL, ROOT };
 
 if (require.main === module) {
-  const { red, yellow, marks, unsorted } = problems();
+  const { red, yellow, unmarked, marks, unsorted } = problems();
   if (yellow) console.log(`yellow - ${yellow}`);
+  for (const line of unmarked) console.log(`yellow - ${line}`);
+  if (unmarked.length) console.log(`yellow - ${unmarked.length} not sorted by anybody yet (red when "strict" is on)`);
   for (const line of red) console.log(`not ok - ${line}`);
   assert.equal(red.length, 0, `${red.length} number(s) not held`);
   for (const [name, caught] of planted()) {
