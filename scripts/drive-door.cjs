@@ -16,7 +16,7 @@
 const { execFileSync } = require('node:child_process');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { phone, until, sleep, ok, sideways, results, errors, PART, THEME, args, findChrome, chromium } = require('./drive-disc.cjs');
+const { phone: phoneOf, until, sleep, ok, sideways, results, errors, PART, THEME, args, findChrome, chromium } = require('./drive-disc.cjs');
 
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const TRY = opt('--try', 'a');
@@ -24,6 +24,17 @@ const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
 const SHOTS = join(__dirname, '..', 'Temp', 'shots', 'door');
 mkdirSync(SHOTS, { recursive: true });
 const SCHEME = THEME === 'dark' ? 'dark' : 'light';
+
+/** A piece of the page that broke is taken away by the page itself, which goes on without it: only what it tells the server says so. */
+const broke = (made) => {
+  made.page.on('request', (request) => {
+    if (!request.url().includes('/api/page-error')) return;
+    errors.push(request.postData() ?? 'a piece broke');
+    console.log(`A PIECE BROKE  ${(request.postData() ?? '').slice(0, 300)}`);
+  });
+  return made;
+};
+const phone = async (...asked) => broke(await phoneOf(...asked));
 
 let n = 0;
 async function look(page, name) {
@@ -57,7 +68,7 @@ async function desk(browser) {
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror', (error) => { errors.push(error.message); console.log(`PAGE ERROR  ${String(error.stack).split('\n').slice(0, 2).join(' ')}`); });
-  return { page, cdp: await context.newCDPSession(page), go: (address) => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' }) };
+  return broke({ page, cdp: await context.newCDPSession(page), go: (address) => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' }) });
 }
 const door = (page) => page.waitForSelector('.door [data-door-name]', { timeout: 90000 });
 

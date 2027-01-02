@@ -27,11 +27,10 @@ export default function RealDoor() {
   const [over, setOver] = useState<Partial<Me>>({});
   const here = ready && read;
 
-  const me = useMemo<Me | null>(() => {
-    if (user === null) return null;
-    const name = here ? profile.displayName : user.displayName;
-    return { ...(here ? meOf(profile, name) : { name, dye: dyeFor(name), picture: null, words: '', song: null, kept: true }), ...over };
-  }, [user, here, profile, over]);
+  const name = here ? profile.displayName : (user?.displayName ?? '');
+  const told = user === null ? 'null' : JSON.stringify({ ...(here ? meOf(profile, name) : { name, dye: dyeFor(name), picture: null, words: '', song: null, kept: true }), ...over });
+  // (Told apart by what it says: a profile nobody has filled in is a new empty one at every drawing, and the door would draw itself without end.)
+  const me = useMemo(() => JSON.parse(told) as Me | null, [told]);
 
   const keepName = useCallback(
     async (userId: string, name: string) => {
