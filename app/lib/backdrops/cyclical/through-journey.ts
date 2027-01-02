@@ -3,8 +3,9 @@ import type { Values } from '../knobs';
 import { BALL, ballAt } from './ball';
 import { cycleAt, ease, PINNED } from './cycle';
 import { OPENING, pourOf } from './darkmatter';
+import { zoomMost } from '../starfieldplus/framing';
 import { galaxyCameraOf } from '../starfieldplus/whereabouts';
-import { TO_MIDDLE, type OmegaState } from './dive';
+import { galaxyValues, TO_MIDDLE, type OmegaState } from './dive';
 import { heaviestOf } from './drawing-in';
 import { HOLE, holeInto, hash, H, W } from './rails';
 import { cycleMs } from './sandbox';
@@ -99,7 +100,7 @@ function setBeside(state: OmegaState, way: Way): void {
 
 /**
  * The ball, and with it the way the opening comes from, stands where it is seen: straight ahead as one begins (in the black there was nothing to look at, so that is no turn), and from there only the reader's own hand moves it. The view
- * turns by other things too: inside a galaxy its sun is held at so many cells from the middle, and that is another place once the dots grow or the window is another size.
+ * turns by other things too: inside a galaxy its sun is held in the middle of what the windows leave free, and that is another place once one is opened, moved or hidden.
  */
 function holdIt({ galaxy }: OmegaState, way: Way, env: EngineEnv): void {
   if (galaxy === null) return;
@@ -113,6 +114,18 @@ function holdIt({ galaxy }: OmegaState, way: Way, env: EngineEnv): void {
   if (at !== undefined && Math.hypot(now[0] - a, now[1] - b, now[2] - c) < 1e-3) return;
   TO_MIDDLE.set(galaxy, { x: rx * a + ux * b + fx * c, y: ry * a + uy * b + fy * c, z: rz * a + uz * b + fz * c });
 }
+/**
+ * How far out of the galaxy one stands: nothing of it is seen in the opening, so it is only the way out that goes by it. Rolled past its far end one is on the map; and that end comes nearer when the dots grow, or a window is opened. So
+ * during the crossing one stands well inside it (`share`), and at its end when the crossing is over: one roll more is the way out, as for everybody who waits for a first light.
+ */
+function standAt(state: OmegaState, values: Values, share: number): void {
+  const { galaxy } = state;
+  const visit = galaxy?.visit ?? null;
+  if (galaxy === null || visit === null || visit.planet >= 0) return;
+  visit.zoom = zoomMost(galaxy, visit, galaxyValues(state, values)) * share;
+  visit.shown = visit.zoom;
+}
+const WELL_INSIDE = 0.1;
 /** So many steps a view turned by hand may glide on. */
 const TURNS_ON = 120;
 
@@ -163,11 +176,15 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     }
     setBeside(state, way);
   }
+  if (way.inside) standAt(state, values, WELL_INSIDE);
   wholeDoor.step(state, values, way.at === 'black' ? { ...env, pointer: null, trail: undefined } : env);
   way.inside ||= state.rung === 'galaxy';
   if (way.at === 'out' && way.inside) holdIt(state, way, env);
   // (The line below has no ball: the first roll is the whole of it.)
-  if (way.at === 'out' && (way.q >= CROSSING.all || THROUGH.line < 0)) way.at = 'past';
+  if (way.at === 'out' && (way.q >= CROSSING.all || THROUGH.line < 0)) {
+    way.at = 'past';
+    standAt(state, values, 1);
+  }
 }
 
 const BLACK = pixel(0, 0, 0);

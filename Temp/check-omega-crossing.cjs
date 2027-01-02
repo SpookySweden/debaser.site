@@ -3,7 +3,7 @@
  *   1. LAW: the black ball and the bent light are what a ray followed step by step gives, half the sky is black at one and a half half-widths, and what lies somewhere is met where its light comes from.
  *   2. BLACK: one begins in the black, at 0:00, and there it stays black and 0:00 whatever one presses, until one rolls.
  *   3. OUT: rolled out the eye only gets farther and the hour later; there are pictures with much black and much light; then the ball is gone, and the picture after it is the one before but for a few cells.
- *      And the ball stands in the middle of the picture, whatever lies on the page and wherever the pointer is, and stays there when the dots grow on the way; but the hand can turn from it.
+ *      And the ball stands in the middle of the picture, whatever lies on the page and wherever the pointer is, and stays there, and one stays in the crossing, when windows are opened and hidden or the dots grow on the way; but the hand can turn from it.
  *   4. EARLIER: rolled back in the hour goes back, to 0:00 in the black; the same way once more, and one is home.
  *   5. HOME: by W too; then it is everybody's line, moment and picture (the whole map settles for some seconds after one has come to it out of a galaxy, for everybody: so no more cells differ than where one pressed W in a galaxy, and ever fewer), and nothing of the other line's galaxies is kept.
  *   6. BELOW: in the line below one rolls in, and there is no ball.
@@ -23,6 +23,7 @@ const PLANTS = {
   'the hour does not go back': ['through-journey.ts', 'way.f *= hourAt(way.q) / hourAt(was);', 'way.f *= 1;', /EARLIER/],
   'the ball never closes': ['through-journey.ts', "if (way.at === 'out' && (way.q >= CROSSING.all", "if (way.at === 'out' && (way.q >= 2 * CROSSING.all", /OUT/],
   'the ball wherever it falls': ['through-journey.ts', "  if (way.at === 'out' && way.inside) holdIt(state, way, env);\n", '', /OUT/],
+  'one stands at the far end': ['through-journey.ts', 'const WELL_INSIDE = 0.1;', 'const WELL_INSIDE = 1;', /OUT/],
   'the ball goes with the eye wherever it turns': ['through-journey.ts', 'if (way.hand > 0) way.seen = now;', '', /OUT/],
   'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n', '', /HOME/],
   'home at the tab\'s own hour': ['through-journey.ts', '  PINNED.by = null;\n', '', /HOME/],
@@ -144,6 +145,7 @@ claim('3 OUT', () => {
   after = c.draw();
   assert.ok(seen.some((b) => b > 0.4 && b < 0.6) && seen.some((b) => b > 0.03 && b < 0.3), 'no picture is half black, or has a ball in it');
   assert.ok(blackOf(after) < 0.001, 'there is black left');
+  assert.ok(c.e.O.atFarEnd(c.state, c.values), 'after it one does not stand at the far end: a roll out is not the way to the map');
   // (The opening's colours run on meanwhile: so against what changes from one picture to the next just before.)
   const [cells, ever] = [differ(last, after), differ(before, last)];
   assert.ok(cells < 1.5 * ever + 0.02 * after.length, `at its end ${cells} of ${after.length} cells change, ${ever} the picture before`);
@@ -163,14 +165,16 @@ claim('3 OUT', () => {
     assert.ok(many > 300, `universe ${n}: no ball in the picture`);
     aside.push(Math.hypot(across / many - 159.5, down / many - 89.5));
   }
-  // (The dots grow on the way: another number of cells; and then the reader turns away by the key.)
+  // (A window is opened, and hidden; the dots grow, so that there are fewer cells; and then the reader turns away by the key.)
   const g = tab({ n: 4123 }), middle = () => { const k = g.e.lib('starfieldplus/whereabouts.ts').galaxyCameraOf(g.state.galaxy), m = g.e.O.TO_MIDDLE.get(g.state.galaxy); return Math.acos(Math.min(1, m.x * k.fx + m.y * k.fy + m.z * k.fz)) * 57.3; };
   g.step(60);
   for (let k = 0; k < 4; k += 1) { g.act('wheel-out'); g.step(8); }
-  Object.assign(g.env, { w: 200, h: 112 });
-  let grown = 0;
-  for (let k = 0; k < 300; k += 1) { g.step(1); grown = Math.max(grown, middle()); }
-  assert.ok(grown < 0.5, `as the dots grow it goes ${grown.toFixed(1)} degrees aside`);
+  for (const [what, change] of [['a window is opened', { solids: [{ x0: 20, y0: 10, x1: 230, y1: 150 }] }], ['it is hidden', { solids: [] }], ['the dots grow', { w: 200, h: 112 }]]) {
+    Object.assign(g.env, change);
+    let most = 0;
+    for (let k = 0; k < 200; k += 1) { g.step(1); assert.ok(g.state.rung === 'galaxy' && g.way().at === 'out', `${what}, and one is out of the crossing (${g.state.rung}, ${g.way().at})`); most = Math.max(most, middle()); }
+    assert.ok(most < 0.5, `${what}, and the ball goes ${most.toFixed(1)} degrees aside`);
+  }
   for (let k = 0; k < 6; k += 1) { g.act('left'); g.step(20); }
   const turned = middle();
   assert.ok(turned > 3, `turned by the key it is ${turned.toFixed(1)} degrees off: it cannot be looked away from`);
