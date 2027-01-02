@@ -6,9 +6,9 @@ import type { ValleyKey } from './fly-the-land';
  */
 export const VALLEY_WORDS = {
   name: 'THE VALLEY',
-  day: 'ONE DAY OF ITS 62ND YEAR, STANDING STILL',
+  day: 'THE DAY AFTER A GREAT STORM, IN ITS 62ND YEAR, STANDING STILL',
   lines: [
-    ['WORKED OUT', 'Sixty-one years of rain, brooks, grass, woods, fires and herds, day by day, made it look like this.'],
+    ['WORKED OUT', 'Sixty-one years of rain, brooks, grass, woods, fires and herds, day by day, made it look like this. The brooks are as full as the storm left them.'],
     ['NOT HERE YET', 'Nothing moves: no rain falls, no water runs, no herds are seen. That comes next.'],
     ['NOT RIGHT YET', 'Its rain knows no seasons, and too few lightning strikes set a fire.'],
     ['GUESSED', 'The rock under it. Far past its hills the land is as the world first grew it, without these years.'],
