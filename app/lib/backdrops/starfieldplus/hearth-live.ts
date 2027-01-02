@@ -100,8 +100,8 @@ type Look = {
   readying: Generator<void, void> | null; readyFor: Float32Array | null;
   /** THE LIGHT STAYS: its light by place, looked straight down on, and for what it was made; and the next one, so many rows of it made. */
   stays: { readonly crowds: Crowds; readonly of: string; readonly map: Float32Array } | null; staying: { readonly dress: Dress; readonly crowds: Crowds; readonly heart: Heart | null; readonly of: Fit; rows: number } | null;
-  /** How much of that light is told sun by sun just now (`amongShare`), and how far they have come into their own (`STAYS.grown`). */
-  tells: number; grown: number;
+  /** How much of that light is told sun by sun just now (`amongShare`), and how far they have come into their own (`STAYS.grown`) and how much of each is still there (`STAYS.lets`). */
+  tells: number; grown: number; keeps: number;
 };
 type WayMap = { readonly of: Float32Array; readonly name: string; readonly formed: Formed; readonly map: Float32Array; row: number };
 /** By the galaxy: kept with it, for whoever looks at it again. */
@@ -114,7 +114,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, stays: null, staying: null, tells: 0, grown: 0, readying: null, readyFor: null, formed: null, wayMap: null, wayMaking: null };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, stays: null, staying: null, tells: 0, grown: 0, keeps: 1, readying: null, readyFor: null, formed: null, wayMap: null, wayMaking: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -691,7 +691,10 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   hearthSeen.by = by;
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   const off = Math.log(Math.max(1e-6, way.away ?? 9)), nearer = ([from, to]: readonly [number, number]): number => evenly([Math.log(from), Math.log(to)], off);
-  look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt)) * (1 - nearer(STAYS.lets));
+  look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt));
+  // (They go by a share of each dot's own light, taken after that is at its most: off `tells`, which is up to four times what a dot can show, they stood at full and then were gone in one roll.)
+  look.keeps = way.away === undefined ? 1 : 1 - nearer(STAYS.lets);
+  if (look.keeps <= 0) look.tells = 0;
   look.grown = way.away === undefined ? 0 : nearer(STAYS.grown) * Math.min(1, ask.young * 1.5);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
@@ -743,7 +746,7 @@ export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Arra
   dustRound(look.stays.map, look.mist?.dust ?? ask.gas, camera.x / unit, camera.z / unit);
   look.suns ??= sunInks(ask.palette);
   const { grown } = look;
-  drawStays(pixels, w, h, camera, unit, look.stays.crowds, grown > 0 ? grownInks(ask.palette, look.suns, grown) : look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25 + 0.65 * grown, share, ask.ground, grown);
+  drawStays(pixels, w, h, camera, unit, look.stays.crowds, grown > 0 ? grownInks(ask.palette, look.suns, grown) : look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25 + 0.65 * grown, share, ask.ground, grown, look.keeps);
 }
 /** A grown galaxy's suns by their heat, amber to white to blue, come in by `by` over the reds of `from`. */
 const GROWN = ['tangerine', 'daffodil', 'vellum', 'white', 'light-blue'] as const;

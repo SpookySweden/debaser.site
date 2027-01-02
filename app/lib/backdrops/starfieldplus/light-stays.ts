@@ -319,7 +319,7 @@ function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number,
  * The suns, `share` of their light. `crowds`: its suns by place; `inks`: suns by their heat, 64 of them from the coolest; `cools`: how far up those a galaxy of this age
  * still has; `own`: how much of its own heat's colour a sun has beside its place's.
  */
-export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number, grown = 0): void {
+export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number, grown = 0, keeps = 1): void {
   Object.assign(staysSeen, { share, asked: 0, drawn: 0, dealt: 0 });
   staysCells.count = 0;
   if (share <= 0) return;
@@ -348,13 +348,13 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
       staysSeen.dealt += 1;
     }
     staysSeen.asked += mine.n;
-    staysSeen.drawn += someSuns(pixels, w, h, mine, inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, 1 / (far * (from - whole)), near, band, grown);
+    staysSeen.drawn += someSuns(pixels, w, h, mine, inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, 1 / (far * (from - whole)), near, band, grown, keeps);
   }
   // (With none due in this picture, the one that will be first is dealt already: on the way in several would else fall due in the same one.)
   if (staysSeen.dealt === 0 && due >= 0) deal(kept[due], due, side, crowds, ox, oy, oz, ways, halfW / focal, halfH / focal);
 }
 /** Those of a size that are in the picture; how many. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
-function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number, grown: number): number {
+function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number, grown: number, keeps: number): number {
   const [fx, fy, fz, rx, ry, rz, ux, uy, uz] = ways;
   const { n: count, at, luck, ink: worn, heat } = mine;
   const [halfW, halfH, far2] = [w / 2, h / 2, far * far];
@@ -400,6 +400,7 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
     const pick = grown > 0 ? Math.abs((at[q] * 7919.13 + at[q + 2] * 3571.71) % 1) : 0;
     if (grown > 0 && much < 0.35 && pick < 0.5 * grown) continue;
     if (much > 1) much = 1;
+    much *= keeps;
     // Its colour: its place's, and its own heat's. (The brighter of the two in each channel: a sun never darkens the light it stands before.)
     const c = worn[n];
     const ink = inks[(heat[n] * cools) >> 8];
