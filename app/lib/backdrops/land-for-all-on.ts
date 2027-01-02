@@ -168,7 +168,7 @@ export function makeAllHand(one: Goal, more: ((name: string) => Promise<ArrayBuf
   /** The card's ball laid into the cells of `to`. False: not yet. */
   const cardBall = (d: From, look: Look, r: number, to: Uint32Array | null, w: number, h: number): boolean => {
     const its = drawer(look), high = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell, lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]];
-    const it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(high), up: high };
+    const it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(high), rest: 0, up: high };
     if (empty === null || empty.width !== w || empty.height !== h) empty = new ImageData(w, h);
     const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
     if (!ready && !rested()) return false;
@@ -311,11 +311,11 @@ export function makeAllHand(one: Goal, more: ((name: string) => Promise<ArrayBuf
       const want = files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, high / 60)) / Math.log(4)))));
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-gone / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + high, ahead: Three = [b.fx, b.fy, b.fz];
-      eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead, cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up: high };
+      const it: Eye = (eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead, cell: Math.tan(view.fovHalf) / view.r, w, h, tall, rest: 0, up: high });
       const look = lookNow(litOver(g, L.sun, away), L, ahead, view.palette, world); drawer(look); Object.assign(SEEN, { eye, look });
       owes = ready && share >= 1; if (!owes) { patches.ready(w, h); return null; }
       // (The page's ball a little smaller than the land's, or it stands out past it by a cell.)
-      const top = Math.max(r, RADIUS + high) / RADIUS, rim = Math.asin(1 / top) - 1.5 * eye.cell;
+      const top = Math.max(r, RADIUS + high) / RADIUS, rim = Math.asin(1 / top) - 1.5 * it.cell;
       return 1 / Math.sin(rim) - away;
     },
     show(context, image) {
