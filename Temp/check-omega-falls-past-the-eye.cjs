@@ -10,7 +10,7 @@
 const assert = require('node:assert/strict'), path = require('node:path'), { spawnSync } = require('node:child_process'), K = require('./black-holes/kit.cjs'), { w, h } = K;
 const MAP = 'one-hole-map.ts', SIM = 'sim.ts';
 const PLANTS = {
-  nothing: [SIM, 'return zoom === 0 ? null : {', 'return zoom === 0 ? { nearer: 4, size: sizeAt(i, low.z * 4), light: 1 } : {'], bright: [SIM, 'light: zoomOf(height, lifts[i]) === 0 ? coming(zoom) : passing(zoom) }', 'light: 1 }'],
+  nothing: [SIM, 'return zoom === 0 ? null : {', 'return zoom === 0 ? { nearer: 4, size: sizeAt(i, low.z * 4), light: 1 } : {'], bright: [SIM, 'light: zoomOf(height, lifts[i]) === 0 ? fromBehind(zoom) : passing(zoom) }', 'light: 1 }'],
   flat: [SIM, 'nearer: zoom / low.z,', 'nearer: 1,'], capped: [SIM, 'nearer: zoom / low.z,', 'nearer: Math.min(4, zoom / low.z),'], stays: [SIM, 'LIFT.floor + (lifts[i] - LIFT.floor) * left', 'lifts[i]'], once: [MAP, 'const more = (deep.nearer - 1) / left;', 'const more = deep.nearer - 1;'],
 };
 const at = process.argv.indexOf('--plant'), plant = at < 0 ? null : PLANTS[process.argv[at + 1]];
@@ -24,7 +24,7 @@ const hook = (file, text) => {
   if (plant !== null && name === plant[0]) text = put(text, plant[1], plant[2]);
   if (name !== MAP || !text.includes(GONE)) return text;
   text = put(text, GONE, `      if (deep === null) { (globalThis as { FELL?: (v: unknown) => void }).FELL?.({ i, u: (f - t) / FALL + 1, there: 0 }); continue; }\n`);
-  text = put(text, LAID, `${LAID}      { let on = 0; for (let d = laidFrom; d < DOTS.n; d += 1) if (DOTS.x[d] >= 0 && DOTS.y[d] >= 0 && DOTS.x[d] < ask.w && DOTS.y[d] < ask.h) on += 1; (globalThis as { LAID?: (i: number, on: number) => void }).LAID?.(i, on); }\n`);
+  text = put(text, LAID, `${LAID}      { let [on, sx, sy] = [0, 0, 0]; for (let d = laidFrom; d < DOTS.n; d += 1) if (DOTS.x[d] >= 0 && DOTS.y[d] >= 0 && DOTS.x[d] < ask.w && DOTS.y[d] < ask.h) { on += 1; sx += DOTS.x[d]; sy += DOTS.y[d]; } (globalThis as { LAID?: (i: number, on: number, x: number, y: number) => void }).LAID?.(i, on, sx / on, sy / on); }\n`);
   return put(text, COMES, `${COMES}      (globalThis as { FELL?: (v: unknown) => void }).FELL?.({ i, u: (f - t) / FALL + 1, there: deep.light, size: size * left, x: own.x + own.hx + dx + mx * left, y: own.y + own.hy + dy + my * left, x0: own.x + own.hx + dx, y0: own.y + own.hy + dy, nearer: deep.nearer, deep: f - t <= FALL * 0.5 });\n      const laidFrom = DOTS.n;\n`);
 };
 const open = (N, M) => { const p = K.page(true, N, M, hook); p.own.lib('cyclical/one-hole-fast.ts').FAST.on = false; return p; };
@@ -41,19 +41,22 @@ function film(folder, N, z, M, X, Y) {
 }
 if (process.argv.includes('--film')) { film(...process.argv.slice(process.argv.indexOf('--film') + 1)); process.exit(0); }
 let red = 0; const claim = (name, run) => { try { console.log(`ok  ${name}: ${run()}`); } catch (e) { red += 1; console.log(`RED ${name}: ${String(e.message).split('\n')[0]}`); } };
-const tally = { follows: 0, behind: 0, came: 0, late: 0, over: 0, most: 0 }, first = [], start = [], leaps = [], ends = [];
+const tally = { follows: 0, behind: 0, came: 0, late: 0, over: 0, most: 0, edge: 0 }, first = [], start = [], leaps = [], ends = [];
 const [UNI, ZOOM] = (process.argv.includes('--at') ? process.argv[process.argv.indexOf('--at') + 1] : '456:12').split(':').map(Number), gains = [], PICTURES = plant ? 1500 : 3000;
 for (const [N, M, z] of [[UNI, 30, ZOOM]]) {
-  const p = open(N, M - 0.1), { zoomOf, liftsOf, heightOf, LIFT } = p.own.lib('cyclical/lift.ts'), lift = liftsOf(p.state.cosmos.cycle).lift, height = heightOf(z, 0), low = zoomOf(height, LIFT.floor), was = new Map(); let now = new Map(), dots = new Map(); const had = new Map();
-  globalThis.LAID = (i, on) => dots.set(i, (dots.get(i) ?? 0) + on);
+  const p = open(N, M - 0.1), { zoomOf, liftsOf, heightOf, LIFT } = p.own.lib('cyclical/lift.ts'), lift = liftsOf(p.state.cosmos.cycle).lift, height = heightOf(z, 0), low = zoomOf(height, LIFT.floor), was = new Map(); let now = new Map(), dots = new Map(), middle = new Map(); const had = new Map();
+  globalThis.LAID = (i, on, x, y) => { dots.set(i, (dots.get(i) ?? 0) + on); if (on > 0) middle.set(i, [x, y]); };
   globalThis.FELL = (v) => { if (!now.has(v.i)) now.set(v.i, v); };
   for (let k = 0; k < PICTURES; k += 1) {
-    now = new Map(); dots = new Map(); p.go(M + k / 600, holeAt(p, 1, z));
+    now = new Map(); dots = new Map(); middle = new Map(); p.go(M + k / 600, holeAt(p, 1, z));
     for (const [i, v] of now) {
       const old = was.get(i), zoom = zoomOf(height, lift[i]), name = `universe ${N}, zoom ${z}, minute ${(M + k / 600).toFixed(3)}, galaxy ${i}`, on = v.there > 0 && v.x > -v.size && v.x < w + v.size && v.y > -v.size && v.y < h + v.size;
       if (old === undefined) { if (v.u > 0.05 || k === 0) { now.delete(i); continue; } tally.follows += 1; if (zoom === 0) { tally.behind += 1; if (v.there !== 0) first.push(`${name}: behind the eye as its fall begins, and ${v.there.toFixed(2)} of it there at once`); } else { const want = zoom / low; if (Math.abs(v.nearer / want - 1) > 0.01 + 3 * v.u) start.push(`${name}: the web has it ${want.toFixed(2)} times as far out, its fall begins at ${v.nearer.toFixed(2)}`); } continue; }
       const many = dots.get(i) ?? 0, last = had.get(i) ?? 0; had.set(i, many); tally.most = Math.max(tally.most, many - last);
-      if ((zoom === 0 || v.u > 0.1) && many > 2 * last + 12) gains.push(`${name}: ${many} dots where it had ${last}, its fall ${v.u.toFixed(3)} done, at ${v.x.toFixed(0)}, ${v.y.toFixed(0)} (before: ${old.x?.toFixed(0)}, ${old.y?.toFixed(0)}), ${v.size.toFixed(1)} cells wide, ${v.nearer?.toFixed(2)} times as near, ${v.there.toFixed(2)} of it there (before: ${old.there.toFixed(2)})`);
+      // (One that comes in over the picture's edge is not out of nothing: the middle of what is laid of it stands within its own width and a dozen cells of that.)
+      const [mx, my] = middle.get(i) ?? [0, 0], rim = 12 + v.size, edge = mx < rim || my < rim || mx > w - rim || my > h - rim;
+      if ((zoom === 0 || v.u > 0.1) && many > 2 * last + 12 && edge) tally.edge += 1;
+      if ((zoom === 0 || v.u > 0.1) && many > 2 * last + 12 && !edge) gains.push(`${name}: ${many} dots where it had ${last}, its fall ${v.u.toFixed(3)} done, its dots about ${mx.toFixed(0)}, ${my.toFixed(0)}, it at ${v.x.toFixed(0)}, ${v.y.toFixed(0)} (before: ${old.x?.toFixed(0)}, ${old.y?.toFixed(0)}), ${v.size.toFixed(1)} cells wide, ${v.nearer?.toFixed(2)} times as near, ${v.there.toFixed(2)} of it there (before: ${old.there.toFixed(2)})`);
       if (old.there === 0 && v.there > 0) { tally.came += 1; if (on && v.there > 0.1) first.push(`${name}: ${v.there.toFixed(2)} of it at once, at ${Math.round(v.x)}, ${Math.round(v.y)}`); }
       if (on && old.there > 0.1 && v.there > 0.1 && v.deep && old.deep) { const far = Math.hypot(v.x - old.x, v.y - old.y); if (far > w / 20) leaps.push(`${name}: ${far.toFixed(0)} cells from one picture to the next`); tally.over = Math.max(tally.over, far); }
       if (old.u < 0.9 && v.u >= 0.9) { const off = Math.hypot(v.x - v.x0, v.y - v.y0); tally.late += 1; if (off > 0.1 * w) ends.push(`${name}: still ${off.toFixed(0)} cells off its way`); }
@@ -67,5 +70,5 @@ const none = (list) => assert.equal(list.length, 0, `${list.length} times; ${lis
 claim('1 none out of nothing', () => { if (ZOOM >= 12) assert.ok(tally.behind >= 3, `only ${tally.behind} began behind the eye: nothing is proved`); none(first); return `${tally.behind} of ${tally.follows} began behind the eye; ${tally.came} came past it, faint or off the picture`; });
 claim('2 taken over where the web has it', () => { assert.ok(tally.follows - tally.behind >= 10, 'hardly one began to fall'); none(start); return `${tally.follows - tally.behind} galaxies`; });
 claim('3 no leap on the way', () => { assert.ok(tally.late >= 5, `only ${tally.late} seen to the end`); none(leaps); none(ends); return `at most ${tally.over.toFixed(1)} cells from one picture to the next; ${tally.late} followed to the ring`; });
-claim('4 none gains more than it had', () => { none(gains); return `at most ${tally.most} dots more from one picture to the next`; });
+claim('4 none gains more than it had', () => { none(gains); return `at most ${tally.most} dots more from one picture to the next; ${tally.edge} times one came in over the picture's edge`; });
 process.exit(red ? 1 : 0);
