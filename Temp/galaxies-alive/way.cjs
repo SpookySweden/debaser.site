@@ -218,7 +218,7 @@ if (PARTS_RUN) {
   }
   // (Whose the light is: how much less of it there is with a part taken away alone, roll by roll.)
   console.log(`${age} roll  light-years   all    ${Object.keys(PARTS).join('  ')}`);
-  for (const key of ['light', 'colour']) for (let n = 13; n <= 30 && all.rolls[n]; n += 1) console.log(`${age} ${key.padEnd(6)} ${String(n).padStart(4)}  ${all.rolls[n].ly.toFixed(0).padStart(11)}  ${all.rolls[n][key].toFixed(1).padStart(5)}  ${Object.keys(PARTS).map((p) => (gone[p][n] ? (all.rolls[n][key] - gone[p][n][key]).toFixed(1) : '-').padStart(p.length)).join('  ')}`);
+  for (const key of ['light', 'colour']) for (let n = 13; n <= 34 && all.rolls[n]; n += 1) console.log(`${age} ${key.padEnd(6)} ${String(n).padStart(4)}  ${all.rolls[n].ly.toFixed(0).padStart(11)}  ${all.rolls[n][key].toFixed(1).padStart(5)}  ${Object.keys(PARTS).map((p) => (gone[p][n] ? (all.rolls[n][key] - gone[p][n][key]).toFixed(1) : '-').padStart(p.length)).join('  ')}`);
   process.exit(dead ? 1 : 0);
 }
 for (const which of opt('--sides', 'on,bare').split(',')) {
