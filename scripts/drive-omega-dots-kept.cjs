@@ -94,6 +94,21 @@ function watcher({ mine }) {
     }
     return said.join(', ');
   });
+  // (A browser that knows nothing yet, and DETAIL HIGH picked: where the computer falls behind its dots grow too, once.)
+  await claim('6 HIGH, too slow', async () => {
+    const fresh = await browser.newContext({ viewport: WIDE, deviceScaleFactor: 1 });
+    await fresh.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    const page = await visit(fresh, WIDE, { detail: 'high' }), from = Date.now();
+    assert.deepEqual(await cells(page), [4], 'it does not begin with 4');
+    await page.waitForFunction(() => window.__cells.at(-1) === 5, null, { timeout: 150_000 }).catch(() => assert.fail('the dots never grew on HIGH: this computer keeps up, and nothing is proved'));
+    const took = ((Date.now() - from) / 1000).toFixed(0);
+    await sleep(40_000);
+    const list = await cells(page), notes = await kept(page);
+    await fresh.close();
+    assert.deepEqual(list, [4, 5], `its dots were ${list.join(', then ')}`);
+    assert.equal(notes.length, 1, `remembered ${notes.length} times`);
+    return `4 pixels, 5 after ${took} s, once, and remembered`;
+  });
   await browser.close();
   if (errors.length) { red += 1; console.log(`RED the page threw: ${errors[0]}`); }
   console.log(red ? 'RED' : 'GREEN');
