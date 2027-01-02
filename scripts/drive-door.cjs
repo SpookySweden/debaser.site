@@ -125,7 +125,19 @@ const PARTS = {
       if (few.length > 0) less.push(`${name}: ${few.join(', ')}`);
       if ((await sideways(page)) > 0) less.push(`${name}: sideways`);
       if (name === '2-face') {
-        if (TRY === 'b') ok('the sleeve that lies in the middle is taken without a touch', (await page.locator('[data-door-go]').last().innerText()) === 'THIS IS ME');
+        if (TRY === 'b') {
+          const key = () => page.locator('[data-door-go]').last().innerText();
+          ok('nothing is taken without a touch', (await key()) === 'TOUCH ONE' && (await page.locator('[data-door-thing][aria-pressed="true"]').count()) === 0);
+          await page.locator('[data-door-go]').last().click({ force: true });
+          ok('and without one the walk does not go on', (await page.getAttribute('.door', 'data-step')) === 'face');
+          const row = await page.locator('[data-door-things]').boundingBox();
+          await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
+          await page.mouse.wheel(260, 0);
+          ok('the one a hand brings to the middle is', (await until(async () => (await key()) === 'THIS IS ME', 4000)) === true && (await page.getAttribute('[data-door-thing="0"]', 'aria-pressed')) === 'false');
+          await page.click('[data-door-look-word="moth"]');
+          ok('looking for something else, nothing is taken again', (await until(async () => (await key()) === 'TOUCH ONE', 4000)) === true);
+          await found(page);
+        }
         for (const width of [360, 430]) {
           await page.setViewportSize({ width, height: 800 });
           await sleep(300);
@@ -151,8 +163,8 @@ const PARTS = {
     ok('the last step, and they are in', await inside(page));
     await sleep(900);
     await look(page, 'in');
-    await page.click('[data-door-me]');
     await page.waitForSelector('[data-door-person="me"]');
+    ok('and they are on their own page', page.url().endsWith('/m/disc/you'), page.url());
     // (Measured once the page lies still: while it comes near it is smaller.)
     await until(async () => (await page.getAttribute('[data-disc]', 'data-near')) === 'open', 8000);
     // (At full size for a second and a half on end: it is at full size for a moment before it sets off, too.)
@@ -225,8 +237,8 @@ const PARTS = {
     ok('the last step, and they are in', await inside(page));
     await sleep(900);
     await look(page, 'in');
-    await page.click('[data-door-me]');
     await page.waitForSelector('[data-door-person="me"]', { timeout: 90000 });
+    ok('and they are on their own page', page.url().endsWith('/profile/me'), page.url());
     await sleep(1500);
     await look(page, 'own');
     await dress(page, (name) => look(page, name));
@@ -252,7 +264,6 @@ const PARTS = {
       await inside(page);
       await stir(page);
       await sleep(1300);
-      await page.tap('[data-door-me]');
       await page.waitForSelector('[data-door-person="me"]');
       await sleep(2200);
     });
@@ -275,7 +286,6 @@ const PARTS = {
       await inside(page);
       await stir(page);
       await sleep(1300);
-      await page.click('[data-door-me]');
       await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
       await sleep(2200);
     });
