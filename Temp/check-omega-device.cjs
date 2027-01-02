@@ -11,7 +11,7 @@ const PLANTS = {
   'a drag of the strip lives years away': [1, LAW, 'own: ownAt(held, sim), at: change.to ?? sim', 'own: ownAt(held, change.to ?? sim), at: change.to ?? sim'],
   'its clock goes back with the universe': [1, LAW, 'Math.max(0, sim - held.at)', '(sim - held.at)'],
   'a small sun as short as its book': [2, LAW, 'sun.end === END.outlives ? sun.born + (sun.years * 1000) / STEP_YEARS : sun.dies', 'Math.min(sun.dies, STEPS)'],
-  'junk taken for a record': [3, LAW, "  if (pattern === null || (raw.state === 'laid' && !isNum(raw.into))) return null;", ''],
+  'junk taken for a record': [3, LAW, "  if (pattern === null || (raw.state !== 'sealed' && !isNum(raw.into))) return null;", ''],
   'a size comes through': [4, LAW, 'const a = out * room;', 'const a = out * 20;'],
   'the order lost': [4, LAW, 'out: p.a / far,', 'out: 1 - 0.5 * (p.a / far),'],
   'put out with everybody else': [6, DIVE, 'phase === undefined || isWithin(state)) return null;', 'phase === undefined) return null;', SKY, 'if (dot < 0 !== d.alone) {', 'if (false) {'],
@@ -201,7 +201,8 @@ if (asked(11)) {
   const sunAt = (one, k) => s.M.sunHere(one.galaxy, k);
   s.go(state, N, 0.45, 400);
   const later = s.ask(state, X.DEVICE_SAYS.open)?.device;
-  ok(later?.state === 'open' && later.to.slot === from.k && later.to.seed === from.seed && state.rung === 'galaxy' && !state.device.inside && state.galaxy.sb.how[from.k] !== 1, 'let in after it was sealed it is in its own place again, and one is there still');
+  s.step(state, 60);
+  ok(later?.state === 'open' && later.to.slot === from.k && later.to.seed === from.seed && state.rung === 'galaxy' && !state.device.inside && state.galaxy.sb.how[from.k] !== 1 && state.galaxy.visit?.system === from.k, 'let in after it was sealed it is in its own place again, and one is there still');
   const own = L.ownAt(from, s.moment(N, 0.45));
   const [gone, back] = [at(s, from.seed, N, 0.43, later), at(s, from.seed, N, 0.5, later)];
   ok(gone.galaxy.sb.how[from.k] === 1 && back.galaxy.sb.how[from.k] !== 1, 'between the two its place is empty, and from then on it is there, for whoever comes by hand');
