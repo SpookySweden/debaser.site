@@ -1,7 +1,7 @@
 /*
  * NEAR BY, WHERE THE MAP IS OPEN IN DEPTH, A GALAXY THAT FALLS TAKES ITS DEPTH ALONG (`ringOf`, one-hole-map.ts; `depth`, holesAsk in sim.ts). Every galaxy whose fall begins is followed, sixty pictures a second at CYCLE 10, one large hole in the middle.
  *   1 none appears out of nothing: one that hangs behind the eye as its fall begins is not there at first, and as it comes past the eye there is at most a tenth of it, or it is off the picture
- *   2 one the web has is taken over where it is: as its fall begins it stands as far from the middle and is as large as the web has it, to a hundredth
+ *   2 one the web has is taken over where it is: as its fall begins it stands as far from the middle as the web has it, to a hundredth; and all the way down it is seen where its depth has it, to half a cell
  *   3 none leaps on its way: from one picture to the next no more than a twentieth of the picture's width, while more than a tenth of it is there; and it ends at its hole's own depth
  *   4 none gains more dots from one picture to the next than it had in the last, and twelve: counted as they are laid on the picture (the first half second of one the web has left out: there the web's own drawing gives way to them)
  * Two universes, at zoom 6, 12 and 24, each by itself: node Temp/check-omega-falls-past-the-eye.cjs --at 456:12 [--plants]      (--film <folder> <universe> <zoom>: finds one that comes from behind the eye and says which; --film <folder> <universe> <zoom> <minute>: films there)
@@ -14,7 +14,7 @@ const PLANTS = {
   flat: [SIM, 'nearer: zoom / low.z,', 'nearer: 1,'], capped: [SIM, 'nearer: zoom / low.z,', 'nearer: Math.min(4, zoom / low.z),'], stays: [SIM, 'LIFT.floor + (lifts[i] - LIFT.floor) * left', 'lifts[i]'], once: [MAP, 'const more = (deep.nearer - 1) / left;', 'const more = deep.nearer - 1;'],
 };
 const at = process.argv.indexOf('--plant'), plant = at < 0 ? null : PLANTS[process.argv[at + 1]];
-if (process.argv.includes('--plants')) { let missed = 0; for (const name of Object.keys(PLANTS)) { const r = spawnSync(process.execPath, [__filename, '--plant', name, '--at', '456:12'], { encoding: 'utf8' }), red = /^RED/m.test(r.stdout); if (!red) missed += 1; console.log(`${red ? 'caught' : 'MISSED'} ${name}: ${(r.stdout.match(/^RED.*$/m) ?? [r.stderr.slice(0, 200) || '-'])[0].slice(0, 200)}`); } process.exit(missed ? 1 : 0); }
+if (process.argv.includes('--plants')) { let missed = 0; for (const name of Object.keys(PLANTS)) { const r = spawnSync(process.execPath, [__filename, '--plant', name, '--at', name === 'bright' ? '456:24' : '456:12'], { encoding: 'utf8' }), red = /^RED/m.test(r.stdout); if (!red) missed += 1; console.log(`${red ? 'caught' : 'MISSED'} ${name}: ${(r.stdout.match(/^RED.*$/m) ?? [r.stderr.slice(0, 200) || '-'])[0].slice(0, 200)}`); } process.exit(missed ? 1 : 0); }
 const put = (text, a, b) => { if (text.split(a).length !== 2) throw new Error(`${text.split(a).length - 1} times: ${a}`); return text.replace(a, () => b); };
 const GONE = '      if (deep === null) continue;\n', COMES = '      const comes = ask.near === true ? Math.min(cameOver(f - t + FALL, seconds), deep.light) : 1;\n';
 const LAID = '      starsOf(own, MEAL, f * seconds, seconds);\n';
@@ -23,7 +23,7 @@ const hook = (file, text) => {
   if (!file.replace(/\\/g, '/').includes('/cyclical/')) return text; // (There are two sim.ts.)
   if (plant !== null && name === plant[0]) text = put(text, plant[1], plant[2]);
   if (name !== MAP || !text.includes(GONE)) return text;
-  text = put(text, GONE, `      if (deep === null) { (globalThis as { FELL?: (v: unknown) => void }).FELL?.({ i, u: (f - t) / FALL + 1, there: 0 }); continue; }\n`);
+  text = put(text, GONE, `      if (deep === null) { (globalThis as { FELL?: (v: unknown) => void }).FELL?.({ i, u: (f - t) / FALL + 1, there: 0, x0: own.x + own.hx + dx, y0: own.y + own.hy + dy, wide: wideAs }); continue; }\n`);
   text = put(text, LAID, `${LAID}      { let [on, sx, sy] = [0, 0, 0]; for (let d = laidFrom; d < DOTS.n; d += 1) if (DOTS.x[d] >= 0 && DOTS.y[d] >= 0 && DOTS.x[d] < ask.w && DOTS.y[d] < ask.h) { on += 1; sx += DOTS.x[d]; sy += DOTS.y[d]; } (globalThis as { LAID?: (i: number, on: number, x: number, y: number) => void }).LAID?.(i, on, sx / on, sy / on); }\n`);
   return put(text, COMES, `${COMES}      (globalThis as { FELL?: (v: unknown) => void }).FELL?.({ i, u: (f - t) / FALL + 1, there: deep.light, size: size * left, x: own.x + own.hx + dx + mx * left, y: own.y + own.hy + dy + my * left, x0: own.x + own.hx + dx, y0: own.y + own.hy + dy, nearer: deep.nearer, deep: f - t <= FALL * 0.5 });\n      const laidFrom = DOTS.n;\n`);
 };
@@ -33,11 +33,11 @@ const holeAt = (p, nth, z) => { const { rails } = p.state.cosmos, by = [...rails
 function film(folder, N, z, M) {
   const fs = require('node:fs'), [cols, rows] = [4, 5]; fs.mkdirSync(folder, { recursive: true });
   if (M === undefined) {
-    // (Of those behind the eye as their fall begins: the one that is largest on the picture half a second after it has come past.)
-    let best = null; const p = open(+N, 29.9), LIFT = p.own.lib('cyclical/lift.ts'), lift = LIFT.liftsOf(p.state.cosmos.cycle).lift, began = new Map(), came = new Map(); let m = 30;
-    globalThis.FELL = (v) => { if (LIFT.zoomOf(LIFT.heightOf(+z, 0), lift[v.i]) !== 0) return; if (v.u < 0.05 && !began.has(v.i)) began.set(v.i, m); if (v.there > 0 && !came.has(v.i)) came.set(v.i, m); if (!began.has(v.i) || !came.has(v.i) || Math.abs(m - came.get(v.i) - 0.05) > 0.004) return; if (v.x > 0 && v.x < w && v.y > 0 && v.y < h && (best === null || v.size > best.size)) best = { ...v, began: began.get(v.i), came: came.get(v.i) }; };
-    for (let k = 0; k < 3000; k += 1) { m = 30 + k / 300; p.go(m, holeAt(p, 1, +z)); } globalThis.FELL = undefined; if (best === null) { console.log('FOUND none'); return; }
-    console.log(`FOUND galaxy ${best.i}, its fall from minute ${best.began.toFixed(3)}, past the eye at ${best.came.toFixed(3)}, half a second later at ${Math.round(best.x)}, ${Math.round(best.y)}, ${best.size.toFixed(1)} cells: START ${(best.began - 0.02).toFixed(3)}`); M = best.began - 0.02;
+    // (Of those behind the eye as their fall begins: the largest of all that were put on the picture there, four times as far from its middle as they really are.)
+    let best = null; const p = open(+N, 29.9), LIFT = p.own.lib('cyclical/lift.ts'), lift = LIFT.liftsOf(p.state.cosmos.cycle).lift, seen = new Set(); let m = 30;
+    globalThis.FELL = (v) => { if (v.u > 0.05 || v.there > 0 || seen.has(v.i) || LIFT.zoomOf(LIFT.heightOf(+z, 0), lift[v.i]) !== 0) return; seen.add(v.i); const [x, y] = [w / 2 + 4 * (v.x0 - w / 2), h / 2 + 4 * (v.y0 - h / 2)]; if (x > 30 && x < w - 30 && y > 30 && y < h - 30 && (best === null || v.wide > best.wide)) best = { ...v, x, y, m }; };
+    for (let k = 0; k < 3000; k += 1) { m = 30 + k / 300; p.go(m, holeAt(p, 1, +z)); } globalThis.FELL = undefined; if (best === null) { console.log(`FOUND none of ${seen.size}`); return; }
+    console.log(`FOUND galaxy ${best.i} of ${seen.size}, its fall from minute ${best.m.toFixed(3)}, before at ${Math.round(best.x)}, ${Math.round(best.y)}, ${best.wide.toFixed(1)} cells: START ${(best.m - 0.03).toFixed(3)}`); M = best.m - 0.03;
   }
   const p = open(+N, +M - 0.2), W = cols * (w + 2), all = new Uint32Array(W * rows * (h + 2)).fill(0xff707070);
   for (let n = 0; n < cols * rows; n += 1) { let px; for (let s = 8; s >= 0; s -= 1) px = p.go(+M + n / 66.7 - s / 600, holeAt(p, 1, +z)); for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) all[(Math.floor(n / cols) * (h + 2) + y) * W + (n % cols) * (w + 2) + x] = px[y * w + x] || p.ground; }
@@ -56,6 +56,7 @@ for (const [N, M, z] of [[UNI, 30, ZOOM]]) {
     for (const [i, v] of now) {
       const old = was.get(i), zoom = zoomOf(height, lift[i]), name = `universe ${N}, zoom ${z}, minute ${(M + k / 600).toFixed(3)}, galaxy ${i}`, on = v.there > 0 && v.x > -v.size && v.x < w + v.size && v.y > -v.size && v.y < h + v.size;
       if (old === undefined) { if (v.u > 0.05 || k === 0) { now.delete(i); continue; } tally.follows += 1; if (zoom === 0) { tally.behind += 1; if (v.there !== 0) first.push(`${name}: behind the eye as its fall begins, and ${v.there.toFixed(2)} of it there at once`); } else { const want = zoom / low; if (Math.abs(v.nearer / want - 1) > 0.01 + 3 * v.u) start.push(`${name}: the web has it ${want.toFixed(2)} times as far out, its fall begins at ${v.nearer.toFixed(2)}`); } continue; }
+      if (v.there > 0 && v.deep && v.u < 0.8) { const off = Math.hypot(v.x - w / 2 - (v.x0 - w / 2) * v.nearer, v.y - h / 2 - (v.y0 - h / 2) * v.nearer); if (off > 0.5) start.push(`${name}: ${off.toFixed(1)} cells from where its depth has it, its fall ${v.u.toFixed(2)} done`); }
       const many = dots.get(i) ?? 0, last = had.get(i) ?? 0; had.set(i, many); tally.most = Math.max(tally.most, many - last);
       // (One that comes in over the picture's edge is not out of nothing: the middle of what is laid of it stands within its own width and a dozen cells of that.)
       const [mx, my] = middle.get(i) ?? [0, 0], rim = 12 + v.size, edge = mx < rim || my < rim || mx > w - rim || my > h - rim;
