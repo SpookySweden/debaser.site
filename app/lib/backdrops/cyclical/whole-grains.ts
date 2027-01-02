@@ -10,7 +10,7 @@ import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
  * THE WHOLE ROAD, drawn by the processor straight from its laws (`whole-laws.ts`): what the card's drawing (`whole-card.ts`) is held against, cell by cell, and written in the same order as its code. One picture takes it a second or so; it is
  * for stills and checks, and for the day a computer without a card needs the near stages too.
  */
-export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** POINTS BY WEIGHT: to this power of its light a piece has more or fewer of them, each so much fainter or brighter (0, and none told: all alike). A trial; the card has it not yet. */ weigh?: number; /** Other points of the same rows, for a picture gathered from several: each row moved on by this share of a step. A trial. */ shift?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
+export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Other points of the same rows, for a picture gathered from several (`shiftOf`): each row moved on by this share of a step. */ shift?: number; /** Of so many pictures before it, from the same place, this one is to hold the mean (the card's: `WholeCard`; none told: none). */ kept?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
   /** How far before and behind the map's sheet matter shows, map widths (none said, or `ALL` and over: all of it). */ layer?: number;
   /** How much there is of the web at all, 0 to 1 (none said: all). */ light?: number;
   /** So many times its own light it is shown with (`gainAt`; none said: once): what was gathered, before it becomes ink. */ gain?: number;
@@ -63,7 +63,7 @@ export function eyeDots({ count, home, dots, gap, step, grow }: Matter, grown: n
 }
 
 export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
-  const { w, h, eye: { far, per, at, cosTurn, sinTurn, cosTip, sinTip }, fine = 1, layer = ALL, light = 1, weigh = 0, shift = 0 } = ask;
+  const { w, h, eye: { far, per, at, cosTurn, sinTurn, cosTip, sinTip }, fine = 1, layer = ALL, light = 1, shift = 0 } = ask;
   const { n, side, gap, which, pieces } = matter;
   const now = eyeDots(matter, ask.grown, ask.eye);
   const sums = new Uint32Array(w * h * 4);
@@ -158,7 +158,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     const wholly = toldAt(scale / close, gap) >= 1;
     let lies8 = 0;
     for (let c = 0; c < 8; c += 1) lies8 += own[c * 5 + 3] / 8;
-    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine, weigh === 0 ? 1 : TABLE[TABLES.light + (lies8 | 0)] ** weigh) / 3;
+    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine, TABLE[TABLES.worth + (lies8 | 0)]) / 3;
     for (let way = 0; way < 3; way += 1) {
       const column = columnOf(X, Y, Z, n, way);
       const mine = keyOf(X, Y, Z, n + way);
@@ -176,7 +176,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
         const ends = [1, 2].map((j) => [0, 1, 2].map((k) => now[four[j * 4] + k] * (1 - p) * (1 - r) + now[four[j * 4 + 1] + k] * p * (1 - r) + now[four[j * 4 + 2] + k] * (1 - p) * r + now[four[j * 4 + 3] + k] * p * r));
         const many = rowOf(few, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]) * g0, told);
         const begins = mixed(mine, ASKS.luck + s);
-        const luck = (shareOf(begins) + shift) % 1;
+        const luck = shareOf((begins + shift * 4294967296) >>> 0);
         const each = (mass * there) / 3 / (many < 1 ? 0.85 * many : many);
         const great = Math.max(0.15, 1 + LAW.ranks * told * TABLE[TABLES.like + (mixed(column, ASKS.like + s) >>> 24)]);
         const level = levelOfRow(many);
