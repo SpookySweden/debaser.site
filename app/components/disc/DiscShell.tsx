@@ -7,7 +7,7 @@ import { discAddress, DISC_ROOT, isDiscPath } from '../../lib/disc/address';
 import { DiscEngine, type DiscInks } from '../../lib/disc/engine';
 import { aliveNever, discAlive } from '../../lib/disc/alive';
 import { buzz, feelNotch, wakeFeel } from '../../lib/disc/feel';
-import { SIDES, spotOf, type DiscSpot } from '../../lib/disc/places';
+import { nameOf, SIDES, spotOf, type DiscSpot } from '../../lib/disc/places';
 import { discRoute, followDiscRoute, goBack, goDeck, goDisc, subscribeToDiscRoute } from '../../lib/disc/route';
 import { scratch } from '../../lib/disc/scratch';
 import type { Ink } from '../../lib/disc/vinyl';
@@ -325,6 +325,9 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   const spot = laid?.spot ?? null;
   const shownPlace = spot !== null && open ? SIDES[spot.side][spot.place] : place;
+  const shownName = laid !== null && open ? nameOf(shownPlace, laid.path) : shownPlace.label;
+  // (Another name on the same place is another width.)
+  useIsomorphicLayoutEffect(() => engine?.setNames(names.current.filter((each) => each !== null)), [engine, shownName]);
 
   useEffect(() => {
     // Somebody's room is not come back to unasked: once it is left, ROOM opens on its own first part.
@@ -368,8 +371,8 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   }, [engine, open]);
 
   useEffect(() => {
-    document.title = `${open ? shownPlace.label : 'THE DISC'} | DEBASER`;
-  }, [open, shownPlace]);
+    document.title = `${open ? shownName : 'THE DISC'} | DEBASER`;
+  }, [open, shownName]);
 
   // At rest on a place: its page is made ready behind the record, so that opening it shows it at once.
   // (Never in the place of a room one is in: looking at another place on the record is not leaving it.)
@@ -555,7 +558,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
                     onClick={(event) => pressName(event, index)}
                     data-explain={`${each.words}. Opens ${each.label}.`}
                   >
-                    {each.label}
+                    {each.key === shownPlace.key ? shownName : each.label}
                   </a>
                 </li>
               );
