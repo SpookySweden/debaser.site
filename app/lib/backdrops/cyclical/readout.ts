@@ -166,14 +166,15 @@ export const THEN = 'THEN';
 /**
  * The time scale's line: what a second is worth, and of what. On the web the universe's own pace alone (`1 S = 28 MILLION YEARS`).
  * Inside a galaxy there are two, each named: `ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS` (`worlds`: the galaxy's
- * own rate, null when it is not sent). Where the age stops, once: the minutes left have no years in them.
+ * own rate, null when it is not sent). THE SHARED PACE, while quick: their days and their years, each at its own (`years`). Where the age stops, once: the minutes left have no years in them.
  */
-export function paceLine(f: number, inside: boolean, worlds: number | null, universe: number): string {
+export function paceLine(f: number, inside: boolean, worlds: number | null, universe: number, years?: number): string {
   if (!measuresAt(f).rate) return `1 S = ${NO_MEASURE}`;
   const all = scaleWords(universe);
   const said = f >= STILL_FROM ? `${all} · NO YEARS LEFT TO COUNT` : all;
   if (!inside) return said;
   if (worlds === null) return `THE UNIVERSE ${said}`;
+  if (years !== undefined && worlds > 0 && Math.abs(years / worlds - 1) > 0.15) return `ITS DAYS ${scaleWords(worlds)} · ITS YEARS ${scaleWords(years)} · THE UNIVERSE ${said}`;
   const own = BACK_WORDS.replay ? scaleWords(worlds, REPLAY) : scaleWords(worlds);
   return own === said ? `ITS WORLDS AND THE UNIVERSE ${own}` : `ITS WORLDS ${own} · THE UNIVERSE ${said}`;
 }

@@ -24,9 +24,9 @@ export type Why = '' | 'world' | 'storm' | 'deed' | 'lingers';
 export type Turn = { at: number; moment: number; rails: number; from: number; to: number; over: number; why: Why };
 
 /** How long it holds after the last of it, and how long it takes to sink and to let go (seconds). */
-export const LAW = { holds: 30, sinks: 4, lets: 20, weighs: 2 };
-/** How far down `people` at work together bring it: one who stands on a world most of the way, two nearly all, and never the whole. */
-export const depthOf = (people: number): number => (people <= 0 ? 0 : 0.99 * (1 - Math.exp(-LAW.weighs * people)));
+export const LAW = { holds: 30, sinks: 4, lets: 20, deepest: 0.99 };
+/** How far down `people` at work bring it: one is enough for all of the way, for a day alone must be worth standing in; more make it last longer, not deeper. Never the whole. */
+export const depthOf = (people: number): number => (people <= 0 ? 0 : LAW.deepest);
 
 /** What has run at a rate of e^(-sink x depth) while the depth went from `a` to `b` in `over` seconds. */
 const ran = (sink: number, a: number, b: number, over: number): number => (Math.abs(b - a) < 1e-12 ? over * Math.exp(-sink * a) : (over * (Math.exp(-sink * a) - Math.exp(-sink * b))) / (sink * (b - a)));
@@ -59,6 +59,10 @@ export const momentAt = (real: number): number => summed(real, DAY, (t) => t.mom
 export const railsAt = (real: number): number => summed(real, YEAR, (t) => t.rails);
 /** How fast the universe's moment goes at a real time: seconds a second, 1 quick. */
 export const speedAt = (real: number): number => Math.exp(-DAY * depthAt(real));
+
+/** How many seconds a second of ours is for its worlds' years: far more than for their days while it is quick. (GUESSED, and said so in WHAT IS REAL: the power by which years slow more than days.) */
+export const yearsRate = (real: number): number => SINKS.year * 144 * Math.exp(-YEAR * depthAt(real));
+export const YEARS_POWER = YEAR / DAY;
 
 /** The real time at which the universe stood at a moment: the sum undone (the weather asks it of some minutes ago). */
 export function realAt(moment: number): number {

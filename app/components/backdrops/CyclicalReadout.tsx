@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, universeMs } from '../../lib/backdrops/cyclical/cycle';
-import { PACE, paceWords, speedAt } from '../../lib/backdrops/starfieldplus/shared-pace';
+import { PACE, paceWords, speedAt, yearsRate } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { oldestLine } from '../../lib/backdrops/cyclical/light-words';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
@@ -114,7 +114,7 @@ export default function CyclicalReadout() {
   const [now, setNow] = useState<number | null>(null);
   // The real moment of the same tick, for the time scale (render reads no clock of its own).
   const [real, setReal] = useState(0);
-  const [slowed, setSlowed] = useState<{ words: string | null; speed: number } | undefined>(undefined);
+  const [slowed, setSlowed] = useState<{ words: string | null; speed: number; years: number } | undefined>(undefined);
   const minutes = ours && typeof values.minutes === 'number' ? values.minutes : CYCLE_MINUTES.default;
   // The naming line: the act's line being said, and when it began (real time); the moment the last tick saw (null: none yet).
   // Undefined, not null, when nothing is said: the readout's check tells its first paint by the clock's null.
@@ -131,7 +131,7 @@ export default function CyclicalReadout() {
       // (THE SHARED PACE: the universe's moment may run slower than the clock; why, and how fast it goes.)
       const at = universeMs(clock);
       const since = (clock - CYCLE_EPOCH) / 1000;
-      if (PACE.on) setSlowed(sandboxNow().clock.own ? undefined : { words: paceWords(since), speed: speedAt(since) });
+      if (PACE.on) setSlowed(sandboxNow().clock.own ? undefined : { words: paceWords(since), speed: speedAt(since), years: yearsRate(since) });
       const sim = simNow(sandboxNow().clock, at);
       setReal(at);
       setNow(sim);
@@ -206,7 +206,7 @@ export default function CyclicalReadout() {
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
   const mark = measured.size ? rulerMark(meters) : null;
   // Inside a galaxy its worlds' pace and the universe's, each named.
-  const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), slowed?.speed ?? NO_EASE(Infinity)));
+  const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), slowed?.speed ?? NO_EASE(Infinity)), slowed?.years);
   // WHOLE (`survey.ts`): the words say so, and how to get back.
   const survey = meters.some((meter) => meter.id === 'survey' && meter.value === 1);
   return (
