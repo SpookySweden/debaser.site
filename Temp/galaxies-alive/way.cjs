@@ -1,6 +1,7 @@
 /*
  * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
  * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
+ * `--parts`: is every part joined? The same ride with one part taken away at a time, dot for dot, and a line for each.
  * `on`: the way in (GALAXY ARMS and NEAR WAYS). `bare`: GALAXIES THAT LIVE without them. `suns`: `on` with every speck a sun. `twice`: the same with nothing painted giving way.
  */
 'use strict';
@@ -15,8 +16,26 @@ const TWICE = [
 ];
 fs.mkdirSync(out, { recursive: true });
 
+/** A part, and how it alone is taken away: by its own flag where it has one, else its one call is not made. */
+const HL = 'starfieldplus/hearth-live.ts';
+const PARTS = {
+  'arms-clouds': { plant: [HL, '  drawClouds(pixels, w, h, camera,', '  if (w < 0) drawClouds(pixels, w, h, camera,'] },
+  'arms-march': { plant: [HL, '      hazeNow(pixels, w, h, seen,', '      if (w < 0) hazeNow(pixels, w, h, seen,'] },
+  'suns': { plant: [HL, 'if (real < 1) SUNS.in(', 'if (real < 0) SUNS.in('] },
+  'band': { flag: 'band' },
+  'light-ahead': { flag: 'light' },
+  'dust': { flag: 'dust' },
+};
+const PARTS_RUN = argv.includes('--parts');
+// (By a told clock, so that two rides are the same to the dot and only the part taken away is other.)
+let tick = 1000;
+if (PARTS_RUN) performance.now = () => (tick += 0.01);
+
 function ride(which, sunAt) {
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: which === 'twice' ? TWICE : [] });
+  tick = 1000;
+  const part = PARTS[which];
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: which === 'twice' ? TWICE : part?.plant ? [part.plant] : [] });
+  if (part?.flag) me.L('starfieldplus/near-ways.ts').NEAR_WAYS[part.flag] = false;
   me.L('cyclical/galaxies-switch.ts').GALAXIES_LIVE.on = true;
   if (which === 'bare') { me.L('starfieldplus/arms.ts').ARMS.way = false; me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on = false; }
   if (which === 'suns' || which === 'twice') me.L('cyclical/suns-switch.ts').SUNS.on = true;
@@ -42,7 +61,7 @@ function ride(which, sunAt) {
     took.sort((a, b) => a - b);
     const [ly, wide] = dist(), [light, colour] = see();
     rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice() });
-    if (me.state.rung !== 'galaxy' || ly < 120) break;
+    if (me.state.rung !== 'galaxy' || ly < (PARTS_RUN ? 0.001 : 120)) break;
   }
   return { rolls, sun };
 }
@@ -56,6 +75,18 @@ function sheet(file, rolls) {
 
 let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
+if (PARTS_RUN) {
+  const all = ride('on', null), again = ride('on', all.sun);
+  const differ = (a, b) => a.rolls.map((r, n) => { let d = 0; const o = b.rolls[n]; if (o) for (let i = 0; i < r.px.length; i += 1) if (r.px[i] !== o.px[i]) d += 1; return d; });
+  console.log(`${age} control: the same ride twice differs in ${Math.max(...differ(all, again))} dots at the most (${all.rolls.length - 1} rolls)`);
+  let dead = 0;
+  for (const name of Object.keys(PARTS)) {
+    const d = differ(all, ride(name, all.sun)), most = Math.max(...d), at = d.indexOf(most), seen = d.map((v, n) => [v, n]).filter(([v]) => v > 20).map(([, n]) => n);
+    if (most === 0) dead += 1;
+    console.log(most === 0 ? `${age} ${name}: CHANGES NOTHING at any roll` : `${age} ${name}: ${most} dots of ${w * h} differ at roll ${at} (${all.rolls[at].ly.toFixed(0)} light-years); more than 20 dots at rolls ${seen[0]} to ${seen[seen.length - 1]}, ${seen.length} of them`);
+  }
+  process.exit(dead ? 1 : 0);
+}
 for (const which of opt('--sides', 'on,bare').split(',')) {
   const got = ride(which, sun);
   sun = got.sun;
