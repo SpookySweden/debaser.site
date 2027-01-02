@@ -53,7 +53,7 @@ function watcher({ by, detail }) {
   };
   localStorage.setItem('debaser.site.screen-beat', '16.67');
   localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-  localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail, cell: 4 }));
+  localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail, cell: 4, readout: 'off' }));
   addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
 }
 function grid(beats) {
@@ -71,7 +71,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] }), wrong = [];
   let all = { without: [], with: [] };
   const ride = async (way, round) => {
-    const by = momentNow() - Date.now() - 20_000, context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
+    const by = momentNow() - Date.now() - 32_000, context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
     await context.addInitScript(watcher, { by, detail: DETAIL });
     await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;(${putter})(${by});\n${await answer.text()}` }); });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -86,7 +86,14 @@ async function main() {
     const act = (name) => page.evaluate((n) => window.__ride.sky.postMessage({ type: 'action', name: n }), name);
     await act(`scene-load|${JSON.stringify({ galaxy: SEED, bodies: [], sky: { web: null, galaxy: { t: 0, along: 0, dot: DOT, place: null, visit: null, hold: null, systems: [] } } })}`);
     await sleep(2500);
-    for (let k = 0; k < ROLLS; k += 1) { await act('wheel-in'); await sleep(350); }
+    // (--look: a picture at every roll and nothing timed, to choose --rolls by.)
+    if (process.argv.includes('--look')) {
+      fs.mkdirSync(SHOTS ?? '.', { recursive: true });
+      for (let k = 0; k <= ROLLS; k += 1) { await sleep(1300); await page.screenshot({ path: path.join(SHOTS ?? '.', `look-${MINUTE}-${way}-${String(k).padStart(2, '0')}.png`) }); await act(process.argv.includes('--out') ? 'wheel-out' : 'wheel-in'); }
+      await context.close();
+      return;
+    }
+    for (let k = 0; k < ROLLS; k += 1) { await act(process.argv.includes('--out') ? 'wheel-out' : 'wheel-in'); await sleep(350); }
     // (Its gas runs, and comes over what stood there.)
     await sleep(14_000);
     const clear = () => page.evaluate(() => { const s = window.__ride; for (const key of ['beats', 'puts', 'took']) s[key].length = 0; }), take = () => page.evaluate(() => { const s = window.__ride; return { beats: s.beats.slice(), puts: s.puts.slice(), took: s.took.map(([, t]) => t), levels: s.levels.slice(-1) }; });
@@ -108,7 +115,7 @@ async function main() {
   [CYCLE, MINUTE] = moment;
   all = { without: [], with: [] };
   for (let n = 1; n <= ROUNDS; n += 1) for (const way of n % 2 ? ['without', 'with'] : ['with', 'without']) await ride(way, n);
-  for (const way of ['without', 'with']) for (const what of ['rest', 'rolling']) { const list = all[way].map((r) => r[what]), took = list.flatMap((r) => r.took), sum = (k) => list.reduce((t, r) => t + r[k], 0); console.log(`RIDE ${CYCLE}:${MINUTE}, ${WIDE} x ${TALL}, ${DETAIL}, ${way}, ${what === 'rest' ? 'at rest' : 'rolling'}: ${((100 * sum('empty')) / Math.max(1, sum('many'))).toFixed(1)} beats in 100 with nothing new; the thread at a picture ${at(took, 0.5).toFixed(1)} ms in the middle, one in twenty over ${at(took, 0.95).toFixed(1)}, longest ${at(took, 1).toFixed(1)} (${took.length} pictures)`); }
+  if (!process.argv.includes('--look')) for (const way of ['without', 'with']) for (const what of ['rest', 'rolling']) { const list = all[way].map((r) => r[what]), took = list.flatMap((r) => r.took), sum = (k) => list.reduce((t, r) => t + r[k], 0); console.log(`RIDE ${CYCLE}:${MINUTE}, ${WIDE} x ${TALL}, ${DETAIL}, ${way}, ${what === 'rest' ? 'at rest' : 'rolling'}: ${((100 * sum('empty')) / Math.max(1, sum('many'))).toFixed(1)} beats in 100 with nothing new; the thread at a picture ${at(took, 0.5).toFixed(1)} ms in the middle, one in twenty over ${at(took, 0.95).toFixed(1)}, longest ${at(took, 1).toFixed(1)} (${took.length} pictures)`); }
   }
   await browser.close();
   console.log(wrong.length ? `RED:\n  ${wrong.join('\n  ')}` : 'GREEN');
