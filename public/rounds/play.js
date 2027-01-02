@@ -375,7 +375,7 @@ function draw(now) {
   const time = Math.min(Math.max(now - drawnAt, 0) / 1000, 0.1);
   drawnAt = now;
   effects.step(time);
-  if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, jolt: STILL ? [0, 0] : [effects.jolt.x, effects.jolt.y], choosing: seen.picker < 0 ? null : chosenPlace(seen) });
+  if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, ...(STILL ? {} : effects.jolts()), choosing: seen.picker < 0 ? null : chosenPlace(seen) });
   else drawPlain(seen, wide, high);
   sound.hear(seen);
   drawScore(seen);
