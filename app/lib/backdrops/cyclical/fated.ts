@@ -56,7 +56,7 @@ export type FatedEvent = {
 export const FATED = { on: true };
 
 /** How many a cycle (Luke: "About every 4 min (Recommended)", 16 in a spiral's 60 minutes; 16 x systems / 224, rounded as the design's table). */
-export const PER_CYCLE: Readonly<Record<KindId | 'home', number>> = { dwarf: 7, spiral: 16, giant: 22, home: 16 };
+export const PER_CYCLE: Readonly<Record<KindId | 'home', number>> = { dwarf: 7, spiral: 16, giant: 22, home: 16 }; /* REAL C24 */
 /** While the galaxy is young it has twice as many. */
 export const YOUNG_THICK = 2;
 /** Each stage's mix, in tenths of a hundred: comet, ring, fall. */
