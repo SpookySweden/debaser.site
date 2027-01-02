@@ -40,6 +40,7 @@ const W = 1366;
 const H = 768;
 const SETTINGS = '[data-dock-window="aquarium"]';
 const WHY = process.argv.includes('--why');
+const CHART = process.argv.includes('--chart');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function main() {
@@ -84,7 +85,7 @@ async function main() {
       if (shots !== null) await page.screenshot({ path: path.join(shots, `${name}.png`) });
     };
     const goto = async () => {
-      await page.goto(`${base}/forum${WHY ? '?why=1' : ''}`, { waitUntil: 'load', timeout: 180000 });
+      await page.goto(`${base}/forum${WHY ? '?why=1' : CHART ? '?chart=1' : ''}`, { waitUntil: 'load', timeout: 180000 });
       await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
       await sleep(3000);
     };
@@ -622,6 +623,37 @@ async function main() {
     };
 
     await goto();
+    // `--chart`: the page was opened at `?chart=1`. Into a galaxy only as far as it stands whole, then on in a roll at a time, resting: over it the map comes by itself, the chart on it.
+    if (CHART) {
+      const names = page.locator('[data-post-names] [data-post-name]');
+      for (let n = 0; n < 40 && !/ · GALAXY$/.test(await title()); n += 1) {
+        await sky('=');
+        await sleep(300);
+      }
+      assert.match(await title(), / · GALAXY$/, 'the = key reaches a galaxy');
+      // (The sky bare from here, as SANDBOX's own rule puts every window away: the map is made on the sky its picture is of.)
+      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
+      await page.mouse.move(W - 160, H - 220);
+      let came = 0;
+      for (let n = 0; n < 10 && came < 3; n += 1) {
+        await sleep(5000);
+        came = await names.count();
+        console.log(`      rest ${n}: ${came} names; ${await title()}`);
+        if (came < 3) await sky('=');
+      }
+      await sleep(3000);
+      await shot('chart-map');
+      came = await names.count();
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('[data-post-names] [data-post-name]')].every((one) => one.getBoundingClientRect().right <= innerWidth)), 'no name hangs over the window');
+      assert.ok(await page.evaluate(() => document.querySelector('[data-cyclical-readout]').getBoundingClientRect().right <= innerWidth), 'the corner words stay in the window');
+      assert.ok(came >= 3, `at rest over a galaxy its map comes (${came} names; ${await title()})`);
+      const corner = (await page.locator('[data-cyclical-readout]').innerText()).replace(/\s+/g, ' ');
+      assert.match(corner, /CHARTED SUNS/, `and the corner says the chart (${corner.slice(0, 200)})`);
+      assert.deepEqual(errors, [], 'no page errors (chart)');
+      console.log(`  ok  the chart: ${came} names on the map; ${corner.slice(0, 160)}`);
+      console.log('drive-cyclical-edit --chart: OK');
+      return;
+    }
     const dived = await dive();
     if (!/SYSTEMS IN VIEW/.test(dived)) {
       // The sky bare (SANDBOX's own rule puts every window away): what the = key had to dive into.

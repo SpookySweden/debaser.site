@@ -14,7 +14,11 @@ const MOST_AT_ONCE = FRAMES / 10;
 const VIEW = { x: 35.56, y: 20 };
 const COLOURS = ['#ff8a3c', '#4aa8ff', '#ff5470', '#53d06a'];
 const NAMES = ['ORANGE', 'BLUE', 'RED', 'GREEN'];
-const [HEAD, PER_PLAYER, PER_BULLET, PER_FIELD] = [13, 24, 6, 4];
+const [HEAD, PER_PLAYER, PER_BULLET, PER_FIELD, PER_THING, PER_ROPE] = [15, 24, 6, 4, 6, 4];
+/** What moves on the maps, by the number the game gives it (`THINGS`): a colour each. Saws cut, the last but two break, those behind are passed. */
+const THING_COLOURS = { 6: '#c98f5a', 7: '#c98f5a', 8: '#2c2938', 9: '#2c2938', 10: '#d8434e', 11: '#d8434e', 12: '#d8434e', 13: '#d8434e', 100: '#a7a2b8', 101: '#d8434e' };
+const THING_COLOUR = '#b3adc2';
+const BEHIND = [8, 9];
 /** What lies or hangs there, by the number the game gives it (`Does::number`): a colour each. */
 const FIELD_COLOURS = { 4: '#ffb347', 5: '#7ddc5a', 8: '#9fdcff', 9: '#c9b6ff', 10: '#b48cff', 11: '#ff6b6b', 12: '#7fe3ff', 13: '#ff9df0', 33: '#b48cff', 34: '#ff6b6b', 31: '#ffe27a', 42: '#86e59a' };
 const BOMB = 4;
@@ -48,9 +52,14 @@ const mouse = { x: 10, y: 0 };
 let unit = 1;
 
 let game;
+/** Numbers and bytes out of the game's memory. The place is asked for before the memory: asking may make it grow, and then
+ *  the one from before is gone. */
+const numbersAt = (place, many) => new Float32Array(game.memory.buffer, place, many);
+const bytesAt = (place, many) => new Uint8Array(game.memory.buffer, place, many);
 let players = 1;
 let drawnMap = -1;
 let ground;
+let rounds;
 /** The line to the other side, when there is one: which player is here, and how it goes. */
 let far = null;
 let owed = 0;
@@ -133,11 +142,17 @@ const pressing = (key) => tapped.has(key) || [...held].some((code) => KEYS[code]
 
 /** The picture as the game gives it: see rounds-web/src/lib.rs, `picture`. */
 function look() {
-  const head = new Float32Array(game.memory.buffer, game.picture(), HEAD);
+  const head = numbersAt(game.picture(), HEAD);
   const [map, winner, count, shots, picker, chosen, taken] = head;
-  const [cards, fields] = [[...head.slice(7, 12)], head[12]];
-  const all = new Float32Array(game.memory.buffer, head.byteOffset, HEAD + count * PER_PLAYER + shots * PER_BULLET + fields * PER_FIELD);
-  return { map, winner, count, shots, picker, chosen, taken, cards, fields, field: (i) => all.subarray(HEAD + count * PER_PLAYER + shots * PER_BULLET + i * PER_FIELD), player: (i) => all.subarray(HEAD + i * PER_PLAYER), bullet: (i) => all.subarray(HEAD + count * PER_PLAYER + i * PER_BULLET) };
+  const cards = [...head.slice(7, 12)];
+  const [fields, things, ropes] = head.slice(12);
+  /** Each kind lies behind the one before it: gives the numbers of one of them. */
+  let from = HEAD;
+  const row = (many, each) => { const start = from; from += many * each; return (i) => all.subarray(start + i * each, start + (i + 1) * each); };
+  const [player, bullet, field, thing, rope] = [row(count, PER_PLAYER), row(shots, PER_BULLET), row(fields, PER_FIELD), row(things, PER_THING), row(ropes, PER_ROPE)];
+  // (A copy: what is asked of the game while it is drawn may move its memory.)
+  const all = numbersAt(head.byteOffset, from).slice();
+  return { map, winner, count, shots, picker, chosen, taken, cards, fields, things, ropes, player, bullet, field, thing, rope };
 }
 
 /** The keys as they go to whoever is choosing a card: along the cards, or to the one the mouse is on. */
@@ -219,6 +234,34 @@ function drawPlayer(numbers, colour) {
   else if (back < 1) { pen.strokeStyle = '#6d6880'; pen.lineWidth = 0.08; circle(x, y, radius * 1.35, Math.PI / 2, Math.PI / 2 + back * 2 * Math.PI); pen.stroke(); }
 }
 
+/** A box, a ball, a platform: behind the players or among them. */
+function drawThings(seen, behind) {
+  for (let i = 0; i < seen.things; i += 1) {
+    const [kind, x, y, turn, wide, high] = seen.thing(i);
+    if (BEHIND.includes(kind) !== behind) continue;
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(turn);
+    pen.fillStyle = THING_COLOURS[kind] ?? THING_COLOUR;
+    pen.strokeStyle = '#17151f';
+    pen.lineWidth = 0.08;
+    if (high) { pen.beginPath(); pen.rect(-wide / 2, -high / 2, wide, high); } else circle(0, 0, wide);
+    pen.fill();
+    pen.stroke();
+    // (A line from the middle shows how a ball turns.)
+    if (!high) { pen.beginPath(); pen.moveTo(0, 0); pen.lineTo(wide, 0); pen.stroke(); }
+    pen.restore();
+  }
+}
+
+function drawRopes(seen) {
+  pen.strokeStyle = '#6d6880';
+  pen.lineWidth = 0.12;
+  pen.beginPath();
+  for (let i = 0; i < seen.ropes; i += 1) { const [ax, ay, bx, by] = seen.rope(i); pen.moveTo(ax, ay); pen.lineTo(bx, by); }
+  pen.stroke();
+}
+
 function draw() {
   const scale = devicePixelRatio || 1;
   const [wide, high] = [Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale)];
@@ -227,7 +270,8 @@ function draw() {
   const seen = look();
   if (seen.map !== drawnMap) {
     drawnMap = seen.map;
-    ground = new Float32Array(game.memory.buffer, game.ground(drawnMap), game.ground_boxes(drawnMap) * 8).slice();
+    ground = numbersAt(game.ground(drawnMap), game.ground_boxes(drawnMap) * 8).slice();
+    rounds = numbersAt(game.rounds(drawnMap), game.ground_rounds(drawnMap) * 3).slice();
   }
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.fillStyle = '#0b0a0f';
@@ -239,6 +283,8 @@ function draw() {
   pen.beginPath();
   pen.rect(-VIEW.x, -VIEW.y, 2 * VIEW.x, 2 * VIEW.y);
   pen.clip();
+  drawThings(seen, true);
+  drawRopes(seen);
   pen.fillStyle = '#8d889c';
   pen.beginPath();
   for (let i = 0; i < ground.length; i += 8) {
@@ -246,7 +292,9 @@ function draw() {
     for (let j = 2; j < 8; j += 2) pen.lineTo(ground[i + j], ground[i + j + 1]);
     pen.closePath();
   }
+  for (let i = 0; i < rounds.length; i += 3) { pen.moveTo(rounds[i] + rounds[i + 2], rounds[i + 1]); pen.arc(rounds[i], rounds[i + 1], rounds[i + 2], 0, 2 * Math.PI); }
   pen.fill();
+  drawThings(seen, false);
   for (let i = 0; i < seen.fields; i += 1) {
     const [what, x, y, reach] = seen.field(i);
     pen.fillStyle = pen.strokeStyle = FIELD_COLOURS[what] ?? '#fff';
@@ -285,7 +333,7 @@ const texts = new Map();
 function cardText(card) {
   if (!texts.has(card)) {
     const length = game.card(card);
-    const [name, rare, colour, text, ...lines] = new TextDecoder().decode(new Uint8Array(game.memory.buffer, game.packet(), length).slice()).split('\n');
+    const [name, rare, colour, text, ...lines] = new TextDecoder().decode(bytesAt(game.packet(), length).slice()).split('\n');
     texts.set(card, { name, rare: RARE[rare], colour, text, lines });
   }
   return texts.get(card);
@@ -370,7 +418,7 @@ function talk(now) {
   if (far.over) return;
   if (now - far.sent >= SEND_EVERY && far.channel.readyState === 'open') {
     far.sent = now;
-    far.channel.send(new Uint8Array(game.memory.buffer, game.packet(), game.packet_for(1 - far.side)).slice());
+    far.channel.send(bytesAt(game.packet(), game.packet_for(1 - far.side)).slice());
   }
   far.lead += (game.lead() - far.lead) * 0.05;
   if (game.parted_at() >= 0) { far.over = true; far.channel.close(); far.says = 'THE TWO GAMES NO LONGER AGREE. START A NEW ONE.'; }
@@ -393,7 +441,7 @@ async function beginFar(side, passes) {
   line.channel.onmessage = (event) => {
     const packet = new Uint8Array(event.data);
     if (packet.length > 2048) return;
-    new Uint8Array(game.memory.buffer, game.packet(), packet.length).set(packet);
+    bytesAt(game.packet(), packet.length).set(packet);
     game.receive(packet.length);
   };
 }

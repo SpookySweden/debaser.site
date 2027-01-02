@@ -1,5 +1,6 @@
 import type { FloatingAsk, FloatingEntry } from '../ui/floating-player';
 import { embedWithPlace } from '../web/embed-time';
+import { readDrawing, type Drawing } from './drawing';
 
 /**
  * What one watched in the site's one player, and what one wrote at which moment of it. Pure: where it is kept is `./store.ts`,
@@ -22,7 +23,8 @@ export type Watched = {
   home: string;
 };
 
-export type Note = { id: string; video: string; seconds: number | null; text: string; at: number };
+/** Words, a drawing on the picture, or both. */
+export type Note = { id: string; video: string; seconds: number | null; text: string; at: number; drawing?: Drawing };
 
 export type Book = { watched: Watched[]; notes: Note[] };
 
@@ -185,6 +187,10 @@ export function readBook(value: unknown): Book {
   const { watched, notes } = (value ?? {}) as { watched?: unknown; notes?: unknown };
   return {
     watched: (Array.isArray(watched) ? (watched as Watched[]) : []).filter((each) => typeof each?.key === 'string' && typeof each.title === 'string' && typeof each.at === 'number' && isNumberOrNull(each.seconds) && isNumberOrNull(each.duration)),
-    notes: (Array.isArray(notes) ? (notes as Note[]) : []).filter((each) => typeof each?.id === 'string' && typeof each.video === 'string' && typeof each.text === 'string' && typeof each.at === 'number' && isNumberOrNull(each.seconds)),
+    notes: (Array.isArray(notes) ? (notes as Note[]) : []).filter((each) => typeof each?.id === 'string' && typeof each.video === 'string' && typeof each.text === 'string' && typeof each.at === 'number' && isNumberOrNull(each.seconds)).flatMap((each) => {
+      if (each.drawing === undefined) return [each];
+      const drawing = readDrawing(each.drawing);
+      return drawing !== undefined ? [{ ...each, drawing }] : each.text === '' ? [] : [{ ...each, drawing: undefined }];
+    }),
   };
 }
