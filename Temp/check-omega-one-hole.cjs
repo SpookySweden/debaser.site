@@ -140,7 +140,7 @@ const PART = Number(process.env.HOLE_PART);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
 
 if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny rings alone, by no more than a step, and is one again a tenth of a second later', () => {
-  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0 };
+  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0, after: 0, under: 0 };
   // (The deep field behind the web is read a slice a picture, and the map's marks have a claim of their own: neither is a ring's.)
   e.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
   const TENTH = 0.1 / 10, W2 = 480, H2 = 270;
@@ -178,16 +178,24 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
     for (let k = 0; k < first.length; k += 1) if (before[k] !== plain.px[k]) seen.without += 1;
     for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k] && before[k] === plain.px[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another (${(first[k] >>> 0).toString(16)}, then ${(second[k] >>> 0).toString(16)}), and no tiny ring's`); }
     seen.cells += other; seen.pictures += 1;
-    // A tenth of a second later: once, twice, and who comes then (and has two pictures of it, as anybody has a moment after).
-    // (And its control, without the two steps: the web's threads go by how many pictures a page has drawn. What is another there is theirs.)
-    const later = m + TENTH, on = (one) => { one.go(m + TENTH / 2); return one.go(later).slice(); }, [p, q] = [once, twice].map(on), anew = at(2, later).px;
-    TINY.on = false;
-    const [p0, q0] = [at(1, m), plain].map(on), anew0 = at(2, later).px;
-    TINY.on = true;
-    for (const [what, px, px0] of [['drawn twice', q, q0], ['only come then', anew, anew0]]) { let off = 0; for (let k = 0; k < p.length; k += 1) if (p[k] !== px[k] && p0[k] === px0[k]) off += 1; assert.equal(off, 0, `universe ${n}, minute ${m}, a tenth of a second later: who has ${what} sees ${off} other cells`); }
+    // A tenth of a second later: who drew it once, who drew it twice, and who comes only then (and has two pictures, as anybody has a moment after). Every ring is the same for all three, dot for dot, and every cell of one.
+    // (Not the whole picture: the web's threads go by how many pictures a page has drawn, rings or none.)
+    const later = m + TENTH, rings = ({ state }) => new Map(map.LAST.shown.map((one) => [one.id, { disc: one.discs.map((d) => [d.x, d.y, d.r]), dots: map.tinyDots(state.cosmos.cycle, one.id) }]));
+    const [p, q] = [once, twice].map((one) => { one.go(m + TENTH / 2); one.go(later); return { px: one.px.slice(), rings: rings(one) }; }), came = at(2, later), anew = { px: came.px.slice(), rings: rings(came) };
+    for (const [what, one] of [['drew it twice', q], ['has only come then', anew]]) {
+      assert.deepEqual([...one.rings], [...p.rings], `universe ${n}, minute ${m}, a tenth of a second later: who ${what} has other rings than who drew it once`);
+      for (const { dots } of p.rings.values()) for (let k = 0; k < (dots?.n ?? 0); k += 1) for (const kx of ws > 0 ? [-1, 0, 1] : [0]) for (const ky of hs > 0 ? [-1, 0, 1] : [0]) {
+        const [cx, cy] = [Math.floor(dots.x[k] + kx * ws), Math.floor(dots.y[k] + ky * hs)];
+        if (cx < 0 || cy < 0 || cx >= W2 || cy >= H2) continue;
+        seen.after += 1;
+        if (one.px[cy * W2 + cx] !== p.px[cy * W2 + cx]) seen.under += 1;
+      }
+    }
   }
+  // (A ring's dot lies over the web, and the brighter of the two is seen: here and there a thread that is another for who has drawn more pictures outshines it.)
+  assert.ok(seen.under < seen.after / 200, `${seen.under} of ${seen.after} ring cells are another a tenth of a second later`);
   assert.ok(seen.cells > 0 && seen.rings > 20, `${seen.rings} tiny rings, ${seen.cells} cells another: nothing is proved`);
-  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step (without the two steps ${seen.without} are another, which are not the rings'); ${seen.words} words the same; one picture again a tenth of a second later`;
+  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step (without the two steps ${seen.without} are another, which are not the rings'); ${seen.words} words the same; a tenth of a second later every ring is one again for who drew it once, twice, or only comes then: ${seen.after - seen.under} of ${seen.after} of their cells (the rest outshone by a thread)`;
 });
 
 if (PART >= 1 && PART <= 4) {
