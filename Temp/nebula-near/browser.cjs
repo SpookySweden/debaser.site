@@ -50,6 +50,11 @@ change(`${LIB}cyclical/dive.ts`, 'function renderWeb(state: OmegaState, values: 
     G.__map = { z: cos.root.cam.z, to: cos.root.camTo.z, x: at?.x, y: at?.y, tick: (G.__map?.tick ?? 0) + 1 };
   }
 `);
+{ // (And the map centred on the one gone for, as `ride.cjs` has it: what is ridden here is the way into a cloud, and that begins in its galaxy.)
+  const dive = `${LIB}cyclical/dive.ts`, first = /^import [^\n]*\n/m.exec(fs.readFileSync(dive, 'utf8').replace(/\r\n/g, '\n'))[0];
+  change(dive, first, `${first}import { centreOnDot as probeCentre, ZOOM as probeZoom } from './sim';\n`);
+  change(dive, '    const at = G.__want === undefined ? null', '    if (G.__centre !== undefined) { probeCentre(cos, G.__centre, probeZoom.most); G.__centre = undefined; }\n    const at = G.__want === undefined ? null');
+}
 // In a galaxy: what is followed, the sun or the cloud gone for, and (asked) every sun with its worlds.
 change(`${LIB}starfieldplus/draw-behind.ts`, "import { hearthNow } from './hearth-live';\n", `import { hearthNow } from './hearth-live';
 import { bodiesOf as probeBodies } from '@@BODIES@@';
@@ -291,7 +296,11 @@ function count(px, was, soon) {
   }
 
   // DOWN THE MAP by the wheel, the pointer on that galaxy.
-  for (let n = 0; n < 70 && !(await inGalaxy()); n += 1) { await point((await look()).map); await roll('in'); await still('down the map', 'map-in', true); }
+  if (R.way === 'nebula') {
+    await inside((i) => { self.__centre = i; }, want.i);
+    await sleep(1500);
+    for (let n = 0; n < 6 && !(await inGalaxy()); n += 1) { await act('wheel-in'); await sleep(2500); }
+  } else for (let n = 0; n < 70 && !(await inGalaxy()); n += 1) { await point((await look()).map); await roll('in'); await still('down the map', 'map-in', true); }
   if (!(await inGalaxy())) done(1, 'the wheel never went in');
   await sleep(1200);
   await still('just in', 'galaxy-in');
