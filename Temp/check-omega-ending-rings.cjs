@@ -7,11 +7,13 @@
  *     without it; and with time uneven no more cells go to another colour and back from one picture to the next than do without it
  *   6 on THE TRUE MAP the helper makes the very same cycle: it is given its table, once and no more, its rings are taken and the picture is the same; and a cycle asked without a table is made without one, though one is there
  *   7 how what stands behind the holes is bent comes from the helper too: taken in nearly every picture in which a hole has moved a cell, and the picture is the same to the last cell as where the page adds it up itself; of bends that are not this picture's nothing is taken
+ *   8 dots of one cell are laid the short way, to the last cell as the way for any size lays them: both sides of a hole, at every edge, moved, dim ones, over light and over black
  * Run: node Temp/check-omega-ending-rings.cjs [--plants [names]] (each planted fault must be caught)
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { spawnSync } = require('node:child_process'), { engine, random } = require('./THE-VIEW/load.cjs'), LIB = path.join(__dirname, '../app/lib/backdrops/cyclical'), SHARE = 1 / 3, LIGHT = 0.6, DRAW = 'mass-draw.ts', HELP = 'mass-rings-helper.ts', HAND = 'mass-rings-hand.ts', MAP = 'one-hole-map.ts';
 const PLANTS = {
+  cellside: ['one-hole.ts', 'zs[n] >= 0 !== front', 'zs[n] > 0 !== front'], celledge: ['one-hole.ts', 'x >= 0 && x < w && y >= 0', 'x > 0 && x < w && y >= 0'], cellblack: ['one-hole.ts', 'was === 0 || was === BLACK || luma(ink) > luma(was)', 'was === 0 || luma(ink) > luma(was)'], cellmoved: ['one-hole.ts', 'Math.floor(ys[n] + my)', 'Math.floor(ys[n])'],
   bendfar: [HAND, 'bendsAsked(ones.ask, ones.shown);', "bendsAsked(ones.ask, ones.shown.map((one) => ({ ...one, lenses: one.lenses.map((l) => ({ ...l, x: l.x + 3 })) })));"], bendnear: [HAND, 'bendsAsked(ones.ask, ones.shown);', "bendsAsked(ones.ask, ones.shown.map((one) => ({ ...one, lenses: one.lenses.map((l) => ({ ...l, x: l.x + 1 })) })));"], bendnever: [DRAW, 'rings === null ? null : ringsBend()', 'null'],
   untabled: [DRAW, 'cycle.true?.table ?? null', 'null'], everytime: [HELP, 'table === null || table === given', 'table === null'], mixed: [HAND, 'TRUE_MAP.on = asked.byTable;', 'TRUE_MAP.on = true;'],
   moment: [DRAW, 'mark: markOf(cycle), f: next,', 'mark: markOf(cycle), f: next - 0.4 * goes,'], anyold: [HELP, 'f - made.f > within || ', ''], ahead: [HELP, 'made.f - f > ahead || ', ''], anylook: [HELP, 'made.key !== key || ', ''], forever: [HELP, 'if (!ringsThread.on || failed >= 2) return false;', ''], round: [HAND, "from './one-hole-map';", "from './one-hole-map';\nimport './mass-rings-helper';"],
@@ -23,7 +25,7 @@ if (process.argv.includes('--plants')) { const only = process.argv[process.argv.
 /* (Four parts at a time, each in a process of its own: by itself it was twenty minutes. --only 2 --part 0/3: one of them.) */
 const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; }, [NTH, OF] = (arg('--part') ?? '0/1').split('/').map(Number), mine = (list) => list.filter((_, i) => i % OF === NTH);
 if (require.main === module && plant === null && arg('--only') === null && !process.argv.includes('--time')) {
-  const jobs = [['5', '0/5'], ['5', '1/5'], ['5', '2/5'], ['5', '3/5'], ['5', '4/5'], ['2', '0/4'], ['2', '1/4'], ['2', '2/4'], ['2', '3/4'], ['3', '0/1'], ['1', '0/1'], ['4', '0/1'], ['6', '0/1'], ['7', '0/1']], said = []; let bad = 0; const next = (job = jobs.shift()) => job && new Promise((done) => { let out = ''; const child = require('node:child_process').spawn(process.execPath, [__filename, '--only', job[0], '--part', job[1]]); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += d)); child.on('close', (code) => { if (code !== 0 || !/^ok /m.test(out)) bad += 1; said.push(`${out.trim().split('\n').slice(0, code === 0 ? 1 : 6).join('\n')}${job[1] === '0/1' ? '' : ` (part ${job[1]})`}`); done(next()); }); });
+  const jobs = [['5', '0/5'], ['5', '1/5'], ['5', '2/5'], ['5', '3/5'], ['5', '4/5'], ['2', '0/4'], ['2', '1/4'], ['2', '2/4'], ['2', '3/4'], ['3', '0/1'], ['1', '0/1'], ['4', '0/1'], ['6', '0/1'], ['7', '0/1'], ['8', '0/1']], said = []; let bad = 0; const next = (job = jobs.shift()) => job && new Promise((done) => { let out = ''; const child = require('node:child_process').spawn(process.execPath, [__filename, '--only', job[0], '--part', job[1]]); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += d)); child.on('close', (code) => { if (code !== 0 || !/^ok /m.test(out)) bad += 1; said.push(`${out.trim().split('\n').slice(0, code === 0 ? 1 : 6).join('\n')}${job[1] === '0/1' ? '' : ` (part ${job[1]})`}`); done(next()); }); });
   Promise.all([next(), next(), next(), next()]).then(() => { console.log(said.sort().join('\n')); process.exit(bad ? 1 : 0); }); return;
 }
 const PATIENT = ['const PATIENCE = 900;', 'const PATIENCE = 12;'], put = (text, [a, b]) => { if (text.split(a).length !== 2) throw new Error(`${text.split(a).length - 1} times: ${a}`); return text.replace(a, () => b); }, world = () => engine((file, text) => { if (path.basename(file) === HELP) text = put(text, PATIENT); return plant && path.basename(file) === plant[0] ? put(text, plant.slice(1)) : text; });
@@ -85,6 +87,19 @@ const claims = {
       const last = { px: null }; for (let k = 0; k < 8; k += 1) { const ms = 1000 / 60 + [0, 1.5, -1.5, 0.7][k % 4]; a.go(ms); b.go(ms); const d = apart(a.px, b.px), moves = last.px ? apart(last.px, a.px).cells : 100; last.px = a.px.slice(); assert.ok(d.cells <= moves * SHARE, `universe ${universe}, minute ${m}, time uneven, picture ${k}: ${d.cells.toFixed(3)} cells in 100 differ where ${moves.toFixed(2)} change in any case`); uneven = Math.max(uneven, d.cells / moves); }
     }
     return `${pics} pictures the same to the last cell, a hole had moved in ${needed} of them and the helper's bend was taken in ${taken}; time uneven, ${(100 * uneven).toFixed(1)} in 100 of the cells that change in any case at the most`;
+  },
+  8() {
+    const { layDots, layDiscs, discAt, DOTS } = world().lib('cyclical/one-hole.ts'), r = random(11), [w, h] = [120, 80]; let [laid, dots] = [0, 0];
+    for (let k = 0; k < 400; k += 1) {
+      const n = Math.min(DOTS.x.length, 3000); DOTS.n = n;
+      for (let i = 0; i < n; i += 1) { DOTS.x[i] = r() * 150 - 15; DOTS.y[i] = r() * 110 - 15; DOTS.z[i] = r() < 0.1 ? 0 : r() * 2 - 1; DOTS.light[i] = r() < 0.5 ? 1 : r(); DOTS.ink[i] = (0xff000000 | (r() * 0x1000000)) >>> 0; }
+      if (k % 4 === 0) { DOTS.x[0] = 0; DOTS.y[0] = 0; DOTS.x[1] = w; DOTS.x[2] = -0.5; }
+      const was = new Uint32Array(w * h); for (let i = 0; i < was.length; i += 1) if (r() < 0.3) was[i] = (0xff000000 | (r() * 0x1000000)) >>> 0;
+      layDiscs(was, w, h, [discAt(60, 40, 20)]); const [mx, my, ground] = [[0, 0, 37.5, -120][k % 4], [0, 12.25, 0, 80][(k >> 2) % 4], 0xff40506a], [a, b] = [was.slice(), was.slice()];
+      for (const front of [false, true]) { layDots(a, w, h, ground, front, 1, mx, my); layDots(b, w, h, ground, front, 1, mx, my, new Set()); assert.equal(apart(a, b).off, 0, `list ${k}, ${front ? 'before' : 'behind'} the hole: the short way lays another picture`); }
+      laid += apart(was, a).off; dots += n;
+    }
+    assert.ok(laid > 10000, 'hardly a dot was laid: nothing is proved'); return `${dots} dots in 400 lists, ${laid} cells lit: the short way and the way for any size are the same`;
   },
 };
 if (require.main !== module) { module.exports = { sky, apart, PLANTS }; return; }

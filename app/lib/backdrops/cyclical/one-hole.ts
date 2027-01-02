@@ -690,6 +690,7 @@ export function onlySeen(ground: number, fine = false): void {
 }
 /** Lays the dots kept in `DOTS` that are behind their hole (`front` false) or before it; the brighter of two in one cell is seen. `size`: cells across a dot; `mx`, `my`: moved by so many cells; `seen` gets every ink laid. */
 export function layDots(pixels: Uint32Array, w: number, h: number, ground: number, front: boolean, size = 1, mx = 0, my = 0, seen?: Set<number>): void {
+  if (size === 1 && seen === undefined) return layCells(pixels, w, h, ground, front, mx, my);
   for (let n = 0; n < DOTS.n; n += 1) {
     if (DOTS.z[n] >= 0 !== front) continue;
     const [x0, y0] = [Math.floor(DOTS.x[n] + mx), Math.floor(DOTS.y[n] + my)];
@@ -702,6 +703,22 @@ export function layDots(pixels: Uint32Array, w: number, h: number, ground: numbe
       const i = y * w + x;
       if (pixels[i] === 0 || pixels[i] === BLACK || luma(ink) > luma(pixels[i])) pixels[i] = ink;
     }
+  }
+}
+
+/** The same for dots of one cell, which nearly all are, and there are tens of thousands a picture: no more is done for each than it needs. */
+function layCells(pixels: Uint32Array, w: number, h: number, ground: number, front: boolean, mx: number, my: number): void {
+  const { n: many, x: xs, y: ys, z: zs, ink: inks, light: lights } = DOTS;
+  for (let n = 0; n < many; n += 1) {
+    if (zs[n] >= 0 !== front) continue;
+    const x = Math.floor(xs[n] + mx);
+    const y = Math.floor(ys[n] + my);
+    if (!(x >= 0 && x < w && y >= 0 && y < h)) continue;
+    const i = y * w + x;
+    const was = pixels[i];
+    const light = lights[n];
+    const ink = light >= 1 ? inks[n] : mix(ground, inks[n], light);
+    if (was === 0 || was === BLACK || luma(ink) > luma(was)) pixels[i] = ink;
   }
 }
 
