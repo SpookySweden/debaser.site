@@ -336,8 +336,9 @@ async function quick(page, what) {
     await sleep(10);
     await hand.line(from, [n % 5 === 3 ? 30 : box.width * 0.85, high + 10]);
     await sleep(250);
-    const times = await page.evaluate(() => ({ click: window.__seen.find((each) => each.what.startsWith('click'))?.at, down: window.__seen.filter((each) => each.what.startsWith('touchstart'))[1]?.at }));
-    gaps.push(times.down - times.click);
+    const times = await page.evaluate(() => ({ up: window.__seen.find((each) => each.what.startsWith('touchend'))?.at, down: window.__seen.filter((each) => each.what.startsWith('touchstart'))[1]?.at }));
+    // (From the finger's leaving DRAW to its coming down on the picture; a touch the page never heard of is no number.)
+    gaps.push(times.down - times.up);
     const drawn = await page.locator('[data-video-drawing-undo]:not([disabled])').count();
     const log = await told();
     if ((await shown()) !== 1 || drawn !== 1) wrong.push(`stroke ${n + 1} from x ${Math.round(from[0])}: ${(await shown()) === 1 ? 'not drawn' : 'THE FILM IS SHUT'} (${log})`);
