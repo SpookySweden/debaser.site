@@ -389,8 +389,6 @@ export type CyclicalState = {
 
 /** See `CyclicalState.root`. */
 export type Root = {
-  /** THE ONE CENTRE: the whole map, moved by nobody yet: it goes along as the resting view does (`slideView`). */
-  slides?: boolean;
   /** WHOLE draws its chart through it now, the map drawn out (`survey.ts`). */
   charted?: boolean;
   sandbox: Sandbox;
@@ -3032,41 +3030,44 @@ export function follow(state: CyclicalState, was: Followed): void {
   root.camTo = moved(root.camTo);
 }
 
-/** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
+/**
+ * THE ONE CENTRE: the resting view goes along (`slidAt`, `nearerAt`), slowly, for as long as nobody has touched it. A drag or a roll, in or out, and it is theirs until the ending is over: it is not taken back.
+ * Home again once all is dark. (Never the whole map, key W: that one never moves by itself, `survey.ts`, IT STAYS. Its camera counts as moved from the start.)
+ */
 const SLID = new WeakMap<Root, number>();
+const LET_GO = new WeakSet<Root>();
 /** A camera on its way to (`x`, `y`): there at once, or an eighth of the way. */
-function slidTo(cam: Cam, x: number, y: number, now: boolean): Cam {
+function slidTo(cam: Cam, x: number, y: number, z: number, now: boolean): Cam {
   const dx = nearOn(x - cam.x, W);
   const dy = nearOn(y - cam.y, H);
   const part = now || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
-  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
+  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H), z };
 }
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
-  if (centre === null && !SLID.has(root)) return;
-  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? openCam(mapSpread(cycle.n, rails.f)).z) * 1.004) return;
+  const last = SLID.get(root);
   if (centre === null) {
+    if (last !== undefined && !root.roamed && !LET_GO.has(root)) {
+      const home = openCam(mapSpread(cycle.n, rails.f));
+      root.cam = { ...root.cam, x: home.x, y: home.y, z: home.z };
+      root.camTo = { ...root.cam };
+    }
     SLID.delete(root);
-    // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
-    const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
-    const z = root.slides === true ? root.camTo.z : openCam(mapSpread(cycle.n, rails.f)).z;
-    root.cam = { ...root.cam, x, y: HOME_CAM.y, z };
-    root.camTo = { ...root.camTo, x, y: HOME_CAM.y, z };
+    LET_GO.delete(root);
     return;
   }
-  // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
-  const by = slidAt(rails.f, centre.x, centre.y, root.slides === true);
-  const fresh = !SLID.has(root);
+  if (LET_GO.has(root)) return;
   const open = openCam(mapSpread(cycle.n, rails.f)).z;
-  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? open) * 0.996;
-  const z = rests ? open * nearerAt(rails.f) : open;
-  SLID.set(root, z);
-  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
-  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
-  if (rests) {
-    root.cam.z = z;
-    root.camTo.z = z;
+  // (Where it was left, to half a hundredth: the floor the whole map has goes up by less than that in a step.)
+  if (root.roamed || Math.abs(root.camTo.z / (last ?? open) - 1) > 0.005) {
+    LET_GO.add(root);
+    return;
   }
+  const by = slidAt(rails.f, centre.x, centre.y);
+  const z = open * nearerAt(rails.f);
+  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, z, last === undefined);
+  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, z, last === undefined);
+  SLID.set(root, z);
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
@@ -3085,7 +3086,6 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
   root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
   root.roamed = true;
-  root.slides = false;
 }
 
 /**
