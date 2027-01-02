@@ -32,6 +32,7 @@ import MediaWindow from './components/MediaWindow';
 import AccountWindow from './components/AccountWindow';
 import SearchWindow from './components/SearchWindow';
 import PlayHistoryKeeper from './components/PlayHistoryKeeper';
+import OwnHistoryKeeper from './components/OwnHistoryKeeper';
 import TabWatchKeeper from './components/TabWatchKeeper';
 import WatchLaterDoneKeeper from './components/WatchLaterDoneKeeper';
 import NotificationsProvider from './components/NotificationsProvider';
@@ -211,6 +212,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <Contained name="the play history"><PlayHistoryKeeper /></Contained>
                       {/* MEDIA IN ORDINARY TABS (SPEC-up-next.md step 8): what the extension noted, onto the account. Draws nothing. */}
                       <Contained name="the history from ordinary tabs"><TabWatchKeeper /></Contained>
+                      {/* YOUR BROWSER'S OWN HISTORY (SPEC-bring-your-history.md, step 3): what the extension hands over while its switch is on. Draws nothing. */}
+                      <Contained name="the browser's own history"><OwnHistoryKeeper /></Contained>
                       {/* WATCH LATER's DONE (SPEC-bring-your-history.md, step 2): a saved video watched to nine tenths or its end moves to DONE. Draws nothing. */}
                       <Contained name="WATCH LATER's DONE"><WatchLaterDoneKeeper /></Contained>
                       <Contained name="PLAY FOR YOU"><ForYouRadio /></Contained>
