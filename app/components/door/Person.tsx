@@ -2,17 +2,17 @@
 
 import { useState } from 'react';
 import type { Person } from '../../lib/door/try-people';
-import { Dyes } from './DoorB';
+import Dyes from './Dyes';
 import DoorSheet from './DoorSheet';
 import Face, { dyeOf } from './Face';
 import { FaceLookUp, SongLookUp } from './LookUp';
 import { InPlace, Lately, NAME_MAX, SongOf, useKept, WORDS_MAX } from './parts';
 
 /**
- * Sketch A: a person is one page, their face first and as wide as the page. One's own page is that same page: whatever has a dotted
+ * A person is one page, their face first and as wide as the page. One's own page is that same page: whatever has a dotted
  * line under it is changed by touching it, where it stands, and is kept by itself.
  */
-export default function PersonA({ person, own }: { person: Person; own: boolean }) {
+export default function PersonPage({ person, own }: { person: Person; own: boolean }) {
   const { keep, note } = useKept();
   const [open, setOpen] = useState<'face' | 'song' | null>(null);
   const shut = () => setOpen(null);
@@ -44,13 +44,13 @@ export default function PersonA({ person, own }: { person: Person; own: boolean 
       </div>
       {open === 'face' ? (
         <DoorSheet title="YOUR FACE" onClose={shut}>
-          <FaceLookUp how="grid" taken={person.picture} onTake={(picture) => keep({ picture })} />
+          <FaceLookUp taken={person.picture} onTake={(picture) => keep({ picture })} />
           <Dyes value={person.dye} onPick={(dye) => keep({ dye })} />
         </DoorSheet>
       ) : null}
       {open === 'song' ? (
         <DoorSheet title="YOUR SONG" onClose={shut}>
-          <SongLookUp how="grid" taken={person.song} onTake={(song) => keep({ song })} />
+          <SongLookUp taken={person.song} onTake={(song) => keep({ song })} />
         </DoorSheet>
       ) : null}
     </article>

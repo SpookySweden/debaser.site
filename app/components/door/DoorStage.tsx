@@ -6,14 +6,13 @@ import { goDisc } from '../../lib/disc/route';
 import { answerWho, askWho, forgetThen, offerName, useDoor, useSketch } from '../../lib/door/try-store';
 import { useRoomGuest } from '../../lib/watch/use-room-guest';
 import { belongsTo, endOf, type Way } from '../../lib/door/ways';
-import DoorA from './DoorA';
-import DoorB from './DoorB';
+import Door from './Door';
 import Face from './Face';
 import PersonTry from './PersonTry';
 import { useLately } from './use-door';
 import './door.css';
 
-/** The sketches, put together: the door, the small face that leads to one's own page, and on a desktop a person's page. */
+/** The sketch, put together: the door, the small face that leads to one's own page, and on a desktop a person's page. */
 export default function DoorStage({ pathname, way }: { pathname: string; way: Way }) {
   const { which, me } = useSketch();
   const { what, then } = useDoor();
@@ -27,6 +26,12 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
   const stands = me === null && (what !== null || !free);
   const folded = me === null && !stands && way === 'peek';
   const onAway = free ? () => answerWho(false) : undefined;
+
+  // A phone that came by a desktop address is at the phone's own door. (A desktop page is laid out 1280 wide on a phone too: only the screen tells.)
+  const astray = way === 'door' && !phone && window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 700;
+  useEffect(() => {
+    if (astray) window.location.replace('/m/disc?try=a');
+  }, [astray]);
 
   // Somebody who has talked in a room as a guest is that name here too.
   const called = guest !== null && guest.named ? guest.label.replace(/ \[GUEST\]$/, '') : '';
@@ -72,7 +77,7 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
 
   return (
     <div ref={box} className="door-root" data-door-try={which ?? undefined} data-door-phone={phone || undefined}>
-      {stands ? which === 'a' ? <DoorA phone={phone} onAway={onAway} onIn={onIn} /> : <DoorB phone={phone} onAway={onAway} onIn={onIn} /> : null}
+      {stands ? <Door phone={phone} onAway={onAway} onIn={onIn} /> : null}
       {folded ? <Folded end={endOf(pathname)} onAsk={() => void askWho('')} /> : null}
       {me !== null && then !== null ? (
         <p className="door-then" role="status" data-door-then>

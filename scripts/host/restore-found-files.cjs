@@ -20,7 +20,7 @@ const md5 = (buf) => createHash('md5').update(buf).digest('hex');
 const lit = (s) => (s === null ? 'null' : `'${String(s).replace(/'/g, "''")}'`);
 
 function sql(statement) {
-  return execFileSync(DOCKER, ['exec', '-e', `PGPASSWORD=${PW}`, 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1', '-c', statement], { encoding: 'utf8' }).trim();
+  return execFileSync(DOCKER, ['exec', '-e', 'PGPASSWORD', 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1', '-c', statement], { env: { ...process.env, PGPASSWORD: PW }, encoding: 'utf8' }).trim();
 }
 
 (async () => {
