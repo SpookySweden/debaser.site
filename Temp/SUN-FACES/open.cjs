@@ -22,7 +22,7 @@ S.CYCLICAL_CLOCK.now = () => now;
 const env = { w: W, h: H, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296), ground, still: false };
 const { dot } = require('../SPARKLE/sky.cjs').galaxy(K, nth), probe = D.omegaEngine.init(env, values);
 D.omegaEngine.step(probe, values, env);
-const place = { cycle: N, at: minute / 60, seed: G.galaxySeed(probe.cosmos.u, probe.cosmos.n, probe.cosmos.cycle.matter, dot), sun, world, zoom: world >= 0 ? 0.02 : 0.004, up: 32, tilt: 0.42 };
+const place = { cycle: N, at: minute / 60, seed: G.galaxySeed(probe.cosmos.u, probe.cosmos.n, probe.cosmos.cycle.matter, dot), sun, world, zoom: world >= 0 ? 0.02 : 0.004, up: 4, tilt: 0.3 };
 const pixels = new Uint32Array(W * H);
 const open = () => { now = begin; const t = Date.now(), state = D.omegaEngine.init(env, values), there = O.openAtSun(state, place, values, env); return { state, there, ms: Date.now() - t }; };
 const draw = (state) => { pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
@@ -32,12 +32,12 @@ const radius = () => { const q = L.scratch; for (let n = 0; n < q.kind.length; n
   let here = open();
   if (!here.there) throw new Error(name + ': not opened');
   if (world < 0) {
-    for (let k = 0; k < 16; k += 1) { Object.assign(here.state.galaxy.visit, { zoom: place.zoom, shown: place.zoom }); D.omegaEngine.step(here.state, values, env); draw(here.state); const r = radius(); place.zoom = Number((place.zoom * Math.max(0.2, Math.min(5, (r || 200) / (name === 'ember' ? 30 : name === 'pair' ? 50 : 78)))).toPrecision(4)); }
+    for (let k = 0; k < 16; k += 1) { Object.assign(here.state.galaxy.visit, { zoom: place.zoom, shown: place.zoom }); D.omegaEngine.step(here.state, values, env); draw(here.state); const r = radius(); place.zoom = Number((place.zoom * Math.max(0.2, Math.min(5, (r || 200) / (name === 'ember' ? 30 : name === 'pair' ? 46 : 78)))).toPrecision(4)); }
     here = open();
   }
   const say = [];
   let tick = 0;
-  for (const at of [0.5, 4, 12, 24]) {
+  for (const at of world >= 0 || name === 'giant' ? [0.5, 2.5, 4.5, 6.5] : [0.5, 4, 12, 24]) {
     for (; tick < at * 60; tick += 1) { now = begin + (tick * 1000) / 60; D.omegaEngine.step(here.state, values, env); if (tick % 2 === 0) draw(here.state); }
     const b = Buffer.alloc(W * H * 3);
     for (let i = 0; i < pixels.length; i += 1) { const c = pixels[i] || ground; b[i * 3] = c & 255; b[i * 3 + 1] = (c >>> 8) & 255; b[i * 3 + 2] = (c >>> 16) & 255; }

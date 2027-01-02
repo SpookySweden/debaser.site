@@ -116,7 +116,8 @@ export type Pair = { readonly a: readonly [number, number, number]; readonly b: 
 const on = (lat: number, lon: number): [number, number, number] => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
 export function pairsOf(face: Face, clock: number): Pair[] {
   const pairs: Pair[] = [];
-  if (face.active <= 0.02) return pairs;
+  // (One in bands has none: its gas lies in layers and does not boil, and spots on stripes would be a planet's.)
+  if (face.active <= 0.02 || face.strange === 1) return pairs;
   const { seed } = face;
   for (let j = 0; j < FACE.places; j += 1) {
     const t = clock / FACE.spot + lot(seed, j, 60);
@@ -500,7 +501,7 @@ function loops(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
 
 /** The ring off its edge: the thin hot gas over a boiling skin, open at the poles of a quiet sun; round a quick hot one, what it threw off its waist. */
 function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, face: Face, f: Float64Array, inks: Uint32Array, grown: number, tx: number, ty: number, drawn: number): void {
-  if (face.cell > 0) {
+  if (face.cell > 0 || face.strange === 1) {
     const out = r * (1 + 0.1 * grown + 0.02 * lot(face.seed, 4, 90));
     const wide = Math.max(1, r * (0.012 + 0.05 * face.active ** 2));
     const [px, py] = [f[3], f[4]];

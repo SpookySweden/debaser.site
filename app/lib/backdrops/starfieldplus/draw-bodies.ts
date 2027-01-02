@@ -262,16 +262,28 @@ function towardPartner(state: StarState, k: number, camera: Camera): number {
   const { x, y, z } = PARTNER;
   return Math.atan2(-(x * camera.ux + y * camera.uy + z * camera.uz), x * camera.rx + y * camera.ry + z * camera.rz);
 }
-/** SUNS UP CLOSE: how sun `k` (`mate` null; or a partner of its: true, the near one) is drawn out now: which way on the picture, and how far, the less the more that way lies along our line of sight. */
+/**
+ * SUNS UP CLOSE: which way on the picture body `n`, a sun, is drawn out toward its near partner, and how far: by where the two stand AS THEY ARE DRAWN, which is their true distance (in the sums suns are far larger than they
+ * are, and would touch); the less the more that way lies along our line of sight. Nothing where that partner is not in the picture's list.
+ */
 const PULL = { toward: 0, drawn: 0 };
-function pullOn(state: StarState, k: number, mate: boolean | null, camera: Camera): { readonly toward: number; readonly drawn: number } {
+function pullOn(state: StarState, n: number, drawn: number, camera: Camera): { readonly toward: number; readonly drawn: number } {
+  const s = scratch;
   PULL.drawn = 0;
-  const system = state.systems[k], close = companionsOf(system)?.find((c) => c.role === 'close');
-  if (close === undefined || close.shows !== undefined || mate === false) return PULL;
-  const way = towardPartner(state, k, camera), { x, y, z } = PARTNER;
-  const apart = Math.hypot(x, y, z) || 1, across = Math.hypot(x * camera.rx + y * camera.ry + z * camera.rz, x * camera.ux + y * camera.uy + z * camera.uz) / apart;
-  PULL.toward = mate === true ? way + Math.PI : way;
-  PULL.drawn = across * (mate === true ? pulledBy(close.mass, close.radius, system.mass, apart) : pulledBy(system.mass, system.radius, close.mass, apart));
+  const mate = s.which[n] < 0, k = mate ? (-s.which[n] - 1) >> 2 : s.which[n], list = k < 0 ? null : companionsOf(state.systems[k]);
+  const at = list === null ? -1 : list.findIndex((c) => c.role === 'close' && c.shows === undefined);
+  if (list === null || at < 0 || (mate && ((-s.which[n] - 1) & 3) !== at)) return PULL;
+  const want = mate ? k : -(k * 4 + at) - 1;
+  for (let m = 0; m < drawn; m += 1) {
+    if (s.kind[m] !== 0 || s.which[m] !== want) continue;
+    const [x, y, z] = [s.wx[m] - s.wx[n], s.wy[m] - s.wy[n], s.wz[m] - s.wz[n]], apart = Math.hypot(x, y, z);
+    if (!(apart > 0)) break;
+    const [right, up] = [x * camera.rx + y * camera.ry + z * camera.rz, x * camera.ux + y * camera.uy + z * camera.uz];
+    const [own, other] = mate ? [list[at].mass, state.systems[k].mass] : [state.systems[k].mass, list[at].mass];
+    PULL.toward = Math.atan2(-up, right);
+    PULL.drawn = (Math.hypot(right, up) / apart) * pulledBy(own, (s.rad[n] * s.depth[n]) / camera.focal, other, apart);
+    break;
+  }
   return PULL;
 }
 /** What it is like inside a storm in the picture being drawn (`inside.ts`): null where none was looked through. */
@@ -426,7 +438,7 @@ export function drawBodies(f: AddBodies) {
         if (shining !== null && state.features.omega && r >= 2.5) {
           const share = mate < 0 ? 0 : burning.mass / state.systems[mate].mass;
           const heat = heatSeen(state, mate < 0 ? s.which[n] : mate, burning.heat, share) * cool;
-          const pull = SUN_FACE.on ? pullOn(state, mate < 0 ? s.which[n] : mate, mate < 0 ? null : companionsOf(state.systems[mate])?.[(-s.which[n] - 1) & 3]?.role === 'close', camera) : PULL;
+          const pull = SUN_FACE.on ? pullOn(state, n, drawn, camera) : PULL;
           if (SUN_FACE.on) drawFaced(state, pixels, w, h, s.which[n], mate < 0 ? s.which[n] : mate, shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, (burning.heat * 7.3) % 1, mate < 0 ? s.which[n] : mate), f.farGround, still, camera, glow, pull.toward, pull.drawn);
           else drawShining(state, pixels, w, h, s.which[n], shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, 0, mate < 0 ? s.which[n] : mate), f.farGround, still);
           if (glow > 0 && !SUN_FACE.on) bloomHalo(s.which[n], s.sx[n], s.sy[n], r, r * 2.5, 0.56 * Math.min(1, glow * 1.8) * shining.light, 0, 1.7, sunColour(heat / cool, 0, mate < 0 ? s.which[n] : mate), 0, 0, 0, 1, 0);

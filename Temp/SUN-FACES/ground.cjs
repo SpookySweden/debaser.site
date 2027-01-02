@@ -36,7 +36,10 @@ if (minute.startsWith('end')) {
     const out = (s.radius * most * 1.06) / 52;
     const n = s.planets.map((p, i) => [p.a, i, p]).filter(([a, , p]) => a > out && p.radius < 0.45 && p.gone !== true).sort((a, b) => a[0] - b[0])[0];
     if (n === undefined || top < 60) return;
-    list.push({ k, n: n[1], wide: (s.radius * top) / 52 / n[0], locked: false, weight: book.mass[k] / 1000, size: top, step, sun: s.name });
+    let [first, stays] = [0, 0];
+    for (let q = book.dies[k] - 90; q < book.dies[k]; q += 0.5) { const u = NOW.sunNow(book, k, q / 1200); if (u.state === 'swelling' && u.size > 0.5 * top) { stays += 0.5; first ||= q; } }
+    if (stays < 9) return;
+    list.push({ stays, from: first / 20, k, n: n[1], wide: (s.radius * top) / 52 / n[0], locked: false, weight: book.mass[k] / 1000, size: top, step, sun: s.name });
   });
 }
 list.sort((a, b) => b.locked - a.locked || b.wide - a.wide);

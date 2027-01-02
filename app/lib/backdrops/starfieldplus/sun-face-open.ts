@@ -30,8 +30,14 @@ export function openAtSun(state: OmegaState, place: SunPlace, values: Values, en
   }
   const ground = galaxy.visit?.terrain;
   if (place.world < 0 || ground == null) return true;
-  // Stood on it, the sun `up` degrees over the horizon, looking its way.
-  const sun = unit(sunOver(galaxy, ground)), side = unit(cross(sun, Math.abs(sun[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), up = (place.up * Math.PI) / 180;
+  // Stood on it where the sun is coming up, `up` degrees over the horizon, looking its way: as the world turns it climbs through the view. (Which way it goes over this ground: seen over a little while. One that stands: any side will do.)
+  const was = unit(sunOver(galaxy, ground));
+  for (let k = 0; k < 20; k += 1) {
+    near();
+    step();
+  }
+  const sun = unit(sunOver(galaxy, ground)), goes = sun.map((v, c) => v - was[c]), moves = Math.hypot(...goes) > 1e-5;
+  const side = unit(moves ? goes : cross(sun, Math.abs(sun[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), up = (place.up * Math.PI) / 180;
   const at = [0, 1, 2].map((c) => sun[c] * Math.sin(up) + side[c] * Math.cos(up)), facing = sun[0] * at[0] + sun[1] * at[1] + sun[2] * at[2], ahead = unit(at.map((v, c) => sun[c] - facing * v));
   const { c } = ground;
   for (const [pose, to] of [[c.g, at], [c.gAim, at], [c.t, ahead], [c.tAim, ahead]] as const) pose.set(to);
