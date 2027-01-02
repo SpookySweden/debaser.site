@@ -85,10 +85,6 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
   }, []);
   /** Whether the windows were already put away (HIDE WINDOW) when SANDBOX opened: leaving leaves them as they were. */
   const hiddenBefore = useRef(false);
-  // THE DEVICE, by `?device=1` (once asked for it stays, whatever a window does to the address).
-  useEffect(() => {
-    if (deviceAsked(window.location.search)) DEVICE.on = true;
-  }, []);
   const minutesRef = useRef(minutes);
   useEffect(() => {
     minutesRef.current = minutes;
@@ -120,6 +116,13 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     // Card 1: from the moment shown now (the shared one, or partway through a glide back to it), on your own clock at 1 HOUR/S.
     setSandbox({ on: true, clock: openSlow(now.clock, universeMs(Date.now()), minutesRef.current), tool: 'look' });
   }, [leave]);
+
+  // THE DEVICE, by `?device=1`: SANDBOX opens by itself, with its row. (Once asked for it stays, whatever a window does to the address.)
+  useEffect(() => {
+    if (DEVICE.on || !deviceAsked(window.location.search)) return;
+    DEVICE.on = true;
+    enter(false);
+  }, [enter]);
 
   // The settings window's key. The sky's own copies of SANDBOX (`sandbox {...}`) come by the same road and are not this.
   useEffect(
