@@ -8,6 +8,7 @@ import { ZOOM_LN } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
 import { ONE_HOLE } from './one-hole-switch';
 import { TRUE_MAP } from './true-map';
+import { THROUGH, THROUGH_REAL } from './through-switch';
 import { ENDING_REAL, MASS } from './ending-switch';
 import { LOOK_BACK } from '../look-back-key';
 import { PACE, YEARS_POWER } from '../starfieldplus/shared-pace';
@@ -24,7 +25,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
   return [
     {
       title: 'COMPUTED',
-      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", ...(ONE_HOLE.on ? ['THE BLACK HOLES: ONE LAW FOR ALL, A RING OF WHAT EACH ONE EATS'] : []), 'ONE CLOCK: THE SAME CYCLE LENGTH SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE: FROM THE AGE, AFTER THE TURN FROM THE WIDTH", ...(TRUE_MAP.here ? ['TRUE MAP: WHERE GALAXIES, HOLES AND THREADS STAND, BY GRAVITY ALONE, ONCE A UNIVERSE'] : []), ...(MASS.on ? [ENDING_REAL.computed] : [])],
+      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", ...(ONE_HOLE.on ? ['THE BLACK HOLES: ONE LAW FOR ALL, A RING OF WHAT EACH ONE EATS'] : []), 'ONE CLOCK: THE SAME CYCLE LENGTH SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE: FROM THE AGE, AFTER THE TURN FROM THE WIDTH", ...(TRUE_MAP.here ? ['TRUE MAP: WHERE GALAXIES, HOLES AND THREADS STAND, BY GRAVITY ALONE, ONCE A UNIVERSE'] : []), ...(MASS.on ? [ENDING_REAL.computed] : []), ...(THROUGH.open ? THROUGH_REAL.computed : [])],
     },
     {
       title: 'CHOSEN',
@@ -37,6 +38,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
         ...(ONE_HOLE.on ? ['THE BLACK HOLES ALL BRIGHTEN AT ONCE, NOW AND THEN'] : []),
         ...(TRUE_MAP.here ? ['TRUE MAP: HOW FAST THE BLACK HOLES EAT, HELD BACK TO THE MAP BEFORE IT. LEFT ALONE THEY WOULD TAKE SOME SIX TIMES AS MANY GALAXIES BY HALF WAY'] : []),
         ...(MASS.on ? [ENDING_REAL.chosen] : []),
+        ...(THROUGH.open ? THROUGH_REAL.chosen : []),
         ...(PACE.on ? ['HOW SLOW IT RUNS WHILE SOMEBODY IS AT WORK', `GUESSED: YEARS SLOW MORE THAN DAYS, TO THE POWER ${YEARS_POWER}, SO THAT BOTH CAN BE SEEN`] : []),
       ],
     },

@@ -423,11 +423,12 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // THE TRUE MAP: its line, looked at again as one universe follows another.
     // (All that are asked for, each on a line of its own here, so that two who add one don't meet.)
     const cornerLine = () => {
-      const words = [
+      // (THE CROSSING's line stands by itself: one thing at a time.)
+      const its = toThrough ? throughHeard(backdropMeters(), thread !== null) : '';
+      const words = its !== '' ? [its] : [
         byTable ? trueMapWords() : '',
         oldHoles ? OLD_WORDS : '',
         byEnding ? ENDING_WORDS : '',
-        toThrough ? throughHeard(backdropMeters(), thread !== null) : '',
       ].filter((line) => line !== '');
       // (THE CROSSING's goes once one is home.)
       if (words.length > 0 || toThrough) landLine(words.join(' · · · '));

@@ -88,7 +88,7 @@ async function outToBlack(run, tag, every) {
     const at = await run.now();
     if (at.black || at.line !== '0') break;
     if (at.hour !== null && was !== null && at.hour > was + 0.03) run.wrong.push(`${tag}: at roll ${rolls} it is ${at.hour.toFixed(2)}, and was ${was.toFixed(2)}`);
-    if (rolls > 1 && !/WHAT IS FARTHER IS EARLIER\. ROLL OUT/.test(at.whole)) run.wrong.push(`${tag}: at roll ${rolls} the corner says "${at.whole}"`);
+    if (rolls > 1 && !/WHAT IS FARTHER IS EARLIER\. W/.test(at.whole)) run.wrong.push(`${tag}: at roll ${rolls} the corner says "${at.whole}"`);
     was = at.hour ?? was;
     if (every > 0 && rolls % every === every - 1) { await run.page.waitForTimeout(900); await run.shot(`${tag}-${String(rolls + 1).padStart(2, '0')}`); }
   }
@@ -117,7 +117,7 @@ const WAYS = {
     await run.page.waitForTimeout(5000);
     const home = await run.shot('5-home');
     if (home.whole !== '') run.wrong.push(`home by W it is not the map: "${home.whole}"`);
-    if (home.line !== '0' || home.top.includes('LINE 1') || !(home.hour > 19 && home.hour < 34)) run.wrong.push(`home by W it is "${home.title}", ${home.clock}, "${home.top}"`);
+    if (home.line !== '0' || home.top.includes('THIS UNIVERSE FROM') || !(home.hour > 19 && home.hour < 34)) run.wrong.push(`home by W it is "${home.title}", ${home.clock}, "${home.top}"`);
     return run.end();
   },
   back: async (browser) => {

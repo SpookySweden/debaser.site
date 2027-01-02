@@ -167,7 +167,7 @@ claim('6 WORDS', () => {
   assert.equal(title(0), `CYCLICAL OMEGA · CYCLE ${N} · FRICTION`);
   assert.equal(title(1), `CYCLICAL OMEGA · CYCLE ${N} · LINE 1 · FRICTION`);
   assert.equal(title(-1), `CYCLICAL OMEGA · CYCLE ${N} · LINE -1 · FRICTION`);
-  assert.ok(e.T.throughWords(1).includes('OUR CHOICE') && e.T.throughWords(-1).includes('THE LAST GALAXY'), 'the top line does not say what the cause is');
+  assert.ok(e.T.THROUGH_REAL.chosen.some((one) => one.includes('CANNOT BE READ')) && e.T.throughWords(1, 100).includes('OTHER SUNS') && e.T.throughWords(-1, 100).includes('THE LAST GALAXY'), 'the top line does not say what the cause is');
   return title(1);
 });
 process.exit(failed === 0 ? 0 : 1);

@@ -45,8 +45,8 @@ export const CROSSING = {
   /** Steps the map takes to come up at home; and steps after which, if nobody could be set beside the centre, it is the map as ever. */
   comes: 50, tries: 90,
 };
-/** PAST THE SHAPE: a roll, in the way's own doublings; how fast the eye follows at most; at 0:00 the universe, a small thing by now, is still so many doublings from being a point; and for so many steps the black holds whoever rolls on and on, or nobody would notice that there is one. */
-export const BACK = { notch: 0.4, most: 0.05, last: 3, holds: 50 };
+/** PAST THE SHAPE: a roll, in the way's own doublings; how fast the eye follows at most; at 0:00 the universe, a small thing by now, is still `last` of the way, and `small` doublings, from being a point; and for so many steps the black holds whoever rolls on and on, or nobody would notice that there is one. */
+export const BACK = { notch: 0.4, most: 0.05, last: 1.5, small: 3, holds: 50 };
 /** The hour (a share of the cycle) a roll takes one to, at the distance `q`. */
 export const hourAt = (q: number): number => Math.min(CROSSING.hour.till, CROSSING.hour.by * (Math.max(0, q) / CROSSING.hour.at) ** CROSSING.hour.power);
 /** How far off the ball has gone by itself by the hour `f`. */
@@ -291,7 +291,7 @@ function render(...[state, values, pixels, palette, env]: Parameters<Engine<Omeg
     // (Where the graphics card draws there is nothing in this picture, and the universe has a web: nothing is made smaller yet.)
     if (HAND.mine) return;
     const past = Math.max(0, way.q - wayBackFrom(way.own));
-    return smaller(pixels, env.w, env.h, smallerAt(state.cosmos.rails.f) * 2 ** -past, ease(past / BACK.last));
+    return smaller(pixels, env.w, env.h, smallerAt(state.cosmos.rails.f) * 2 ** ((-BACK.small * past) / BACK.last), ease(past / BACK.last));
   }
   if (way.at === 'black' || !way.inside) {
     pixels.fill(BLACK);

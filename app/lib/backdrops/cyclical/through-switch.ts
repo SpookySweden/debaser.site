@@ -2,7 +2,7 @@
  * ANOTHER LINE OF CAUSES (what it does: `through.ts`), its switch by itself, so that a page can read it without carrying the law. Line 0 is everybody's, and then nothing anywhere is asked of it.
  * An address with `?through=1` or `?through=-1` puts that tab alone into the line above or below: the universe there is now, from its start, on an hour of the tab's own.
  */
-export const THROUGH = { line: 0 as number, /** The tab begins in the black, where nothing has a size or an hour (`through-journey.ts` takes it from there). */ black: false as boolean };
+export const THROUGH = { line: 0 as number, /** The page has a way there (`through-here.ts`): then the card WHAT IS REAL speaks of it. */ open: false as boolean, /** The tab begins in the black, where nothing has a size or an hour (`through-journey.ts` takes it from there). */ black: false as boolean };
 /** What the sky tells the page: which line, which moment (universes, and the share of this one), and how far out of the black (0: in it; 100: past the crossing). */
 export const THROUGH_LINE = 'through-line';
 export const THROUGH_AT = 'through-at';
@@ -12,7 +12,7 @@ export const THROUGH_ON = 'through-on';
 export const THROUGH_BACK = 'through-back';
 /** The corner's words for the two. */
 export const ON_WORDS = 'ROLL OUT STILL: WHAT IS FARTHER IS EARLIER';
-export const BACK_WORDS = 'WHAT IS FARTHER IS EARLIER. ROLL OUT: BACK TO ITS BEGINNING. ROLL IN: FORWARD AGAIN. W TAKES YOU TO THE MAP, AND NOW';
+export const BACK_WORDS = 'WHAT IS FARTHER IS EARLIER. W: THE MAP, NOW';
 /** Whether the tab is in the black, by what the sky last said (before it has said anything: whether it begins there). */
 export function inBlack(meters: readonly { id: string; value: number }[]): boolean {
   const near = meters.find((meter) => meter.id === THROUGH_NEAR)?.value;
@@ -30,15 +30,15 @@ export function throughAsked(search: string): number {
 }
 /** What the corner says after the universe's number: nothing in everybody's line. */
 export const lineWord = (): string => (THROUGH.line === 0 ? '' : ` · LINE ${THROUGH.line}`);
-/** The line at the top of the page while one is in the black (`near` 0) or on the way out of it. In everybody's line: none. */
+/** The line at the top of the page: one thing at a time, short enough to be read at a glance (the rest is on the card WHAT IS REAL, `THROUGH_REAL`). `near` 0: in the black; under 100: on the way out of it. In everybody's line: none. */
 export function throughWords(line: number, near: number): string {
   if (line === 0) return '';
-  if (near <= 0) return line > 0
-    ? 'NO SCALE: NOTHING HAS A SIZE OR AN HOUR HERE · ROLL OUT: OUT OF A BLACK HOLE, TO THE START OF THIS UNIVERSE, IN ANOTHER LINE · ROLL IN, OR W: HOME'
-    : 'NO SCALE: NOTHING HAS A SIZE OR AN HOUR HERE · ROLL IN: INTO A BLACK HOLE, WHICH IS THIS UNIVERSE FROM ITS START, IN ANOTHER LINE · ROLL OUT, OR W: HOME';
-  if (near < 100) return `LINE ${line} · OUT OF THE CENTRAL BLACK HOLE · NEARER ITS EDGE IS EARLIER, AND AT THE EDGE THERE IS NO HOUR · A MODEL: NOTHING COMES OUT OF ONE · W: HOME`;
-  return lineWords(line);
+  if (near <= 0) return line > 0 ? 'NO SCALE. ROLL OUT: THROUGH A BLACK HOLE. ROLL IN: BACK' : 'NO SCALE. ROLL IN: INTO A BLACK HOLE. ROLL OUT: BACK';
+  if (near < 100) return 'OUT OF THE CENTRAL BLACK HOLE. A MODEL: NOTHING COMES OUT OF ONE';
+  return line > 0 ? 'THIS UNIVERSE FROM ITS START, OTHER SUNS. W: HOME' : 'THIS UNIVERSE FROM ITS START, OTHER SUNS, BY THE LAST GALAXY TAKEN IN. W: HOME';
 }
-/** And past it: what follows, and what we chose. */
-export const lineWords = (line: number): string =>
-  `LINE ${line} OF THIS UNIVERSE, FROM ITS START · THE SAME WEB, OTHER SUNS AND WORLDS · ${line < 0 ? 'THE ONE CAUSE: THE LAST GALAXY LINE 0 TAKES IN' : 'THE ONE CAUSE IS OUR CHOICE: IT CANNOT BE READ FROM IN HERE'} · W: HOME, TO EVERYBODY'S LINE`;
+/** And what of it follows, and what we chose, for the card WHAT IS REAL. */
+export const THROUGH_REAL = {
+  computed: ['ANOTHER LINE: THE SAME WEB AND HOLES, AND EVERY SUN FROM THE ONE CAUSE THAT DIFFERS', 'THE CROSSING: HOW MUCH OF THE SKY A BLACK HOLE HIDES, AND HOW IT BENDS THE LIGHT BESIDE IT'],
+  chosen: ['ANOTHER LINE: ITS ONE CAUSE, WHERE ONE COMES OUT. IT CANNOT BE READ FROM IN THERE. WHERE ONE GOES IN IT IS THE LAST GALAXY TAKEN IN', 'THE CROSSING: THAT ONE COMES OUT OF A BLACK HOLE AT ALL. AS PHYSICS HAS IT NOTHING DOES', 'PAST THE WHOLE: THAT FARTHER IS EARLIER, AND HOW FAR BACK A ROLL GOES'],
+} as const;

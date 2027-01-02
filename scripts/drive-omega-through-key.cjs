@@ -25,7 +25,7 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
     if (SHOTS !== null) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${name}.png`), shot); }
     const text = await page.evaluate(() => [...document.querySelectorAll('p.fixed')].map((p) => p.textContent).concat(document.body.textContent).join('\n'));
     const cycle = /CYCLICAL OMEGA · CYCLE (-?\d+)(?: · LINE (-?\d+))?/.exec(text), time = /TIME (\d+):(\d+)/.exec(text);
-    return { at: everybody(), cycle: cycle === null ? null : Number(cycle[1]), line: cycle?.[2] === undefined ? null : Number(cycle[2]), seconds: time === null ? null : Number(time[1]) * 60 + Number(time[2]), top: text.split('\n').find((one) => /^(NO SCALE: |LINE -?\d)/.test(one)) ?? null, silent: text.includes('· NO SCALE') && text.includes('TIME — · AGE —') && !/SKY |LIGHTS AT|1 S = /.test(text), bytes: shot.length };
+    return { at: everybody(), cycle: cycle === null ? null : Number(cycle[1]), line: cycle?.[2] === undefined ? null : Number(cycle[2]), seconds: time === null ? null : Number(time[1]) * 60 + Number(time[2]), top: text.split('\n').find((one) => /^(NO SCALE\. |OUT OF THE CENTRAL|THIS UNIVERSE FROM)/.test(one)) ?? null, silent: text.includes('· NO SCALE') && text.includes('TIME — · AGE —') && !/SKY |LIGHTS AT|1 S = /.test(text), bytes: shot.length };
   };
   const open = async (search) => {
     const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });

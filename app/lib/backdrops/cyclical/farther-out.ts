@@ -11,6 +11,8 @@ import { WIDTH, widthAt } from './cosmology';
  * Pure: no clock, nothing drawn but what is handed in.
  */
 const MINUTES = 5;
+/** Before the web there is only a ball of fog, ever smaller: that part goes by at so much of the way, or a traveller would think that nothing happens. */
+const HASTE = 0.5;
 const STEPS = 2048;
 /** The way from 0:00 to each step of the cycle. */
 let ways: Float64Array | null = null;
@@ -20,7 +22,7 @@ function waysNow(): Float64Array {
   const along = 60 / STEPS / MINUTES;
   for (let k = 1; k <= STEPS; k += 1) {
     const down = Math.log2(widthAt(Math.min(1 - 1e-9, k / STEPS)) / widthAt((k - 1) / STEPS));
-    made[k] = made[k - 1] + Math.hypot(down, along);
+    made[k] = made[k - 1] + Math.hypot(down, along) * (k / STEPS <= SPREAD_TO ? HASTE : 1);
   }
   ways = made;
   return made;

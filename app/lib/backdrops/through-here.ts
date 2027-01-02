@@ -8,7 +8,11 @@ import { drawnValues } from './theme';
 const here = { /** Gone home: the address asks no more. */ home: false, /** How far out of the black, and at which moment, the sky last said one is. */ near: 0, at: NaN, /** Gone past the shape (`?whole=1`): the page's clock is the sky's, and what it was before, to be given back. */ away: false, pin: null as Pin | null };
 let byWhole = false;
 /** Whether THE WHOLE's road is open, which leads here too (once asked for it stays). */
-export const throughAhead = (search: string): boolean => (byWhole ||= wholeAsked(search));
+export function throughAhead(search: string): boolean {
+  byWhole ||= wholeAsked(search);
+  THROUGH.open ||= byWhole;
+  return byWhole;
+}
 
 /**
  * ANOTHER LINE OF CAUSES on a page (`?through=1`, `?through=-1`; `cyclical/through.ts` is the law). The tab is PINNED (`PINNED`, cycle.ts) to the start of the universe there is now, and runs on from there at the reader's own CYCLE. Once
@@ -25,6 +29,7 @@ export function throughHere(search: string): boolean {
   const line = throughAsked(search);
   if (line === 0 || PINNED.by !== null || blockAsked(search)) return false;
   THROUGH.line = line;
+  THROUGH.open = true;
   THROUGH.black = true;
   PINNED.by = { at: cycleAt(universeMs(Date.now()), each).n, from: Date.now(), minutes: each };
   return true;

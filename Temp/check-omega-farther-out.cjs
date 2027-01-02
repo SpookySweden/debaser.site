@@ -18,7 +18,7 @@ const { crossing } = require('./THROUGH/kit.cjs');
 const PLANTS = {
   'by the width alone': ['farther-out.ts', 'const MINUTES = 5;', 'const MINUTES = 5000;', /LAW/],
   'it stops short': ['through-journey.ts', 'way.to = way.to >= all ? all + 1 : way.to;', 'way.to = Math.min(all - 1, way.to);', /BACK/],
-  'the point does not shrink': ['through-journey.ts', 'smallerAt(state.cosmos.rails.f) * 2 ** -past', 'smallerAt(state.cosmos.rails.f)', /BACK/],
+  'the point does not shrink': ['through-journey.ts', 'smallerAt(state.cosmos.rails.f) * 2 ** ((-BACK.small * past) / BACK.last)', 'smallerAt(state.cosmos.rails.f)', /BACK/],
   'everybody\'s line in the black': ['through-journey.ts', '    THROUGH.line = 1;\n', '', /BACK/],
   'nobody beside the centre': ['through-journey.ts', '    cosmos.root.roamed = false;\n', '', /BACK/],
   'its hour stands still meanwhile': ['through-journey.ts', '  way.own = ownHour(way, values);\n  const all = allBack(way);\n  // (A', '  const all = allBack(way);\n  // (A', /AGAIN/],
