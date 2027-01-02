@@ -35,7 +35,7 @@ const PLANTS = [
   { red: 'AHEAD', what: 'the ring ahead left out', at: [[C, 'how.soon = wider > 0 && helped ? this.soon : null;', 'how.soon = null;']] },
   { red: 'TURNS', what: 'what came once is never forgotten', at: [[C, 'this.good(eye); this.came = false;', 'this.good(eye);']] },
   { red: 'HOLES', what: 'a choice kept though one turned seven degrees a picture', at: [[C, '* 0.5 < WIDER * 0.9;', '* 0.5 < 1e9;']] },
-  { red: 'HIDDEN', what: 'what lies before a hill hidden by it', at: [[Q, ' || near < beyondOf[c]', '']] },
+  { red: 'HIDDEN', what: 'a hill taken for higher than it is', at: [[Q, 'if (sure > risen[c]) risen[c] = sure;', 'if (sure + 0.03 > risen[c]) risen[c] = sure + 0.03;']] },
   { red: 'BUDGET', what: 'a skin given up and still believed there', at: [[C, 'private gone(s: Skin): void { s.gone = true;', 'private gone(s: Skin): void {']] },
   { red: 'BUDGET', what: 'a kept picture that nobody counts', at: [[C, 'return s > knobs.faces; }', 'return s > knobs.faces && this.at !== this.R.frame - 1; }']] },
   { red: 'REST', what: 'unseen pieces pushing one another out', at: [[C, 'return this.leastBy > this.leave(facePoint', 'return this.leastBy > -1e9 || this.leastBy > this.leave(facePoint']] },
