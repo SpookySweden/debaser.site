@@ -2,7 +2,7 @@
  *  node Temp/climate-first/edge.cjs */
 const path = require('node:path'); const { makeLoader, TERRAIN } = require('../terrain-bake2/loader.cjs'); const SF = path.join(TERRAIN, '..');
 function table(torn = null) {
-  const get = makeLoader(), F = get(path.join(TERRAIN, 'climate-first.ts')).CLIMATE_FIRST, G = get(path.join(TERRAIN, 'globe.ts')), C = get(path.join(SF, 'climate.ts')), P = get(path.join(TERRAIN, 'planet.ts')), K = get(path.join(TERRAIN, 'kept.ts')); F.seas = F.winds = true; if (torn !== null) { Object.assign(G.TORN, torn); Object.assign(C.FILLS, torn.fills ?? {}); }
+  const get = makeLoader(), F = get(path.join(TERRAIN, 'climate-first.ts')).CLIMATE_FIRST, G = get(path.join(TERRAIN, 'globe.ts')), C = get(path.join(SF, 'climate.ts')), P = get(path.join(TERRAIN, 'planet.ts')), K = get(path.join(TERRAIN, 'kept.ts')); F.seas = F.winds = true; if (torn !== null) { Object.assign(G.BROKEN, torn); Object.assign(C.FILLS, torn.fills ?? {}); }
   const systems = get(path.join(SF, 'universe.ts')).makeUniverse(), all = get(path.join(SF, 'layers.ts')).bodiesOf(systems), rows = new Map(), W = 720, H = 300; let n = 0;
   for (const sys of all) for (const b of sys.bodies) {
     if (n >= 8 || b.moon !== -1 || b.kind !== 'rocky' || !(b.air > 0) || b.locked === true || K.isKept(`1998:${b.id}`)) continue; const facts = P.worldBasics(b, sys.suns[0]); if (facts.kind !== 'ocean' && !(facts.kind === 'temperate' && n % 2 === 1)) continue; n += 1;
@@ -17,4 +17,4 @@ function table(torn = null) {
   const mid = (l) => l.reduce((a, v) => a + v, 0) / l.length; return [...rows].map(([gives, r]) => ({ gives, cover: mid(r.cover), edge: mid(r.edge), thin: mid(r.thin) }));
 }
 module.exports = { table };
-if (require.main === module) for (const [name, torn] of [['as it was', { much: 0, up: 0, steep: 0 }], ['as shipped', null], ...(process.argv[2] ? JSON.parse(process.argv[2]).map((v) => [JSON.stringify(v), v]) : [])]) console.log(`EDGE ${name}: ${table(torn).map((r) => `water ${r.gives}: cover ${(100 * r.cover).toFixed(0)}, edge for it ${r.edge.toFixed(3)}, thin ${(100 * r.thin).toFixed(0)}`).join(' | ')}`);
+if (require.main === module) for (const [name, torn] of [['as it was', { level: 9 }], ['as shipped', null], ...(process.argv[2] ? JSON.parse(process.argv[2]).map((v) => [JSON.stringify(v), v]) : [])]) console.log(`EDGE ${name}: ${table(torn).map((r) => `water ${r.gives}: cover ${(100 * r.cover).toFixed(0)}, edge for it ${r.edge.toFixed(3)}, thin ${(100 * r.thin).toFixed(0)}`).join(' | ')}`);
