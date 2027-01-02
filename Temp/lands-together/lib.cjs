@@ -6,7 +6,8 @@ const LANDS = ['rain', 'life', 'dunes', 'thirst', 'dry'];
 /** The site's code with these lands on (`on`: 'all', 'none', or names), READ on (as every film of these lanes has it), `plants` as terrain-readable/lib.cjs takes them. */
 function open(on = 'all', { plants = [], read = true } = {}) {
   const has = on === 'all' ? LANDS : on === 'none' ? [] : on.split(',');
-  process.env.SWITCH_ON = [...(has.includes('dry') ? ['NEW_KINDS.salt', 'GROWN.dry'] : []), ...(read ? ['READ.on'] : [])].join(',');
+  // (A switch of its own, COUNTRY_ON, is none of the lands' and stays as whoever asked has it. It was wiped here: a page put together after any land had grown in the same process stood without the country, and no check that asks for it could be right.)
+  process.env.SWITCH_ON = [...(process.env.SWITCH_ON ?? '').split(',').filter((n) => n !== '' && !n.includes('.')), ...(has.includes('dry') ? ['NEW_KINDS.salt', 'GROWN.dry'] : []), ...(read ? ['READ.on'] : [])].join(',');
   const bench = require('../terrain-readable/lib.cjs');
   const L = bench.load({ plants });
   // (The bench has the readable ground on, and the evening sky that goes with it: `read` false is what a visitor has today.)

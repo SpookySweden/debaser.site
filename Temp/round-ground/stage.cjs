@@ -14,10 +14,11 @@ const sky2 = (px, w, h) => { skyP = null; sky(px, w, h); };
 /** Every square of a list, brought at once: a flight then finds its land there. */
 async function all(names) { source.ask(names); return bring(); }
 async function things() { const j = await (await fetch('/things.json')).json(), body = await (await fetch('/things.bin')).arrayBuffer(), wet = j.water ? { ...j.water, body: await (await fetch('/things.water')).arrayBuffer() } : undefined; round.near = new ROUND.Near({ ...j, body, water: wet }); return j.parts.length; }
-/** One picture. whole: everything there first, all of it risen. */
-async function picture(eye, { px = null, whole = false, dt = 0, count = false, most } = {}) {
-  let turns = 0; if (whole) for (; turns < 200; turns += 1) { round.prepare(gl, eye, 9, null, 400); const n = await bring(); if (n === 0 && round.missing.length === 0 && round.drawn.every((d) => d.node.risen >= 1)) break; }
-  if (whole) for (let k = 0; k < 90; k += 1) { round.prepare(gl, eye, 9, null, 400); if (await bring()) k = 0; }
+/** One picture. whole: everything there first, all of it risen. patience: so many turns without one piece fewer lacking, and nothing on its way, and it is drawn as it is (a view that wants more pieces than the drawer has places never has them all). */
+async function picture(eye, { px = null, whole = false, dt = 0, count = false, most, patience = 200 } = {}) {
+  let least = 1e9, stuck = 0;
+  let turns = 0; if (whole) for (; turns < 200; turns += 1) { round.prepare(gl, eye, 9, null, 400); const n = await bring(); if (n === 0 && round.missing.length === 0 && round.drawn.every((d) => d.node.risen >= 1)) break; if (n > 0 || round.missing.length < least) { least = round.missing.length; stuck = 0; } else if ((stuck += 1) >= patience) break; }
+  if (whole) for (let k = 0; k < (stuck >= patience ? patience : 90); k += 1) { round.prepare(gl, eye, 9, null, 400); if (await bring()) k = 0; }
   round.prepare(gl, eye, dt, null, most); if (!whole) await bring(); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (px && !count) sky(px, eye.w, eye.h); else if (!count && skyP && window.keepSky) sky(null, eye.w, eye.h); if (count) round.land(gl, eye, true); else round.draw(gl, eye);
   return { ...round.told, near: round.near ? { ...round.near.told } : null, turns, missing: round.missing.length, error: gl.getError() };
 }
