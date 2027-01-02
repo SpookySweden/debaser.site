@@ -26,6 +26,7 @@ import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
 import { putBack } from './hearth';
+import { POSTS } from './posts';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
 import { heatSeen, livedBy, sunHere } from './sun-now';
@@ -374,7 +375,7 @@ export function* drawGas(f: OpenSystems) {
     if (unlitHole !== undefined && left > 0) drawUnlitGas(state, pixels, w, h, awayFrom(unlitHole, camera), unlitHole, heartShare, gasTime(state), still, farGround);
     if (under !== null) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== under[i]) pixels[i] = mix(under[i] === 0 ? farGround : under[i], pixels[i], left);
   }
-  const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
+  const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1 && !(POSTS.on && f.hearth >= 1); // (THE POSTS: in the galaxy's own light, on the way down through it, there is no empty sky for it.)
   if (blooming) bloomStart(w, h);
   BLOOM_DOTS.length = 0;
   return { groundNear, groundMs, blooming, clouded: made };

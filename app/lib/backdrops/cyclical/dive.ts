@@ -39,7 +39,7 @@ import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
 import { drawPostMap, MAP_SET, mapOn, postAfter, postBefore, postPutAway, postRoll, postSays, type Asked } from './post-map';
-import { GALAXY_MAP } from '../starfieldplus/posts';
+import { GALAXY_MAP, POSTS } from '../starfieldplus/posts';
 import { PICKER, PICKER_SET, pickerHas } from '../starfieldplus/picker';
 import { NOWHERE, PICKER_ON, WORLD_HUSH, WORLD_MOON, WORLD_OVER, WORLD_PICK, type SystemSays } from '../system-list';
 import { drawNames } from './system-names';
@@ -99,7 +99,7 @@ import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
-import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
+import { comingRound, fromWeb, letTurnGo, middleCell, roadBack, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { tellDots, allMeetings, formNow, grownTo, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { DOTS_TOLD, dotsTold } from './dots-kept';
@@ -1591,9 +1591,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const yawWas = turning?.yaw ?? 0;
     paceGalaxy(galaxy, state.cosmos.root.sandbox.clock, gv);
     const post = postAsked(state, gv);
-    if (post !== null) {
-      postBefore(post, env);
-    }
+    // (THE POSTS: rolled out past where one thing was let go for another, the one before is taken up again.)
+    if (POSTS.on && state.rung === 'galaxy') roadBack(galaxy, gv);
+    if (post !== null) postBefore(post, env);
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) followLine(state, galaxy, gv);
     if (env.still === true) letTurnGo(galaxy);
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });

@@ -1,0 +1,2 @@
+# A try and its board, on one machine: bash Temp/posts2/tryin.sh "<json for the young>" "<json for the old>" [--quick: the pictures alone]
+bash Temp/posts/build-haze.sh; i="node Temp/posts2/inside.cjs Temp/shots/in --age"; e="{}"; $i young --way law $3 & $i old --way law $3 & $i young --set "${1:-$e}" $3 & $i old --set "${2:-$e}" $3 & wait; node Temp/posts2/board.cjs Temp/shots/in/board.png 1.5 Temp/posts2/plan-try.json

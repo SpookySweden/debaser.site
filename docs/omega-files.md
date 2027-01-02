@@ -89,6 +89,37 @@ A sun one is at says its worlds: numerals in the sky, a list at the left, orbits
 | `cyclical/system-says.ts` | which system is read, what is listed, picked and ringed, what the page is told |
 | `system-list.ts`, `system-away.ts`, `SystemList.tsx` | the words between sky and page; `[ WORLDS ]`; the list |
 
+## The posts (a galaxy's map at rest, and the way down through its disc)
+
+One switch: `POSTS.on` in `starfieldplus/posts.ts` (off: every picture as it was). NATURAL only.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/posts.ts` | pure: where the post is (`POST`), the lower path by how far off one is (`PATH`, `wayDown`), what a visit remembers of it (`Visit.low`), the way out taken up again as the way in (`wayBack`), and whose hand draws a galaxy from where (`HAND`: the flat disc, the march, today's body) |
+| `starfieldplus/posts-haze.ts` | the march through the disc: what its kernel is told (`LOOK`: every number of its look), HEARTH's maps put in, which rows are new, the eye (`EYE`), the grains that stand in it |
+| `starfieldplus/posts-haze-kernel.ts` | the kernel, from `Temp/posts/haze.c` by `Temp/posts/build-haze.sh`; never edited by hand |
+| `cyclical/post-map.ts` | the map: when it comes and goes (`COMES`), the bed (`BED`), the great suns, roads, uncharted part, arms, ruler; its dots |
+| `post-names.ts` | pure: the map's words and where each goes (`placeNames`) |
+| `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
+
+Hooks: `step-visit.ts` (the slant; no view turns by itself out there), `cyclical/road.ts` (what is followed on the way), `hearth-live.ts` (`throughNow`; the drawing), `draw-gas.ts` and `draw-last.ts` (no bloom in the march),
+`cyclical/dive.ts` (the map's steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`. Proof: times `Temp/posts/browser.cjs`; what pops `Temp/posts/slow.cjs`; the film
+`Temp/posts/film.cjs`; one look at the way `Temp/posts/strip.cjs`, at a map `Temp/posts/map.cjs`.
+
+## Into a galaxy (GALAXY ARMS and GALAXY SUNS, 2026-12-25)
+
+One switch for both, `ARMS.on` in `starfieldplus/arms.ts`: on with GALAXIES THAT LIVE (`?galaxies=1`) and never without; `POSTS.on` goes with it. NATURAL only, a lit spiral (and a small galaxy, `arms-small.ts`). What is not right yet: `docs/lanes/galaxy-arms/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/arms-clouds.ts` | where a galaxy's dark and lit clouds lie (`CLOUDS`; dealt once, some at a time: `cloudsReady`), how many it has by its gas and young suns, and one picture of them |
+| `starfieldplus/arms-kernel.ts` | how they are drawn, from `Temp/arms/clouds.c` by `Temp/arms/build.sh`; never edited by hand |
+| `starfieldplus/arms-seam.ts` | what the clouds leave for the suns: how much light comes through at a dot, and from how far off (`through`) |
+| `starfieldplus/arms-suns.ts`, `arms-knots.ts`, `arms-suns-kernel.ts` | the suns (docs/lanes/galaxy-suns) |
+| `starfieldplus/posts.ts` | the way down with them on (`PATH_ARMS`, `HAND_ARMS`, `LEAVES_ARMS`, `cloudsNow`) |
+| `starfieldplus/posts-haze.ts` | the far haze behind them (`LOOK_ARMS`, by age and by how high one is) |
+
+Benches (December's checks, not in the whole run): `Temp/arms-claims.cjs`, `Temp/arms-suns-claims.cjs`; times `Temp/arms/browser.cjs`; a ride roll by roll `Temp/arms/ride.cjs`; flashes against the dear truth `Temp/arms/count.cjs`; the film `Temp/arms/film.cjs`.
 ## The galaxy's map (2026-12-25)
 
 One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.
